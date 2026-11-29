@@ -202,9 +202,12 @@ fun FeedScreen(
     val trips by container.shownTrips.collectAsStateWithLifecycle()
     val loaded by container.repository.loaded.collectAsStateWithLifecycle()
     val tracks = rememberTimelineTracks(container)
-    // The app counts as started once the Moments on the phone are read, as the system measures
-    // a start to the screen people came for. The splash stays up until then.
-    cc.hyoban.moments.ui.LocalDevice.current.TimelineReady(loaded && tracks.ready)
+    // Whether the conversation has been taken to today, which it is only after its first layout.
+    var atEnd by remember { mutableStateOf(false) }
+    // The app counts as started once the Moments on the phone are read and the timeline stands at
+    // today, as the system measures a start to the screen people came for. The splash stays up
+    // until then, so the first frame drawn isn't the first day, jumping to today after it.
+    cc.hyoban.moments.ui.LocalDevice.current.TimelineReady(loaded && tracks.ready && (atEnd || moments.isEmpty()))
     val syncing by container.repository.syncing.collectAsStateWithLifecycle()
     val pull = rememberPulledRefresh(container)
     ShowRefreshErrors(container)
@@ -348,6 +351,7 @@ fun FeedScreen(
                                     // Read as a conversation, from the first day down to today, opening at today.
                                     chronological = true,
                                     fromEnd = true,
+                                    onAtEnd = { atEnd = true },
                                     legs = legLines,
                                 )
                             }

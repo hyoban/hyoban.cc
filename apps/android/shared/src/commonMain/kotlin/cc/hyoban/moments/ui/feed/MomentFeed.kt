@@ -168,6 +168,8 @@ fun MomentFeed(
      * it there as records arrive while it is read there; the tab tapped again goes back to it.
      */
     fromEnd: Boolean = false,
+    /** Called once a [fromEnd] list has first been taken to its end, so the page can wait to be shown until then. */
+    onAtEnd: () -> Unit = {},
     /** The ways between the conversation's stops: in the footprints' lines before a stop, else a bubble of their own. */
     legs: cc.hyoban.moments.ui.trips.LegLines? = null,
     leading: FeedLeading.() -> Unit = {},
@@ -255,6 +257,7 @@ fun MomentFeed(
                 // end of today, or of the last day before it, at the bottom, the planned days still
                 // to come below it.
                 var atEnd by rememberSaveable { mutableStateOf(true) }
+                val currentOnAtEnd by androidx.compose.runtime.rememberUpdatedState(onAtEnd)
                 fun target() = todayEnd.index.takeIf { it >= 0 } ?: (state.layoutInfo.totalItemsCount - 1)
                 LaunchedEffect(state) {
                     launch {
@@ -264,7 +267,9 @@ fun MomentFeed(
                         }
                     }
                     snapshotFlow { state.layoutInfo.totalItemsCount }.collect { count ->
-                        if (atEnd && count > 0) state.showEnd(target(), animated = false)
+                        if (count == 0) return@collect
+                        if (atEnd) state.showEnd(target(), animated = false)
+                        currentOnAtEnd()
                     }
                 }
                 OnTabReselect(tab) {
