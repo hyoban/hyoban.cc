@@ -148,6 +148,8 @@ import cc.hyoban.moments.ui.theme.fill
 import cc.hyoban.moments.ui.trips.tripSummary
 import kotlinx.coroutines.flow.drop
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.unit.offset
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.RowScope
@@ -1159,7 +1161,19 @@ internal fun TimePills(times: MapTimes, layers: List<MapLayer>) {
         enter = expandVertically(motion.fastSpatialSpec()) + fadeIn(motion.fastEffectsSpec()),
         exit = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
     ) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+        // The sideways scroll cuts what it holds off at its sides, so it reaches past them by the
+        // pills' shadow, the pills kept where they were.
+        Row(
+            Modifier
+                .layout { measurable, constraints ->
+                    val room = (ShadowElevation * 6).roundToPx()
+                    val row = measurable.measure(constraints.offset(horizontal = room * 2))
+                    layout((row.width - room * 2).coerceAtLeast(0), row.height) { row.place(-room, 0) }
+                }
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = ShadowElevation * 6),
+            horizontalArrangement = Arrangement.spacedBy(Space.s),
+        ) {
             if (shared != MapTime.All) TimePill(null, timeWords(shared), stringResource(Res.string.map_time_all), "time_pill_all") { times.setShared(MapTime.All) }
             own.forEach { (layer, timed, time) ->
                 TimePill(layer.icon, timeWords(time), stringResource(Res.string.map_time_clear), "time_pill_${timed.key}") { times.reset(timed) }
