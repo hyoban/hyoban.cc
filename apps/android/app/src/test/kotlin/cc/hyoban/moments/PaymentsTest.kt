@@ -85,6 +85,7 @@ class PaymentsTest {
         // Public only from a day still to come, today's bill isn't.
         assertEquals("false", publicOf(Book("b", "日常", visibility = "public", publicFrom = "2026-02-01")))
         assertTrue(BillAssistant.INSTRUCTIONS.contains("license plates"))
+        assertTrue(BillAssistant.INSTRUCTIONS.contains("a second-level one whenever one of the parent's fits"))
     }
 
     @Test
