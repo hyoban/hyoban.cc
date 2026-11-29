@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -392,6 +393,33 @@ private object TrackMemory {
     /** The store's revision the days and today's line were last read at. */
     @Volatile
     var revision = -1L
+
+    /** The first read, started with the app ([readTimelineTracks]) so the timeline needn't wait for it. */
+    @Volatile
+    var first: kotlinx.coroutines.Deferred<Set<String>>? = null
+}
+
+/**
+ * Reads the days with footprints and the newest days' lines as the app starts, beside the
+ * records, so the timeline finds them read when it first shows; nothing while 足迹 is off.
+ */
+fun readTimelineTracks(container: AppContainer, scope: kotlinx.coroutines.CoroutineScope) {
+    val store = cc.hyoban.moments.plugins.Plugins.dayTracks(container) { container.settings.isOn(it) } ?: return
+    TrackMemory.first = scope.async(kotlinx.coroutines.Dispatchers.IO) {
+        readFirstTracks(store).also {
+            // Read before the timeline is first composed, it opens with them in that composition.
+            TrackMemory.days = it
+            TrackMemory.ready = true
+        }
+    }
+}
+
+/** The days with footprints, and the newest days' lines read into [TrackMemory] beside them. */
+private fun readFirstTracks(store: cc.hyoban.moments.footprints.Footprints): Set<String> {
+    val days = store.days().toSet()
+    days.sortedDescending().take(PRELOADED_DAYS).filter { !TrackMemory.cache.containsKey(it) }
+        .forEach { TrackMemory.cache[it] = DayTrack.of(store.points(cc.hyoban.moments.footprints.TrackSelection(day = it))) }
+    return days
 }
 
 /** Whether the timeline has seen footprints on [day], for a day's page to keep room for its map while they are read. */
@@ -412,14 +440,19 @@ fun rememberTimelineTracks(container: AppContainer): TimelineTracks {
         }
     }
     val days by androidx.compose.runtime.produceState(TrackMemory.days.takeIf { TrackMemory.ready }, revision) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val days = store.days().toSet()
-            // The first time, the newest days' lines too, which the first screen shows, so the
-            // timeline opens with them in their bubbles rather than the bubbles growing after.
-            if (!TrackMemory.ready) {
-                days.sortedDescending().take(PRELOADED_DAYS).filter { !TrackMemory.cache.containsKey(it) }.forEach { TrackMemory.cache[it] = read(it) }
-            }
-            days
+        // The first time, the newest days' lines too, which the first screen shows, so the
+        // timeline opens with them in their bubbles rather than the bubbles growing after; the
+        // app has usually read them already as it started.
+        // A first read that failed is read again here.
+        val first = try {
+            TrackMemory.first?.takeIf { !TrackMemory.ready }?.await()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        value = first ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            if (TrackMemory.ready) store.days().toSet() else readFirstTracks(store)
         }.also {
             TrackMemory.days = it
             TrackMemory.ready = true

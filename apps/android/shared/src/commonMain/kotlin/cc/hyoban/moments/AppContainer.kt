@@ -210,6 +210,8 @@ abstract class AppContainer(
      * the device's container once it is built, so nothing here runs before it is.
      */
     protected fun start() {
+        // The timeline's footprints read beside the records, so it opens with both.
+        cc.hyoban.moments.ui.feed.readTimelineTracks(this, scope)
         // The trips' footprints, read again as they change, while the module is on: at most
         // every few seconds, as a recording adds to them that often.
         scope.launch {

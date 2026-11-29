@@ -437,6 +437,15 @@ fun MomentFeed(
                     }
                     if (day == today) todayEnd.index = count - 1
                 }
+                // A list opening at today starts there, rather than laying out its first days only
+                // to be taken from them; its LaunchedEffect then brings today's end to the bottom.
+                if (fromEnd && !todayEnd.opened) {
+                    todayEnd.opened = true
+                    val end = todayEnd.index.takeIf { it >= 0 } ?: (count - 1)
+                    androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation {
+                        if (end > 0 && state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0) state.requestScrollToItem(end)
+                    }
+                }
             } }
         }
     }
@@ -445,6 +454,9 @@ fun MomentFeed(
 /** Where the list's day of today ends, worked out as its rows are laid out. */
 private class TodayEnd {
     var index = -1
+
+    /** Whether the list has been put at today once, before its first layout. */
+    var opened = false
 }
 
 /** A list's rows, counted as they are added, so a row's index is known by where it was added. */
