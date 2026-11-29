@@ -44,6 +44,34 @@ class OutsideTest {
         Ledger(books = listOf(book.copy(visibility = if (public) "public" else "private")), categories = listOf(food, snack), txns = txns.toList())
 
     @Test
+    fun `a published bill whose note alone changed waits to publish`() {
+        val published = txn.copy(published = ledger(txn, public = true).publicPart(txn).toString())
+        assertTrue(ledger(published, public = true).pendingBills().isEmpty())
+        val renoted = published.copy(note = "奶茶 少冰")
+        assertEquals(listOf(renoted.id), ledger(renoted, public = true).pendingBills().map { it.txn.id })
+        // A bill a Moment carries, too.
+        val carried = published.copy(moment = "m-1")
+        assertTrue(ledger(carried, public = true).pendingBills().isEmpty())
+        assertEquals(1, ledger(carried.copy(note = "奶茶 少冰"), public = true).pendingBills().size)
+        // Its note taken away, likewise.
+        assertEquals(1, ledger(published.copy(note = ""), public = true).pendingBills().size)
+    }
+
+    @Test
+    fun `a bill the sheet updates with a new note waits to publish`() {
+        val published = txn.copy(published = ledger(txn, public = true).publicPart(txn).toString())
+        val ledger = ledger(published, public = true)
+        val state = cc.hyoban.moments.ui.ledger.QuickBillState(ledger, published.time)
+        state.fill(ledger, cc.hyoban.moments.ledger.Payment(published.amount, "奶茶 少冰", published.time, "wallet", "S"), published)
+        val at = java.time.OffsetDateTime.parse(state.draft.time)
+        val written = state.draft.toTxn(ledger, at, published, null, null) { error(it.key) }!!
+        val updated = cc.hyoban.moments.ui.ledger.updated(published, written)
+        assertEquals("奶茶 少冰", updated.note)
+        assertEquals(published.published, updated.published)
+        assertEquals(1, ledger(updated, public = true).pendingBills().size)
+    }
+
+    @Test
     fun `a bill is private unless its book or itself says public`() {
         assertFalse(ledger(txn).isPublic(txn))
         assertTrue(ledger(txn, public = true).isPublic(txn))

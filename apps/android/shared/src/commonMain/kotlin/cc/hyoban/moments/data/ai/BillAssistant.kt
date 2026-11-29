@@ -153,7 +153,8 @@ class BillAssistant(
 Decide whether the page shows a payment the owner has made (money gone out): a payment result, an order or ride paid for, a bill's details. A refund, money received, a pending or failed payment, a confirmation before paying, a cart, or a chat is not one.
 Answer with one JSON object and nothing else:
 {"paid": true or false, "amount": "12.50" (yuan, as paid, positive), "time": "yyyy-MM-ddTHH:mm:ss" (the payment's local time as the page says, or null), "note": short note for the bill such as the merchant and item (or null), "category": the id (like "c12") of the expense category that fits best (or null), "account": the id (like "a3") of the account paid from (or null)}
-Categories are given by book, id to name; accounts id to name. Use only ids from the lists given; leave a field null when the page doesn't make it plain. When paid is false, the other fields may be omitted."""
+Categories are given under their books, id to name; accounts id to name. Use only ids from the lists given; leave a field null when the page doesn't make it plain. When paid is false, the other fields may be omitted.
+A book marked public shows its bills' notes on the owner's public website. When the category you choose is in such a book, keep the note free of anything private: no license plates, phone numbers, addresses, people's names, order, tracking or ticket numbers, account or card digits, or verification codes; name the merchant and the item in general words instead."""
 
         /** The chat request, as sent; kept apart so what leaves the phone can be tested. */
         /**
@@ -179,16 +180,17 @@ Categories are given by book, id to name; accounts id to name. Use only ids from
                 put("now", now.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME))
                 put("zone", now.zone.id)
                 putJsonArray("texts") { pageTexts(words).forEach { add(JsonPrimitive(it)) } }
-                // Categories under their book, by short id: "c1": "餐饮/饮料".
-                putJsonObject("categories") {
-                    val named = mutableSetOf<String>()
+                // Each book: whether a bill of today in it is public, and its categories by short id: "c1": "餐饮/饮料".
+                putJsonArray("books") {
                     choices.books.forEach { book ->
                         val own = choices.categories.filter { it.book == book.id }
-                        // Two books of one name stay apart.
-                        val name = generateSequence(1) { it + 1 }.map { if (it == 1) book.name else "${book.name} ($it)" }.first(named::add)
-                        if (own.isNotEmpty()) putJsonObject(name) {
-                            own.forEach { category ->
-                                put(short.getValue(category.id), listOfNotNull(category.parent?.let { byId[it]?.name }, category.name).joinToString("/"))
+                        if (own.isNotEmpty()) addJsonObject {
+                            put("name", book.name)
+                            put("public", book.publicOn(now.toLocalDate()))
+                            putJsonObject("categories") {
+                                own.forEach { category ->
+                                    put(short.getValue(category.id), listOfNotNull(category.parent?.let { byId[it]?.name }, category.name).joinToString("/"))
+                                }
                             }
                         }
                     }

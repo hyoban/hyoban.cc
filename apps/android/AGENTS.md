@@ -306,7 +306,7 @@ passed on a copy.
   amount, category and account to the owner's model; don't bring back local page rules or
   keyword categorization, and don't tie it to particular apps: it reads whatever app is in front.
   It sends only the app's name, the page's text, the names of the open books' expense
-  categories and open accounts (no balances or bills), the time and zone and 记账说明, and
+  categories and open accounts (no balances or bills), whether each book is public today, the time and zone and 记账说明, and
   keeps only ids the ledger has. A matched category also picks its book.
 - Test ledger initialization with an isolated database, including entry before loading and
   concurrent first entries. Opening a test form must not add books to the user's ledger.

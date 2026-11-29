@@ -914,7 +914,7 @@
         <item quantity="other">有 %1$d 笔账单，不能删除</item>
     </plurals>
     <string name="auto_bill_title_group">自动记账</string>
-    <string name="auto_bill_note">按侧键的「记账」或控制中心的「AI 记账」时，把前台应用的名字和当前页面的文字、各账本的支出分类名和账户名（不含余额和账单）、记账说明，直接发给和 AI 规划同一个 AI 接口，在当前页面上弹出记一笔，确认后才保存</string>
+    <string name="auto_bill_note">按侧键的「记账」或控制中心的「AI 记账」时，把前台应用的名字和当前页面的文字、各账本的支出分类名、账本是否公开和账户名（不含余额和账单）、记账说明，直接发给和 AI 规划同一个 AI 接口，在当前页面上弹出记一笔，确认后才保存</string>
     <string name="auto_bill_service_note">在系统无障碍设置中打开「分享与记账助手（试用）」</string>
     <string name="quick_bill_update">更新这笔</string>
     <string name="quick_bill_save_new">另记一笔</string>

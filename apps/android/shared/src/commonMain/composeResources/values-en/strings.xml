@@ -955,7 +955,7 @@
         <item quantity="other">%1$d bills use it; can't delete</item>
     </plurals>
     <string name="auto_bill_title_group">Auto bills</string>
-    <string name="auto_bill_note">When you press the side key’s Add bill or tap AI bill in the quick settings, the name of the app in front and the text of its page, every book’s expense category names and account names (no balances or bills) and the bill notes go straight to the same AI service as Plan with AI, and a bill sheet opens over the page, saved only once you confirm</string>
+    <string name="auto_bill_note">When you press the side key’s Add bill or tap AI bill in the quick settings, the name of the app in front and the text of its page, every book’s expense category names, whether it is public, and account names (no balances or bills) and the bill notes go straight to the same AI service as Plan with AI, and a bill sheet opens over the page, saved only once you confirm</string>
     <string name="auto_bill_service_note">Turn on “Share and ledger assistant (experimental)” in the system’s accessibility settings</string>
     <string name="quick_bill_update">Update that bill</string>
     <string name="quick_bill_save_new">Save as new</string>

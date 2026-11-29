@@ -61,9 +61,11 @@ class PaymentsTest {
         assertEquals("某某商城", page["app"]!!.jsonPrimitive.content)
         // Expense categories of open books under their book, by short id, with their parents;
         // open accounts by short id, name and kind. No ledger id leaves the phone.
-        val categories = page["categories"]!!.jsonObject
-        assertEquals(setOf("日常"), categories.keys)
-        assertEquals(mapOf("c1" to "餐饮", "c2" to "餐饮/饮料"), categories.getValue("日常").jsonObject.mapValues { it.value.jsonPrimitive.content })
+        val books = page["books"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(listOf("日常"), books.map { it["name"]!!.jsonPrimitive.content })
+        // Private, the book's bills keep their notes to the phone; the model is told so.
+        assertEquals("false", books[0]["public"]!!.jsonPrimitive.content)
+        assertEquals(mapOf("c1" to "餐饮", "c2" to "餐饮/饮料"), books[0]["categories"]!!.jsonObject.mapValues { it.value.jsonPrimitive.content })
         assertEquals(mapOf("a1" to "微信零钱 (wallet)", "a2" to "某某信用卡 (credit)"), page["accounts"]!!.jsonObject.mapValues { it.value.jsonPrimitive.content })
         assertFalse(user.contains("\"drink\"") || user.contains("\"food\""))
         // No balances or past bills leave the phone.
@@ -71,6 +73,18 @@ class PaymentsTest {
         // Without notes, the app's instructions alone.
         val bare = BillAssistant.request("m", "某某打车", listOf("交易成功"), ledger, "  ", now)
         assertEquals(BillAssistant.INSTRUCTIONS.trimIndent(), bare["messages"]!!.jsonArray[0].jsonObject["content"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun saysWhichBooksShowTheirNotes() {
+        val now = ZonedDateTime.of(2026, 1, 2, 12, 30, 0, 0, zone)
+        fun publicOf(book: Book) = BillAssistant.request("m", "某某商城", listOf("支付成功"), ledger.copy(books = listOf(book)), "", now)
+            .let { body -> Json.parseToJsonElement(body["messages"]!!.jsonArray[1].jsonObject["content"]!!.jsonPrimitive.content).jsonObject }
+            .let { page -> page["books"]!!.jsonArray[0].jsonObject["public"]!!.jsonPrimitive.content }
+        assertEquals("true", publicOf(Book("b", "日常", visibility = "public")))
+        // Public only from a day still to come, today's bill isn't.
+        assertEquals("false", publicOf(Book("b", "日常", visibility = "public", publicFrom = "2026-02-01")))
+        assertTrue(BillAssistant.INSTRUCTIONS.contains("license plates"))
     }
 
     @Test
