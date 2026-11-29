@@ -183,13 +183,20 @@ data class Txn(
     val visibility: String? = null,
     /** What of it was last published, its public part as JSON; null while the site has none of it. */
     val published: String? = null,
+    /** When what it paid for ended, in epoch milliseconds, at its [offsetMinutes] (a parking, a stay, a ride), as an entry's `end`; null for a moment. */
+    val end: Long? = null,
 ) {
-    val local: LocalDateTime get() = LocalDateTime.ofInstant(Instant.ofEpochMilli(time), ZoneOffset.ofTotalSeconds(offsetMinutes * 60))
+    /** When it is shown and counted everywhere: when it ended, if it did, else when it was ([time]). */
+    val shownTime: Long get() = end ?: time
+    /** [shownTime] at its offset: what lists, days, sums and timelines place it by. */
+    val local: LocalDateTime get() = LocalDateTime.ofInstant(Instant.ofEpochMilli(shownTime), ZoneOffset.ofTotalSeconds(offsetMinutes * 60))
     val date: LocalDate get() = local.toLocalDate()
     /** The day it happened, `YYYY-MM-DD`, as a Moment's day is keyed. */
     val dateKey: String get() = date.toString()
-    /** When it happened, `2026-10-01T12:30:00+08:00`, as an entry's `at` is written. */
-    val at: String get() = local.atOffset(ZoneOffset.ofTotalSeconds(offsetMinutes * 60)).format(AT)
+    /** When it started, `2026-10-01T12:30:00+08:00`, as an entry's `at` is written: [time], whatever [end] says. */
+    val at: String get() = LocalDateTime.ofInstant(Instant.ofEpochMilli(time), ZoneOffset.ofTotalSeconds(offsetMinutes * 60)).atOffset(ZoneOffset.ofTotalSeconds(offsetMinutes * 60)).format(AT)
+    /** When it ended, written as [at] is, or null. */
+    val endAt: String? get() = end?.let { LocalDateTime.ofInstant(Instant.ofEpochMilli(it), ZoneOffset.ofTotalSeconds(offsetMinutes * 60)).atOffset(ZoneOffset.ofTotalSeconds(offsetMinutes * 60)).format(AT) }
 
     /** The accounts it pays from or into, each with its share in the bill's currency. */
     val payers: List<Split> get() = if (splits.isNotEmpty()) splits else listOfNotNull(account?.let { Split(it, amount) })
@@ -208,6 +215,8 @@ data class Ledger(
     val allBooks: Boolean = false,
     /** Bills deleted here that the site still has, as they last were, until a publish takes them off. */
     val gone: List<Txn> = emptyList(),
+    /** When its bills were last published, epoch milliseconds; null until a publish has noted it. */
+    val publishedAt: Long? = null,
 ) {
     val accountsById: Map<String, Account> by lazy { accounts.associateBy { it.id } }
     val categoriesById: Map<String, Category> by lazy { categories.associateBy { it.id } }

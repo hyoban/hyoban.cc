@@ -109,7 +109,7 @@ fun billSpot(txn: Txn): BillSpot? {
     val places by spots.places.collectAsStateWithLifecycle()
     val checkins by spots.checkins.collectAsStateWithLifecycle()
     val wanted = txn.place == null && txn.moment == null
-    return produceState<BillSpot?>(null, spots, wanted, txn.time, places, checkins) {
-        value = if (wanted) spots.spotAt(txn.time) else null
+    return produceState<BillSpot?>(null, spots, wanted, txn.shownTime, places, checkins) {
+        value = if (wanted) spots.spotAt(txn.shownTime) else null
     }.value
 }

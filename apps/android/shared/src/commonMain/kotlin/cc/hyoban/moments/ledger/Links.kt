@@ -38,14 +38,14 @@ class AutoLinks(moments: Collection<MomentRecord>, checkins: Collection<Checkin>
         .mapNotNull { checkin -> checkin.span?.takeIf { checkin.end != null }?.let { it to checkin.uid } }
         .sortedBy { (span, _) -> span.last - span.first }
 
-    /** The entry [txn] belongs to: the one it names, else the one at its very time, else the stay it was paid in. */
-    fun of(txn: Txn): String? = txn.moment ?: byTime[txn.time] ?: stays.firstOrNull { (span, _) -> txn.time in span }?.second
+    /** The entry [txn] belongs to: the one it names, else the one at its very time (its end's, else its start's), else the stay it was paid in. */
+    fun of(txn: Txn): String? = txn.moment ?: byTime[txn.shownTime] ?: byTime[txn.time] ?: stays.firstOrNull { (span, _) -> txn.shownTime in span }?.second
 }
 
 /** The bills of a Moment: those linked to it, and those not linked by hand at its very time. */
 fun txnsOfMoment(ledger: Ledger, moment: MomentRecord): List<Txn> {
     val time = millisOf(moment.occurredAt)
-    return ledger.txns.filter { it.moment == moment.uid || (it.moment == null && time != null && it.time == time) }
+    return ledger.txns.filter { it.moment == moment.uid || (it.moment == null && time != null && (it.shownTime == time || it.time == time)) }
 }
 
 /**

@@ -1020,7 +1020,7 @@ const val DEEP_LINK_SCHEME = "moments"
 
 /** A bill's form for [this], as a route. */
 private fun LedgerEntryArgs.route() = LedgerEntry(
-    edit, kind?.value, related, moment, date, account, amount?.toString(), time?.toString(), note, category,
+    edit, kind?.value, related, moment, date, account, amount?.toString(), time?.toString(), note, category, end?.toString(),
 )
 
 /**

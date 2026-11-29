@@ -1,5 +1,6 @@
 package cc.hyoban.moments.plugins
 
+import cc.hyoban.moments.ui.ledger.timeText
 import androidx.compose.runtime.Composable
 import cc.hyoban.moments.data.store.categoryLabel
 import androidx.compose.ui.Modifier
@@ -47,7 +48,7 @@ private fun SearchBill(txn: cc.hyoban.moments.ledger.Txn, ledger: cc.hyoban.mome
         modifier = modifier.testTag("bill_${txn.id}"),
         trailing = {
             Text(cc.hyoban.moments.ui.ledger.billAmount(txn, ledger), style = AppTheme.typography.body, color = cc.hyoban.moments.ui.ledger.amountColor(txn))
-            Text(txn.local.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")), style = AppTheme.typography.caption, color = tokens.tx3)
+            Text(txn.timeText(), style = AppTheme.typography.caption, color = tokens.tx3)
         },
     ) {
         Text(cc.hyoban.moments.ui.ledger.txnTitle(txn, ledger), style = AppTheme.typography.body, maxLines = 1, overflow = TextOverflow.Ellipsis)

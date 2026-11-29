@@ -52,6 +52,15 @@ internal object BillDiff : cc.hyoban.moments.ui.publish.PartDiff {
     override val part = LedgerPlugin.BILL_PART
 }
 
+/** A bill's time as its rows show it, `12:30`, or with its end `12:30–14:10` (the end's day too when it is another). */
+fun timeRange(at: String, end: String?): String {
+    val start = runCatching { java.time.OffsetDateTime.parse(at) }.getOrNull() ?: return at
+    val hours = DateTimeFormatter.ofPattern("HH:mm")
+    val until = end?.let { runCatching { java.time.OffsetDateTime.parse(it) }.getOrNull() } ?: return start.format(hours)
+    val endText = if (until.toLocalDate() == start.toLocalDate()) until.format(hours) else "${formatDate(until.toLocalDate().toString())} ${until.format(hours)}"
+    return "${start.format(hours)}–$endText"
+}
+
 /** What publishing does to a bill on the site: put it there, change it there, or take it off. */
 enum class BillGroup { NEW, CHANGED, OFF }
 
@@ -112,7 +121,7 @@ fun LazyListScope.billSection(
         }
     }
     for (group in BillGroup.entries) {
-        val all = bills.filter { it.group == group }.sortedByDescending { it.txn.time }
+        val all = bills.filter { it.group == group }.sortedByDescending { it.txn.shownTime }
         if (all.isEmpty()) continue
         val folds = all.size > FOLDED
         val unfolded = !folds || group in open
@@ -219,12 +228,10 @@ private fun BillRow(change: BillChange, onRevert: (() -> Unit)?, onOpen: (() -> 
             (if (face.refunded > 0) " · " + stringResource(Res.string.bill_refunded_amount, money(face.refunded, currency)) else "")
     }
     val nowAmount = amount(after) ?: ((if (txn.kind == TxnKind.INCOME) "+" else "") + money(txn.amount, txn.currency))
-    val time = txn.local.format(DateTimeFormatter.ofPattern("HH:mm"))
-    val clock = "${formatDate(txn.dateKey)} $time"
+    val clock = "${formatDate(txn.at.take(10))} " + timeRange(txn.at, txn.endAt)
     // Moved since the site had it: when and where it was there, struck through before when and where it is.
     val site = change.site
-    val siteClock = site?.let { runCatching { java.time.OffsetDateTime.parse(it.at) }.getOrNull() }
-        ?.let { "${formatDate(it.toLocalDate().toString())} ${it.format(DateTimeFormatter.ofPattern("HH:mm"))}" }
+    val siteClock = site?.let { spot -> runCatching { java.time.OffsetDateTime.parse(spot.at) }.getOrNull()?.let { "${formatDate(it.toLocalDate().toString())} " + timeRange(spot.at, spot.end) } }
     val clockLine = if (site != null && siteClock != null) marked(siteClock, clock) else AnnotatedString(clock)
     val placeLine = site?.takeIf { it.place != txn.place }?.let {
         marked(it.place?.let(placeName) ?: it.place, txn.place?.let(placeName) ?: txn.place)

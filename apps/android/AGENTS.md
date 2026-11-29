@@ -308,6 +308,12 @@ passed on a copy.
   It sends only the app's name, the page's text, the names of the open books' expense
   categories and open accounts (no balances or bills), whether each book is public today, the time and zone and 记账说明, and
   keeps only ids the ledger has. A matched category also picks its book.
+- A bill that ended (`Txn.end`) is shown, ordered, grouped and summed at its end, else its start
+  (`shownTime`, `local`, `dateKey`), everywhere; only its entry's `at`, its form's own time and
+  matching the site's copy use the start.
+- Taking a bill's change back (清除全部更改, a row's undo) deletes a public bill written since the
+  last publish (`Ledger.publishedAt`, noted in the ledger's `meta`), makes one only made public
+  private again, and puts any other back as the site has it.
 - Test ledger initialization with an isolated database, including entry before loading and
   concurrent first entries. Opening a test form must not add books to the user's ledger.
 - Sharing hands off and leaves posting to the user: never post, pick a recipient or drive

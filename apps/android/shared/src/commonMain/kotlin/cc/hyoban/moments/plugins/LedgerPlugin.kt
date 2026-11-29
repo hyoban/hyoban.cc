@@ -58,6 +58,7 @@ private object LedgerPages : PageSet {
             time = link.query("time"),
             note = link.query("note"),
             category = link.query("category"),
+            end = link.query("end"),
         )
         "bill" -> link.id?.let(::LedgerBill)
         "account" -> link.id?.let(::LedgerAccount)

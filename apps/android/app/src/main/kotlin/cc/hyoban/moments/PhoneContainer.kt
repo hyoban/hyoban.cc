@@ -12,6 +12,7 @@ import cc.hyoban.moments.data.store.BillChange
 import cc.hyoban.moments.data.store.PhoneOutside
 import cc.hyoban.moments.data.store.readoptions
 import cc.hyoban.moments.data.store.reverted
+import cc.hyoban.moments.data.store.writtenSincePublished
 import cc.hyoban.moments.plugins.footprints
 import cc.hyoban.moments.plugins.ledger
 import cc.hyoban.moments.publish.PublishWorker
@@ -133,8 +134,14 @@ class PhoneContainer private constructor(
     override fun publishWorkWaiting() = PublishWorker.waiting(appContext)
 
     override suspend fun revertOutside(bills: List<BillChange>) {
+        val ledger = ledger
+        val now = ledger.ledger.value
+        // Written since the last publish, a bill goes; else it is put back as the site has it.
+        val written = bills.filter { now.writtenSincePublished(it) }.map { it.txn.id }
+        if (written.isNotEmpty()) ledger.deleteTxns(written)
         for (change in bills) {
-            ledger.ledger.value.reverted(change)?.let { ledger.saveTxn(it) }
+            if (change.txn.id in written) continue
+            now.reverted(change)?.let { ledger.saveTxn(it) }
         }
     }
 
@@ -147,7 +154,7 @@ class PhoneContainer private constructor(
         if (!settings.isOn(Module.LEDGER)) return
         scope.launch {
             val bills = ledger.ledger.value.txns.filter {
-                it.kind != cc.hyoban.moments.ledger.TxnKind.TRANSFER && it.place == null && it.moment == null && it.time in start..end
+                it.kind != cc.hyoban.moments.ledger.TxnKind.TRANSFER && it.place == null && it.moment == null && it.shownTime in start..end
             }
             if (bills.isEmpty()) return@launch
             _messages.send(

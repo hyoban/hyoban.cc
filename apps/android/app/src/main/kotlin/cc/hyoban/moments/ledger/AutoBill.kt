@@ -79,6 +79,7 @@ object AutoBill {
                 draft.note.trim().takeIf { it.isNotEmpty() }?.let { appendQueryParameter("note", it) }
                 draft.account?.let { appendQueryParameter("account", it) }
                 draft.category?.let { appendQueryParameter("category", it) }
+                draft.end?.let { runCatching { OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() }?.let { appendQueryParameter("end", it.toString()) }
             }.build()
         context.startActivity(Intent(context, MainActivity::class.java)
             .setAction(Intent.ACTION_VIEW)

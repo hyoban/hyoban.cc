@@ -269,8 +269,11 @@ class BillDraft(
     moment: String?,
     place: String?,
     visibility: String? = null,
+    end: String? = null,
 ) {
     var kind by mutableStateOf(kind)
+    /** When what it paid for ended, as [time] is written, or null. */
+    var end by mutableStateOf(end)
     /** Public or private by this bill's own say; null follows its book. */
     var visibility by mutableStateOf(visibility)
     var transfer by mutableStateOf(transfer)
@@ -296,6 +299,7 @@ class BillDraft(
     /** What is open over the form, a sheet or a dialog, wherever it was opened from; not kept as the phone turns. */
     var sheet by mutableStateOf<Sheet?>(null)
     var timeOpen by mutableStateOf(false)
+    var endOpen by mutableStateOf(false)
     var discountOpen by mutableStateOf(false)
 
     val splitList: List<Pair<String, String>>
@@ -311,7 +315,9 @@ class BillDraft(
     fun toTxn(ledger: Ledger, at: OffsetDateTime, original: Txn?, related: Txn?, fixedKind: TxnKind?, onError: (org.jetbrains.compose.resources.StringResource) -> Unit): Txn? {
         val value = parseAmount(amount)
         val bookId = book ?: ledger.book?.id
+        val ends = end?.let { runCatching { OffsetDateTime.parse(it) }.getOrNull() }
         when {
+            ends != null && !ends.isAfter(at) -> return null.also { onError(Res.string.ledger_error_end) }
             value == null || value <= 0 && kind != TxnKind.EXPENSE -> return null.also { onError(Res.string.ledger_error_amount) }
             bookId == null -> return null
             kind == TxnKind.TRANSFER && (account == null && toAccount == null) -> return null.also { onError(Res.string.ledger_error_transfer) }
@@ -365,6 +371,8 @@ class BillDraft(
             updatedAt = now,
             visibility = visibility,
             published = original?.published,
+            // Ended, at the bill's own offset, as an entry's end; a transfer doesn't.
+            end = ends?.takeIf { kind != TxnKind.TRANSFER }?.toInstant()?.toEpochMilli(),
         )
     }
 
@@ -377,7 +385,7 @@ class BillDraft(
                 listOf(
                     it.kind.name, it.transfer.name, it.book, it.amount, it.currency, it.category, it.account, it.splitting, it.splits,
                     it.toAccount, it.toAmount, it.fee, it.discount, it.time, it.note, it.reimburse.name, it.excluded,
-                    it.moment, it.place,
+                    it.moment, it.place, it.visibility, it.end,
                 )
             },
             restore = {
@@ -385,7 +393,7 @@ class BillDraft(
                     TxnKind.valueOf(it[0] as String), TransferType.valueOf(it[1] as String), it[2] as String?, it[3] as String, it[4] as String?,
                     it[5] as String?, it[6] as String?, it[7] as Boolean, it[8] as String, it[9] as String?, it[10] as String, it[11] as String,
                     it[12] as String, it[13] as String, it[14] as String, Reimburse.valueOf(it[15] as String), it[16] as Boolean,
-                    it[17] as String?, it[18] as String?,
+                    it[17] as String?, it[18] as String?, it.getOrNull(19) as String?, it.getOrNull(20) as String?,
                 )
             },
         )
@@ -429,6 +437,7 @@ fun rememberBillDraft(ledger: Ledger, original: Txn?, related: Txn?, moment: Mom
             moment = original?.moment ?: args.moment,
             place = original?.place ?: moment?.places?.firstOrNull(),
             visibility = original?.visibility,
+            end = original?.endAt ?: args.end?.let { OffsetDateTime.ofInstant(Instant.ofEpochMilli(it), zone).withNano(0) }?.toString(),
         )
     }
 
@@ -593,6 +602,14 @@ fun BillFields(
         TimeDialog(at, onDismiss = { timeOpen = false }) { picked ->
             draft.time = picked.toString()
             timeOpen = false
+        }
+    }
+    if (draft.endOpen) {
+        // Starting an hour after the bill when it has no end yet, at the bill's offset.
+        val ends = draft.end?.let { runCatching { OffsetDateTime.parse(it) }.getOrNull() } ?: at.plusHours(1)
+        TimeDialog(ends.withOffsetSameInstant(at.offset), onDismiss = { draft.endOpen = false }) { picked ->
+            draft.end = picked.toString()
+            draft.endOpen = false
         }
     }
     addingCategory?.let { parent ->
@@ -867,6 +884,16 @@ private fun BillOptions(container: AppContainer, ledger: Ledger, draft: BillDraf
         if (ledger.books.size > 1 && fixedKind == null) {
             OptionChip(bookRecord?.name.orEmpty(), AppIcons.Book, "book") { draft.sheet = Sheet.Book }
         }
+        if (kind != TxnKind.TRANSFER && !withMoment) {
+            // Until when what it paid for lasted: a parking, a stay, a ride. Written with a Moment, it takes the Moment's time.
+            LinkChip(
+                draft.end?.let { runCatching { OffsetDateTime.parse(it) }.getOrNull() }?.let { ends ->
+                    stringResource(Res.string.ledger_end_time) + " " + (if (ends.toLocalDate() == at.toLocalDate()) "" else formatDay(ends.toLocalDate().toString()) + " ") + ends.format(DateTimeFormatter.ofPattern("HH:mm"))
+                },
+                stringResource(Res.string.ledger_end_time), AppIcons.Clock, "end_time",
+                onClear = { draft.end = null },
+            ) { draft.endOpen = true }
+        }
         if (kind == TxnKind.EXPENSE) {
             LinkChip(
                 discount?.let { stringResource(Res.string.ledger_discount) + " " + formatMoney(it, shownCurrency) },
@@ -957,7 +984,7 @@ private fun ToggleChip(selected: Boolean, label: String, tag: String, onClick: (
 
 /** What the bill is linked to: an assist chip named [label] while nothing is, else an input chip with [value] and a cross. */
 @Composable
-private fun LinkChip(value: String?, label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tag: String, onClear: () -> Unit, onClick: () -> Unit) {
+internal fun LinkChip(value: String?, label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tag: String, onClear: () -> Unit, onClick: () -> Unit) {
     if (value == null) {
         OptionChip(label, icon, tag, onClick)
         return

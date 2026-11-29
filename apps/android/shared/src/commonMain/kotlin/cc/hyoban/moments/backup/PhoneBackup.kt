@@ -226,7 +226,7 @@ private fun SQLiteStatement.point() = TrackPoint(
 )
 
 /** The ledger in [this] database, as the phone's store reads its own. */
-private fun SQLiteConnection.readLedger(): Ledger {
+fun SQLiteConnection.readLedger(): Ledger {
     // A backup from before a book could be public from a day on has no such column.
     val from = prepare("SELECT COUNT(*) FROM pragma_table_info('books') WHERE name = 'public_from'").use { it.step(); it.getLong(0) > 0 }
     val books = prepare("SELECT id, name, currency, position, archived, visibility, ${if (from) "public_from" else "NULL"} FROM books ORDER BY position, rowid").use { c ->
@@ -243,7 +243,10 @@ private fun SQLiteConnection.readLedger(): Ledger {
         buildList { while (c.step()) add(Category(c.getText(0), c.getText(1), CategoryType.of(c.getText(2)), c.getText(3), c.textOrNull(4), c.getLong(5).toInt())) }
     }
     val columns = TXN_COLUMNS.split(",").map { it.trim() }
-    val txns = prepare("SELECT $TXN_COLUMNS FROM txns ORDER BY time DESC, created DESC").use { c ->
+    // A backup from before bills could end has no end_time.
+    val ends = prepare("SELECT COUNT(*) FROM pragma_table_info('txns') WHERE name = 'end_time'").use { it.step(); it.getLong(0) > 0 }
+    val selected = if (ends) TXN_COLUMNS else TXN_COLUMNS.replace("end_time", "NULL AS end_time")
+    val txns = prepare("SELECT $selected FROM txns ORDER BY ${if (ends) "COALESCE(end_time, time)" else "time"} DESC, created DESC").use { c ->
         buildList {
             while (c.step()) add(txnOf({ c.textOrNull(columns.indexOf(it)) }, { c.longOrNull(columns.indexOf(it)) }))
         }

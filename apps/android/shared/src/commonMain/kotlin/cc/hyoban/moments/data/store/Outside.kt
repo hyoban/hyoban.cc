@@ -56,8 +56,8 @@ fun samePart(a: JsonObject, b: JsonObject): Boolean = a.keys == b.keys && a.all 
     if (x != null && y != null) x == y else value == other
 }
 
-/** When and where the site has a bill on its own: its entry's time and place. */
-data class SiteSpot(val at: String, val place: String?)
+/** When and where the site has a bill on its own: its entry's time, place and end. */
+data class SiteSpot(val at: String, val place: String?, val end: String? = null)
 
 /** Where [Outside] comes from, and where what went is noted; the tests stand in with their own. */
 interface OutsideChanges {
@@ -114,12 +114,14 @@ private fun JsonObject?.isPublished(published: String?): Boolean {
 }
 
 /**
- * Whether the bill here is at another time or place than the site has it: its time to the second,
- * as an entry's `at` keeps it, so a bill made at 18:01:58.4 is still where the site has it.
+ * Whether the bill here is at another time, place or end than the site has it: its times to the
+ * second, as an entry's `at` and `end` keep them, so a bill made at 18:01:58.4 is still where the
+ * site has it.
  */
 private fun SiteSpot.movedFrom(txn: Txn): Boolean {
     val at = runCatching { java.time.OffsetDateTime.parse(at).toEpochSecond() }.getOrNull() ?: return false
-    return at != Math.floorDiv(txn.time, 1000L) || place != txn.place
+    val ended = end?.let { runCatching { java.time.OffsetDateTime.parse(it).toEpochSecond() }.getOrNull() }
+    return at != Math.floorDiv(txn.time, 1000L) || place != txn.place || ended != txn.end?.let { Math.floorDiv(it, 1000L) }
 }
 
 /**
@@ -138,11 +140,12 @@ fun BillChange.undo(): String? = when {
  * The bill that takes [change] back, as the site has it, or null when nothing can: a deleted one
  * as it was kept, one going public or private as [undo] says, and a public one changed here with
  * what the site shows of it again (kind, amount, currency, category and note) and, moved, its
- * time and place there. What its refunds returned, and what the site never had (its account, a
+ * time, end and place there. What its refunds returned, and what the site never had (its account, a
  * split), stay as they are.
  */
 fun Ledger.reverted(change: BillChange, now: Long = System.currentTimeMillis()): Txn? {
     if (change.deleted) return change.txn.copy(updatedAt = now)
+    if (writtenSincePublished(change)) return null
     change.undo()?.let { return change.txn.copy(visibility = it, updatedAt = now) }
     val txn = txnsById[change.txn.id] ?: change.txn
     val site = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(txn.published ?: return null) as? JsonObject }.getOrNull() ?: return null
@@ -167,10 +170,23 @@ fun Ledger.reverted(change: BillChange, now: Long = System.currentTimeMillis()):
     )
     val moved = change.site?.let { spot ->
         runCatching { java.time.OffsetDateTime.parse(spot.at) }.getOrNull()?.let { at ->
-            back.copy(time = at.toInstant().toEpochMilli(), offsetMinutes = at.offset.totalSeconds / 60, place = spot.place)
+            back.copy(
+                time = at.toInstant().toEpochMilli(), offsetMinutes = at.offset.totalSeconds / 60, place = spot.place,
+                end = spot.end?.let { runCatching { java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() },
+            )
         }
     }
     return moved ?: back
+}
+
+/**
+ * Whether [change] is a public bill the site never had that was written after the last publish:
+ * taken back, it is deleted, as a Moment written on the phone is, rather than made private as a
+ * bill only made public is. Unknown until a publish has noted its time, no bill is.
+ */
+fun Ledger.writtenSincePublished(change: BillChange): Boolean {
+    val since = publishedAt ?: return false
+    return !change.deleted && change.part != null && change.txn.published == null && change.txn.createdAt > since
 }
 
 /** A bill the site has: its entry's uid and time, its bill part, and whether that entry is a Moment carrying it. */
@@ -217,6 +233,7 @@ private fun JsonObject.text(key: String) = (get(key) as? kotlinx.serialization.j
 fun BillChange.entry(): JsonObject = Entries.bill(
     uid = uid,
     at = txn.at,
+    end = txn.endAt,
     place = txn.place,
     bill = part!!,
     createdAt = Instant.ofEpochMilli(txn.createdAt).atOffset(ZoneOffset.UTC).format(ISO),

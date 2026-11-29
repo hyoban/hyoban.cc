@@ -142,7 +142,7 @@ internal object LedgerJoin : TimelineJoin {
         }
         into.put(BILLS_SHOWN, BillsShown(bills) { txn -> links.of(txn)?.takeIf { it in uids } })
         val (withMoment, without) = bills.partition { links.of(it) in uids }
-        val linked = withMoment.groupBy { links.of(it)!! }.mapValues { (_, txns) -> txns.sortedBy { it.time } }
+        val linked = withMoment.groupBy { links.of(it)!! }.mapValues { (_, txns) -> txns.sortedBy { it.shownTime } }
         val loose = without.groupBy { it.dateKey }
         into.put(Module.LEDGER, LedgerJoined(ledger, linked, loose))
         linked.forEach { (uid, txns) -> txns.forEach { into.attach(uid, BillRecord(it, ledger), rank = 1) } }
@@ -169,8 +169,8 @@ private object BillMarks : DayMarks {
             val at = scope.placed(txn.place)
                 ?: scope.placed(txn.moment?.let(byUid::get)?.places?.firstOrNull())
                 ?: scope.placed(checkins.firstOrNull { it.uid == txn.moment }?.place)
-                ?: scope.placed(checkins.filter { it.place != null && it.span?.contains(txn.time) == true }.minByOrNull { it.span!!.last - it.span!!.first }?.place)
-                ?: scope.tracked(txn.time)
+                ?: scope.placed(checkins.filter { it.place != null && it.span?.contains(txn.shownTime) == true }.minByOrNull { it.span!!.last - it.span!!.first }?.place)
+                ?: scope.tracked(txn.shownTime)
                 ?: return@mapNotNull null
             DayMark(at, DayMark.Kind.RECORD, cc.hyoban.moments.ui.ledger.txnIcon(txn, joined.ledger))
         }

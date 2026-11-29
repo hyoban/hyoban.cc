@@ -46,6 +46,7 @@ import cc.hyoban.moments.ui.ledger.amountColor
 import cc.hyoban.moments.ui.ledger.billAmount
 import cc.hyoban.moments.ui.ledger.txnIcon
 import cc.hyoban.moments.ui.ledger.txnSupporting
+import cc.hyoban.moments.ui.ledger.timeText
 import cc.hyoban.moments.ui.ledger.txnTitle
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.tokens
@@ -70,7 +71,7 @@ internal fun openBill(id: String): () -> Unit {
 class BillRecord(val txn: Txn, val ledger: Ledger) : DayRecord {
     override val key get() = "bill-${txn.id}"
     override val time get() = txn.local.toLocalTime().toString().take(8)
-    override val instant get() = txn.time
+    override val instant get() = txn.shownTime
 
     @Composable override fun open(onDay: (() -> Unit)?): (() -> Unit)? = openBill(txn.id)
 
@@ -80,6 +81,8 @@ class BillRecord(val txn: Txn, val ledger: Ledger) : DayRecord {
         icon = { Icon(txnIcon(txn, ledger), contentDescription = null, tint = tokens.tx3, modifier = Modifier.size(18.dp)) },
         title = txnTitle(txn, ledger),
         time = txn.local.format(TIME),
+        // Placed at its end, it says when it began too.
+        note = txn.end?.let { txn.timeText() },
         end = billAmount(txn, ledger),
         endColor = amountColor(txn),
         large = large,
@@ -94,6 +97,7 @@ class BillRecord(val txn: Txn, val ledger: Ledger) : DayRecord {
                 icon = { Icon(txnIcon(txn, ledger), contentDescription = null, tint = tokens.tx3, modifier = Modifier.size(18.dp)) },
                 title = txnTitle(txn, ledger),
                 time = at,
+                note = txn.end?.let { txn.timeText() },
                 end = billAmount(txn, ledger),
                 endColor = amountColor(txn),
                 large = large,
@@ -113,7 +117,7 @@ fun BillRow(txn: Txn, ledger: Ledger, onClick: () -> Unit, modifier: Modifier = 
     PageRow(
         leading = { Icon(txnIcon(txn, ledger), contentDescription = null) },
         title = txnTitle(txn, ledger),
-        supporting = txnSupporting(txn, ledger, withTime = false, place = cc.hyoban.moments.footprints.footprintPlace(txn)),
+        supporting = listOfNotNull(txn.end?.let { txn.timeText() }, txnSupporting(txn, ledger, withTime = false, place = cc.hyoban.moments.footprints.footprintPlace(txn)).ifBlank { null }).joinToString(" "),
         onClick = onClick,
         modifier = modifier.testTag("bill_${txn.id}"),
         time = txn.local.format(TIME),

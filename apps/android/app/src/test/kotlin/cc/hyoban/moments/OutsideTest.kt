@@ -7,6 +7,7 @@ import cc.hyoban.moments.data.store.pendingBills
 import cc.hyoban.moments.data.store.publicPart
 import cc.hyoban.moments.data.store.readoptions
 import cc.hyoban.moments.data.store.reverted
+import cc.hyoban.moments.data.store.writtenSincePublished
 import cc.hyoban.moments.data.store.SiteBill
 import cc.hyoban.moments.data.store.SiteSpot
 import cc.hyoban.moments.data.store.Outside
@@ -15,6 +16,7 @@ import cc.hyoban.moments.data.store.samePart
 import cc.hyoban.moments.data.store.undo
 import cc.hyoban.moments.data.spec.Entries
 import cc.hyoban.moments.plugins.after
+import cc.hyoban.moments.ui.ledger.timeText
 import cc.hyoban.moments.plugins.before
 import cc.hyoban.moments.plugins.group
 import cc.hyoban.moments.ledger.Book
@@ -99,6 +101,75 @@ class OutsideTest {
         val back = here.reverted(here.pendingBills(site).single())!!
         assertEquals(time, back.time)
         assertEquals("p-1", back.place)
+    }
+
+    @Test
+    fun `a bill that ended publishes its end, and a changed end waits`() {
+        val ended = txn.copy(end = time + 2 * 3_600_000)
+        val change = ledger(ended, public = true).pendingBills().single()
+        val entry = change.entry()
+        assertEquals(ended.endAt, entry["end"]!!.jsonPrimitive.content)
+        assertEquals(ended.at, entry["at"]!!.jsonPrimitive.content)
+        assertNull(ledger(txn, public = true).pendingBills().single().entry()["end"])
+        // The site has it ending then; here it ends later, or not at all.
+        val published = ended.copy(published = ledger(ended, public = true).publicPart(ended).toString())
+        val site = mapOf(published.id to SiteSpot(ended.at, null, ended.endAt))
+        assertTrue(ledger(published, public = true).pendingBills(site).isEmpty())
+        val later = published.copy(end = time + 3 * 3_600_000)
+        val here = ledger(later, public = true)
+        val moved = here.pendingBills(site).single()
+        assertEquals(ended.end, here.reverted(moved)!!.end)
+        assertEquals(1, ledger(published.copy(end = null), public = true).pendingBills(site).size)
+    }
+
+    @Test
+    fun `a bill's end must come after its start`() {
+        val ledger = ledger(txn, public = true).copy(accounts = listOf(cc.hyoban.moments.ledger.Account("wallet", "钱包")))
+        val state = cc.hyoban.moments.ui.ledger.QuickBillState(ledger, time)
+        state.draft.amount = "12.5"
+        state.draft.account = "wallet"
+        val at = java.time.OffsetDateTime.parse(state.draft.time)
+        state.draft.end = at.minusMinutes(5).toString()
+        var said: String? = null
+        assertNull(state.draft.toTxn(ledger, at, null, null, null) { said = it.key })
+        assertEquals("ledger_error_end", said)
+        state.draft.end = at.plusMinutes(90).toString()
+        assertEquals(time + 90 * 60_000, state.draft.toTxn(ledger, at, null, null, null) { error(it.key) }!!.end)
+    }
+
+    @Test
+    fun `a bill that ended is shown and counted at its end, published from its start`() {
+        // From 23:00 to 01:30 the next day, at +08:00.
+        val start = java.time.OffsetDateTime.parse("2026-11-28T23:00:00+08:00")
+        val overnight = txn.copy(time = start.toInstant().toEpochMilli(), end = start.plusMinutes(150).toInstant().toEpochMilli())
+        assertEquals(overnight.end, overnight.shownTime)
+        assertEquals("2026-11-29", overnight.dateKey)
+        assertEquals(java.time.LocalTime.of(1, 30), overnight.local.toLocalTime())
+        assertEquals("2026-11-28T23:00:00+08:00", overnight.at)
+        assertEquals("2026-11-29T01:30:00+08:00", overnight.endAt)
+        // Without an end, its start, as before.
+        assertEquals(txn.time, txn.shownTime)
+        // Rows show both: the start, and the end after it.
+        val sameDay = txn.copy(time = start.minusHours(3).toInstant().toEpochMilli(), end = start.minusMinutes(80).toInstant().toEpochMilli())
+        assertEquals("20:00–21:40", sameDay.timeText())
+        assertEquals("20:00", sameDay.copy(end = null).timeText())
+    }
+
+    @Test
+    fun `clearing deletes a bill written since the last publish, and makes one only made public private`() {
+        val published = 1_790_000_100_000
+        val written = txn.copy(createdAt = published + 60_000)
+        val old = txn.copy(id = "01K7TYA270CFFQRXN6M58XAOLD", createdAt = published - 60_000)
+        val here = ledger(written, old, public = true).copy(publishedAt = published)
+        val changes = here.pendingBills().associateBy { it.txn.id }
+        assertTrue(here.writtenSincePublished(changes.getValue(written.id)))
+        assertNull(here.reverted(changes.getValue(written.id)))
+        assertFalse(here.writtenSincePublished(changes.getValue(old.id)))
+        assertEquals("private", here.reverted(changes.getValue(old.id))!!.visibility)
+        // Before any publish noted its time, nothing is taken for new.
+        val unknown = ledger(written, public = true)
+        assertFalse(unknown.writtenSincePublished(unknown.pendingBills().single()))
+        assertEquals("private", unknown.reverted(unknown.pendingBills().single())!!.visibility)
     }
 
     @Test

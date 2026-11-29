@@ -26,7 +26,7 @@ import kotlinx.coroutines.withContext
  * backup is the way to keep a copy elsewhere.
  */
 class LedgerStore(private val context: Context) : SQLiteOpenHelper(
-    context, File(context.noBackupFilesDir, "ledger.sqlite").absolutePath, null, 5,
+    context, File(context.noBackupFilesDir, "ledger.sqlite").absolutePath, null, LEDGER_VERSION,
 ), LedgerSource {
     private val _ledger = MutableStateFlow(Ledger())
     override val ledger: StateFlow<Ledger> = _ledger.asStateFlow()
@@ -42,13 +42,8 @@ class LedgerStore(private val context: Context) : SQLiteOpenHelper(
                 "counted INTEGER NOT NULL, archived INTEGER NOT NULL, note TEXT NOT NULL, position INTEGER NOT NULL)",
         )
         db.execSQL("CREATE TABLE categories (id TEXT PRIMARY KEY, book TEXT NOT NULL, type TEXT NOT NULL, name TEXT NOT NULL, parent TEXT, position INTEGER NOT NULL)")
-        db.execSQL(
-            "CREATE TABLE txns (id TEXT PRIMARY KEY, book TEXT NOT NULL, kind TEXT NOT NULL, transfer TEXT NOT NULL, time INTEGER NOT NULL, offset INTEGER NOT NULL, " +
-                "amount INTEGER NOT NULL, currency TEXT NOT NULL, category TEXT, account TEXT, account_amount INTEGER, splits TEXT, to_account TEXT, to_amount INTEGER, " +
-                "fee INTEGER NOT NULL, fee_account TEXT, discount INTEGER NOT NULL, discount_account TEXT, note TEXT NOT NULL, tags TEXT NOT NULL, related TEXT, " +
-                "reimburse TEXT NOT NULL, excluded INTEGER NOT NULL, moment TEXT, place TEXT, trip TEXT, created INTEGER NOT NULL, updated INTEGER NOT NULL, " +
-                "visibility TEXT, published TEXT)",
-        )
+        db.execSQL(TXNS_TABLE)
+        TXNS_UPGRADES.forEach { (_, sql) -> db.execSQL(sql) }
         db.execSQL("CREATE INDEX txns_time ON txns(time)")
         db.execSQL(GONE)
         db.execSQL("CREATE TABLE rates (currency TEXT NOT NULL, day TEXT NOT NULL, per_cny REAL NOT NULL, PRIMARY KEY (currency, day))")
@@ -74,6 +69,8 @@ class LedgerStore(private val context: Context) : SQLiteOpenHelper(
         if (oldVersion < 4) db.execSQL("ALTER TABLE books ADD COLUMN public_from TEXT")
         // A published bill deleted here is kept until the site has it taken off.
         if (oldVersion < 5) db.execSQL(GONE)
+        // What the bills' table gained since, each once.
+        TXNS_UPGRADES.forEach { (version, sql) -> if (oldVersion < version) db.execSQL(sql) }
     }
 
     /** Reads the ledger, the bundled rates going in first the first time. */
@@ -111,7 +108,7 @@ class LedgerStore(private val context: Context) : SQLiteOpenHelper(
         val categories = db.rawQuery("SELECT id, book, type, name, parent, position FROM categories ORDER BY position, rowid", null).use { c ->
             buildList { while (c.moveToNext()) add(Category(c.getString(0), c.getString(1), CategoryType.of(c.getString(2)), c.getString(3), c.stringOrNull(4), c.getInt(5))) }
         }
-        val txns = db.rawQuery("SELECT * FROM txns ORDER BY time DESC, created DESC", null).use { c -> buildList { while (c.moveToNext()) add(c.txn()) } }
+        val txns = db.rawQuery("SELECT * FROM txns ORDER BY COALESCE(end_time, time) DESC, created DESC", null).use { c -> buildList { while (c.moveToNext()) add(c.txn()) } }
         val rates = db.rawQuery("SELECT currency, day, per_cny FROM rates", null).use { c ->
             val out = mutableMapOf<String, TreeMap<LocalDate, Double>>()
             while (c.moveToNext()) out.getOrPut(c.getString(0)) { TreeMap() }[LocalDate.parse(c.getString(1))] = c.getDouble(2)
@@ -121,7 +118,8 @@ class LedgerStore(private val context: Context) : SQLiteOpenHelper(
         val gone = db.rawQuery("SELECT txn FROM gone", null).use { c ->
             buildList { while (c.moveToNext()) runCatching { GONE_JSON.decodeFromString(Txn.serializer(), c.getString(0)) }.getOrNull()?.let(::add) }
         }
-        return Ledger(books, accounts, categories, txns, rates, current, allBooks, gone)
+        val publishedAt = db.rawQuery("SELECT value FROM meta WHERE key='published_at'", null).use { if (it.moveToFirst()) it.getString(0)?.toLongOrNull() else null }
+        return Ledger(books, accounts, categories, txns, rates, current, allBooks, gone, publishedAt)
     }
 
     private suspend fun write(block: (SQLiteDatabase) -> Unit) = withContext(Dispatchers.IO) {
@@ -261,7 +259,9 @@ class LedgerStore(private val context: Context) : SQLiteOpenHelper(
      * Notes what of each bill the site now has, by id: its public part as JSON, or null when it
      * has none, a deleted one then forgotten.
      */
-    suspend fun markPublished(parts: Map<String, String?>) = write { db ->
+    suspend fun markPublished(parts: Map<String, String?>, at: Long = System.currentTimeMillis()) = write { db ->
+        // When, so clearing knows a bill written since from one only made public.
+        db.replace("meta", ContentValues().apply { put("key", "published_at"); put("value", at.toString()) })
         parts.forEach { (id, part) ->
             db.update("txns", ContentValues().apply { put("published", part) }, "id = ?", arrayOf(id))
             if (part == null) db.delete("gone", "id=?", arrayOf(id))
@@ -311,7 +311,7 @@ private fun Txn.values() = ContentValues().apply {
     put("discount", discount); put("discount_account", discountAccount); put("note", note); put("tags", "")
     put("related", related); put("reimburse", reimburse.value); put("excluded", if (excluded) 1 else 0)
     put("moment", moment); put("place", place); put("created", createdAt); put("updated", updatedAt)
-    put("visibility", visibility); put("published", published)
+    put("visibility", visibility); put("published", published); put("end_time", end)
 }
 
 private fun Account.values() = ContentValues().apply {

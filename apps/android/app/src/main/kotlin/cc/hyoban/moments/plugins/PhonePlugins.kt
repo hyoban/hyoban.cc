@@ -188,7 +188,7 @@ private object LedgerPhone : Plugin, MeRowItem, ImportGroup, PhonePageSet {
                 container,
                 cc.hyoban.moments.ui.ledger.LedgerEntryArgs(
                     route.edit, route.kind?.let(cc.hyoban.moments.ledger.TxnKind::of), route.related, route.moment, route.date, route.account,
-                    route.amount?.toLongOrNull(), route.time?.toLongOrNull(), route.note, route.category,
+                    route.amount?.toLongOrNull(), route.time?.toLongOrNull(), route.note, route.category, route.end?.toLongOrNull(),
                 ),
                 ledgerNav,
             )

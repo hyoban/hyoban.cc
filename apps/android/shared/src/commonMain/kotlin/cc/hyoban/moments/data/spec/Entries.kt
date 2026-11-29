@@ -164,9 +164,10 @@ object Entries {
     }
 
     /** A bill on its own as an entry: the ledger's, at its time, with nothing but its public part. */
-    fun bill(uid: String, at: String, place: String?, bill: JsonObject, createdAt: String, updatedAt: String): JsonObject = buildJsonObject {
+    fun bill(uid: String, at: String, place: String?, bill: JsonObject, createdAt: String, updatedAt: String, end: String? = null): JsonObject = buildJsonObject {
         put("uid", uid)
         put("at", at)
+        end?.let { put("end", it) }
         place?.let { put("place", it) }
         put("parts", buildJsonObject { put("bill", bill) })
         put("createdAt", createdAt)

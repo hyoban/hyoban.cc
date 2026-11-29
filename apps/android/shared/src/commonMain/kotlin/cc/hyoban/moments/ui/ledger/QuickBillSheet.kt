@@ -7,6 +7,9 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.LaunchedEffect
 import cc.hyoban.moments.ui.design.AppIcons
+import cc.hyoban.moments.ui.design.AssistChip
+import cc.hyoban.moments.ui.design.AssistChipDefaults
+import cc.hyoban.moments.ui.compose.TimeDialog
 import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.theme.Corners
 import cc.hyoban.moments.ui.theme.cardBorder
@@ -133,6 +136,7 @@ class QuickBillState(ledger: Ledger, seenAt: Long) {
         }
         payment.account?.let { draft.account = it }
         payment.time?.let { draft.time = OffsetDateTime.ofInstant(Instant.ofEpochMilli(it), ZoneId.systemDefault()).withNano(0).toString() }
+        draft.end = payment.end?.let { OffsetDateTime.ofInstant(Instant.ofEpochMilli(it), ZoneId.systemDefault()).withNano(0).toString() }
         phase = existing?.let(QuickBillPhase::AlreadySaved) ?: QuickBillPhase.Ready
     }
 }
@@ -163,6 +167,8 @@ fun QuickBillSheet(container: AppContainer, state: QuickBillState, onMore: (Bill
     }
 
     val existing = (state.phase as? QuickBillPhase.AlreadySaved)?.existing
+    var timeOpen by remember { mutableStateOf(false) }
+    var endOpen by remember { mutableStateOf(false) }
 
     /** The sheet's bill as a new one, or over [over]: what the sheet shows, the rest of [over] as it was. */
     fun save(over: Txn?) {
@@ -194,10 +200,28 @@ fun QuickBillSheet(container: AppContainer, state: QuickBillState, onMore: (Bill
             SheetHandle(Modifier.align(Alignment.CenterHorizontally))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(Res.string.ledger_new_bill), style = AppTheme.typography.title, modifier = Modifier.weight(1f))
-                Text(
-                    listOfNotNull(at.format(DateTimeFormatter.ofPattern("M月d日 HH:mm")), book?.name).joinToString(" · "),
-                    style = AppTheme.typography.caption, color = tokens.tx2,
+                book?.name?.let { Text(it, style = AppTheme.typography.caption, color = tokens.tx2) }
+            }
+            // When it was, and until when, each its own chip: what the model read, or set here.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(
+                    onClick = { timeOpen = true },
+                    label = { Text(at.format(DateTimeFormatter.ofPattern("M月d日 HH:mm"))) },
+                    leadingIcon = { Icon(AppIcons.Calendar, null, Modifier.size(AssistChipDefaults.IconSize)) },
+                    enabled = !reading,
+                    modifier = Modifier.testTag("quick_bill_time"),
                 )
+                val ends = draft.end?.let { runCatching { OffsetDateTime.parse(it) }.getOrNull() }
+                LinkChip(
+                    ends?.let { stringResource(Res.string.ledger_end_time) + " " + it.format(DateTimeFormatter.ofPattern(if (it.toLocalDate() == at.toLocalDate()) "HH:mm" else "M月d日 HH:mm")) },
+                    stringResource(Res.string.ledger_end_time), AppIcons.Clock, "quick_bill_end",
+                    onClear = { draft.end = null; state.error = null },
+                ) { endOpen = true }
+            }
+            if (timeOpen) TimeDialog(at, onDismiss = { timeOpen = false }) { picked -> draft.time = picked.toString(); state.error = null; timeOpen = false }
+            if (endOpen) {
+                val ends = draft.end?.let { runCatching { OffsetDateTime.parse(it) }.getOrNull() } ?: at.plusHours(1)
+                TimeDialog(ends.withOffsetSameInstant(at.offset), onDismiss = { endOpen = false }) { picked -> draft.end = picked.toString(); state.error = null; endOpen = false }
             }
             OutlinedTextField(
                 value = draft.amount,

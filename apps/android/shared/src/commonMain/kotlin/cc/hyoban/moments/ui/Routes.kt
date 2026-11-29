@@ -169,6 +169,8 @@ data class LedgerEntry(
     val time: String? = null,
     val note: String? = null,
     val category: String? = null,
+    /** When what it paid for ended, epoch milliseconds. */
+    val end: String? = null,
 )
 
 /** One bill of the ledger. */

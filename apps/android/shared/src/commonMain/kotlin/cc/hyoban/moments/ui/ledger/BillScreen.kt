@@ -162,7 +162,7 @@ fun BillScreen(container: AppContainer, id: String, nav: LedgerNav) {
                 if (!sideways) header()
 
                 val details = buildList<@Composable (ListItemShapes) -> Unit> {
-                    add { shapes -> InfoRow(shapes, AppIcons.Calendar, stringResource(Res.string.ledger_time), formatDay(txn.dateKey) + " " + txn.local.format(DateTimeFormatter.ofPattern("HH:mm"))) }
+                    add { shapes -> InfoRow(shapes, AppIcons.Calendar, stringResource(Res.string.ledger_time), formatDay(txn.at.take(10)) + " " + cc.hyoban.moments.plugins.timeRange(txn.at, txn.endAt)) }
                     // Where it was, for a bill with no place of its own: its check-in's place, else the
                     // footprints' spot; its day's page shows them. Taken, a known place is the bill's at
                     // once, and a spot only named is kept as a new place first.
@@ -262,7 +262,7 @@ fun BillScreen(container: AppContainer, id: String, nav: LedgerNav) {
                         SegmentedGroup(
                             stringResource(Res.string.ledger_returns),
                             null,
-                            returns.sortedBy { it.time }.map { back ->
+                            returns.sortedBy { it.shownTime }.map { back ->
                                 { shapes ->
                                     InfoRow(shapes, txnIcon(back, ledger), kindLabel(back.kind), formatDay(back.dateKey) + " " + (back.account?.let(ledger.accountsById::get)?.name ?: ""),
                                         trailing = signedMoney(back.amount, back.currency, true)) { nav.bill(back.id) }

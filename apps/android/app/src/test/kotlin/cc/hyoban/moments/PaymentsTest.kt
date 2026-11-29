@@ -129,6 +129,19 @@ class PaymentsTest {
     }
 
     @Test
+    fun readsWhenWhatWasPaidForEnded() {
+        val content = """{"paid": true, "amount": "15", "time": "2026-01-02T10:00:00", "end": "2026-01-02T12:40:00"}"""
+        val start = LocalDateTime.of(2026, 1, 2, 10, 0).atZone(zone).toInstant().toEpochMilli()
+        val end = LocalDateTime.of(2026, 1, 2, 12, 40).atZone(zone).toInstant().toEpochMilli()
+        assertEquals(BillReading.Paid(Payment(1500, null, start, end = end)), BillAssistant.answer(content, ledger, zone))
+        // An end before its start, or with no start, is no end.
+        val backwards = """{"paid": true, "amount": "15", "time": "2026-01-02T10:00:00", "end": "2026-01-02T09:00:00"}"""
+        assertNull((BillAssistant.answer(backwards, ledger, zone) as BillReading.Paid).payment.end)
+        val alone = """{"paid": true, "amount": "15", "end": "2026-01-02T12:40:00"}"""
+        assertNull((BillAssistant.answer(alone, ledger, zone) as BillReading.Paid).payment.end)
+    }
+
+    @Test
     fun keepsOnlyIdsTheLedgerHas() {
         val content = """{"paid": true, "amount": "9.9", "time": null, "note": null, "category": "c9", "account": "a9"}"""
         assertEquals(
@@ -161,6 +174,20 @@ class PaymentsTest {
         ))
         assertEquals("near", ledger.paymentLike(Payment(990), at)?.id)
         assertNull(ledger.paymentLike(Payment(990), at + 60 * 60_000))
+    }
+
+    @Test
+    fun findsTheSameBillByItsStartOrItsEnd() {
+        val entered = 1_800_000_000_000
+        val left = entered + 2 * 3_600_000
+        // Written when paying at the exit, and read off the page with the entry time and the exit.
+        val atExit = Ledger(txns = listOf(Txn("exit", "b", TxnKind.EXPENSE, left + 60_000, 480, 1500, "CNY")))
+        assertEquals("exit", atExit.paymentLike(Payment(1500, end = left), entered)?.id)
+        // Written with both, and read again at the exit alone.
+        val both = Ledger(txns = listOf(Txn("span", "b", TxnKind.EXPENSE, entered, 480, 1500, "CNY", end = left)))
+        assertEquals("span", both.paymentLike(Payment(1500), left + 3 * 60_000)?.id)
+        // Hours from either end, it's another payment.
+        assertNull(both.paymentLike(Payment(1500), entered + 3_600_000))
     }
 
     @Test

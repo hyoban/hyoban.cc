@@ -152,7 +152,7 @@ class BillAssistant(
         const val INSTRUCTIONS = """You read a phone app's page for a personal ledger. You are given the app's name, the page's texts in reading order, the ledger's expense categories and open accounts, and the current time.
 Decide whether the page shows a payment the owner has made (money gone out): a payment result, an order or ride paid for, a bill's details. A refund, money received, a pending or failed payment, a confirmation before paying, a cart, or a chat is not one.
 Answer with one JSON object and nothing else:
-{"paid": true or false, "amount": "12.50" (yuan, as paid, positive), "time": "yyyy-MM-ddTHH:mm:ss" (the payment's local time as the page says, or null), "note": short note for the bill such as the merchant and item (or null), "category": the id (like "c12") of the expense category that fits best (or null), "account": the id (like "a3") of the account paid from (or null)}
+{"paid": true or false, "amount": "12.50" (yuan, as paid, positive), "time": "yyyy-MM-ddTHH:mm:ss" (when it started or was paid, the page's local time, or null), "end": "yyyy-MM-ddTHH:mm:ss" (when what it paid for ended, if the page shows a span: leaving a car park, checking out, a ride or a charge finished; else null), "note": short note for the bill such as the merchant and item (or null), "category": the id (like "c12") of the expense category that fits best (or null), "account": the id (like "a3") of the account paid from (or null)}
 Categories are given under their books, id to name; accounts id to name. Use only ids from the lists given; leave a field null when the page doesn't make it plain. When paid is false, the other fields may be omitted.
 A book marked public shows its bills' notes on the owner's public website. When the category you choose is in such a book, keep the note free of anything private: no license plates, phone numbers, addresses, people's names, order, tracking or ticket numbers, account or card digits, or verification codes; name the merchant and the item in general words instead."""
 
@@ -217,10 +217,10 @@ A book marked public shows its bills' notes on the owner's public website. When 
 
         /** What the model's [content] says, its ids kept only where the ledger has them. */
         fun answer(content: String, ledger: Ledger, zone: ZoneId): BillReading {
-            val start = content.indexOf('{')
-            val end = content.lastIndexOf('}')
-            if (start < 0 || end < start) throw BillAnswerException("The model's answer had no JSON")
-            val said = runCatching { json.parseToJsonElement(content.substring(start, end + 1)).jsonObject }
+            val open = content.indexOf('{')
+            val close = content.lastIndexOf('}')
+            if (open < 0 || close < open) throw BillAnswerException("The model's answer had no JSON")
+            val said = runCatching { json.parseToJsonElement(content.substring(open, close + 1)).jsonObject }
                 .getOrElse { throw BillAnswerException("The model's answer wasn't JSON") }
             fun text(name: String) = (said[name] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
             if ((said["paid"] as? JsonPrimitive)?.booleanOrNull != true) return BillReading.NotPaid
@@ -230,9 +230,12 @@ A book marked public shows its bills' notes on the owner's public website. When 
             val time = text("time")?.let { runCatching { LocalDateTime.parse(it.take(19), MINUTE) }.getOrNull() }
                 ?.atZone(zone)?.toInstant()?.toEpochMilli()
             val choices = Choices(ledger)
+            // An end only after the start, as an entry's end is.
+            val end = text("end")?.let { runCatching { LocalDateTime.parse(it.take(19), MINUTE) }.getOrNull() }
+                ?.atZone(zone)?.toInstant()?.toEpochMilli()?.takeIf { ended -> time != null && ended > time }
             val category = text("category")?.let { choices.categoryOf[it] }
             val account = text("account")?.let { choices.accountOf[it] }
-            return BillReading.Paid(Payment(amount, text("note")?.take(200), time, account, category))
+            return BillReading.Paid(Payment(amount, text("note")?.take(200), time, account, category, end))
         }
     }
 }

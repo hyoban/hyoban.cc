@@ -80,7 +80,10 @@ Pages each have a `moments://` link; see `routeOf` in `ui/MomentsApp.kt`.
 outside sync and Android's backup. Bills are private unless their book is public from a date
 (记录项与公开) or the bill says otherwise; a public bill publishes only what
 `data/store/Outside.kt` allows. A published bill deleted on the phone waits in the `gone`
-table until the next publish removes it. 演示模式 hides every amount and private record.
+table until the next publish removes it. A bill may end (`Txn.end`, the `txns.end_time` column
+added at the store's sixth version: a parking, a stay, a ride); a bill on its own publishes it as
+its entry's `end`. Everywhere else a bill is placed and counted at its end, else its start
+(`Txn.shownTime`, `local`, `dateKey`): lists, days, sums, timelines, trips and links to records. 演示模式 hides every amount and private record.
 
 - **自动记账** is the side key's 记账, or 控制中心's 「AI 记账」 tile on any phone
   (`accessibility/QuickBillTileService`, which closes the shade first by starting the invisible
@@ -95,8 +98,8 @@ table until the next publish removes it. 演示模式 hides every amount and pri
   model is asked not to think. A sheet (`ui/ledger/QuickBillSheet`, in the service's own overlay window,
   `accessibility/QuickBillOverlay`) rises over that app at once and fills in when the model
   answers; without an AI service, or when it fails, it stays for the owner to fill. 保存 writes the
-  bill there; when the ledger may have it already (an expense of the amount within ten minutes,
-  the nearest), 更新这笔 writes what the sheet shows over that bill and 另记一笔 adds it anyway.
+  bill there; when the ledger may have it already (an expense of the amount whose start or end is
+  within ten minutes of the payment's, the nearest), 更新这笔 writes what the sheet shows over that bill and 另记一笔 adds it anyway.
   更多 opens 记一笔 with what it holds. It never taps, types or keeps the page, and
   nothing is saved until the sheet or the form is.
 - **侧键** (`sidekey/`) remaps the OPPO Find X10 Pro Max's side key (`SideKeys.supported`)

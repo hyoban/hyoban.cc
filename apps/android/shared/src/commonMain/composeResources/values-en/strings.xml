@@ -845,6 +845,8 @@
     <string name="ledger_excluded">Leave out of totals</string>
     <string name="ledger_excluded_note">Still changes account balances</string>
     <string name="ledger_record_reimbursement">Record reimbursement</string>
+    <string name="ledger_end_time">Until</string>
+    <string name="ledger_error_end">The end must come after the start</string>
     <string name="ledger_error_amount">Enter an amount</string>
     <string name="ledger_error_transfer">Choose an account to transfer from or to</string>
     <string name="ledger_error_account">Choose an account</string>

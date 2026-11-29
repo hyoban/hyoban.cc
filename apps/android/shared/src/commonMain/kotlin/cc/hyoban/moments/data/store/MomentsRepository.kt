@@ -245,7 +245,7 @@ class MomentsRepository(
         if (parts["bill"] == null || momentOf(entry) != null || checkinOf(entry) != null) return@mapNotNull null
         val uid = (entry["uid"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: return@mapNotNull null
         val at = (entry["at"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: return@mapNotNull null
-        uid to SiteSpot(at, (entry["place"] as? kotlinx.serialization.json.JsonPrimitive)?.content)
+        uid to SiteSpot(at, (entry["place"] as? kotlinx.serialization.json.JsonPrimitive)?.content, (entry["end"] as? kotlinx.serialization.json.JsonPrimitive)?.content)
     }.toMap()
 
     /** The copy's entries, read once, so a sync parses only the rows it brought. */

@@ -84,6 +84,8 @@ data class LedgerEntryArgs(
     val time: Long? = null,
     val note: String? = null,
     val category: String? = null,
+    /** When what it paid for ended, epoch milliseconds. */
+    val end: Long? = null,
 )
 
 /** Which bills a list shows: all those matching every field given. */
@@ -404,6 +406,9 @@ fun txnTitle(txn: Txn, ledger: Ledger): String = when (txn.kind) {
 
 val TIME = DateTimeFormatter.ofPattern("HH:mm")
 
+/** A bill's time as its rows show it: `10:02`, or with its end `10:02–12:40` (the end's day too when it is another). */
+fun Txn.timeText(): String = cc.hyoban.moments.plugins.timeRange(at, endAt)
+
 /**
  * What is said under a bill's name: its note, its account and its time, what sets it apart;
  * without the time when [withTime] is false, as a row that shows it beside the amount.
@@ -422,7 +427,7 @@ fun txnSupporting(txn: Txn, ledger: Ledger, showDate: Boolean = false, withTime:
     }
     // The day first, so a long note doesn't cut it off; the time only where the row's end lacks it.
     val day = if (showDate) formatDay(txn.dateKey) else null
-    val time = if (withTime) txn.local.format(TIME) else null
+    val time = if (withTime) txn.timeText() else null
     return listOfNotNull(day, txn.note.takeIf { it.isNotBlank() }, place, state, transfer, time).joinToString(" ")
 }
 
@@ -452,7 +457,7 @@ fun TxnRow(txn: Txn, ledger: Ledger, onClick: () -> Unit, modifier: Modifier = M
                 Text(billAmount(txn, ledger), style = AppTheme.typography.body.strong, color = amountColor(txn))
                 val book = if (showBook) ledger.books.firstOrNull { it.id == txn.book }?.name else null
                 Text(
-                    listOfNotNull(book, txn.local.format(TIME)).joinToString(" "),
+                    listOfNotNull(book, txn.timeText()).joinToString(" "),
                     style = AppTheme.typography.caption,
                     color = tokens.tx2,
                     maxLines = 1,
@@ -479,10 +484,11 @@ private fun DesktopTxnRow(txn: Txn, ledger: Ledger, onClick: () -> Unit, modifie
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            if (showDate) txn.dateKey.drop(5) + " " + txn.local.format(TIME) else txn.local.format(TIME),
+            if (showDate) txn.at.substring(5, 10) + " " + txn.timeText() else txn.timeText(),
             style = AppTheme.typography.caption,
             color = tokens.tx3,
-            modifier = Modifier.width(if (showDate) 88.dp else 44.dp),
+            // A bill that ended takes its range, its column wider for it.
+            modifier = Modifier.width((if (showDate) 88.dp else 44.dp) + (if (txn.end != null) 52.dp else 0.dp)),
         )
         androidx.compose.runtime.CompositionLocalProvider(cc.hyoban.moments.ui.design.LocalIconSize provides 18.dp, cc.hyoban.moments.ui.design.LocalContentColor provides tokens.tx2) {
             Icon(txnIcon(txn, ledger), contentDescription = null)
