@@ -8,6 +8,7 @@ import { tripRedirects } from './src/data/trip-redirects.ts'
 import { remarkCarModel } from './src/car-model.ts'
 import { devRewrites } from './src/dev-rewrites.ts'
 import { rehypePostImages } from './src/post-images.mjs'
+import { stylesheetPrefetch } from './src/stylesheet-prefetch.ts'
 import { remarkTelegramWidgets } from './src/telegram-widget.mjs'
 import { remarkTripCovers } from './src/trip-covers.ts'
 
@@ -27,6 +28,8 @@ export default defineConfig({
           page,
         ),
     }),
+    // Each page names the stylesheets other pages link, so the next page's are cached.
+    stylesheetPrefetch(),
     // Last, once the build's _redirects is in place.
     tripRedirects(),
   ],
