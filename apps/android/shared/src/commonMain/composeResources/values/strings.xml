@@ -916,6 +916,8 @@
     <string name="auto_bill_title_group">自动记账</string>
     <string name="auto_bill_note">按侧键的「记账」时，把前台应用的名字和当前页面的文字、各账本的支出分类名和账户名（不含余额和账单）、记账说明，直接发给和 AI 规划同一个 AI 接口，在当前页面上弹出记一笔，确认后才保存</string>
     <string name="auto_bill_service_note">在系统无障碍设置中打开「分享与记账助手（试用）」</string>
+    <string name="quick_bill_subcategories_open">二级分类已展开</string>
+    <string name="quick_bill_subcategories_closed">二级分类已收起</string>
     <string name="auto_bill_notes">记账说明</string>
     <string name="auto_bill_notes_hint">比如：打车记到交通，备注写商户名，不写订单号</string>
     <string name="auto_bill_notes_note">接在 App 自己的说明后面，每次识别页面时都发给模型</string>

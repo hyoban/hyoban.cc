@@ -957,6 +957,8 @@
     <string name="auto_bill_title_group">Auto bills</string>
     <string name="auto_bill_note">When you press the side key’s Add bill, the name of the app in front and the text of its page, every book’s expense category names and account names (no balances or bills) and the bill notes go straight to the same AI service as Plan with AI, and a bill sheet opens over the page, saved only once you confirm</string>
     <string name="auto_bill_service_note">Turn on “Share and ledger assistant (experimental)” in the system’s accessibility settings</string>
+    <string name="quick_bill_subcategories_open">Subcategories shown</string>
+    <string name="quick_bill_subcategories_closed">Subcategories hidden</string>
     <string name="auto_bill_notes">Bill notes</string>
     <string name="auto_bill_notes_hint">For example: rides go to Transport, note the merchant, never the order number</string>
     <string name="auto_bill_notes_note">Sent to the model after the app’s own instructions each time a page is read</string>

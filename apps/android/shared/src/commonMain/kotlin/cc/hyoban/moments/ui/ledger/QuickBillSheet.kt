@@ -1,6 +1,15 @@
 package cc.hyoban.moments.ui.ledger
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.LaunchedEffect
+import cc.hyoban.moments.ui.design.AppIcons
+import cc.hyoban.moments.ui.design.Icon
+import cc.hyoban.moments.ui.theme.Corners
+import cc.hyoban.moments.ui.theme.cardBorder
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -36,9 +45,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import cc.hyoban.moments.AppContainer
+import cc.hyoban.moments.ledger.Category
 import cc.hyoban.moments.ledger.CategoryType
 import cc.hyoban.moments.ledger.Ledger
 import cc.hyoban.moments.ledger.Payment
@@ -140,10 +152,10 @@ fun QuickBillSheet(container: AppContainer, state: QuickBillState, onMore: (Bill
     val at = OffsetDateTime.parse(draft.time)
     val bookId = draft.book ?: ledger.book?.id
     val book = ledger.books.firstOrNull { it.id == bookId }
-    // The book's expense categories, the one chosen first; the open accounts, likewise.
-    val categories = remember(ledger, bookId, draft.category) {
+    // The book's expense categories, most used first as 记一笔's grid has them; the open accounts, the chosen one first.
+    val categories = remember(ledger, bookId) {
         ledger.categories.filter { it.book == bookId && it.type == CategoryType.EXPENSE }
-            .sortedWith(compareBy({ it.id != draft.category }, { it.parent != null }, { it.position }))
+            .sortedByDescending { ledger.categoryUses[it.id] ?: 0 }
     }
     val accounts = remember(ledger, draft.account) {
         ledger.accounts.filter { !it.archived }.sortedWith(compareBy({ it.id != draft.account }, { it.position }))
@@ -216,14 +228,9 @@ fun QuickBillSheet(container: AppContainer, state: QuickBillState, onMore: (Bill
                 modifier = Modifier.fillMaxWidth().testTag("quick_bill_note"),
             )
             ChipRow(stringResource(Res.string.ledger_categories)) {
-                categories.forEach { category ->
-                    val parent = category.parent?.let { ledger.categoriesById[it]?.name }
-                    FilterChip(
-                        selected = category.id == draft.category,
-                        onClick = { draft.category = category.id; draft.book = category.book },
-                        label = { Text(listOfNotNull(parent, category.name).joinToString(" · ")) },
-                        enabled = !reading,
-                    )
+                CategoryChips(categories, draft.category, enabled = !reading) { id ->
+                    draft.category = id
+                    id?.let { draft.book = ledger.categoriesById[it]?.book }
                 }
             }
             ChipRow(stringResource(Res.string.ledger_account)) {
@@ -243,6 +250,55 @@ fun QuickBillSheet(container: AppContainer, state: QuickBillState, onMore: (Bill
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                     TextButton(onClick = { onMore(draft) }, modifier = Modifier.weight(1f).testTag("quick_bill_more")) { Text(stringResource(Res.string.action_more)) }
                     TextButton(onClick = onClose, modifier = Modifier.weight(1f).testTag("quick_bill_cancel")) { Text(stringResource(Res.string.action_cancel)) }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The first-level categories as chips; the chosen one's second-level ones open right after its
+ * chip, in a pill of their own, as 记一笔's grid opens them under its row. A chip with second-level
+ * ones ends in a chevron, turned back while they are open. The chosen chip is scrolled into view.
+ */
+@Composable
+private fun CategoryChips(categories: List<Category>, selected: String?, enabled: Boolean, onPick: (String?) -> Unit) {
+    val byId = remember(categories) { categories.associateBy { it.id } }
+    val tops = categories.filter { it.parent == null }
+    val parents = remember(categories) { categories.mapNotNullTo(mutableSetOf()) { it.parent } }
+    val top = selected?.let { byId[it]?.parent ?: it }
+    val shownOpen = stringResource(Res.string.quick_bill_subcategories_open)
+    val shownClosed = stringResource(Res.string.quick_bill_subcategories_closed)
+    val subsState: (Boolean) -> String = { if (it) shownOpen else shownClosed }
+    tops.forEach { category ->
+        val open = category.id == top && category.id in parents
+        val view = remember { BringIntoViewRequester() }
+        if (category.id == top) LaunchedEffect(selected) { view.bringIntoView() }
+        Row(Modifier.bringIntoViewRequester(view), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FilterChip(
+                selected = category.id == top,
+                onClick = { onPick(if (category.id == selected) null else category.id) },
+                label = { Text(category.name) },
+                enabled = enabled,
+                trailingIcon = if (category.id in parents) {
+                    { Icon(if (open) AppIcons.ChevronLeft else AppIcons.ChevronRight, null, Modifier.size(16.dp)) }
+                } else null,
+                modifier = Modifier.testTag("quick_bill_category_${category.name}").then(
+                    if (category.id in parents) Modifier.semantics { stateDescription = subsState(open) } else Modifier,
+                ),
+            )
+            if (open) Row(
+                Modifier.border(cardBorder(), Corners.full).padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                categories.filter { it.parent == category.id }.forEach { sub ->
+                    FilterChip(
+                        selected = sub.id == selected,
+                        onClick = { onPick(if (sub.id == selected) category.id else sub.id) },
+                        label = { Text(sub.name) },
+                        enabled = enabled,
+                        modifier = Modifier.testTag("quick_bill_subcategory_${sub.name}"),
+                    )
                 }
             }
         }
