@@ -8,10 +8,13 @@ const map =
 describe('addStylesheetPrefetches', () => {
   const stylesheets = new Set([...getStylesheets(home), ...getStylesheets(map)])
 
-  it('prefetches the stylesheets a page does not link', () => {
-    expect(addStylesheetPrefetches(home, stylesheets)).toBe(
-      '<head><link rel="stylesheet" href="/_astro/Layout.a.css"><link rel="prefetch" href="/_astro/CalendarMap.b.css"></head><body></body>',
-    )
+  it('prefetches, once loaded, the stylesheets a page does not link', () => {
+    const html = addStylesheetPrefetches(home, stylesheets)
+
+    expect(html).toContain(`addEventListener('load'`)
+    expect(html).toContain('["/_astro/CalendarMap.b.css"]')
+    expect(html).not.toContain('<link rel="prefetch"')
+    expect(html.indexOf('<script>')).toBeLessThan(html.indexOf('</head>'))
   })
 
   it('leaves a page that links them all', () => {
