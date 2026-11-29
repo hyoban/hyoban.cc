@@ -53,7 +53,7 @@ class PaymentsTest {
         val messages = body["messages"]!!.jsonArray
         val system = messages[0].jsonObject["content"]!!.jsonPrimitive.content
         assertTrue(system.startsWith(BillAssistant.INSTRUCTIONS.trimIndent()))
-        assertTrue(system.endsWith("备注写商户名"))
+        assertTrue(system.endsWith(BillAssistant.NOTES_HEADING + "\n备注写商户名"))
         val user = messages[1].jsonObject["content"]!!.jsonPrimitive.content
         val page = Json.parseToJsonElement(user).jsonObject
         assertEquals(listOf("支付成功", "¥9.90"), page["texts"]!!.jsonArray.map { it.jsonPrimitive.content })
@@ -85,6 +85,8 @@ class PaymentsTest {
         // Public only from a day still to come, today's bill isn't.
         assertEquals("false", publicOf(Book("b", "日常", visibility = "public", publicFrom = "2026-02-01")))
         assertTrue(BillAssistant.INSTRUCTIONS.contains("license plates"))
+        // A station's or a shop's name stays whole, public or not.
+        assertTrue(BillAssistant.INSTRUCTIONS.contains("A merchant's, shop's or station's name is not private"))
         assertTrue(BillAssistant.INSTRUCTIONS.contains("a second-level one whenever one of the parent's fits"))
     }
 

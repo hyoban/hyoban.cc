@@ -306,7 +306,8 @@ passed on a copy.
   amount, category and account to the owner's model; don't bring back local page rules or
   keyword categorization, and don't tie it to particular apps: it reads whatever app is in front.
   It sends only the app's name, the page's text, the names of the open books' expense
-  categories and open accounts (no balances or bills), whether each book is public today, the time and zone and 记账说明, and
+  categories and open accounts (no balances or bills), whether each book is public today, the time and zone and 记账说明 (which wins over the app's rules but the
+  answer's format), and
   keeps only ids the ledger has. A matched category also picks its book.
 - A bill that ended (`Txn.end`) is shown, ordered, grouped and summed at its end, else its start
   (`shownTime`, `local`, `dateKey`), everywhere; only its entry's `at`, its form's own time and

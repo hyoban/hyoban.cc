@@ -154,7 +154,10 @@ Decide whether the page shows a payment the owner has made (money gone out): a p
 Answer with one JSON object and nothing else:
 {"paid": true or false, "amount": "12.50" (yuan, as paid, positive), "time": "yyyy-MM-ddTHH:mm:ss" (when it started or was paid, the page's local time, or null), "end": "yyyy-MM-ddTHH:mm:ss" (when what it paid for ended, if the page shows a span: leaving a car park, checking out, a ride or a charge finished; else null), "note": short note for the bill such as the merchant and item (or null), "category": the id (like "c12") of the expense category that fits best (or null), "account": the id (like "a3") of the account paid from (or null)}
 Categories are given under their books, id to name, a second-level one as "parent/child"; accounts id to name. Choose the most specific category that fits: a second-level one whenever one of the parent's fits, the parent only when none of them does. Use only ids from the lists given; leave a field null when the page doesn't make it plain. When paid is false, the other fields may be omitted.
-A book marked public shows its bills' notes on the owner's public website. When the category you choose is in such a book, keep the note free of anything private: no license plates, phone numbers, addresses, people's names, order, tracking or ticket numbers, account or card digits, or verification codes; name the merchant and the item in general words instead."""
+A book marked public shows its bills' notes on the owner's public website. When the category you choose is in such a book, leave out of the note what identifies the owner or their things: license plates, VINs, phone numbers, people's names, the owner's own address, order, tracking or ticket numbers, account or card digits, and verification codes. A merchant's, shop's or station's name is not private: keep it in full, as the page writes it."""
+
+        /** What heads the owner's 记账说明, saying it wins over the app's own instructions. */
+        const val NOTES_HEADING = "The owner's instructions follow. Where they differ from anything above, follow them instead; only the JSON answer and choosing ids from the lists given still hold."
 
         /** The chat request, as sent; kept apart so what leaves the phone can be tested. */
         /**
@@ -199,7 +202,8 @@ A book marked public shows its bills' notes on the owner's public website. When 
                     choices.accounts.forEach { account -> put(shortAccount.getValue(account.id), "${account.name} (${account.kind.name.lowercase()})") }
                 }
             }
-            val system = listOf(INSTRUCTIONS.trimIndent(), notes.trim()).filter { it.isNotEmpty() }.joinToString("\n\n")
+            // The owner's own, after the app's, said to win where they differ.
+            val system = listOfNotNull(INSTRUCTIONS.trimIndent(), notes.trim().takeIf { it.isNotEmpty() }?.let { "$NOTES_HEADING\n$it" }).joinToString("\n\n")
             return buildJsonObject {
                 put("model", model)
                 put("temperature", 0)

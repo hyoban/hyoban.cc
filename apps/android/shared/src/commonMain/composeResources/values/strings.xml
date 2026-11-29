@@ -928,7 +928,7 @@
     <string name="auto_bill_model_same">同 AI 规划：%1$s</string>
     <string name="auto_bill_notes">记账说明</string>
     <string name="auto_bill_notes_hint">比如：打车记到交通，备注写商户名，不写订单号</string>
-    <string name="auto_bill_notes_note">接在 App 自己的说明后面，每次识别页面时都发给模型</string>
+    <string name="auto_bill_notes_note">接在 App 自己的说明后面，和它冲突时以这里为准，每次识别页面时都发给模型</string>
     <string name="payment_capture_reading">正在用 AI 识别这一页</string>
     <string name="payment_capture_sheet_open">记一笔还开着</string>
     <string name="payment_capture_not_paid">AI 判断这一页不是已付款的账单</string>
