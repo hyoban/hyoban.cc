@@ -18,7 +18,10 @@ data class Payment(
     val category: String? = null,
 )
 
-/** Whether the ledger already has this expense: of the amount, within ten minutes of [time]. */
-fun Ledger.hasPayment(payment: Payment, time: Long): Boolean = txns.any {
-    it.kind == TxnKind.EXPENSE && it.amount == payment.amount && it.currency == "CNY" && abs(it.time - time) <= 10 * 60_000
-}
+/** The expense the ledger may already have for this payment: of the amount, the nearest within ten minutes of [time]. */
+fun Ledger.paymentLike(payment: Payment, time: Long): Txn? = txns
+    .filter { it.kind == TxnKind.EXPENSE && it.amount == payment.amount && it.currency == "CNY" && abs(it.time - time) <= 10 * 60_000 }
+    .minByOrNull { abs(it.time - time) }
+
+/** Whether the ledger already has this expense, as [paymentLike] finds it. */
+fun Ledger.hasPayment(payment: Payment, time: Long): Boolean = paymentLike(payment, time) != null

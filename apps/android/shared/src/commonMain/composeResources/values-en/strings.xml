@@ -957,6 +957,9 @@
     <string name="auto_bill_title_group">Auto bills</string>
     <string name="auto_bill_note">When you press the side key’s Add bill or tap AI bill in the quick settings, the name of the app in front and the text of its page, every book’s expense category names and account names (no balances or bills) and the bill notes go straight to the same AI service as Plan with AI, and a bill sheet opens over the page, saved only once you confirm</string>
     <string name="auto_bill_service_note">Turn on “Share and ledger assistant (experimental)” in the system’s accessibility settings</string>
+    <string name="quick_bill_update">Update that bill</string>
+    <string name="quick_bill_save_new">Save as new</string>
+    <string name="quick_bill_duplicate">Maybe already recorded: %1$s</string>
     <string name="quick_bill_subcategories_open">Subcategories shown</string>
     <string name="quick_bill_subcategories_closed">Subcategories hidden</string>
     <string name="auto_bill_model">Bill model</string>
@@ -1086,7 +1089,6 @@
     <string name="payment_capture_busy">The share assistant is running. Try again shortly</string>
     <string name="payment_capture_locked">Unlock the phone before reading a page</string>
     <string name="payment_capture_not_found">Couldn’t read the page in front</string>
-    <string name="payment_capture_already_saved">This payment may already be in the ledger</string>
     <string name="payment_capture_failed">The AI couldn’t read this page; fill it in yourself</string>
 
     <string name="side_key_title">Side key</string>

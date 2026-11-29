@@ -13,6 +13,7 @@ import cc.hyoban.moments.ledger.Payment
 import cc.hyoban.moments.ledger.Txn
 import cc.hyoban.moments.ledger.TxnKind
 import cc.hyoban.moments.ledger.hasPayment
+import cc.hyoban.moments.ledger.paymentLike
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -22,6 +23,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -133,6 +135,35 @@ class PaymentsTest {
     @Test(expected = BillAnswerException::class)
     fun failsOnAnAnswerWithoutJson() {
         BillAssistant.answer("我看不出来", ledger, zone)
+    }
+
+    @Test
+    fun findsTheNearestBillOfThePayment() {
+        val at = 1_800_000_000_000
+        val ledger = Ledger(txns = listOf(
+            Txn("far", "b", TxnKind.EXPENSE, at - 8 * 60_000, 480, 990, "CNY"),
+            Txn("near", "b", TxnKind.EXPENSE, at + 2 * 60_000, 480, 990, "CNY"),
+            Txn("income", "b", TxnKind.INCOME, at, 480, 990, "CNY"),
+        ))
+        assertEquals("near", ledger.paymentLike(Payment(990), at)?.id)
+        assertNull(ledger.paymentLike(Payment(990), at + 60 * 60_000))
+    }
+
+    @Test
+    fun updatesOnlyWhatTheSheetShows() {
+        val over = Txn(
+            "t", "b", TxnKind.EXPENSE, 1_800_000_000_000, 480, 990, "CNY", category = "food", account = "w",
+            note = "旧备注", place = "p-1", moment = "m-1", visibility = "public", createdAt = 1, published = "e1",
+        )
+        val written = over.copy(category = "drink", account = "c", note = "某某商店 咖啡", place = null, moment = null, visibility = null, updatedAt = 9)
+        val updated = cc.hyoban.moments.ui.ledger.updated(over, written)
+        assertEquals("drink", updated.category)
+        assertEquals("c", updated.account)
+        assertEquals("某某商店 咖啡", updated.note)
+        assertEquals("p-1", updated.place)
+        assertEquals("m-1", updated.moment)
+        assertEquals("public", updated.visibility)
+        assertEquals("t", updated.id)
     }
 
     @Test

@@ -23,7 +23,8 @@ object AutoBill {
 
     /** What the model made of a page read. */
     sealed interface Outcome {
-        data class Paid(val payment: Payment, val alreadySaved: Boolean) : Outcome
+        /** [existing] is the bill the ledger may already have for it, for the sheet to offer updating. */
+        data class Paid(val payment: Payment, val existing: Txn?) : Outcome
         data object NotPaid : Outcome
         data object NotSetUp : Outcome
         data object Failed : Outcome
@@ -55,9 +56,9 @@ object AutoBill {
             BillReading.NotPaid -> Outcome.NotPaid.also { Log.i(TAG, "page read, not a payment") }
             is BillReading.Paid -> {
                 val payment = reading.payment
-                val saved = ledger.hasPayment(payment, payment.time ?: seenAt)
-                Log.i(TAG, if (saved) "payment read, already in the ledger" else "payment read")
-                Outcome.Paid(payment, saved)
+                val existing = ledger.paymentLike(payment, payment.time ?: seenAt)
+                Log.i(TAG, if (existing != null) "payment read, maybe in the ledger already" else "payment read")
+                Outcome.Paid(payment, existing)
             }
         }
     }

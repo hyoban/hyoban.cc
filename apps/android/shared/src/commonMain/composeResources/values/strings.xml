@@ -916,6 +916,9 @@
     <string name="auto_bill_title_group">自动记账</string>
     <string name="auto_bill_note">按侧键的「记账」或控制中心的「AI 记账」时，把前台应用的名字和当前页面的文字、各账本的支出分类名和账户名（不含余额和账单）、记账说明，直接发给和 AI 规划同一个 AI 接口，在当前页面上弹出记一笔，确认后才保存</string>
     <string name="auto_bill_service_note">在系统无障碍设置中打开「分享与记账助手（试用）」</string>
+    <string name="quick_bill_update">更新这笔</string>
+    <string name="quick_bill_save_new">另记一笔</string>
+    <string name="quick_bill_duplicate">可能已经记过：%1$s</string>
     <string name="quick_bill_subcategories_open">二级分类已展开</string>
     <string name="quick_bill_subcategories_closed">二级分类已收起</string>
     <string name="auto_bill_model">记账模型</string>
@@ -1039,7 +1042,6 @@
     <string name="payment_capture_busy">分享助手正在运行，请稍后再试</string>
     <string name="payment_capture_locked">请解锁后再读取页面</string>
     <string name="payment_capture_not_found">没能读到当前页面</string>
-    <string name="payment_capture_already_saved">这笔付款可能已经记过了</string>
     <string name="payment_capture_failed">AI 没能识别这一页，请自己填写</string>
 
     <string name="side_key_title">侧键</string>

@@ -56,6 +56,7 @@ import cc.hyoban.moments.ledger.Ledger
 import cc.hyoban.moments.ledger.Payment
 import cc.hyoban.moments.ledger.Reimburse
 import cc.hyoban.moments.ledger.TransferType
+import cc.hyoban.moments.ledger.Txn
 import cc.hyoban.moments.ledger.TxnKind
 import cc.hyoban.moments.plugins.ledger
 import cc.hyoban.moments.res.*
@@ -90,8 +91,8 @@ sealed interface QuickBillPhase {
     data object Ready : QuickBillPhase
     /** The model gave nothing to fill, for [reason]; the owner fills it in. */
     data class Empty(val reason: StringResource) : QuickBillPhase
-    /** Its answer is in, and the ledger already has a bill like it. */
-    data object AlreadySaved : QuickBillPhase
+    /** Its answer is in, and the ledger may already have it as [existing], which saving can update. */
+    data class AlreadySaved(val existing: Txn) : QuickBillPhase
 }
 
 /** The sheet's bill and phase, made before the model answers and filled when it does. */
@@ -123,7 +124,7 @@ class QuickBillState(ledger: Ledger, seenAt: Long) {
     )
 
     /** What the model read, over what the sheet started with; ids it has are the ledger's own. */
-    fun fill(ledger: Ledger, payment: Payment, alreadySaved: Boolean) {
+    fun fill(ledger: Ledger, payment: Payment, existing: Txn?) {
         draft.amount = fieldOf(payment.amount)
         payment.note?.let { draft.note = it }
         payment.category?.let { id ->
@@ -132,7 +133,7 @@ class QuickBillState(ledger: Ledger, seenAt: Long) {
         }
         payment.account?.let { draft.account = it }
         payment.time?.let { draft.time = OffsetDateTime.ofInstant(Instant.ofEpochMilli(it), ZoneId.systemDefault()).withNano(0).toString() }
-        phase = if (alreadySaved) QuickBillPhase.AlreadySaved else QuickBillPhase.Ready
+        phase = existing?.let(QuickBillPhase::AlreadySaved) ?: QuickBillPhase.Ready
     }
 }
 
@@ -161,8 +162,12 @@ fun QuickBillSheet(container: AppContainer, state: QuickBillState, onMore: (Bill
         ledger.accounts.filter { !it.archived }.sortedWith(compareBy({ it.id != draft.account }, { it.position }))
     }
 
-    fun save() {
-        val txn = draft.toTxn(ledger, at, null, null, null) { state.error = it } ?: run { haptics.reject(); return }
+    val existing = (state.phase as? QuickBillPhase.AlreadySaved)?.existing
+
+    /** The sheet's bill as a new one, or over [over]: what the sheet shows, the rest of [over] as it was. */
+    fun save(over: Txn?) {
+        val written = draft.toTxn(ledger, at, over, null, null) { state.error = it } ?: run { haptics.reject(); return }
+        val txn = if (over == null) written else updated(over, written)
         scope.launch {
             container.ledger.saveTxn(txn)
             haptics.confirm()
@@ -214,7 +219,10 @@ fun QuickBillSheet(container: AppContainer, state: QuickBillState, onMore: (Bill
                     LinearProgressIndicator({ going }, Modifier.fillMaxWidth())
                 }
                 is QuickBillPhase.Empty -> Text(stringResource(phase.reason), style = AppTheme.typography.caption, color = tokens.tx2)
-                QuickBillPhase.AlreadySaved -> Text(stringResource(Res.string.payment_capture_already_saved), style = AppTheme.typography.caption, color = tokens.tx2)
+                is QuickBillPhase.AlreadySaved -> Text(
+                    stringResource(Res.string.quick_bill_duplicate, existingSummary(ledger, phase.existing)),
+                    style = AppTheme.typography.caption, color = tokens.tx2, modifier = Modifier.testTag("quick_bill_duplicate"),
+                )
                 QuickBillPhase.Ready -> Unit
             }
             state.error?.let { Text(stringResource(it), style = AppTheme.typography.caption, color = tokens.danger) }
@@ -244,10 +252,12 @@ fun QuickBillSheet(container: AppContainer, state: QuickBillState, onMore: (Bill
                 }
             }
             Column(Modifier.padding(top = Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                Button(onClick = ::save, enabled = !reading, modifier = Modifier.fillMaxWidth().testTag("quick_bill_save")) {
-                    Text(stringResource(Res.string.action_save))
+                // A bill the ledger may have already is updated first; 另记一笔 keeps both.
+                Button(onClick = { save(existing) }, enabled = !reading, modifier = Modifier.fillMaxWidth().testTag("quick_bill_save")) {
+                    Text(stringResource(if (existing != null) Res.string.quick_bill_update else Res.string.action_save))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                    if (existing != null) TextButton(onClick = { save(null) }, modifier = Modifier.weight(1f).testTag("quick_bill_save_new")) { Text(stringResource(Res.string.quick_bill_save_new)) }
                     TextButton(onClick = { onMore(draft) }, modifier = Modifier.weight(1f).testTag("quick_bill_more")) { Text(stringResource(Res.string.action_more)) }
                     TextButton(onClick = onClose, modifier = Modifier.weight(1f).testTag("quick_bill_cancel")) { Text(stringResource(Res.string.action_cancel)) }
                 }
@@ -303,6 +313,36 @@ private fun CategoryChips(categories: List<Category>, selected: String?, enabled
             }
         }
     }
+}
+
+/**
+ * [written], the sheet's bill made over [over], keeping what the sheet doesn't show: where it was,
+ * what it is linked to, its reimbursement, visibility and discount, and its split while the amount
+ * stays the same.
+ */
+fun updated(over: Txn, written: Txn): Txn {
+    val sameSplit = over.splits.isNotEmpty() && written.amount == over.amount
+    return written.copy(
+        splits = if (sameSplit) over.splits else written.splits,
+        account = if (sameSplit) null else written.account,
+        accountAmount = if (sameSplit) null else written.accountAmount,
+        place = over.place,
+        moment = over.moment,
+        related = over.related,
+        reimburse = over.reimburse,
+        excluded = over.excluded,
+        visibility = over.visibility,
+        discount = over.discount,
+        discountAccount = over.discountAccount,
+    )
+}
+
+/** The bill the ledger may have already, as the sheet names it: its time, amount and note. */
+private fun existingSummary(ledger: Ledger, txn: Txn): String {
+    val time = OffsetDateTime.ofInstant(Instant.ofEpochMilli(txn.time), java.time.ZoneOffset.ofTotalSeconds(txn.offsetMinutes * 60))
+    val note = txn.note.ifBlank { txn.category?.let { ledger.categoriesById[it]?.name }.orEmpty() }
+    return listOf(time.format(DateTimeFormatter.ofPattern("HH:mm")), "¥" + cc.hyoban.moments.data.money.formatCents(txn.amount), note)
+        .filter { it.isNotBlank() }.joinToString(" ")
 }
 
 /** A named row of chips, scrolling sideways, 8 apart. */

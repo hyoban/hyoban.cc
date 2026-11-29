@@ -102,7 +102,7 @@ open class ShareAccessibilityService : AccessibilityService() {
         )
         reading = scope.launch {
             when (val outcome = AutoBill.read(this@ShareAccessibilityService, app, words, seenAt)) {
-                is AutoBill.Outcome.Paid -> state.fill(container.ledger.ledger.value, outcome.payment, outcome.alreadySaved)
+                is AutoBill.Outcome.Paid -> state.fill(container.ledger.ledger.value, outcome.payment, outcome.existing)
                 AutoBill.Outcome.NotPaid -> {
                     Toast.makeText(this@ShareAccessibilityService, textOf(PaymentCapture.NOT_PAID.message), Toast.LENGTH_LONG).show()
                     quickBill.close()

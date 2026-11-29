@@ -94,7 +94,9 @@ table until the next publish removes it. 演示模式 hides every amount and pri
   model is asked not to think. A sheet (`ui/ledger/QuickBillSheet`, in the service's own overlay window,
   `accessibility/QuickBillOverlay`) rises over that app at once and fills in when the model
   answers; without an AI service, or when it fails, it stays for the owner to fill. 保存 writes the
-  bill there, 更多 opens 记一笔 with what it holds. It never taps, types or keeps the page, and
+  bill there; when the ledger may have it already (an expense of the amount within ten minutes,
+  the nearest), 更新这笔 writes what the sheet shows over that bill and 另记一笔 adds it anyway.
+  更多 opens 记一笔 with what it holds. It never taps, types or keeps the page, and
   nothing is saved until the sheet or the form is.
 - **侧键** (`sidekey/`) remaps the OPPO Find X10 Pro Max's side key (`SideKeys.supported`)
   through a Shizuku UserService. No gesture is bound by default.
