@@ -82,11 +82,16 @@ outside sync and Android's backup. Bills are private unless their book is public
 `data/store/Outside.kt` allows. A published bill deleted on the phone waits in the `gone`
 table until the next publish removes it. 演示模式 hides every amount and private record.
 
-- **自动记账** is the side key's 记账 (`ledger/AutoBill`, `data/ai/BillAssistant`): it reads the
+- **自动记账** is the side key's 记账, or 控制中心's 「AI 记账」 tile on any phone
+  (`accessibility/QuickBillTileService`, which closes the shade first by starting the invisible
+  `ShadeCloser`, as ColorOS ignores the accessibility action; `ledger/AutoBill`,
+  `data/ai/BillAssistant`): it reads the
   page of whatever app is in front (not Here's own) through the accessibility service and sends
   the app's name and the page's text, the names of the open books' expense categories and open
   accounts (no balances or bills), the device's time and zone, and 记账说明 (after the app's
-  instructions) to the AI service set for 和 AI 规划. A sheet (`ui/ledger/QuickBillSheet`, in the service's own overlay window,
+  instructions) to the AI service set for 和 AI 规划, as 记账模型 (empty: 规划's model; one that
+  doesn't think answers in a fraction of the time). Each id goes as a short one (`c1`, `a1`) and the
+  model is asked not to think. A sheet (`ui/ledger/QuickBillSheet`, in the service's own overlay window,
   `accessibility/QuickBillOverlay`) rises over that app at once and fills in when the model
   answers; without an AI service, or when it fails, it stays for the owner to fill. 保存 writes the
   bill there, 更多 opens 记一笔 with what it holds. It never taps, types or keeps the page, and

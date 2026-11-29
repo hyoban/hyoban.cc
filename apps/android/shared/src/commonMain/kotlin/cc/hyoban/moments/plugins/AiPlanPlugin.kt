@@ -137,7 +137,15 @@ object AiPlanPlugin : Plugin, SettingsGroup {
  * narrowed by what is typed; blank forgets it.
  */
 @Composable
-private fun ModelDialog(value: String, url: String, key: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+fun ModelDialog(
+    value: String,
+    url: String,
+    key: String,
+    onDismiss: () -> Unit,
+    title: StringResource = Res.string.setting_ai_model,
+    hint: StringResource = Res.string.ai_model_hint,
+    onSave: (String) -> Unit,
+) {
     var field by remember { mutableStateOf(TextFieldValue(value, TextRange(0, value.length))) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -157,13 +165,13 @@ private fun ModelDialog(value: String, url: String, key: String, onDismiss: () -
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.setting_ai_model)) },
+        title = { Text(stringResource(title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 OutlinedTextField(
                     value = field,
                     onValueChange = { field = it },
-                    placeholder = { Text(stringResource(Res.string.ai_model_hint)) },
+                    placeholder = { Text(stringResource(hint)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { onSave(field.text) }),

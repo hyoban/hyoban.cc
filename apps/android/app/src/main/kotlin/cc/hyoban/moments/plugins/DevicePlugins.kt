@@ -47,7 +47,7 @@ import org.jetbrains.compose.resources.stringResource
 // What the phone itself brings, beside the modules: its gallery and paired camera, its side key,
 // 自动记账's reader, 准备图文's albums, its WebDAV backup and the app's own updates.
 
-/** 自动记账, the ledger's: its group on the ledger's settings and the side key's 记账, which reads the page in front with the owner's model. */
+/** 自动记账, the ledger's: its group on the ledger's settings and the side key's 记账 (控制中心's tile is `QuickBillTileService`), which reads the page in front with the owner's model. */
 internal object AutoBillPlugin : Plugin, SettingsGroup, SideKeyActions, StartWork {
     override val module = Module.LEDGER
 
@@ -61,9 +61,8 @@ internal object AutoBillPlugin : Plugin, SettingsGroup, SideKeyActions, StartWor
         add(PhonePoints.needs, *AutoBillNeeds.all.toTypedArray())
     }
 
-    /** Only where the side key, which asks for it, is. */
-    @Composable override fun group(container: AppContainer, nav: SettingsPageNav): SettingsGroupSpec? =
-        if (cc.hyoban.moments.sidekey.SideKeys.supported) cc.hyoban.moments.ui.ledger.autoBillGroup(container) else null
+    /** On every phone: the side key asks for it where there is one, 控制中心's tile everywhere. */
+    @Composable override fun group(container: AppContainer, nav: SettingsPageNav): SettingsGroupSpec = cc.hyoban.moments.ui.ledger.autoBillGroup(container)
 
     override val actions = mapOf("ledger:capture" to Res.string.side_key_payment)
 

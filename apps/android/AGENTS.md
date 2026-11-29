@@ -302,7 +302,7 @@ passed on a copy.
   changes against real files with
   `ICOST_BACKUP=<backup> ICOST_EXPORT=<xlsx> ./gradlew :app:testDebugUnitTest --tests '*LedgerTest*'`
   (with both, it also checks merging a backup over an export-imported ledger); never commit them.
-- 自动记账 reads a page only when the side key's 记账 asks, never by itself, and leaves the
+- 自动记账 reads a page only when the side key's 记账 or 控制中心's tile asks, never by itself, and leaves the
   amount, category and account to the owner's model; don't bring back local page rules or
   keyword categorization, and don't tie it to particular apps: it reads whatever app is in front.
   It sends only the app's name, the page's text, the names of the open books' expense
@@ -314,7 +314,8 @@ passed on a copy.
   another app. The share assistant only fills composers and stops before sending; 自动记账 only
   reads the page in front when asked, never tapping, typing or keeping it.
 - Debugging the accessibility service: `adb logcat -s AutoBill:I` says what the model made of a
-  page (opened, not a payment, already recorded, failed), never the page itself. Read service state with
+  page (opened, not a payment, already recorded, failed) and why a page went unread (which app was
+  in front, or that it showed no words), never the page itself. Read service state with
   `adb shell dumpsys activity service cc.hyoban.moments/.share.TelegramShareService`, not
   `uiautomator dump`, which interrupts it. Threads shows a single photo outside any
   `IgLazyRow`, and repeated shares stack photos into an open composer. Instagram's caption is

@@ -39,8 +39,12 @@ object AutoBill {
         if (!settings.aiReady) return Outcome.NotSetUp
         val ledger = container.ledger.ledger.value
         val reading = try {
-            BillAssistant(settings.aiUrl.value, settings.aiKey.value, settings.aiModel.value)
-                .read(app, words, ledger, settings.billNotes.value)
+            BillAssistant(settings.aiUrl.value, settings.aiKey.value, settings.billModel.value.ifBlank { settings.aiModel.value })
+                .read(app, words, ledger, settings.billNotes.value) { usage ->
+                    // How long it took and whether the model thought, never what it read.
+                    Log.i(TAG, "model answered in ${usage.millis} ms: ${usage.promptTokens} prompt, ${usage.completionTokens} completion, " +
+                        "${usage.reasoningTokens} reasoning tokens, ${usage.reasoningChars} reasoning chars, asked not to think: ${usage.thinkingOff}")
+                }
         } catch (error: Exception) {
             if (error is kotlinx.coroutines.CancellationException) throw error
             // What failed, and nothing of the page.

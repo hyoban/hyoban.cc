@@ -18,5 +18,6 @@
     <string name="share_as_moment">写一个时刻</string>
     <string name="share_to_ledger">导入到记账</string>
     <string name="share_assist_service_description">分享：只在你从「Here」发起辅助分享时，读取此次目标应用的分享界面并执行适配步骤。完成填写后停在发送前，不保存聊天内容。目前支持 Telegram、Threads 照片分享和 Instagram 帖子的说明，超时未完成就停止。\n\n自动记账：在记账设置中打开后，读取微信和支付宝显示的支付成功页和账单详情，用通知提醒你记一笔。只读取，不点击、不输入，页面内容不保存，也不会离开手机。</string>
+    <string name="quick_bill_tile_label">AI 记账</string>
     <string name="share_assist_service_label">分享与记账助手（试用）</string>
 </resources>

@@ -57,10 +57,13 @@ class PaymentsTest {
         assertEquals(listOf("支付成功", "¥9.90"), page["texts"]!!.jsonArray.map { it.jsonPrimitive.content })
         assertEquals("Asia/Shanghai", page["zone"]!!.jsonPrimitive.content)
         assertEquals("某某商城", page["app"]!!.jsonPrimitive.content)
-        // Expense categories of open books, with their parents; open accounts by name and kind.
-        assertEquals(listOf("food", "drink"), page["categories"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content })
-        assertEquals("餐饮 / 饮料", page["categories"]!!.jsonArray[1].jsonObject["name"]!!.jsonPrimitive.content)
-        assertEquals(listOf("w", "c"), page["accounts"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content })
+        // Expense categories of open books under their book, by short id, with their parents;
+        // open accounts by short id, name and kind. No ledger id leaves the phone.
+        val categories = page["categories"]!!.jsonObject
+        assertEquals(setOf("日常"), categories.keys)
+        assertEquals(mapOf("c1" to "餐饮", "c2" to "餐饮/饮料"), categories.getValue("日常").jsonObject.mapValues { it.value.jsonPrimitive.content })
+        assertEquals(mapOf("a1" to "微信零钱 (wallet)", "a2" to "某某信用卡 (credit)"), page["accounts"]!!.jsonObject.mapValues { it.value.jsonPrimitive.content })
+        assertFalse(user.contains("\"drink\"") || user.contains("\"food\""))
         // No balances or past bills leave the phone.
         assertFalse(user.contains("12345") || user.contains("opening") || user.contains("过去的账单"))
         // Without notes, the app's instructions alone.
@@ -69,9 +72,39 @@ class PaymentsTest {
     }
 
     @Test
+    fun asksNotToThinkUnlessRefused() {
+        val now = ZonedDateTime.of(2026, 1, 2, 12, 30, 0, 0, zone)
+        val quiet = BillAssistant.request("m", "某某商城", listOf("支付成功"), ledger, "", now)
+        assertEquals("disabled", quiet["thinking"]!!.jsonObject["type"]!!.jsonPrimitive.content)
+        assertEquals("false", quiet["enable_thinking"]!!.jsonPrimitive.content)
+        assertEquals("0", quiet["temperature"]!!.jsonPrimitive.content)
+        val plain = BillAssistant.request("m", "某某商城", listOf("支付成功"), ledger, "", now, quiet = false)
+        assertFalse("thinking" in plain || "enable_thinking" in plain)
+    }
+
+    @Test
+    fun sendsEachTextOnceAndThePageCutToSize() {
+        val long = "长".repeat(BillAssistant.TEXT_CHARS + 50)
+        val texts = BillAssistant.pageTexts(listOf(" 支付成功 ", "", "¥9.90", "支付成功", long))
+        assertEquals(listOf("支付成功", "¥9.90", "长".repeat(BillAssistant.TEXT_CHARS)), texts)
+        val many = BillAssistant.pageTexts((1..1000).map { "第 $it 行文字" })
+        assertTrue(many.sumOf { it.length } <= BillAssistant.PAGE_CHARS + BillAssistant.TEXT_CHARS)
+        assertTrue(many.size < 1000)
+    }
+
+    @Test
+    fun readsWhatTheServiceSaysItCost() {
+        val reply = """{"choices":[{"message":{"content":"{}","reasoning_content":"想一想"}}],"usage":{"prompt_tokens":812,"completion_tokens":40,"completion_tokens_details":{"reasoning_tokens":12}}}"""
+        val message = Json.parseToJsonElement(reply).jsonObject["choices"]!!.jsonArray[0].jsonObject["message"]!!.jsonObject
+        val usage = BillAssistant.usageOf(reply, message, 900, thinkingOff = true)
+        assertEquals(cc.hyoban.moments.data.ai.BillUsage(900, 812, 40, 12, 3, true), usage)
+        assertEquals(cc.hyoban.moments.data.ai.BillUsage(5, null, null, null, 0, false), BillAssistant.usageOf("{}", null, 5, thinkingOff = false))
+    }
+
+    @Test
     fun readsThePaymentTheModelFound() {
         val content = """好的：
-            {"paid": true, "amount": "1,280.50", "time": "2026-01-02T12:30:05", "note": "某某商店 咖啡", "category": "drink", "account": "c"}"""
+            {"paid": true, "amount": "1,280.50", "time": "2026-01-02T12:30:05", "note": "某某商店 咖啡", "category": "c2", "account": "a2"}"""
         val time = LocalDateTime.of(2026, 1, 2, 12, 30, 5).atZone(zone).toInstant().toEpochMilli()
         assertEquals(
             BillReading.Paid(Payment(128050, "某某商店 咖啡", time, account = "c", category = "drink")),
@@ -81,12 +114,12 @@ class PaymentsTest {
 
     @Test
     fun keepsOnlyIdsTheLedgerHas() {
-        val content = """{"paid": true, "amount": "9.9", "time": null, "note": null, "category": "salary", "account": "x"}"""
+        val content = """{"paid": true, "amount": "9.9", "time": null, "note": null, "category": "c9", "account": "a9"}"""
         assertEquals(
             BillReading.Paid(Payment(990)),
             BillAssistant.answer(content, ledger, zone),
         )
-        val unknown = """{"paid": true, "amount": "9.9", "category": "nope", "account": "nope"}"""
+        val unknown = """{"paid": true, "amount": "9.9", "category": "drink", "account": "c"}"""
         assertEquals(BillReading.Paid(Payment(990)), BillAssistant.answer(unknown, ledger, zone))
     }
 

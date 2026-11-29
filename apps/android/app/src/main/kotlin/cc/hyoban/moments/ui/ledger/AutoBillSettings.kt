@@ -12,6 +12,7 @@ import org.jetbrains.compose.resources.stringResource
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.plugins.AutoBillNeeds
 import cc.hyoban.moments.plugins.AutoBillPlugin
+import cc.hyoban.moments.plugins.ModelDialog
 import cc.hyoban.moments.plugins.NotesDialog
 import cc.hyoban.moments.plugins.PhonePlugins
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -29,6 +30,18 @@ internal fun autoBillGroup(container: AppContainer): SettingsGroupSpec {
     val settings = container.settings
     val connected by ShareAccessibilityService.connected.collectAsStateWithLifecycle()
     var editingNotes by rememberSaveable { mutableStateOf(false) }
+    var editingModel by rememberSaveable { mutableStateOf(false) }
+    if (editingModel) {
+        ModelDialog(
+            settings.billModel.value, settings.aiUrl.value, settings.aiKey.value,
+            onDismiss = { editingModel = false },
+            title = Res.string.auto_bill_model,
+            hint = Res.string.auto_bill_model_hint,
+        ) { text ->
+            settings.billModel.set(text.trim())
+            editingModel = false
+        }
+    }
     if (editingNotes) {
         NotesDialog(
             settings.billNotes.value,
@@ -43,6 +56,15 @@ internal fun autoBillGroup(container: AppContainer): SettingsGroupSpec {
         }
     }
     val rows = buildList<SettingsRow> {
+        // Empty, the same model as 和 AI 规划's, named so.
+        add(
+            SettingsRow.Value(
+                AppIcons.Sliders, stringResource(Res.string.auto_bill_model), "auto_bill_model",
+                settings.billModel.value.ifBlank { null }
+                    ?: settings.aiModel.value.ifBlank { null }?.let { stringResource(Res.string.auto_bill_model_same, it) }
+                    ?: stringResource(Res.string.setting_unset),
+            ) { editingModel = true },
+        )
         add(
             SettingsRow.Value(
                 AppIcons.Notes, stringResource(Res.string.auto_bill_notes), "auto_bill_notes",

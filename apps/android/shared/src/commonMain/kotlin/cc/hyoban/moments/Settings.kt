@@ -85,6 +85,9 @@ class Settings(private val prefs: Prefs, secrets: File) {
     /** What the owner adds for the model about themselves and how they travel, after the app's own instructions. */
     val aiNotes = Setting(prefs, "ai_notes", "")
 
+    /** The model that reads a page for 自动记账, at [aiUrl]; empty, the same as [aiModel]. One that doesn't think answers sooner. */
+    val billModel = Setting(prefs, "ai_bill_model", "")
+
     /** 记账说明: what the owner tells the model reading a payment page, after the app's own instructions. */
     val billNotes = Setting(prefs, "ai_bill_notes", "")
 

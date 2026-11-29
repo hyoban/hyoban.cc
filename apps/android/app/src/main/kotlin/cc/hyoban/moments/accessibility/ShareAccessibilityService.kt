@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
@@ -125,18 +126,21 @@ open class ShareAccessibilityService : AccessibilityService() {
 
     /**
      * The name of the app in front, as the launcher shows it, and the words of its page: read
-     * first, then every node released before any activity can replace it. Not this app's own pages.
+     * first, then every node released before any activity can replace it. Not this app's own pages, nor the system's shade.
      */
     private fun pageInFront(): Pair<String, List<String>>? {
         var root: AccessibilityNodeInfo? = null
         val raw = mutableListOf<AccessibilityNodeInfo>()
         return try {
-            root = rootInActiveWindow ?: return null
-            val target = root.packageName?.toString()?.takeIf { it != packageName } ?: return null
+            root = rootInActiveWindow ?: return null.also { Log.i(TAG, "page not read: no active window") }
+            val front = root.packageName?.toString()
+            // Which app was in front and how much it said, never what.
+            val target = front?.takeIf { it != packageName && it != SYSTEM_UI } ?: return null.also { Log.i(TAG, "page not read: $front in front") }
             val nodes = mutableListOf<AssistNode>().also { collect(root, target, false, raw, it, hidden = true) }
             val words = nodes.map { it.text.ifEmpty { it.description } }.map { it.trim() }.filter { it.isNotEmpty() }
-            if (words.isEmpty()) null else appName(target) to words
-        } catch (_: Exception) {
+            if (words.isEmpty()) null.also { Log.i(TAG, "page not read: $target showed no words") } else appName(target) to words
+        } catch (error: Exception) {
+            Log.i(TAG, "page not read: ${error.javaClass.simpleName}")
             // A page can disappear during traversal; no partial or previous page is used.
             null
         } finally {
@@ -298,6 +302,34 @@ open class ShareAccessibilityService : AccessibilityService() {
         }
 
         internal fun sideKeyFront(): SideKeyFront = instance?.front() ?: SideKeyFront(null)
+
+        /**
+         * 控制中心's 记账: the shade closed (asked here too, for systems that listen), then the page
+         * under it read once it, not the shade or [ShadeCloser], is in front again, waiting at most
+         * [SHADE_WAIT_MS]. Null once waiting, else what to toast.
+         */
+        internal fun captureFromShade(): PaymentCapture? {
+            val service = instance ?: return PaymentCapture.DISCONNECTED
+            service.performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+            val started = SystemClock.elapsedRealtime()
+            val check = object : Runnable {
+                override fun run() {
+                    val front = service.front().packageName
+                    if ((front == null || front == SYSTEM_UI || front == service.packageName) && SystemClock.elapsedRealtime() - started < SHADE_WAIT_MS) {
+                        service.handler.postDelayed(this, 100)
+                        return
+                    }
+                    val result = service.capturePayment()
+                    if (result != PaymentCapture.READING) Toast.makeText(service, textOf(result.message), Toast.LENGTH_LONG).show()
+                }
+            }
+            service.handler.postDelayed(check, 150)
+            return null
+        }
+
+        private const val SYSTEM_UI = "com.android.systemui"
+        private const val TAG = "AutoBill"
+        private const val SHADE_WAIT_MS = 2000L
 
         /** Reads the page in front for a bill, without first opening this app. */
         internal fun capturePayment(): PaymentCapture = instance?.capturePayment() ?: PaymentCapture.DISCONNECTED
