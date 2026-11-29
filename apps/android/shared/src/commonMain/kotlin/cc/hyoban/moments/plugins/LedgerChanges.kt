@@ -21,7 +21,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import cc.hyoban.moments.data.store.BillChange
-import cc.hyoban.moments.data.store.undo
 import cc.hyoban.moments.ledger.TxnKind
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.design.AppIcons
@@ -146,7 +145,7 @@ fun LazyListScope.billSection(
                     )
                 }
                 is BillChange -> item(key = "bill-${row.uid}") {
-                    val revert = onRevert?.takeIf { row.undo() != null }?.let { { it(row) } }
+                    val revert = onRevert?.let { { it(row) } }
                     Box(Modifier.animateItem().padding(horizontal = Space.gutter).groupedRow(index, rows.size)) {
                         SwipeToRevert(revert) { BillRow(row, revert, onOpen.takeUnless { row.deleted }?.let { { it(row.txn.id) } }, placeName) }
                     }

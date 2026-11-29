@@ -6,6 +6,7 @@ import cc.hyoban.moments.data.store.isPublic
 import cc.hyoban.moments.data.store.pendingBills
 import cc.hyoban.moments.data.store.publicPart
 import cc.hyoban.moments.data.store.readoptions
+import cc.hyoban.moments.data.store.reverted
 import cc.hyoban.moments.data.store.SiteBill
 import cc.hyoban.moments.data.store.SiteSpot
 import cc.hyoban.moments.data.store.Outside
@@ -69,6 +70,35 @@ class OutsideTest {
         assertEquals("奶茶 少冰", updated.note)
         assertEquals(published.published, updated.published)
         assertEquals(1, ledger(updated, public = true).pendingBills().size)
+    }
+
+    @Test
+    fun `clearing a public bill's change gives back what the site has of it`() {
+        val published = txn.copy(published = ledger(txn, public = true).publicPart(txn).toString())
+        val changed = published.copy(note = "奶茶 少冰", amount = 1300, category = "F")
+        val here = ledger(changed, public = true)
+        val back = here.reverted(here.pendingBills().single(), now = 7)!!
+        assertEquals("奶茶", back.note)
+        assertEquals(1250, back.amount)
+        assertEquals("S", back.category)
+        assertEquals(7, back.updatedAt)
+        // Taken back, nothing waits.
+        assertTrue(ledger(back, public = true).pendingBills().isEmpty())
+    }
+
+    @Test
+    fun `clearing gives back a deleted bill, and a moved one its time and place`() {
+        val published = txn.copy(published = ledger(txn, public = true).publicPart(txn).toString())
+        val gone = Ledger(books = listOf(book.copy(visibility = "public")), categories = listOf(food, snack), gone = listOf(published))
+        val change = gone.pendingBills().single()
+        assertTrue(change.deleted)
+        assertEquals(published.id, gone.reverted(change)!!.id)
+        val moved = published.copy(time = time + 3_600_000)
+        val site = mapOf(published.id to SiteSpot(java.time.Instant.ofEpochMilli(time).atOffset(java.time.ZoneOffset.ofHours(8)).toString(), "p-1"))
+        val here = ledger(moved, public = true)
+        val back = here.reverted(here.pendingBills(site).single())!!
+        assertEquals(time, back.time)
+        assertEquals("p-1", back.place)
     }
 
     @Test

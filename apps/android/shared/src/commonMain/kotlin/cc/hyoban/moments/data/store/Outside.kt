@@ -125,13 +125,52 @@ private fun SiteSpot.movedFrom(txn: Txn): Boolean {
 /**
  * The visibility that takes this change back, saying again what the site has: private for a
  * bill going public, public for one going private; null for a public bill that changed or one
- * deleted, which have no undo.
+ * deleted, which [reverted] takes back otherwise.
  */
 fun BillChange.undo(): String? = when {
     deleted -> null
     part == null -> "public"
     txn.published == null -> "private"
     else -> null
+}
+
+/**
+ * The bill that takes [change] back, as the site has it, or null when nothing can: a deleted one
+ * as it was kept, one going public or private as [undo] says, and a public one changed here with
+ * what the site shows of it again (kind, amount, currency, category and note) and, moved, its
+ * time and place there. What its refunds returned, and what the site never had (its account, a
+ * split), stay as they are.
+ */
+fun Ledger.reverted(change: BillChange, now: Long = System.currentTimeMillis()): Txn? {
+    if (change.deleted) return change.txn.copy(updatedAt = now)
+    change.undo()?.let { return change.txn.copy(visibility = it, updatedAt = now) }
+    val txn = txnsById[change.txn.id] ?: change.txn
+    val site = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(txn.published ?: return null) as? JsonObject }.getOrNull() ?: return null
+    fun text(key: String) = site.text(key)?.takeIf(String::isNotBlank)
+    val kind = text("kind")?.let { k -> TxnKind.entries.firstOrNull { it.value == k } } ?: txn.kind
+    val amount = text("amount")?.toDoubleOrNull()?.let { Math.round(it * 100) } ?: txn.amount
+    val currency = text("currency") ?: txn.currency
+    // The category of its book shown as the site shows it, else the one it has, none when the site has none.
+    val label = text("category")
+    val category = if (label == null) null else categories.firstOrNull { it.book == txn.book && categoryLabel(txn.copy(category = it.id)) == label }?.id ?: txn.category
+    val payer = txn.account?.let(accountsById::get)?.currency
+    val back = txn.copy(
+        kind = kind,
+        amount = amount,
+        currency = currency,
+        category = category,
+        note = text("note").orEmpty(),
+        // Paid in another currency, what it took of the account follows the amount at the day's rate.
+        accountAmount = if (amount == txn.amount && currency == txn.currency) txn.accountAmount
+            else payer?.takeIf { it != currency }?.let { rates.convert(amount, currency, it, txn.date) },
+        updatedAt = now,
+    )
+    val moved = change.site?.let { spot ->
+        runCatching { java.time.OffsetDateTime.parse(spot.at) }.getOrNull()?.let { at ->
+            back.copy(time = at.toInstant().toEpochMilli(), offsetMinutes = at.offset.totalSeconds / 60, place = spot.place)
+        }
+    }
+    return moved ?: back
 }
 
 /** A bill the site has: its entry's uid and time, its bill part, and whether that entry is a Moment carrying it. */

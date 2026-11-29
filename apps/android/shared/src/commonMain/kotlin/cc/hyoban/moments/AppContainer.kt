@@ -200,7 +200,7 @@ abstract class AppContainer(
     /** Puts back each of [bills] going public or private, which the device's own ledger keeps. */
     protected open suspend fun revertOutside(bills: List<BillChange>) {}
 
-    /** Takes back one bill's going public or private, as the changes' page does a swipe at a time. */
+    /** Takes back one bill's change, as the changes' page does a swipe at a time. */
     fun revertBill(change: BillChange) {
         scope.launch { revertOutside(listOf(change)) }
     }
@@ -457,7 +457,7 @@ abstract class AppContainer(
 
     /**
      * Takes back every change waiting to publish: the Moments written on the phone deleted, the
-     * site's records as the site has them, and each bill going public or private as it was.
+     * site's records as the site has them, and each bill as the site has it (`reverted`).
      */
     fun clearChanges() {
         if (publishing.value != null) return

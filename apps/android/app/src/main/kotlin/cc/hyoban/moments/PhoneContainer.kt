@@ -11,7 +11,7 @@ import cc.hyoban.moments.data.spec.Module
 import cc.hyoban.moments.data.store.BillChange
 import cc.hyoban.moments.data.store.PhoneOutside
 import cc.hyoban.moments.data.store.readoptions
-import cc.hyoban.moments.data.store.undo
+import cc.hyoban.moments.data.store.reverted
 import cc.hyoban.moments.plugins.footprints
 import cc.hyoban.moments.plugins.ledger
 import cc.hyoban.moments.publish.PublishWorker
@@ -134,8 +134,7 @@ class PhoneContainer private constructor(
 
     override suspend fun revertOutside(bills: List<BillChange>) {
         for (change in bills) {
-            val visibility = change.undo() ?: continue
-            ledger.saveTxn(change.txn.copy(visibility = visibility))
+            ledger.ledger.value.reverted(change)?.let { ledger.saveTxn(it) }
         }
     }
 
