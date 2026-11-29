@@ -16,27 +16,33 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
 import androidx.core.os.HandlerCompat
 import cc.hyoban.moments.ledger.AutoBill
-import cc.hyoban.moments.ledger.Payment
 import cc.hyoban.moments.ledger.PaymentApp
-import cc.hyoban.moments.ledger.PaymentPage
 import cc.hyoban.moments.sidekey.SideKeys
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * One service executes one explicitly requested adapter flow at a time. While none is running and
- * 自动记账 is on, it also reads WeChat Pay's and Alipay's pages, only reading, for a payment made.
+ * the side key asks, it reads the page in front of WeChat Pay or Alipay, only reading, for 自动记账.
  */
 open class ShareAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var session: AssistSession? = null
     private var nextActionAt = 0L
     private val tick = Runnable { inspect() }
-    private val payment = Runnable { readPayment() }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    /** The page being read by the model, one at a time. */
+    private var reading: Job? = null
 
     override fun dump(fd: java.io.FileDescriptor, writer: java.io.PrintWriter, args: Array<out String>) {
         // State only: no destination, caption, or third-party screen contents in diagnostics.
-        writer.println("assist=${assistState.value}, stage=${session?.request?.flow?.stage ?: "idle"}, autoBill=${AutoBill.enabled(this)}")
+        writer.println("assist=${assistState.value}, stage=${session?.request?.flow?.stage ?: "idle"}, billReading=${reading?.isActive == true}")
         writer.println("sideKey=${SideKeys.state.value.phase}, gesture=${SideKeys.state.value.lastGesture}, restorePending=${SideKeys.state.value.restorePending}")
     }
 
@@ -49,18 +55,13 @@ open class ShareAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (session != null && !HandlerCompat.hasCallbacks(handler, tick)) handler.postDelayed(tick, POLL_MS)
-        // A payment app's page read a moment after it changes, at most once in that time: its
-        // pages never stop changing for long, with their animations, for a read waiting on quiet.
-        if (session == null && PaymentApp.of(event?.packageName?.toString()) != null && AutoBill.enabled(this) &&
-            !HandlerCompat.hasCallbacks(handler, payment)) {
-            handler.postDelayed(payment, PAYMENT_SETTLE_MS)
-        }
     }
 
     override fun onInterrupt() = stop(AssistStop.CANCELLED)
 
     override fun onDestroy() {
         stop(AssistStop.CANCELLED)
+        scope.cancel()
         if (instance === this) {
             instance = null
             connectedState.value = false
@@ -73,53 +74,53 @@ open class ShareAccessibilityService : AccessibilityService() {
         serviceInfo = serviceInfo.apply { packageNames = arrayOf(*targetPackages) }
     }
 
-    /** This app alone while idle, and the payment apps besides while 自动记账 is on. */
-    private fun listenIdle() {
-        handler.removeCallbacks(payment)
-        if (AutoBill.enabled(this)) listenTo(packageName, *PaymentApp.entries.map { it.packageName }.toTypedArray()) else listenTo(packageName)
-    }
+    /** This app alone while idle: pages elsewhere are read only when the side key asks. */
+    private fun listenIdle() = listenTo(packageName)
 
-    /** The payment in front, offered as a bill only while automatic reading is enabled. */
-    private fun readPayment() {
-        if (session != null || !AutoBill.enabled(this)) return
-        paymentInFront()?.let { AutoBill.offer(this, it, System.currentTimeMillis()) }
-    }
-
-    /** A side-key request works independently of automatic reading and never keeps the page. */
+    /**
+     * A side-key press's 记账: the page in front read now, then given to the owner's model, which
+     * opens the bill's form; what came of it is told in a toast.
+     */
     private fun capturePayment(): PaymentCapture {
         if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) return PaymentCapture.LOCKED
         if (session != null) return PaymentCapture.BUSY
-        handler.removeCallbacks(payment)
-        val found = paymentInFront() ?: return PaymentCapture.NOT_FOUND
-        return try {
-            if (AutoBill.open(this, found, System.currentTimeMillis())) PaymentCapture.OPENED
-            else PaymentCapture.ALREADY_SAVED
-        } catch (_: Exception) {
-            PaymentCapture.FAILED
+        if (reading?.isActive == true) return PaymentCapture.READING_ALREADY
+        val (app, words) = pageInFront() ?: return PaymentCapture.NOT_FOUND
+        val seenAt = System.currentTimeMillis()
+        reading = scope.launch {
+            val outcome = try {
+                AutoBill.read(this@ShareAccessibilityService, app, words, seenAt)
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                AutoBill.Outcome.FAILED
+            }
+            PaymentCapture.of(outcome)?.let { Toast.makeText(this@ShareAccessibilityService, textOf(it.message), Toast.LENGTH_LONG).show() }
         }
+        return PaymentCapture.READING
     }
 
-    /** The app in front for a side-key press and, only when asked, whether it shows a payment made; nothing is kept. */
-    private fun front(readPayment: Boolean): SideKeyFront {
+    /** The app in front for a side-key press, and whether it is WeChat or Alipay; nothing is kept. */
+    private fun front(): SideKeyFront {
         val root = rootInActiveWindow ?: return SideKeyFront(null, false)
         val packageName = try { root.packageName?.toString() } finally {
             @Suppress("DEPRECATION")
             root.recycle()
         }
-        return SideKeyFront(packageName, readPayment && PaymentApp.of(packageName) != null && paymentInFront() != null)
+        return SideKeyFront(packageName, PaymentApp.of(packageName) != null)
     }
 
-    /** Read first, then release every node before any activity can replace the payment page. */
-    private fun paymentInFront(): Payment? {
+    /** The words of WeChat's or Alipay's page in front, read first, then every node released before any activity can replace it. */
+    private fun pageInFront(): Pair<PaymentApp, List<String>>? {
         var root: AccessibilityNodeInfo? = null
         val raw = mutableListOf<AccessibilityNodeInfo>()
         return try {
             root = rootInActiveWindow ?: return null
             val app = PaymentApp.of(root.packageName?.toString()) ?: return null
             val nodes = mutableListOf<AssistNode>().also { collect(root, app.packageName, false, raw, it, hidden = true) }
-            PaymentPage.read(app, nodes.map { it.text.ifEmpty { it.description } })
+            val words = nodes.map { it.text.ifEmpty { it.description } }.map { it.trim() }.filter { it.isNotEmpty() }
+            if (words.isEmpty()) null else app to words
         } catch (_: Exception) {
-            // A page can disappear during traversal; no partial or previous payment is used.
+            // A page can disappear during traversal; no partial or previous page is used.
             null
         } finally {
             @Suppress("DEPRECATION")
@@ -132,7 +133,6 @@ open class ShareAccessibilityService : AccessibilityService() {
     private fun begin(request: AssistRequest) {
         check(session == null) { "Another accessibility task is already running" }
         handler.removeCallbacks(tick)
-        handler.removeCallbacks(payment)
         val now = SystemClock.elapsedRealtime()
         listenTo(request.adapter.packageName)
         session = AssistSession(request, now)
@@ -256,7 +256,6 @@ open class ShareAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val POLL_MS = 350L
-        private const val PAYMENT_SETTLE_MS = 600L
         private var instance: ShareAccessibilityService? = null
         private val connectedState = MutableStateFlow(false)
         val connected = connectedState.asStateFlow()
@@ -277,15 +276,10 @@ open class ShareAccessibilityService : AccessibilityService() {
             return true
         }
 
-        internal fun sideKeyFront(readPayment: Boolean): SideKeyFront = instance?.front(readPayment) ?: SideKeyFront(null, false)
+        internal fun sideKeyFront(): SideKeyFront = instance?.front() ?: SideKeyFront(null, false)
 
-        /** Captures the current payment without first opening this app or requiring auto bills. */
+        /** Reads the page in front for a bill, without first opening this app. */
         internal fun capturePayment(): PaymentCapture = instance?.capturePayment() ?: PaymentCapture.DISCONNECTED
-
-        /** Follows 自动记账 turned on or off, unless a share is running, which comes back to it after. */
-        fun listenIdle() {
-            instance?.takeIf { it.session == null }?.listenIdle()
-        }
 
         internal fun cancel(adapterId: String) {
             if (assistState.value.adapterId == adapterId) instance?.stop(AssistStop.CANCELLED)

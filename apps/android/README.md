@@ -82,9 +82,13 @@ outside sync and Android's backup. Bills are private unless their book is public
 `data/store/Outside.kt` allows. A published bill deleted on the phone waits in the `gone`
 table until the next publish removes it. 演示模式 hides every amount and private record.
 
-- **自动记账（试用）** reads WeChat Pay and Alipay success pages through the accessibility
-  service and offers a 记一笔 notification (`ledger/Payments`, `ledger/AutoBill`). It never
-  taps, types or keeps the page.
+- **自动记账** is the side key's 记账 (`ledger/AutoBill`, `data/ai/BillAssistant`): it reads the
+  WeChat or Alipay page in front through the accessibility service and sends its text, the
+  names of the open books' expense categories and open accounts (no balances or bills), the
+  device's time and zone, and 记账说明 (after the app's instructions) to the AI service set for
+  和 AI 规划. The model's answer opens 记一笔 prefilled; without an AI service, or when it fails,
+  the form opens empty. It never taps, types or keeps the page, and nothing is saved until the
+  form is.
 - **侧键** (`sidekey/`) remaps the OPPO Find X10 Pro Max's side key (`SideKeys.supported`)
   through a Shizuku UserService. No gesture is bound by default.
 - Exchange rates are the ECB's, bundled in `assets/ledger-rates.json` and refreshed from

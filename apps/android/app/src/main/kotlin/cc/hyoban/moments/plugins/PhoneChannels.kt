@@ -60,15 +60,6 @@ object CameraChannels {
     val location = PhoneChannel("camera_location", Res.string.camera_channel, NotificationManager.IMPORTANCE_LOW)
 }
 
-/** 自动记账's: each payment offered as a bill. */
-object AutoBillChannels {
-    /** High importance, so a payment pops up over the payment app; a channel's can't be raised once made. The first, at default importance, only ever on a phone it was tried on. */
-    val payments = PhoneChannel(
-        "ledger-payments-alert", Res.string.auto_bill_channel, NotificationManager.IMPORTANCE_HIGH,
-        replaces = listOf("ledger-payments"),
-    )
-}
-
 /** Updates': a newer release. */
 object UpdateChannels {
     val updates = PhoneChannel("updates", Res.string.update_channel, NotificationManager.IMPORTANCE_DEFAULT)

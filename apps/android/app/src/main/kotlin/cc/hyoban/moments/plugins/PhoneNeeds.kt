@@ -151,21 +151,15 @@ object CameraNeeds {
     val all = listOf(bluetooth, wifi, location, backgroundLocation, battery)
 }
 
-/** What 自动记账 needs while it is on: its accessibility service, and notifications to offer each payment in. */
+/** What 自动记账 needs: its accessibility service, which reads the page when the side key asks. */
 object AutoBillNeeds {
     val service = PhoneNeed(
         "auto_bill_service", AppIcons.Accessibility, Res.string.share_assist_enable_service, Res.string.auto_bill_service_note,
         check = { ShareAccessibilityService.connected.value },
         opens = { it.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
     )
-    val notifications = PhoneNeed(
-        "auto_bill_notifications", AppIcons.BellOff, Res.string.auto_bill_notifications, Res.string.auto_bill_notifications_note,
-        asked = ::notificationPermissions,
-        check = { BackgroundAllowances.notifications(it) },
-        opens = { it.openAppNotifications() },
-    )
 
-    val all = listOf(service, notifications)
+    val all = listOf(service)
 }
 
 /** What 侧键 needs: its accessibility service and Shizuku, with its permission. */

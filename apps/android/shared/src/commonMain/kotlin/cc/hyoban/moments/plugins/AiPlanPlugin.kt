@@ -45,6 +45,7 @@ import cc.hyoban.moments.ui.settings.TokenWords
 import cc.hyoban.moments.ui.settings.addressRow
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.tokens
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -209,32 +210,40 @@ private fun ModelDialog(value: String, url: String, key: String, onDismiss: () -
 }
 
 /**
- * 补充说明: what the owner tells the model besides, in a field of four lines growing to ten, a line
+ * What the owner tells the model besides (补充说明, 记账说明), in a field of four lines growing to ten, a line
  * under it saying where it goes; blank forgets it.
  */
 @Composable
-private fun NotesDialog(value: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+fun NotesDialog(
+    value: String,
+    onDismiss: () -> Unit,
+    title: StringResource = Res.string.setting_ai_notes,
+    hint: StringResource = Res.string.ai_notes_hint,
+    note: StringResource = Res.string.ai_notes_note,
+    tag: String = "ai_notes",
+    onSave: (String) -> Unit,
+) {
     var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.setting_ai_notes)) },
+        title = { Text(stringResource(title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 OutlinedTextField(
                     value = field,
                     onValueChange = { field = it },
-                    placeholder = { Text(stringResource(Res.string.ai_notes_hint)) },
+                    placeholder = { Text(stringResource(hint)) },
                     minLines = 4,
                     maxLines = 10,
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("ai_notes_field"),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("${tag}_field"),
                 )
-                Text(stringResource(Res.string.ai_notes_note), style = AppTheme.typography.caption, color = tokens.tx2)
+                Text(stringResource(note), style = AppTheme.typography.caption, color = tokens.tx2)
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(field.text) }, modifier = Modifier.testTag("ai_notes_save")) { Text(stringResource(Res.string.action_confirm)) }
+            TextButton(onClick = { onSave(field.text) }, modifier = Modifier.testTag("${tag}_save")) { Text(stringResource(Res.string.action_confirm)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )

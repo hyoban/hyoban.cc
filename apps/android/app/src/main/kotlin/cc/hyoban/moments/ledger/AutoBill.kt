@@ -1,116 +1,87 @@
 package cc.hyoban.moments.ledger
 
-import cc.hyoban.moments.plugins.ledger
-import cc.hyoban.moments.data.money.formatCents
-import cc.hyoban.moments.res.*
-import cc.hyoban.moments.data.spec.Module
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.edit
 import cc.hyoban.moments.MainActivity
 import cc.hyoban.moments.MomentsApplication
-import cc.hyoban.moments.R
-import cc.hyoban.moments.accessibility.ShareAccessibilityService
-import cc.hyoban.moments.plugins.AutoBillChannels
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import cc.hyoban.moments.data.ai.BillAssistant
+import cc.hyoban.moments.data.ai.BillReading
+import cc.hyoban.moments.plugins.ledger
 
 /**
- * 自动记账: whether payment pages are read, and the notification offering each payment read as
- * a bill. Nothing is written until the bill's form, opened from it, is saved.
+ * 自动记账: the page the side key read, given to the owner's model, and the bill's form opened
+ * with what it made of it. Nothing is written until the form is saved.
  */
 object AutoBill {
-    private const val PREFS = "auto-bill"
     private const val TAG = "AutoBill"
-    private val enabledState = MutableStateFlow<Boolean?>(null)
 
-    /** Whether payment pages are read: the switch, and the ledger on (记录项与公开). */
-    fun enabled(context: Context): Boolean =
-        (context.applicationContext as MomentsApplication).container.settings.isOn(Module.LEDGER) && switched(context)
+    /** What became of a page read. */
+    enum class Outcome { OPENED, NOT_PAID, ALREADY_SAVED, NOT_SET_UP, FAILED }
 
-    /** The switch as set, whatever the ledger's module. */
-    private fun switched(context: Context): Boolean = enabledState.value
-        ?: context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("enabled", false).also { enabledState.value = it }
+    /** The channels the notifications of 自动记账 used to come in, before it asked the model instead. */
+    private val RETIRED_CHANNELS = listOf("ledger-payments-alert", "ledger-payments")
 
-    /** The same as a flow, for the settings' switch; read from the preferences first. */
-    fun enabledFlow(context: Context): StateFlow<Boolean?> {
-        enabled(context)
-        return enabledState.asStateFlow()
-    }
-
-    fun setEnabled(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("enabled", enabled) }
-        enabledState.value = enabled
-        ShareAccessibilityService.listenIdle()
-    }
-
-    /** Opens a prefilled bill after an explicit capture; saving is still the user's decision. */
-    fun open(context: Context, payment: Payment, seenAt: Long): Boolean {
-        val ledger = (context.applicationContext as MomentsApplication).container.ledger.ledger.value
+    /**
+     * Asks the model about [words], [app]'s page, and opens the bill's form with what it read;
+     * when the model isn't set up or fails, the form opens at [seenAt] for the owner to fill.
+     */
+    suspend fun read(context: Context, app: PaymentApp, words: List<String>, seenAt: Long): Outcome {
+        val container = (context.applicationContext as MomentsApplication).container
+        val settings = container.settings
+        val ledger = container.ledger.ledger.value
+        if (!settings.aiReady) {
+            openForm(context, Payment(app, 0, time = seenAt), seenAt)
+            return Outcome.NOT_SET_UP
+        }
+        val reading = try {
+            BillAssistant(settings.aiUrl.value, settings.aiKey.value, settings.aiModel.value)
+                .read(app, words, ledger, settings.billNotes.value)
+        } catch (error: Exception) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            // What failed, and nothing of the page.
+            Log.w(TAG, "payment page not read: ${error.javaClass.simpleName}")
+            openForm(context, Payment(app, 0, time = seenAt), seenAt)
+            return Outcome.FAILED
+        }
+        val payment = when (reading) {
+            BillReading.NotPaid -> {
+                Log.i(TAG, "page read, not a payment")
+                return Outcome.NOT_PAID
+            }
+            is BillReading.Paid -> reading.payment
+        }
         val time = payment.time ?: seenAt
-        if (ledger.hasPayment(payment, time)) return false
-        context.startActivity(Intent(context, MainActivity::class.java)
-            .setAction(Intent.ACTION_VIEW)
-            .setData(paymentLink(ledger, payment, time))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
-        context.getSystemService(NotificationManager::class.java).cancel(notificationId(payment))
-        Log.i(TAG, "payment capture opened for confirmation")
-        return true
-    }
-
-    private fun notificationId(payment: Payment): Int =
-        "${payment.app}|${payment.amount}|${payment.time ?: payment.note}".hashCode()
-
-    /** Offers [payment] as a bill, unless its notification is up or the ledger already has it. */
-    fun offer(context: Context, payment: Payment, seenAt: Long) {
-        // A bill's page gives its time, which names the payment better than its words.
-        val ledger = (context.applicationContext as MomentsApplication).container.ledger.ledger.value
-        val time = payment.time ?: seenAt
-        // What became of a payment read, and nothing of what it was.
         if (ledger.hasPayment(payment, time)) {
             Log.i(TAG, "payment read, already in the ledger")
-            return
+            return Outcome.ALREADY_SAVED
         }
-        // A page read again as it changes is the payment offered while its notification is up;
-        // cleared without the bill written, it is offered again when the page is next opened.
-        val id = notificationId(payment)
-        val manager = context.getSystemService(NotificationManager::class.java)
-        if (manager.activeNotifications.any { it.id == id }) return
-        Log.i(TAG, "payment read, offered")
-
-        val link = paymentLink(ledger, payment, time)
-        val open = PendingIntent.getActivity(context, id,
-            Intent(context, MainActivity::class.java).setAction(Intent.ACTION_VIEW).setData(link),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        AutoBillChannels.payments.create(context)
-        val amount = "¥" + formatCents(payment.amount)
-        val notification = NotificationCompat.Builder(context, AutoBillChannels.payments.id)
-            .setSmallIcon(R.drawable.ic_notification_bill)
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setContentTitle(textOf(Res.string.auto_bill_title, amount))
-            .setContentText(listOfNotNull(payment.note, payment.method, textOf(if (payment.app == PaymentApp.WECHAT) Res.string.auto_bill_wechat else Res.string.auto_bill_alipay)).joinToString(" "))
-            .setWhen(time)
-            .setShowWhen(true)
-            .setContentIntent(open)
-            .setAutoCancel(true)
-            .build()
-        if (NotificationManagerCompat.from(context).areNotificationsEnabled()) manager.notify(id, notification)
+        openForm(context, payment, time)
+        Log.i(TAG, "payment read, opened for confirmation")
+        return Outcome.OPENED
     }
 
-    private fun paymentLink(ledger: Ledger, payment: Payment, time: Long): Uri = Uri.Builder().scheme("moments").authority("payment")
-            .appendQueryParameter("amount", payment.amount.toString())
-            .appendQueryParameter("time", time.toString())
-            .apply {
-                payment.note?.let { appendQueryParameter("note", it) }
-                ledger.accountFor(payment)?.let { appendQueryParameter("account", it) }
-                ledger.categoryFor(payment.note)?.let { appendQueryParameter("category", it) }
-            }.build()
+    /** Removes the notification channels 自动记账 no longer posts in. */
+    fun retireChannels(context: Context) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        RETIRED_CHANNELS.forEach(manager::deleteNotificationChannel)
+    }
+
+    private fun openForm(context: Context, payment: Payment, time: Long) {
+        context.startActivity(Intent(context, MainActivity::class.java)
+            .setAction(Intent.ACTION_VIEW)
+            .setData(paymentLink(payment, time))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+    }
+
+    private fun paymentLink(payment: Payment, time: Long): Uri = Uri.Builder().scheme("moments").authority("payment")
+        .appendQueryParameter("time", time.toString())
+        .apply {
+            if (payment.amount > 0) appendQueryParameter("amount", payment.amount.toString())
+            payment.note?.let { appendQueryParameter("note", it) }
+            payment.account?.let { appendQueryParameter("account", it) }
+            payment.category?.let { appendQueryParameter("category", it) }
+        }.build()
 }

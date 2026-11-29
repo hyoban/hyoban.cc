@@ -295,22 +295,25 @@ passed on a copy.
 - Ledger and footprints follow the shared privacy rules and publish only through 全部发布
   (`data/store/Outside.kt`). Their only other requests: exchange rates on request, Photon naming
   a footprint point for a bill (`footprints/BillPlaces`, point only), the place picker naming a
-  stay, and the owner's WebDAV backup (`backup/`). Private and unpublished are different words:
+  stay, 自动记账's page read by the owner's AI service, and the owner's WebDAV backup
+  (`backup/`). Private and unpublished are different words:
   私有 and 未发布, never 仅本机.
 - The ledger replaces iCost, so iCost backups and exports must keep importing. Check importer
   changes against real files with
   `ICOST_BACKUP=<backup> ICOST_EXPORT=<xlsx> ./gradlew :app:testDebugUnitTest --tests '*LedgerTest*'`
   (with both, it also checks merging a backup over an export-imported ledger); never commit them.
-- Payment categorization matches expense category names from every book in the note before
-  broad keyword rules; past bills don't affect it. A matched category also picks its book.
+- 自动记账 reads a page only when the side key's 记账 asks, never by itself, and leaves the
+  amount, category and account to the owner's model; don't bring back local page rules or
+  keyword categorization. It sends only the page's text, the names of the open books' expense
+  categories and open accounts (no balances or bills), the time and zone and 记账说明, and
+  keeps only ids the ledger has. A matched category also picks its book.
 - Test ledger initialization with an isolated database, including entry before loading and
   concurrent first entries. Opening a test form must not add books to the user's ledger.
 - Sharing hands off and leaves posting to the user: never post, pick a recipient or drive
   another app. The share assistant only fills composers and stops before sending; 自动记账 only
-  reads payment pages, never tapping, typing or keeping them.
-- Debugging the accessibility service: `adb logcat -s AutoBill:I` says whether a page was
-  offered or already recorded. Amounts are what the page reads out (Alipay: 支出12.5元 for
-  -12.50), so take fixtures from `uiautomator dump`. Read service state with
+  reads the page in front when asked, never tapping, typing or keeping it.
+- Debugging the accessibility service: `adb logcat -s AutoBill:I` says what the model made of a
+  page (opened, not a payment, already recorded, failed), never the page itself. Read service state with
   `adb shell dumpsys activity service cc.hyoban.moments/.share.TelegramShareService`, not
   `uiautomator dump`, which interrupts it. Threads shows a single photo outside any
   `IgLazyRow`, and repeated shares stack photos into an open composer. Instagram's caption is

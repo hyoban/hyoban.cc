@@ -29,7 +29,7 @@ import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 
 /**
- * Where a press can be: [PAYMENT] on WeChat Pay's or Alipay's paid page, or `app:<package>` while that
+ * Where a press can be: [PAYMENT] while WeChat or Alipay is in front, or `app:<package>` while that
  * app is in front. A gesture missing from [actions] follows the default.
  */
 internal data class SideKeyScene(
@@ -49,7 +49,7 @@ internal data class SideKeyConfig(
     val longMs: Int = 600,
     val scenes: List<SideKeyScene> = listOf(SideKeyScene(SideKeyScene.PAYMENT)),
 ) {
-    /** The payment page first, then the app in front, then the defaults: the scene a press is in, if any, and its action. */
+    /** WeChat or Alipay first, then the app in front, then the defaults: the scene a press is in, if any, and its action. */
     fun resolve(gesture: String, paymentPage: Boolean, foreground: String?): Pair<SideKeyScene?, String> {
         val scene = scenes.firstOrNull { gesture in it.actions &&
             if (it.id == SideKeyScene.PAYMENT) paymentPage else it.id == "app:$foreground" }
@@ -342,7 +342,7 @@ internal object SideKeys {
     private fun execute(gesture: String) {
         val config = configState.value
         val front = if (config.needsFront(gesture)) {
-            ShareAccessibilityService.sideKeyFront(config.scenes.any { it.id == SideKeyScene.PAYMENT && gesture in it.actions })
+            ShareAccessibilityService.sideKeyFront()
         } else null
         val (scene, action) = config.resolve(gesture, front?.paymentPage == true, front?.packageName)
         val label = (scene?.labels ?: config.labels)[gesture].orEmpty()

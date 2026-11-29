@@ -19,7 +19,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.PhoneContainer
-import cc.hyoban.moments.accessibility.PaymentCapture
 import cc.hyoban.moments.accessibility.ShareAccessibilityService
 import cc.hyoban.moments.camera.CameraLink
 import cc.hyoban.moments.camera.CameraStore
@@ -48,8 +47,8 @@ import org.jetbrains.compose.resources.stringResource
 // What the phone itself brings, beside the modules: its gallery and paired camera, its side key,
 // 自动记账's reader, 准备图文's albums, its WebDAV backup and the app's own updates.
 
-/** 自动记账, the ledger's: its group on the ledger's settings, the side key's payment, and the reader listening only while the ledger is on. */
-internal object AutoBillPlugin : Plugin, SettingsGroup, SideKeyActions, BackgroundWork {
+/** 自动记账, the ledger's: its group on the ledger's settings and the side key's 记账, which reads the page in front with the owner's model. */
+internal object AutoBillPlugin : Plugin, SettingsGroup, SideKeyActions, StartWork {
     override val module = Module.LEDGER
 
     override val page = SettingsPage.LEDGER
@@ -58,24 +57,24 @@ internal object AutoBillPlugin : Plugin, SettingsGroup, SideKeyActions, Backgrou
     override fun Contributions.contribute() {
         add(Points.settingsGroups, this@AutoBillPlugin)
         add(PhonePoints.sideKeys, this@AutoBillPlugin)
-        add(PhonePoints.background, this@AutoBillPlugin)
+        add(PhonePoints.starts, this@AutoBillPlugin)
         add(PhonePoints.needs, *AutoBillNeeds.all.toTypedArray())
-        add(PhonePoints.channels, AutoBillChannels.payments)
     }
 
-    @Composable override fun group(container: AppContainer, nav: SettingsPageNav): SettingsGroupSpec = cc.hyoban.moments.ui.ledger.autoBillGroup()
+    /** Only where the side key, which asks for it, is. */
+    @Composable override fun group(container: AppContainer, nav: SettingsPageNav): SettingsGroupSpec? =
+        if (cc.hyoban.moments.sidekey.SideKeys.supported) cc.hyoban.moments.ui.ledger.autoBillGroup(container) else null
 
     override val actions = mapOf("ledger:capture" to Res.string.side_key_payment)
 
-    /** Reads the payment on screen into a bill, or says the ledger is off. */
+    /** Reads the page on screen for a bill, or says the ledger is off; a toast says either. */
     override fun run(action: String, on: Boolean): Pair<String, Boolean> {
         if (!on) return textOf(Res.string.side_key_ledger_off) to true
-        val result = ShareAccessibilityService.capturePayment()
-        return textOf(result.message) to (result != PaymentCapture.OPENED)
+        return textOf(ShareAccessibilityService.capturePayment().message) to true
     }
 
-    /** The payment reader listens for 自动记账 only while the ledger is on. */
-    override suspend fun applied(context: Context) = ShareAccessibilityService.listenIdle()
+    /** The notification channels its notifications used to come in go. */
+    override fun started(context: Context, container: PhoneContainer) = cc.hyoban.moments.ledger.AutoBill.retireChannels(context)
 }
 
 /** The phone's WebDAV backup: its group on 同步与来源 with the dialogs it opens, and backing up once a day. */

@@ -40,7 +40,6 @@ class NotificationChannelsTest {
         assertEquals(
             listOf(
                 listOf("publishing", "notification_channel_publishing", NotificationManager.IMPORTANCE_LOW, false),
-                listOf("ledger-payments-alert", "auto_bill_channel", NotificationManager.IMPORTANCE_HIGH, false),
                 listOf("footprint-recording", "footprints_title", NotificationManager.IMPORTANCE_DEFAULT, true),
                 listOf("footprint-recording-rest", "footprints_rest_channel", NotificationManager.IMPORTANCE_MIN, true),
                 listOf("connection-watch", "connection_automation_title", NotificationManager.IMPORTANCE_LOW, false),

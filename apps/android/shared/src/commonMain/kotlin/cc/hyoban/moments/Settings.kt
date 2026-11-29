@@ -85,7 +85,10 @@ class Settings(private val prefs: Prefs, secrets: File) {
     /** What the owner adds for the model about themselves and how they travel, after the app's own instructions. */
     val aiNotes = Setting(prefs, "ai_notes", "")
 
-    /** Whether a plan can be talked over: the address, the key and the model are all set. */
+    /** 记账说明: what the owner tells the model reading a payment page, after the app's own instructions. */
+    val billNotes = Setting(prefs, "ai_bill_notes", "")
+
+    /** Whether a plan can be talked over:the address, the key and the model are all set. */
     val aiReady get() = aiUrl.isSet && aiKey.isSet && aiModel.isSet
 
     /** Which of the two the place picker asks first in China when both keys are set, `amap` or `tencent`; the other answers when it can't. */
