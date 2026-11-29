@@ -29,17 +29,15 @@ import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 
 /**
- * Where a press can be: [PAYMENT] while WeChat or Alipay is in front, or `app:<package>` while that
- * app is in front. A gesture missing from [actions] follows the default.
+ * Where a press can be: `app:<package>` while that app is in front. A gesture missing from
+ * [actions] follows the default.
  */
 internal data class SideKeyScene(
     val id: String,
     val name: String = "",
     val actions: Map<String, String> = emptyMap(),
     val labels: Map<String, String> = emptyMap(),
-) {
-    companion object { const val PAYMENT = "payment" }
-}
+)
 
 internal data class SideKeyConfig(
     val enabled: Boolean = false,
@@ -47,12 +45,11 @@ internal data class SideKeyConfig(
     val labels: Map<String, String> = emptyMap(),
     val doubleMs: Int = 300,
     val longMs: Int = 600,
-    val scenes: List<SideKeyScene> = listOf(SideKeyScene(SideKeyScene.PAYMENT)),
+    val scenes: List<SideKeyScene> = emptyList(),
 ) {
-    /** WeChat or Alipay first, then the app in front, then the defaults: the scene a press is in, if any, and its action. */
-    fun resolve(gesture: String, paymentPage: Boolean, foreground: String?): Pair<SideKeyScene?, String> {
-        val scene = scenes.firstOrNull { gesture in it.actions &&
-            if (it.id == SideKeyScene.PAYMENT) paymentPage else it.id == "app:$foreground" }
+    /** The app in front's scene, then the defaults: the scene a press is in, if any, and its action. */
+    fun resolve(gesture: String, foreground: String?): Pair<SideKeyScene?, String> {
+        val scene = scenes.firstOrNull { gesture in it.actions && it.id == "app:$foreground" }
         return scene to (scene?.actions?.get(gesture) ?: actions[gesture] ?: "none")
     }
 
@@ -123,6 +120,10 @@ internal object SideKeys {
         if (::context.isInitialized) return
         context = base.applicationContext
         prefs = context.getSharedPreferences("side-key", Context.MODE_PRIVATE)
+        // The scene once kept for WeChat's and Alipay's paid pages, gone now that 记账 reads any app.
+        prefs.all.keys.filter { it.startsWith("payment/") }.takeIf { it.isNotEmpty() }?.let { stale ->
+            prefs.edit().apply { stale.forEach(::remove) }.apply()
+        }
         configState.value = readConfig()
         detector.doubleMs = configState.value.doubleMs.toLong()
         detector.longMs = configState.value.longMs.toLong()
@@ -138,7 +139,7 @@ internal object SideKeys {
         gestures.associateWith { prefs.getString("${it}Label", "") ?: "" },
         prefs.getInt("doubleMs", 300).coerceIn(150, 600),
         prefs.getInt("longMs", 600).coerceIn(400, 2000),
-        (listOf(SideKeyScene.PAYMENT) + appScenes().sortedBy { prefs.getString("$it/name", "").orEmpty().lowercase() }).map { id ->
+        appScenes().sortedBy { prefs.getString("$it/name", "").orEmpty().lowercase() }.map { id ->
             val set = gestures.filter { prefs.contains("$id/$it") }
             SideKeyScene(id, prefs.getString("$id/name", "").orEmpty(),
                 set.associateWith { prefs.getString("$id/$it", "none") ?: "none" },
@@ -169,7 +170,7 @@ internal object SideKeys {
 
     /** A scene's action for a gesture, or with a null [action], the default's again. */
     fun setSceneAction(scene: String, gesture: String, action: String?, label: String = "") {
-        require(gesture in gestures && (scene == SideKeyScene.PAYMENT || scene in appScenes()) && (action == null || SideKeyActions.valid(action)))
+        require(gesture in gestures && scene in appScenes() && (action == null || SideKeyActions.valid(action)))
         prefs.edit().apply {
             if (action == null) remove("$scene/$gesture").remove("$scene/${gesture}Label")
             else putString("$scene/$gesture", action).putString("$scene/${gesture}Label", label)
@@ -344,7 +345,7 @@ internal object SideKeys {
         val front = if (config.needsFront(gesture)) {
             ShareAccessibilityService.sideKeyFront()
         } else null
-        val (scene, action) = config.resolve(gesture, front?.paymentPage == true, front?.packageName)
+        val (scene, action) = config.resolve(gesture, front?.packageName)
         val label = (scene?.labels ?: config.labels)[gesture].orEmpty()
         runtime.value = runtime.value.copy(lastGesture = gesture, lastTime = System.currentTimeMillis(), lastScene = scene?.id,
             lastAction = action, lastLabel = label, message = null)

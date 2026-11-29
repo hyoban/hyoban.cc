@@ -10,7 +10,6 @@ import cc.hyoban.moments.ledger.Category
 import cc.hyoban.moments.ledger.CategoryType
 import cc.hyoban.moments.ledger.Ledger
 import cc.hyoban.moments.ledger.Payment
-import cc.hyoban.moments.ledger.PaymentApp
 import cc.hyoban.moments.ledger.Txn
 import cc.hyoban.moments.ledger.TxnKind
 import cc.hyoban.moments.ledger.hasPayment
@@ -47,7 +46,7 @@ class PaymentsTest {
     @Test
     fun sendsThePageWithTheLedgersNamesAndTheOwnersNotes() {
         val now = ZonedDateTime.of(2026, 1, 2, 12, 30, 0, 0, zone)
-        val body = BillAssistant.request("model-x", PaymentApp.WECHAT, listOf(" 支付成功 ", "", "¥9.90"), ledger, "备注写商户名", now)
+        val body = BillAssistant.request("model-x", "某某商城", listOf(" 支付成功 ", "", "¥9.90"), ledger, "备注写商户名", now)
         assertEquals("model-x", body["model"]!!.jsonPrimitive.content)
         val messages = body["messages"]!!.jsonArray
         val system = messages[0].jsonObject["content"]!!.jsonPrimitive.content
@@ -57,6 +56,7 @@ class PaymentsTest {
         val page = Json.parseToJsonElement(user).jsonObject
         assertEquals(listOf("支付成功", "¥9.90"), page["texts"]!!.jsonArray.map { it.jsonPrimitive.content })
         assertEquals("Asia/Shanghai", page["zone"]!!.jsonPrimitive.content)
+        assertEquals("某某商城", page["app"]!!.jsonPrimitive.content)
         // Expense categories of open books, with their parents; open accounts by name and kind.
         assertEquals(listOf("food", "drink"), page["categories"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content })
         assertEquals("餐饮 / 饮料", page["categories"]!!.jsonArray[1].jsonObject["name"]!!.jsonPrimitive.content)
@@ -64,7 +64,7 @@ class PaymentsTest {
         // No balances or past bills leave the phone.
         assertFalse(user.contains("12345") || user.contains("opening") || user.contains("过去的账单"))
         // Without notes, the app's instructions alone.
-        val bare = BillAssistant.request("m", PaymentApp.ALIPAY, listOf("交易成功"), ledger, "  ", now)
+        val bare = BillAssistant.request("m", "某某打车", listOf("交易成功"), ledger, "  ", now)
         assertEquals(BillAssistant.INSTRUCTIONS.trimIndent(), bare["messages"]!!.jsonArray[0].jsonObject["content"]!!.jsonPrimitive.content)
     }
 
@@ -74,8 +74,8 @@ class PaymentsTest {
             {"paid": true, "amount": "1,280.50", "time": "2026-01-02T12:30:05", "note": "某某商店 咖啡", "category": "drink", "account": "c"}"""
         val time = LocalDateTime.of(2026, 1, 2, 12, 30, 5).atZone(zone).toInstant().toEpochMilli()
         assertEquals(
-            BillReading.Paid(Payment(PaymentApp.WECHAT, 128050, "某某商店 咖啡", time, account = "c", category = "drink")),
-            BillAssistant.answer(PaymentApp.WECHAT, content, ledger, zone),
+            BillReading.Paid(Payment(128050, "某某商店 咖啡", time, account = "c", category = "drink")),
+            BillAssistant.answer(content, ledger, zone),
         )
     }
 
@@ -83,31 +83,31 @@ class PaymentsTest {
     fun keepsOnlyIdsTheLedgerHas() {
         val content = """{"paid": true, "amount": "9.9", "time": null, "note": null, "category": "salary", "account": "x"}"""
         assertEquals(
-            BillReading.Paid(Payment(PaymentApp.ALIPAY, 990)),
-            BillAssistant.answer(PaymentApp.ALIPAY, content, ledger, zone),
+            BillReading.Paid(Payment(990)),
+            BillAssistant.answer(content, ledger, zone),
         )
         val unknown = """{"paid": true, "amount": "9.9", "category": "nope", "account": "nope"}"""
-        assertEquals(BillReading.Paid(Payment(PaymentApp.ALIPAY, 990)), BillAssistant.answer(PaymentApp.ALIPAY, unknown, ledger, zone))
+        assertEquals(BillReading.Paid(Payment(990)), BillAssistant.answer(unknown, ledger, zone))
     }
 
     @Test
     fun takesNoPaymentFromAPageThatIsNotOne() {
-        assertEquals(BillReading.NotPaid, BillAssistant.answer(PaymentApp.WECHAT, """{"paid": false}""", ledger, zone))
-        assertEquals(BillReading.NotPaid, BillAssistant.answer(PaymentApp.WECHAT, """{"paid": true, "amount": "0"}""", ledger, zone))
-        assertEquals(BillReading.NotPaid, BillAssistant.answer(PaymentApp.WECHAT, """{"paid": true}""", ledger, zone))
+        assertEquals(BillReading.NotPaid, BillAssistant.answer("""{"paid": false}""", ledger, zone))
+        assertEquals(BillReading.NotPaid, BillAssistant.answer("""{"paid": true, "amount": "0"}""", ledger, zone))
+        assertEquals(BillReading.NotPaid, BillAssistant.answer("""{"paid": true}""", ledger, zone))
     }
 
     @Test(expected = BillAnswerException::class)
     fun failsOnAnAnswerWithoutJson() {
-        BillAssistant.answer(PaymentApp.WECHAT, "我看不出来", ledger, zone)
+        BillAssistant.answer("我看不出来", ledger, zone)
     }
 
     @Test
     fun knowsAPaymentAlreadyKept() {
         val at = 1_800_000_000_000
         val ledger = Ledger(txns = listOf(Txn("t", "b", TxnKind.EXPENSE, at, 480, 990, "CNY")))
-        assertTrue(ledger.hasPayment(Payment(PaymentApp.WECHAT, 990), at + 5 * 60_000))
-        assertFalse(ledger.hasPayment(Payment(PaymentApp.WECHAT, 990), at + 30 * 60_000))
-        assertFalse(ledger.hasPayment(Payment(PaymentApp.WECHAT, 1000), at))
+        assertTrue(ledger.hasPayment(Payment(990), at + 5 * 60_000))
+        assertFalse(ledger.hasPayment(Payment(990), at + 30 * 60_000))
+        assertFalse(ledger.hasPayment(Payment(1000), at))
     }
 }

@@ -5,7 +5,6 @@ import cc.hyoban.moments.data.HttpException
 import cc.hyoban.moments.ledger.CategoryType
 import cc.hyoban.moments.ledger.Ledger
 import cc.hyoban.moments.ledger.Payment
-import cc.hyoban.moments.ledger.PaymentApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -30,8 +29,8 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
 
-// 自动记账 by the owner's model: the words of the page in front of WeChat Pay or Alipay, read when
-// the side key asks, sent with the names of the ledger's books, expense categories and open
+// 自动记账 by the owner's model: the words of the page in front, in any app, read when the side
+// key asks, sent with the app's name, the names of the ledger's books, expense categories and open
 // accounts (no balances, no bills), the device's time and zone, and 记账说明 after the app's own
 // instructions, to the same OpenAI-compatible service as 和 AI 规划. Nothing is written until the
 // bill's form it opens is saved.
@@ -52,9 +51,9 @@ class BillAssistant(
 ) {
     private val client = client.newBuilder().readTimeout(60, TimeUnit.SECONDS).build()
 
-    /** Asks the model what [words], [app]'s page in reading order, shows. */
+    /** Asks the model what [words], the page of the app called [app] in reading order, shows. */
     suspend fun read(
-        app: PaymentApp,
+        app: String,
         words: List<String>,
         ledger: Ledger,
         notes: String,
@@ -75,7 +74,7 @@ class BillAssistant(
         val content = runCatching {
             PlanAssistant.messageOf(reply)["content"]?.jsonPrimitive?.contentOrNull
         }.getOrNull() ?: throw BillAnswerException("The model's answer had no content")
-        answer(app, content, ledger, zone)
+        answer(content, ledger, zone)
     }
 
     companion object {
@@ -83,20 +82,20 @@ class BillAssistant(
         private val MINUTE = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm[:ss]")
 
         /** The app's own instructions, before the owner's 记账说明. */
-        const val INSTRUCTIONS = """You read a payment app's page for a personal ledger. You are given the page's texts in reading order, the ledger's expense categories and open accounts, and the current time.
-Decide whether the page shows a payment the owner has made (money gone out). A refund, money received, a pending or failed payment, a confirmation before paying, or a chat is not one.
+        const val INSTRUCTIONS = """You read a phone app's page for a personal ledger. You are given the app's name, the page's texts in reading order, the ledger's expense categories and open accounts, and the current time.
+Decide whether the page shows a payment the owner has made (money gone out): a payment result, an order or ride paid for, a bill's details. A refund, money received, a pending or failed payment, a confirmation before paying, a cart, or a chat is not one.
 Answer with one JSON object and nothing else:
 {"paid": true or false, "amount": "12.50" (yuan, as paid, positive), "time": "yyyy-MM-ddTHH:mm:ss" (the payment's local time as the page says, or null), "note": short note for the bill such as the merchant and item (or null), "category": the id of the expense category that fits best (or null), "account": the id of the account paid from (or null)}
 Use only ids from the lists given; leave a field null when the page doesn't make it plain. When paid is false, the other fields may be omitted."""
 
         /** The chat request, as sent; kept apart so what leaves the phone can be tested. */
-        fun request(model: String, app: PaymentApp, words: List<String>, ledger: Ledger, notes: String, now: ZonedDateTime): JsonObject {
+        fun request(model: String, app: String, words: List<String>, ledger: Ledger, notes: String, now: ZonedDateTime): JsonObject {
             val books = ledger.books.filter { !it.archived }
             val shown = books.map { it.id }.toSet()
             val categories = ledger.categories.filter { it.type == CategoryType.EXPENSE && it.book in shown }
             val byId = ledger.categoriesById
             val page = buildJsonObject {
-                put("app", if (app == PaymentApp.WECHAT) "WeChat Pay" else "Alipay")
+                put("app", app)
                 put("now", now.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME))
                 put("zone", now.zone.id)
                 putJsonArray("texts") { words.map { it.trim() }.filter { it.isNotEmpty() }.forEach { add(JsonPrimitive(it)) } }
@@ -130,7 +129,7 @@ Use only ids from the lists given; leave a field null when the page doesn't make
         }
 
         /** What the model's [content] says, its ids kept only where the ledger has them. */
-        fun answer(app: PaymentApp, content: String, ledger: Ledger, zone: ZoneId): BillReading {
+        fun answer(content: String, ledger: Ledger, zone: ZoneId): BillReading {
             val start = content.indexOf('{')
             val end = content.lastIndexOf('}')
             if (start < 0 || end < start) throw BillAnswerException("The model's answer had no JSON")
@@ -145,7 +144,7 @@ Use only ids from the lists given; leave a field null when the page doesn't make
                 ?.atZone(zone)?.toInstant()?.toEpochMilli()
             val category = text("category")?.takeIf { id -> ledger.categoriesById[id]?.type == CategoryType.EXPENSE }
             val account = text("account")?.takeIf { id -> ledger.accountsById[id]?.archived == false }
-            return BillReading.Paid(Payment(app, amount, text("note")?.take(200), time, account, category))
+            return BillReading.Paid(Payment(amount, text("note")?.take(200), time, account, category))
         }
     }
 }

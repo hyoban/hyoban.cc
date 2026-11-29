@@ -28,7 +28,7 @@ import cc.hyoban.moments.ui.theme.MomentsTheme
 
 /**
  * 21 浮窗记一笔 in a window of the accessibility service's own, over whatever is in front: the
- * payment app stays under it, and nothing of this app opens unless 更多 is tapped. One at a time.
+ * app stays under it, and nothing of this app opens unless 更多 is tapped. One at a time.
  */
 internal class QuickBillOverlay(private val service: AccessibilityService) {
     private var host: Host? = null

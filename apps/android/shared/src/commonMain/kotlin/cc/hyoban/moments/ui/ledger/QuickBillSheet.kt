@@ -68,7 +68,7 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-// 21 浮窗记一笔: the sheet the side key's 记账 raises over the payment app, filled by the
+// 21 浮窗记一笔: the sheet the side key's 记账 raises over the app in front, filled by the
 // owner's model while it is up. Saving writes the bill as 记一笔 would; 更多 hands what it holds
 // to the whole form.
 
@@ -125,7 +125,7 @@ class QuickBillState(ledger: Ledger, seenAt: Long) {
 }
 
 /**
- * The sheet over the whole window, the payment app dimmed behind it: tapped behind, backed out
+ * The sheet over the whole window, the app in front dimmed behind it: tapped behind, backed out
  * of or 取消 calls [onClose] with nothing kept; saved, the bill is in the ledger before it closes;
  * 更多 hands the draft to [onMore].
  */

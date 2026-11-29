@@ -16,7 +16,6 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
 import androidx.core.os.HandlerCompat
 import cc.hyoban.moments.ledger.AutoBill
-import cc.hyoban.moments.ledger.PaymentApp
 import cc.hyoban.moments.plugins.ledger
 import cc.hyoban.moments.ui.ledger.QuickBillPhase
 import cc.hyoban.moments.ui.ledger.QuickBillState
@@ -32,7 +31,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * One service executes one explicitly requested adapter flow at a time. While none is running and
- * the side key asks, it reads the page in front of WeChat Pay or Alipay, only reading, for 自动记账.
+ * the side key asks, it reads the page of whatever app is in front, only reading, for 自动记账.
  */
 open class ShareAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
@@ -114,26 +113,29 @@ open class ShareAccessibilityService : AccessibilityService() {
         return PaymentCapture.READING
     }
 
-    /** The app in front for a side-key press, and whether it is WeChat or Alipay; nothing is kept. */
+    /** The app in front for a side-key press; nothing is kept. */
     private fun front(): SideKeyFront {
-        val root = rootInActiveWindow ?: return SideKeyFront(null, false)
+        val root = rootInActiveWindow ?: return SideKeyFront(null)
         val packageName = try { root.packageName?.toString() } finally {
             @Suppress("DEPRECATION")
             root.recycle()
         }
-        return SideKeyFront(packageName, PaymentApp.of(packageName) != null)
+        return SideKeyFront(packageName)
     }
 
-    /** The words of WeChat's or Alipay's page in front, read first, then every node released before any activity can replace it. */
-    private fun pageInFront(): Pair<PaymentApp, List<String>>? {
+    /**
+     * The name of the app in front, as the launcher shows it, and the words of its page: read
+     * first, then every node released before any activity can replace it. Not this app's own pages.
+     */
+    private fun pageInFront(): Pair<String, List<String>>? {
         var root: AccessibilityNodeInfo? = null
         val raw = mutableListOf<AccessibilityNodeInfo>()
         return try {
             root = rootInActiveWindow ?: return null
-            val app = PaymentApp.of(root.packageName?.toString()) ?: return null
-            val nodes = mutableListOf<AssistNode>().also { collect(root, app.packageName, false, raw, it, hidden = true) }
+            val target = root.packageName?.toString()?.takeIf { it != packageName } ?: return null
+            val nodes = mutableListOf<AssistNode>().also { collect(root, target, false, raw, it, hidden = true) }
             val words = nodes.map { it.text.ifEmpty { it.description } }.map { it.trim() }.filter { it.isNotEmpty() }
-            if (words.isEmpty()) null else app to words
+            if (words.isEmpty()) null else appName(target) to words
         } catch (_: Exception) {
             // A page can disappear during traversal; no partial or previous page is used.
             null
@@ -144,6 +146,10 @@ open class ShareAccessibilityService : AccessibilityService() {
             root?.recycle()
         }
     }
+
+    private fun appName(target: String): String = runCatching {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(target, 0)).toString()
+    }.getOrDefault(target)
 
     private fun begin(request: AssistRequest) {
         check(session == null) { "Another accessibility task is already running" }
@@ -291,7 +297,7 @@ open class ShareAccessibilityService : AccessibilityService() {
             return true
         }
 
-        internal fun sideKeyFront(): SideKeyFront = instance?.front() ?: SideKeyFront(null, false)
+        internal fun sideKeyFront(): SideKeyFront = instance?.front() ?: SideKeyFront(null)
 
         /** Reads the page in front for a bill, without first opening this app. */
         internal fun capturePayment(): PaymentCapture = instance?.capturePayment() ?: PaymentCapture.DISCONNECTED

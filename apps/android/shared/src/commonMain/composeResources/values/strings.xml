@@ -914,7 +914,7 @@
         <item quantity="other">有 %1$d 笔账单，不能删除</item>
     </plurals>
     <string name="auto_bill_title_group">自动记账</string>
-    <string name="auto_bill_note">按侧键的「记账」时，把微信或支付宝当前页面的文字、各账本的支出分类名和账户名（不含余额和账单）、记账说明，直接发给和 AI 规划同一个 AI 接口，再打开记一笔，确认后才保存</string>
+    <string name="auto_bill_note">按侧键的「记账」时，把前台应用的名字和当前页面的文字、各账本的支出分类名和账户名（不含余额和账单）、记账说明，直接发给和 AI 规划同一个 AI 接口，在当前页面上弹出记一笔，确认后才保存</string>
     <string name="auto_bill_service_note">在系统无障碍设置中打开「分享与记账助手（试用）」</string>
     <string name="auto_bill_notes">记账说明</string>
     <string name="auto_bill_notes_hint">比如：打车记到交通，备注写商户名，不写订单号</string>
@@ -1032,8 +1032,8 @@
     </plurals>
     <string name="payment_capture_disconnected">请先开启「Here」的分享与记账助手无障碍服务</string>
     <string name="payment_capture_busy">分享助手正在运行，请稍后再试</string>
-    <string name="payment_capture_locked">请解锁后再读取支付页面</string>
-    <string name="payment_capture_not_found">当前不在微信或支付宝的页面上</string>
+    <string name="payment_capture_locked">请解锁后再读取页面</string>
+    <string name="payment_capture_not_found">没能读到当前页面</string>
     <string name="payment_capture_already_saved">这笔付款可能已经记过了</string>
     <string name="payment_capture_failed">AI 没能识别这一页，请自己填写</string>
 
@@ -1082,8 +1082,7 @@
     <string name="side_key_last">最近操作</string>
     <string name="side_key_no_last">还没有手势记录</string>
     <string name="side_key_scenes">场景</string>
-    <string name="side_key_scenes_note">按下时先看是不是微信或支付宝的已付款页，再看前台的应用；场景里没设的手势照常用上面的动作。读取支付页记账打开填好的记一笔，保存后才入账。</string>
-    <string name="side_key_scene_payment">微信或支付宝</string>
+    <string name="side_key_scenes_note">按下时先看前台应用有没有场景；场景里没设的手势照常用上面的动作。</string>
     <string name="side_key_scene_follows">全部跟随默认</string>
     <string name="side_key_follow_value">跟随默认：%1$s</string>
     <string name="side_key_add_scene">添加应用场景</string>

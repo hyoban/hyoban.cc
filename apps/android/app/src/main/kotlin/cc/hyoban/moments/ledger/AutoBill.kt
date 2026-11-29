@@ -15,8 +15,8 @@ import cc.hyoban.moments.ui.ledger.parseAmount
 import java.time.OffsetDateTime
 
 /**
- * 自动记账: the page the side key read, given to the owner's model, for the sheet over the
- * payment app (21 浮窗记一笔) to fill. Nothing is written until the sheet or the form is saved.
+ * 自动记账: the page the side key read, in any app, given to the owner's model, for the sheet over
+ * it (21 浮窗记一笔) to fill. Nothing is written until the sheet or the form is saved.
  */
 object AutoBill {
     private const val TAG = "AutoBill"
@@ -32,8 +32,8 @@ object AutoBill {
     /** The channels the notifications of 自动记账 used to come in, before it asked the model instead. */
     private val RETIRED_CHANNELS = listOf("ledger-payments-alert", "ledger-payments")
 
-    /** Asks the model about [words], [app]'s page read at [seenAt]. */
-    suspend fun read(context: Context, app: PaymentApp, words: List<String>, seenAt: Long): Outcome {
+    /** Asks the model about [words], the page of the app called [app], read at [seenAt]. */
+    suspend fun read(context: Context, app: String, words: List<String>, seenAt: Long): Outcome {
         val container = (context.applicationContext as MomentsApplication).container
         val settings = container.settings
         if (!settings.aiReady) return Outcome.NotSetUp

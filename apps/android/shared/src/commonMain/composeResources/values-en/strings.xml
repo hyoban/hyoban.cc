@@ -955,7 +955,7 @@
         <item quantity="other">%1$d bills use it; can't delete</item>
     </plurals>
     <string name="auto_bill_title_group">Auto bills</string>
-    <string name="auto_bill_note">When you press the side key’s Add bill, the text of the WeChat or Alipay page in front, every book’s expense category names and account names (no balances or bills) and the bill notes go straight to the same AI service as Plan with AI, then the bill form opens, saved only once you confirm</string>
+    <string name="auto_bill_note">When you press the side key’s Add bill, the name of the app in front and the text of its page, every book’s expense category names and account names (no balances or bills) and the bill notes go straight to the same AI service as Plan with AI, and a bill sheet opens over the page, saved only once you confirm</string>
     <string name="auto_bill_service_note">Turn on “Share and ledger assistant (experimental)” in the system’s accessibility settings</string>
     <string name="auto_bill_notes">Bill notes</string>
     <string name="auto_bill_notes_hint">For example: rides go to Transport, note the merchant, never the order number</string>
@@ -1079,8 +1079,8 @@
     </plurals>
     <string name="payment_capture_disconnected">Enable Here’s Share and ledger assistant accessibility service first</string>
     <string name="payment_capture_busy">The share assistant is running. Try again shortly</string>
-    <string name="payment_capture_locked">Unlock the phone before reading a payment page</string>
-    <string name="payment_capture_not_found">WeChat or Alipay isn’t in front</string>
+    <string name="payment_capture_locked">Unlock the phone before reading a page</string>
+    <string name="payment_capture_not_found">Couldn’t read the page in front</string>
     <string name="payment_capture_already_saved">This payment may already be in the ledger</string>
     <string name="payment_capture_failed">The AI couldn’t read this page; fill it in yourself</string>
 
@@ -1129,8 +1129,7 @@
     <string name="side_key_last">Last gesture</string>
     <string name="side_key_no_last">No gestures yet</string>
     <string name="side_key_scenes">Scenes</string>
-    <string name="side_key_scenes_note">A press first checks for a completed WeChat Pay or Alipay payment page, then for the app in front; gestures a scene leaves unset use the actions above. Reading a payment page opens a prefilled bill, recorded only after you save.</string>
-    <string name="side_key_scene_payment">WeChat or Alipay</string>
+    <string name="side_key_scenes_note">A press checks for a scene for the app in front; gestures a scene leaves unset use the actions above.</string>
     <string name="side_key_scene_follows">All follow the defaults</string>
     <string name="side_key_follow_value">Follow default: %1$s</string>
     <string name="side_key_add_scene">Add an app scene</string>

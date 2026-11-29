@@ -136,7 +136,7 @@ internal fun SideKeySettingsScreen(onBack: () -> Unit) {
                     }))
                 SettingsGroupView(SettingsGroupSpec(stringResource(Res.string.side_key_scenes), stringResource(Res.string.side_key_scenes_note), buildList<SettingsRow> {
                     config.scenes.forEach { item ->
-                        add(SettingsRow.Value(if (item.id == SideKeyScene.PAYMENT) AppIcons.Receipt else AppIcons.Sliders, sceneName(item),
+                        add(SettingsRow.Value(AppIcons.Sliders, sceneName(item),
                             "sidekey_scene_${item.id}", sceneSummary(item), maxLines = Int.MAX_VALUE) { scene = item.id })
                     }
                     add(SettingsRow.Action(AppIcons.Plus, stringResource(Res.string.side_key_add_scene), "sidekey_add_scene") { scene = "" })
@@ -184,7 +184,7 @@ private fun actionLabel(action: String, label: String): String = when {
 
 @Composable
 private fun sceneName(scene: SideKeyScene): String =
-    if (scene.id == SideKeyScene.PAYMENT) stringResource(Res.string.side_key_scene_payment) else scene.name.ifEmpty { scene.id.substringAfter(':') }
+    scene.name.ifEmpty { scene.id.substringAfter(':') }
 
 /** The gestures a scene changes, each with its action, or that it follows the defaults. */
 @Composable
@@ -262,7 +262,7 @@ private fun SceneSheet(config: SideKeyConfig, id: String?, onDismiss: () -> Unit
                         maxLines = Int.MAX_VALUE,
                     ) { gesture = item }
                 }))
-                if (scene.id != SideKeyScene.PAYMENT) TextButton(onClick = { SideKeys.removeAppScene(scene.id); onDismiss() },
+                TextButton(onClick = { SideKeys.removeAppScene(scene.id); onDismiss() },
                     modifier = Modifier.padding(horizontal = Space.gutter - 12.dp).testTag("sidekey_remove_scene")) {
                     Text(stringResource(Res.string.side_key_remove_scene))
                 }

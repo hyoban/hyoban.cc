@@ -83,11 +83,11 @@ outside sync and Android's backup. Bills are private unless their book is public
 table until the next publish removes it. 演示模式 hides every amount and private record.
 
 - **自动记账** is the side key's 记账 (`ledger/AutoBill`, `data/ai/BillAssistant`): it reads the
-  WeChat or Alipay page in front through the accessibility service and sends its text, the
-  names of the open books' expense categories and open accounts (no balances or bills), the
-  device's time and zone, and 记账说明 (after the app's instructions) to the AI service set for
-  和 AI 规划. A sheet (`ui/ledger/QuickBillSheet`, in the service's own overlay window,
-  `accessibility/QuickBillOverlay`) rises over the payment app at once and fills in when the model
+  page of whatever app is in front (not Here's own) through the accessibility service and sends
+  the app's name and the page's text, the names of the open books' expense categories and open
+  accounts (no balances or bills), the device's time and zone, and 记账说明 (after the app's
+  instructions) to the AI service set for 和 AI 规划. A sheet (`ui/ledger/QuickBillSheet`, in the service's own overlay window,
+  `accessibility/QuickBillOverlay`) rises over that app at once and fills in when the model
   answers; without an AI service, or when it fails, it stays for the owner to fill. 保存 writes the
   bill there, 更多 opens 记一笔 with what it holds. It never taps, types or keeps the page, and
   nothing is saved until the sheet or the form is.

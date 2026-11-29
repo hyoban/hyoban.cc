@@ -15,5 +15,5 @@ internal enum class PaymentCapture(val message: StringResource) {
     NOT_PAID(Res.string.payment_capture_not_paid),
 }
 
-/** What a side-key press found in front: the app, and whether it is WeChat or Alipay, whose pages 记账 reads. */
-internal data class SideKeyFront(val packageName: String?, val paymentPage: Boolean)
+/** What a side-key press found in front: the app. */
+internal data class SideKeyFront(val packageName: String?)
