@@ -920,9 +920,9 @@
     <string name="auto_bill_notes_hint">比如：打车记到交通，备注写商户名，不写订单号</string>
     <string name="auto_bill_notes_note">接在 App 自己的说明后面，每次识别页面时都发给模型</string>
     <string name="payment_capture_reading">正在用 AI 识别这一页</string>
-    <string name="payment_capture_reading_already">上一页还在识别，请稍候</string>
+    <string name="payment_capture_sheet_open">记一笔还开着</string>
     <string name="payment_capture_not_paid">AI 判断这一页不是已付款的账单</string>
-    <string name="payment_capture_not_set_up">还没有设置 AI 接口，已打开空白的记一笔</string>
+    <string name="payment_capture_not_set_up">还没有设置 AI 接口，请自己填写</string>
     <string name="tab_me">我</string>
     <string name="action_review_publish">查看并发布</string>
     <string name="me_month_expense">本月支出</string>
@@ -1034,8 +1034,8 @@
     <string name="payment_capture_busy">分享助手正在运行，请稍后再试</string>
     <string name="payment_capture_locked">请解锁后再读取支付页面</string>
     <string name="payment_capture_not_found">当前不在微信或支付宝的页面上</string>
-    <string name="payment_capture_already_saved">这笔付款已经记过了</string>
-    <string name="payment_capture_failed">AI 没能识别这一页，已打开空白的记一笔</string>
+    <string name="payment_capture_already_saved">这笔付款可能已经记过了</string>
+    <string name="payment_capture_failed">AI 没能识别这一页，请自己填写</string>
 
     <string name="side_key_title">侧键</string>
     <string name="side_key_enabled">启用侧键自定义</string>

@@ -961,9 +961,9 @@
     <string name="auto_bill_notes_hint">For example: rides go to Transport, note the merchant, never the order number</string>
     <string name="auto_bill_notes_note">Sent to the model after the app’s own instructions each time a page is read</string>
     <string name="payment_capture_reading">Reading this page with AI</string>
-    <string name="payment_capture_reading_already">The last page is still being read</string>
+    <string name="payment_capture_sheet_open">The bill sheet is still open</string>
     <string name="payment_capture_not_paid">The AI says this page isn’t a payment made</string>
-    <string name="payment_capture_not_set_up">No AI service is set up; an empty bill form is open</string>
+    <string name="payment_capture_not_set_up">No AI service is set up; fill it in yourself</string>
     <string name="tab_me">Me</string>
     <string name="action_review_publish">Review and publish</string>
     <string name="me_month_expense">Spent this month</string>
@@ -1081,8 +1081,8 @@
     <string name="payment_capture_busy">The share assistant is running. Try again shortly</string>
     <string name="payment_capture_locked">Unlock the phone before reading a payment page</string>
     <string name="payment_capture_not_found">WeChat or Alipay isn’t in front</string>
-    <string name="payment_capture_already_saved">This payment is already in the ledger</string>
-    <string name="payment_capture_failed">The AI couldn’t read this page; an empty bill form is open</string>
+    <string name="payment_capture_already_saved">This payment may already be in the ledger</string>
+    <string name="payment_capture_failed">The AI couldn’t read this page; fill it in yourself</string>
 
     <string name="side_key_title">Side key</string>
     <string name="side_key_enabled">Enable side key</string>

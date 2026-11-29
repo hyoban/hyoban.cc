@@ -17,6 +17,9 @@ import android.widget.Toast
 import androidx.core.os.HandlerCompat
 import cc.hyoban.moments.ledger.AutoBill
 import cc.hyoban.moments.ledger.PaymentApp
+import cc.hyoban.moments.plugins.ledger
+import cc.hyoban.moments.ui.ledger.QuickBillPhase
+import cc.hyoban.moments.ui.ledger.QuickBillState
 import cc.hyoban.moments.sidekey.SideKeys
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,8 +40,9 @@ open class ShareAccessibilityService : AccessibilityService() {
     private var nextActionAt = 0L
     private val tick = Runnable { inspect() }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    /** The page being read by the model, one at a time. */
+    /** The page being read by the model, one at a time, for the sheet over it. */
     private var reading: Job? = null
+    private val quickBill = QuickBillOverlay(this)
 
     override fun dump(fd: java.io.FileDescriptor, writer: java.io.PrintWriter, args: Array<out String>) {
         // State only: no destination, caption, or third-party screen contents in diagnostics.
@@ -61,6 +65,7 @@ open class ShareAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         stop(AssistStop.CANCELLED)
+        quickBill.close()
         scope.cancel()
         if (instance === this) {
             instance = null
@@ -78,23 +83,33 @@ open class ShareAccessibilityService : AccessibilityService() {
     private fun listenIdle() = listenTo(packageName)
 
     /**
-     * A side-key press's 记账: the page in front read now, then given to the owner's model, which
-     * opens the bill's form; what came of it is told in a toast.
+     * A side-key press's 记账: the page in front read now, the sheet raised over it at once, and
+     * the page given to the owner's model, which fills the sheet when it answers.
      */
     private fun capturePayment(): PaymentCapture {
         if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) return PaymentCapture.LOCKED
         if (session != null) return PaymentCapture.BUSY
-        if (reading?.isActive == true) return PaymentCapture.READING_ALREADY
+        if (quickBill.shown) return PaymentCapture.SHEET_OPEN
         val (app, words) = pageInFront() ?: return PaymentCapture.NOT_FOUND
         val seenAt = System.currentTimeMillis()
+        val container = (applicationContext as cc.hyoban.moments.MomentsApplication).container
+        val state = QuickBillState(container.ledger.ledger.value, seenAt)
+        quickBill.show(
+            container, state,
+            onMore = { draft -> AutoBill.openForm(this, draft) },
+            // Gone before the model answered, its answer is no one's.
+            onClosed = { reading?.cancel() },
+        )
         reading = scope.launch {
-            val outcome = try {
-                AutoBill.read(this@ShareAccessibilityService, app, words, seenAt)
-            } catch (error: Exception) {
-                if (error is kotlinx.coroutines.CancellationException) throw error
-                AutoBill.Outcome.FAILED
+            when (val outcome = AutoBill.read(this@ShareAccessibilityService, app, words, seenAt)) {
+                is AutoBill.Outcome.Paid -> state.fill(container.ledger.ledger.value, outcome.payment, outcome.alreadySaved)
+                AutoBill.Outcome.NotPaid -> {
+                    Toast.makeText(this@ShareAccessibilityService, textOf(PaymentCapture.NOT_PAID.message), Toast.LENGTH_LONG).show()
+                    quickBill.close()
+                }
+                AutoBill.Outcome.NotSetUp -> state.phase = QuickBillPhase.Empty(Res.string.payment_capture_not_set_up)
+                AutoBill.Outcome.Failed -> state.phase = QuickBillPhase.Empty(Res.string.payment_capture_failed)
             }
-            PaymentCapture.of(outcome)?.let { Toast.makeText(this@ShareAccessibilityService, textOf(it.message), Toast.LENGTH_LONG).show() }
         }
         return PaymentCapture.READING
     }

@@ -10,32 +10,34 @@ import cc.hyoban.moments.MomentsApplication
 import cc.hyoban.moments.data.ai.BillAssistant
 import cc.hyoban.moments.data.ai.BillReading
 import cc.hyoban.moments.plugins.ledger
+import cc.hyoban.moments.ui.ledger.BillDraft
+import cc.hyoban.moments.ui.ledger.parseAmount
+import java.time.OffsetDateTime
 
 /**
- * 自动记账: the page the side key read, given to the owner's model, and the bill's form opened
- * with what it made of it. Nothing is written until the form is saved.
+ * 自动记账: the page the side key read, given to the owner's model, for the sheet over the
+ * payment app (21 浮窗记一笔) to fill. Nothing is written until the sheet or the form is saved.
  */
 object AutoBill {
     private const val TAG = "AutoBill"
 
-    /** What became of a page read. */
-    enum class Outcome { OPENED, NOT_PAID, ALREADY_SAVED, NOT_SET_UP, FAILED }
+    /** What the model made of a page read. */
+    sealed interface Outcome {
+        data class Paid(val payment: Payment, val alreadySaved: Boolean) : Outcome
+        data object NotPaid : Outcome
+        data object NotSetUp : Outcome
+        data object Failed : Outcome
+    }
 
     /** The channels the notifications of 自动记账 used to come in, before it asked the model instead. */
     private val RETIRED_CHANNELS = listOf("ledger-payments-alert", "ledger-payments")
 
-    /**
-     * Asks the model about [words], [app]'s page, and opens the bill's form with what it read;
-     * when the model isn't set up or fails, the form opens at [seenAt] for the owner to fill.
-     */
+    /** Asks the model about [words], [app]'s page read at [seenAt]. */
     suspend fun read(context: Context, app: PaymentApp, words: List<String>, seenAt: Long): Outcome {
         val container = (context.applicationContext as MomentsApplication).container
         val settings = container.settings
+        if (!settings.aiReady) return Outcome.NotSetUp
         val ledger = container.ledger.ledger.value
-        if (!settings.aiReady) {
-            openForm(context, Payment(app, 0, time = seenAt), seenAt)
-            return Outcome.NOT_SET_UP
-        }
         val reading = try {
             BillAssistant(settings.aiUrl.value, settings.aiKey.value, settings.aiModel.value)
                 .read(app, words, ledger, settings.billNotes.value)
@@ -43,24 +45,17 @@ object AutoBill {
             if (error is kotlinx.coroutines.CancellationException) throw error
             // What failed, and nothing of the page.
             Log.w(TAG, "payment page not read: ${error.javaClass.simpleName}")
-            openForm(context, Payment(app, 0, time = seenAt), seenAt)
-            return Outcome.FAILED
+            return Outcome.Failed
         }
-        val payment = when (reading) {
-            BillReading.NotPaid -> {
-                Log.i(TAG, "page read, not a payment")
-                return Outcome.NOT_PAID
+        return when (reading) {
+            BillReading.NotPaid -> Outcome.NotPaid.also { Log.i(TAG, "page read, not a payment") }
+            is BillReading.Paid -> {
+                val payment = reading.payment
+                val saved = ledger.hasPayment(payment, payment.time ?: seenAt)
+                Log.i(TAG, if (saved) "payment read, already in the ledger" else "payment read")
+                Outcome.Paid(payment, saved)
             }
-            is BillReading.Paid -> reading.payment
         }
-        val time = payment.time ?: seenAt
-        if (ledger.hasPayment(payment, time)) {
-            Log.i(TAG, "payment read, already in the ledger")
-            return Outcome.ALREADY_SAVED
-        }
-        openForm(context, payment, time)
-        Log.i(TAG, "payment read, opened for confirmation")
-        return Outcome.OPENED
     }
 
     /** Removes the notification channels 自动记账 no longer posts in. */
@@ -69,19 +64,20 @@ object AutoBill {
         RETIRED_CHANNELS.forEach(manager::deleteNotificationChannel)
     }
 
-    private fun openForm(context: Context, payment: Payment, time: Long) {
+    /** 更多: the whole 记一笔 in Here, with what the sheet held. */
+    fun openForm(context: Context, draft: BillDraft) {
+        val time = runCatching { OffsetDateTime.parse(draft.time).toInstant().toEpochMilli() }.getOrElse { System.currentTimeMillis() }
+        val link = Uri.Builder().scheme("moments").authority("payment")
+            .appendQueryParameter("time", time.toString())
+            .apply {
+                parseAmount(draft.amount)?.takeIf { it > 0 }?.let { appendQueryParameter("amount", it.toString()) }
+                draft.note.trim().takeIf { it.isNotEmpty() }?.let { appendQueryParameter("note", it) }
+                draft.account?.let { appendQueryParameter("account", it) }
+                draft.category?.let { appendQueryParameter("category", it) }
+            }.build()
         context.startActivity(Intent(context, MainActivity::class.java)
             .setAction(Intent.ACTION_VIEW)
-            .setData(paymentLink(payment, time))
+            .setData(link)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
     }
-
-    private fun paymentLink(payment: Payment, time: Long): Uri = Uri.Builder().scheme("moments").authority("payment")
-        .appendQueryParameter("time", time.toString())
-        .apply {
-            if (payment.amount > 0) appendQueryParameter("amount", payment.amount.toString())
-            payment.note?.let { appendQueryParameter("note", it) }
-            payment.account?.let { appendQueryParameter("account", it) }
-            payment.category?.let { appendQueryParameter("category", it) }
-        }.build()
 }

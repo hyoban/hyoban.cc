@@ -86,9 +86,11 @@ table until the next publish removes it. 演示模式 hides every amount and pri
   WeChat or Alipay page in front through the accessibility service and sends its text, the
   names of the open books' expense categories and open accounts (no balances or bills), the
   device's time and zone, and 记账说明 (after the app's instructions) to the AI service set for
-  和 AI 规划. The model's answer opens 记一笔 prefilled; without an AI service, or when it fails,
-  the form opens empty. It never taps, types or keeps the page, and nothing is saved until the
-  form is.
+  和 AI 规划. A sheet (`ui/ledger/QuickBillSheet`, in the service's own overlay window,
+  `accessibility/QuickBillOverlay`) rises over the payment app at once and fills in when the model
+  answers; without an AI service, or when it fails, it stays for the owner to fill. 保存 writes the
+  bill there, 更多 opens 记一笔 with what it holds. It never taps, types or keeps the page, and
+  nothing is saved until the sheet or the form is.
 - **侧键** (`sidekey/`) remaps the OPPO Find X10 Pro Max's side key (`SideKeys.supported`)
   through a Shizuku UserService. No gesture is bound by default.
 - Exchange rates are the ECB's, bundled in `assets/ledger-rates.json` and refreshed from

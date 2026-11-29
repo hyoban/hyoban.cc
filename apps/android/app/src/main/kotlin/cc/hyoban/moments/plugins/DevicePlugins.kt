@@ -67,10 +67,11 @@ internal object AutoBillPlugin : Plugin, SettingsGroup, SideKeyActions, StartWor
 
     override val actions = mapOf("ledger:capture" to Res.string.side_key_payment)
 
-    /** Reads the page on screen for a bill, or says the ledger is off; a toast says either. */
+    /** Raises the sheet over the page on screen for a bill, or toasts why not. */
     override fun run(action: String, on: Boolean): Pair<String, Boolean> {
         if (!on) return textOf(Res.string.side_key_ledger_off) to true
-        return textOf(ShareAccessibilityService.capturePayment().message) to true
+        val result = ShareAccessibilityService.capturePayment()
+        return textOf(result.message) to (result != cc.hyoban.moments.accessibility.PaymentCapture.READING)
     }
 
     /** The notification channels its notifications used to come in go. */

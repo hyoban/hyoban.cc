@@ -1,0 +1,259 @@
+package cc.hyoban.moments.ui.ledger
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.ZeroCornerSize
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import cc.hyoban.moments.AppContainer
+import cc.hyoban.moments.ledger.CategoryType
+import cc.hyoban.moments.ledger.Ledger
+import cc.hyoban.moments.ledger.Payment
+import cc.hyoban.moments.ledger.Reimburse
+import cc.hyoban.moments.ledger.TransferType
+import cc.hyoban.moments.ledger.TxnKind
+import cc.hyoban.moments.plugins.ledger
+import cc.hyoban.moments.res.*
+import cc.hyoban.moments.ui.design.AppTheme
+import cc.hyoban.moments.ui.design.Button
+import cc.hyoban.moments.ui.design.FilterChip
+import cc.hyoban.moments.ui.design.LinearProgressIndicator
+import cc.hyoban.moments.ui.design.OutlinedTextField
+import cc.hyoban.moments.ui.design.SheetHandle
+import cc.hyoban.moments.ui.design.Text
+import cc.hyoban.moments.ui.design.TextButton
+import cc.hyoban.moments.ui.design.rememberHaptics
+import cc.hyoban.moments.ui.design.sheetSurface
+import cc.hyoban.moments.ui.theme.Space
+import cc.hyoban.moments.ui.theme.tokens
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+// 21 浮窗记一笔: the sheet the side key's 记账 raises over the payment app, filled by the
+// owner's model while it is up. Saving writes the bill as 记一笔 would; 更多 hands what it holds
+// to the whole form.
+
+/** Where the sheet stands: the model still reading, its answer in, or why it gave none. */
+sealed interface QuickBillPhase {
+    data object Reading : QuickBillPhase
+    data object Ready : QuickBillPhase
+    /** The model gave nothing to fill, for [reason]; the owner fills it in. */
+    data class Empty(val reason: StringResource) : QuickBillPhase
+    /** Its answer is in, and the ledger already has a bill like it. */
+    data object AlreadySaved : QuickBillPhase
+}
+
+/** The sheet's bill and phase, made before the model answers and filled when it does. */
+@Stable
+class QuickBillState(ledger: Ledger, seenAt: Long) {
+    var phase by mutableStateOf<QuickBillPhase>(QuickBillPhase.Reading)
+    var error by mutableStateOf<StringResource?>(null)
+    val draft = BillDraft(
+        kind = TxnKind.EXPENSE,
+        transfer = TransferType.TRANSFER,
+        book = null,
+        amount = "",
+        currency = null,
+        category = null,
+        // The account last paid from, as 记一笔 starts with.
+        account = ledger.txns.firstOrNull { it.kind == TxnKind.EXPENSE && it.account != null }?.account,
+        splitting = false,
+        splits = "",
+        toAccount = null,
+        toAmount = "",
+        fee = "",
+        discount = "",
+        time = OffsetDateTime.ofInstant(Instant.ofEpochMilli(seenAt), ZoneId.systemDefault()).withNano(0).toString(),
+        note = "",
+        reimburse = Reimburse.NONE,
+        excluded = false,
+        moment = null,
+        place = null,
+    )
+
+    /** What the model read, over what the sheet started with; ids it has are the ledger's own. */
+    fun fill(ledger: Ledger, payment: Payment, alreadySaved: Boolean) {
+        draft.amount = fieldOf(payment.amount)
+        payment.note?.let { draft.note = it }
+        payment.category?.let { id ->
+            draft.category = id
+            draft.book = ledger.categoriesById[id]?.book
+        }
+        payment.account?.let { draft.account = it }
+        payment.time?.let { draft.time = OffsetDateTime.ofInstant(Instant.ofEpochMilli(it), ZoneId.systemDefault()).withNano(0).toString() }
+        phase = if (alreadySaved) QuickBillPhase.AlreadySaved else QuickBillPhase.Ready
+    }
+}
+
+/**
+ * The sheet over the whole window, the payment app dimmed behind it: tapped behind, backed out
+ * of or 取消 calls [onClose] with nothing kept; saved, the bill is in the ledger before it closes;
+ * 更多 hands the draft to [onMore].
+ */
+@Composable
+fun QuickBillSheet(container: AppContainer, state: QuickBillState, onMore: (BillDraft) -> Unit, onClose: () -> Unit) {
+    val ledger by container.ledger.ledger.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
+    EnsureBook(container)
+    val draft = state.draft
+    val reading = state.phase == QuickBillPhase.Reading
+    val at = OffsetDateTime.parse(draft.time)
+    val bookId = draft.book ?: ledger.book?.id
+    val book = ledger.books.firstOrNull { it.id == bookId }
+    // The book's expense categories, the one chosen first; the open accounts, likewise.
+    val categories = remember(ledger, bookId, draft.category) {
+        ledger.categories.filter { it.book == bookId && it.type == CategoryType.EXPENSE }
+            .sortedWith(compareBy({ it.id != draft.category }, { it.parent != null }, { it.position }))
+    }
+    val accounts = remember(ledger, draft.account) {
+        ledger.accounts.filter { !it.archived }.sortedWith(compareBy({ it.id != draft.account }, { it.position }))
+    }
+
+    fun save() {
+        val txn = draft.toTxn(ledger, at, null, null, null) { state.error = it } ?: run { haptics.reject(); return }
+        scope.launch {
+            container.ledger.saveTxn(txn)
+            haptics.confirm()
+            onClose()
+        }
+    }
+
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        val shape = AppTheme.shapes.large.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize)
+        Column(
+            Modifier.statusBarsPadding().widthIn(max = 640.dp).fillMaxWidth()
+                .sheetSurface(tokens.surface, shape)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .navigationBarsPadding().imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(start = Space.l, end = Space.l, bottom = Space.l)
+                .testTag("quick_bill"),
+            verticalArrangement = Arrangement.spacedBy(Space.m),
+        ) {
+            SheetHandle(Modifier.align(Alignment.CenterHorizontally))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(Res.string.ledger_new_bill), style = AppTheme.typography.title, modifier = Modifier.weight(1f))
+                Text(
+                    listOfNotNull(at.format(DateTimeFormatter.ofPattern("M月d日 HH:mm")), book?.name).joinToString(" · "),
+                    style = AppTheme.typography.caption, color = tokens.tx2,
+                )
+            }
+            OutlinedTextField(
+                value = draft.amount,
+                onValueChange = { draft.amount = it; state.error = null },
+                label = { Text(stringResource(Res.string.ledger_amount)) },
+                placeholder = { Text("¥") },
+                textStyle = AppTheme.typography.titlePage,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                enabled = !reading,
+                modifier = Modifier.fillMaxWidth().testTag("quick_bill_amount"),
+            )
+            // What the model is doing, or why the sheet is empty, or that the bill may be in already.
+            when (val phase = state.phase) {
+                QuickBillPhase.Reading -> Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    Text(stringResource(Res.string.payment_capture_reading), style = AppTheme.typography.caption, color = tokens.tx2)
+                    // The model says nothing of how far it is: the bar fills and starts again.
+                    val going by rememberInfiniteTransition().animateFloat(0.1f, 0.9f, infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Reverse))
+                    LinearProgressIndicator({ going }, Modifier.fillMaxWidth())
+                }
+                is QuickBillPhase.Empty -> Text(stringResource(phase.reason), style = AppTheme.typography.caption, color = tokens.tx2)
+                QuickBillPhase.AlreadySaved -> Text(stringResource(Res.string.payment_capture_already_saved), style = AppTheme.typography.caption, color = tokens.tx2)
+                QuickBillPhase.Ready -> Unit
+            }
+            state.error?.let { Text(stringResource(it), style = AppTheme.typography.caption, color = tokens.danger) }
+            OutlinedTextField(
+                value = draft.note,
+                onValueChange = { draft.note = it },
+                label = { Text(stringResource(Res.string.ledger_note)) },
+                placeholder = { Text(stringResource(Res.string.ledger_note_hint)) },
+                singleLine = true,
+                enabled = !reading,
+                modifier = Modifier.fillMaxWidth().testTag("quick_bill_note"),
+            )
+            ChipRow(stringResource(Res.string.ledger_categories)) {
+                categories.forEach { category ->
+                    val parent = category.parent?.let { ledger.categoriesById[it]?.name }
+                    FilterChip(
+                        selected = category.id == draft.category,
+                        onClick = { draft.category = category.id; draft.book = category.book },
+                        label = { Text(listOfNotNull(parent, category.name).joinToString(" · ")) },
+                        enabled = !reading,
+                    )
+                }
+            }
+            ChipRow(stringResource(Res.string.ledger_account)) {
+                accounts.forEach { account ->
+                    FilterChip(
+                        selected = account.id == draft.account,
+                        onClick = { draft.account = account.id; state.error = null },
+                        label = { Text(account.name) },
+                        enabled = !reading,
+                    )
+                }
+            }
+            Column(Modifier.padding(top = Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                Button(onClick = ::save, enabled = !reading, modifier = Modifier.fillMaxWidth().testTag("quick_bill_save")) {
+                    Text(stringResource(Res.string.action_save))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                    TextButton(onClick = { onMore(draft) }, modifier = Modifier.weight(1f).testTag("quick_bill_more")) { Text(stringResource(Res.string.action_more)) }
+                    TextButton(onClick = onClose, modifier = Modifier.weight(1f).testTag("quick_bill_cancel")) { Text(stringResource(Res.string.action_cancel)) }
+                }
+            }
+        }
+    }
+}
+
+/** A named row of chips, scrolling sideways, 8 apart. */
+@Composable
+private fun ChipRow(title: String, chips: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+        Text(title, style = AppTheme.typography.caption, color = tokens.tx2, modifier = Modifier.padding(start = Space.xs))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
+    }
+}
