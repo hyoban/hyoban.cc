@@ -73,9 +73,8 @@ function spanOf(at: string, endedAt?: string): [number, number] | undefined {
 }
 
 /**
- * What a bill goes with, as the app's `AutoLinks`: the Moment or check-in whose time overlaps
- * the bill's to the minute, ends included, the shortest when several do, then the one starting nearest the
- * bill, then a Moment over a check-in ([owners] has the Moments first).
+ * What a bill goes with, as the app's `AutoLinks`: the one Moment or check-in whose time overlaps
+ * the bill's to the minute, ends included; none when several do.
  */
 export function billOwner<T extends { occurredAt: string; endedAt?: string }>(
   bill: { occurredAt: string; endedAt?: string },
@@ -83,17 +82,11 @@ export function billOwner<T extends { occurredAt: string; endedAt?: string }>(
 ): T | undefined {
   const span = spanOf(bill.occurredAt, bill.endedAt)
   if (!span) return undefined
-  let best: { owner: T; length: number; distance: number } | undefined
-  for (const owner of owners) {
+  const overlapping = owners.filter((owner) => {
     const covers = spanOf(owner.occurredAt, owner.endedAt)
-    if (!covers || covers[0] > span[1] || span[0] > covers[1]) continue
-    const length = covers[1] - covers[0]
-    const distance = Math.abs(covers[0] - span[0])
-    if (!best || length < best.length || (length === best.length && distance < best.distance)) {
-      best = { owner, length, distance }
-    }
-  }
-  return best?.owner
+    return covers !== undefined && covers[0] <= span[1] && span[0] <= covers[1]
+  })
+  return overlapping.length === 1 ? overlapping[0] : undefined
 }
 
 function dayLabel(start: string, dateKey: string) {
@@ -106,7 +99,7 @@ function dayLabel(start: string, dateKey: string) {
 /**
  * The trip's [moments], public [checkins] and public [bills] in its span, with the car's
  * [charges] and the [days] it drove, as its days' conversation, oldest first. A bill goes to the
- * Moment or check-in its time overlaps ([billOwner]), else among the day's records. A charge
+ * one Moment or check-in its time overlaps ([billOwner]), else among the day's records. A charge
  * takes the expense paid at its very time, and goes where that bill would, else to the Moment or
  * check-in at its own time, else among the day's records.
  */

@@ -38,25 +38,25 @@ class ChatItemsTest {
     }
 
     @Test
-    fun `a bill goes with the Moment or check-in its time overlaps, a Moment first`() {
+    fun `a bill goes with the one Moment or check-in its time overlaps, and with none when several do`() {
         val at = "2023-11-14T22:13:20Z" // 1_700_000_000_000
         val moment = cc.hyoban.moments.data.spec.MomentRecord(uid = "m", occurredAt = at, text = "noodles", createdAt = at, updatedAt = at)
-        val links = cc.hyoban.moments.ledger.AutoLinks(listOf(moment), listOf(Checkin("s", at, "Cafe"), Checkin("t", "2023-11-14T22:14:20Z", "Shop")))
+        val links = cc.hyoban.moments.ledger.AutoLinks(listOf(moment), listOf(Checkin("t", "2023-11-14T22:14:20Z", "Shop")))
         assertEquals("m", links.of(bill("a", 0)))
         assertEquals("t", links.of(bill("b", 1)))
         assertEquals(null, links.of(bill("c", 2)), "a minute off overlaps nothing")
         val lasting = bill("d", 0).let { it.copy(end = it.time + 60_000) }
-        assertEquals("m", links.of(lasting), "of several as short, the one starting nearest it")
-        val ending = Txn("e", "book", TxnKind.EXPENSE, 1_700_000_000_000L + 40_000, 480, 100, "CNY", end = 1_700_000_000_000L + 60_000)
-        assertEquals("t", links.of(ending), "its end at another's time")
+        assertEquals(null, links.of(lasting), "over both")
+        val same = cc.hyoban.moments.ledger.AutoLinks(listOf(moment), listOf(Checkin("s", at, "Cafe")))
+        assertEquals(null, same.of(bill("e", 0)), "a Moment and a check-in at its time")
     }
 
     @Test
-    fun `a bill goes with the shortest record its time overlaps, ends included`() {
+    fun `a bill goes with the stay its time overlaps to the minute, ends included, unless another record's does too`() {
         val mall = Checkin("mall", "2023-11-14T22:00:00Z", "Mall", end = "2023-11-14T23:00:00Z")
         val shop = Checkin("shop", "2023-11-14T22:10:00Z", "Shop", end = "2023-11-14T22:20:00Z")
         val links = cc.hyoban.moments.ledger.AutoLinks(emptyList(), listOf(mall, shop))
-        assertEquals("shop", links.of(bill("a", 0)))
+        assertEquals(null, links.of(bill("a", 0)), "in the shop, so in the mall too")
         assertEquals("mall", links.of(bill("b", 30)))
         assertEquals(null, links.of(bill("c", 70)), "after the stay")
         assertEquals("mall", links.of(bill("d", 46).let { it.copy(time = it.time + 40_000) }), "at the stay's very end")
@@ -66,9 +66,6 @@ class ChatItemsTest {
         assertEquals("late", cc.hyoban.moments.ledger.AutoLinks(emptyList(), listOf(late)).of(written))
         assertEquals(null, cc.hyoban.moments.ledger.AutoLinks(emptyList(), listOf(late)).of(written.copy(time = written.time - 60_000)), "a minute before")
         val plain = Checkin("p", "2023-11-14T22:10:00Z", "Cafe")
-        assertEquals(null, cc.hyoban.moments.ledger.AutoLinks(emptyList(), listOf(plain)).of(bill("e", 0)), "a check-in with no end covers only its very time")
-        // A bill that lasted, from 22:05 to 22:15, overlaps the mall, the shop and the plain check-in: the shortest wins.
-        val lasting = bill("f", -8).let { it.copy(time = it.time - 20_000, end = it.time - 20_000 + 10 * 60_000) }
-        assertEquals("p", cc.hyoban.moments.ledger.AutoLinks(emptyList(), listOf(mall, shop, plain)).of(lasting))
+        assertEquals(null, cc.hyoban.moments.ledger.AutoLinks(emptyList(), listOf(plain)).of(bill("e", 0)), "a check-in with no end covers only its very minute")
     }
 }

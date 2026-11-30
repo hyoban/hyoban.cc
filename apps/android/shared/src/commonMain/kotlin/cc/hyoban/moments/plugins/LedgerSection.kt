@@ -12,7 +12,7 @@ import cc.hyoban.moments.ui.moment.MomentSection
 
 /**
  * A Moment's bills in the ledger, kept on the phone, as rows after what it cost: those whose time
- * overlaps it and no shorter record's. Each publishes as an entry of its own, never with the Moment.
+ * overlaps it and no other record's. Each publishes as an entry of its own, never with the Moment.
  */
 internal object LedgerSection : MomentSection {
     @Composable override fun rows(scope: MomentPageScope): List<@Composable (ListItemShapes) -> Unit> {

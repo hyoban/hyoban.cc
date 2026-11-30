@@ -87,7 +87,7 @@ internal class BillsShown(val bills: List<Txn>, val linkOf: (Txn) -> String?)
 
 /**
  * The bills of every book the ledger keeps open (all but the archived), money out and in and
- * back: one whose time overlaps a Moment or a check-in shown goes in its bubble ([AutoLinks]),
+ * back: one whose time overlaps one Moment or check-in shown, and no other, goes in its bubble ([AutoLinks]),
  * the rest loose on their days, and each day's spending on its header. On the timeline those on
  * the days shown, and those that go with a record shown; in a trip those paid in its span; at a
  * place those paid there, what was spent there at the page's head. On a day's map, each where it

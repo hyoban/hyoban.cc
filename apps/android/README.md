@@ -85,7 +85,7 @@ added at the store's sixth version: a parking, a stay, a ride); a bill on its ow
 its entry's `end`. Everywhere else a bill is placed and counted at its end, else its start
 (`Txn.shownTime`, `local`, `dateKey`): lists, days, sums, timelines and trips. Which Moment or
 check-in a bill goes with is worked out from time alone (`ledger/AutoLinks`): the one whose span
-overlaps the bill's to the minute, shortest first. A bill an older version published as a part of a Moment or
+overlaps the bill's to the minute, and none when several do. A bill an older version published as a part of a Moment or
 check-in keeps that entry in `Txn.carrier` (the `txns.moment` column) until the next publish moves
 it into its own entry, shown in 发布更改 as 单独发布 with nothing to take back. 演示模式 hides every amount and private record.
 

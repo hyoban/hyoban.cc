@@ -96,7 +96,7 @@ test('a charge is one line with the bill paid at its time, and each day the car 
   ])
 })
 
-test('a bill goes with the shortest Moment or check-in its time overlaps, ends included', () => {
+test('a bill goes with the one Moment or check-in its time overlaps, ends included, and with none when several do', () => {
   const ended = <T extends { endedAt?: string }>(record: T, endedAt: string) => ({
     ...record,
     endedAt,
@@ -118,7 +118,7 @@ test('a bill goes with the shortest Moment or check-in its time overlaps, ends i
   )
 
   expect(read(days)).toEqual([
-    ['mall parking lunch ↓', 'shop shirt ↑ ↓', 'coffee latte ↑', 'records later'],
+    ['mall parking lunch ↓', 'shop ↑', 'records shirt', 'coffee', 'records latte later'],
   ])
 })
 

@@ -37,25 +37,21 @@ private fun spanOf(at: String, end: String?): LongRange? {
 val Txn.span: LongRange get() = minuteOf(time)..minuteOf(maxOf(time, shownTime))
 
 /**
- * What a bill goes with: the Moment or check-in whose time overlaps the bill's to the minute, ends included,
- * the shortest when several do (a shop's inside a mall's, a Moment inside a stay), then the one
- * starting nearest the bill, then a Moment over a check-in. Worked out as it is shown, never kept
- * on the bill.
+ * What a bill goes with: the one Moment or check-in whose time overlaps the bill's to the minute,
+ * ends included; none when several do (a shop's inside a mall's, a Moment inside a stay). Worked
+ * out as it is shown, never kept on the bill.
  */
 class AutoLinks(moments: Collection<MomentRecord>, checkins: Collection<Checkin> = emptyList()) {
-    /** Each record's span and uid, shortest first, Moments before check-ins of the same length. */
-    private val spans: List<Pair<LongRange, String>> = (
+    /** Each record's span and uid. */
+    private val spans: List<Pair<LongRange, String>> =
         moments.mapNotNull { moment -> spanOf(moment.occurredAt, moment.end)?.let { it to moment.uid } } +
             checkins.mapNotNull { checkin -> spanOf(checkin.at, checkin.end)?.let { it to checkin.uid } }
-        ).sortedBy { (span, _) -> span.last - span.first }
 
-    /** The entry [txn] goes with, or null when no record's time overlaps it. */
+    /** The entry [txn] goes with, or null when no record's time overlaps it, or more than one's does. */
     fun of(txn: Txn): String? {
         val bill = txn.span
-        val overlapping = spans.filter { (span, _) -> span.first <= bill.last && bill.first <= span.last }
-        val shortest = overlapping.firstOrNull()?.let { (span, _) -> span.last - span.first } ?: return null
-        return overlapping.takeWhile { (span, _) -> span.last - span.first == shortest }
-            .minBy { (span, _) -> kotlin.math.abs(span.first - bill.first) }.second
+        return spans.filter { (span, _) -> span.first <= bill.last && bill.first <= span.last }
+            .singleOrNull()?.second
     }
 }
 
