@@ -153,7 +153,7 @@ object DesktopDevice : Device {
     }
 
     // The one shown kept in a folder, as sharing a Moment keeps its photos.
-    override suspend fun shareMedia(media: cc.hyoban.moments.data.spec.MomentMedia, urls: MediaUrls, text: String) {
+    override suspend fun shareMedia(media: cc.hyoban.moments.data.spec.MomentMedia, urls: MediaUrls, text: String, progress: (Float) -> Unit) {
         if (media.published == null && media.local == null) return
         val folder = chooseFolder() ?: return
         withContext(Dispatchers.IO) { savePhotos(listOf(media), urls, folder, media.takenAt?.take(10) ?: media.uid) }

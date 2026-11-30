@@ -5,6 +5,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -367,6 +368,23 @@ fun Spinner(modifier: Modifier = Modifier, color: Color = tokens.tx2, size: Dp =
     Canvas(modifier.padding(inset).size(size)) {
         val line = stroke.toPx()
         drawArc(color, angle, 270f, useCenter = false, topLeft = Offset(line / 2, line / 2), size = Size(this.size.width - line, this.size.height - line), style = Stroke(line, cap = StrokeCap.Round))
+    }
+}
+
+/**
+ * How far something waited for has got: [Spinner]'s ring, filling clockwise from the top over a
+ * faint track as [fraction] goes from 0 to 1; [Spinner] itself while [fraction] isn't known.
+ */
+@Composable
+fun ProgressRing(fraction: Float?, modifier: Modifier = Modifier, color: Color = tokens.tx2, size: Dp = 24.dp, stroke: Dp = 2.5.dp, inset: Dp = 4.dp) {
+    if (fraction == null) return Spinner(modifier, color, size, stroke, inset)
+    val shown by animateFloatAsState(fraction.coerceIn(0f, 1f), ProgressIndicatorDefaults.ProgressAnimationSpec, label = "ring")
+    Canvas(modifier.padding(inset).size(size)) {
+        val line = stroke.toPx()
+        val topLeft = Offset(line / 2, line / 2)
+        val arc = Size(this.size.width - line, this.size.height - line)
+        drawArc(color.copy(alpha = color.alpha * 0.25f), 0f, 360f, useCenter = false, topLeft = topLeft, size = arc, style = Stroke(line))
+        if (shown > 0f) drawArc(color, -90f, 360f * shown, useCenter = false, topLeft = topLeft, size = arc, style = Stroke(line, cap = StrokeCap.Round))
     }
 }
 

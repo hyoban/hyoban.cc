@@ -189,8 +189,8 @@ interface Pick : cc.hyoban.moments.ui.viewer.ViewedMedia {
     /** The same photo on the NAS, a published one's that is linked to it, its original kept from there. */
     val nasLink: cc.hyoban.moments.data.spec.NasLink? get() = null
 
-    /** Shares it as the Moment's viewer does, a published photo's own way; nothing for the rest. */
-    suspend fun shareOwn() {}
+    /** Shares it as the Moment's viewer does, a published photo's own way, [progress] told how far its fetch is; nothing for the rest. */
+    suspend fun shareOwn(progress: (Float) -> Unit = {}) {}
 
     /** Its thumbnail at [size] pixels, if it is at hand already. */
     fun cachedThumb(size: Int): ImageBitmap? = null

@@ -272,7 +272,7 @@ data class PublishedPick(val media: MomentMedia, val record: MomentRecord, overr
         viewed.ahead(from, reading)
     }
 
-    override suspend fun shareOwn() = source.device.shareMedia(media, source.container.mediaUrls, "")
+    override suspend fun shareOwn(progress: (Float) -> Unit) = source.device.shareMedia(media, source.container.mediaUrls, "", progress)
 
     @Composable
     override fun badge(): BadgeKind? = media.badge()

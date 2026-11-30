@@ -1581,6 +1581,7 @@
     <string name="album_open_moment">打开时刻</string>
     <string name="album_in_moment">已在时刻里</string>
     <string name="album_save_nas_original">存 NAS 原图</string>
+    <string name="album_viewer_saved">已保存</string>
     <string name="action_replace_nas">换成 NAS 原图</string>
     <string name="message_replace_failed">没能从 NAS 取到原图</string>
     <string name="message_nas_not_live">NAS 上的原图不是实况</string>

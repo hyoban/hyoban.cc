@@ -13,6 +13,8 @@ import cc.hyoban.moments.data.spec.MomentMedia
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -27,9 +29,9 @@ import java.util.UUID
  * sharing another item doesn't remove files a receiving app may still be reading.
  */
 object Share {
-    /** The one item, its Moment's [text] beside it for an app that takes words with a photo. */
-    suspend fun media(context: Context, media: MomentMedia, urls: MediaUrls, text: String) {
-        val send = prepare(context, listOf(media), urls).putExtra(Intent.EXTRA_TEXT, text)
+    /** The one item, its Moment's [text] beside it for an app that takes words with a photo, [progress] told how far its download is. */
+    suspend fun media(context: Context, media: MomentMedia, urls: MediaUrls, text: String, progress: (Float) -> Unit = {}) {
+        val send = intent(context, files(context, listOf(media), urls, progress)).putExtra(Intent.EXTRA_TEXT, text)
         context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
@@ -216,14 +218,15 @@ object Share {
      * Each item as it may leave the phone, as [Outgoing] has it: a photo or a live photo's still
      * at its largest, a video whole, without where it was taken.
      */
-    internal suspend fun files(context: Context, media: List<MomentMedia>, urls: MediaUrls): List<Pair<File, String>> =
-        handoff(context, media.map { Outgoing.parts(it, withClip = false).single() }, urls)
+    internal suspend fun files(context: Context, media: List<MomentMedia>, urls: MediaUrls, progress: (Float) -> Unit = {}): List<Pair<File, String>> =
+        handoff(context, media.map { Outgoing.parts(it, withClip = false).single() }, urls, progress)
 
     /**
      * [parts] written for one handoff into a new directory of the cache's shared/, the published
-     * originals kept beside it; handoffs and originals a week old go.
+     * originals kept beside it; handoffs and originals a week old go. [progress] is told how far
+     * the downloads are together, and stopping the caller stops them.
      */
-    private suspend fun handoff(context: Context, parts: List<Outgoing.Part>, urls: MediaUrls): List<Pair<File, String>> =
+    private suspend fun handoff(context: Context, parts: List<Outgoing.Part>, urls: MediaUrls, progress: (Float) -> Unit = {}): List<Pair<File, String>> =
         withContext(Dispatchers.IO) {
             val root = File(context.cacheDir, "shared").apply { mkdirs() }
             // Leave recent handoffs intact, including X drafts that haven't read their files yet.
@@ -242,8 +245,20 @@ object Share {
                 // Each item is read or downloaded on its own, a few at a time, rather than one after another.
                 val gate = Semaphore(PARALLEL)
                 val files = PhoneFiles(context)
+                val each = FloatArray(parts.size)
                 parts.mapIndexed { index, part ->
-                    async { gate.withPermit { Outgoing.fetch(part, urls, files, directory, originals, "$index") } }
+                    async {
+                        val job = coroutineContext.job
+                        gate.withPermit {
+                            Outgoing.fetch(part, urls, files, directory, originals, "$index") { fraction ->
+                                job.ensureActive()
+                                synchronized(each) {
+                                    each[index] = fraction
+                                    progress(each.sum() / each.size)
+                                }
+                            }
+                        }
+                    }
                 }.awaitAll()
             } catch (e: Exception) {
                 directory.deleteRecursively()

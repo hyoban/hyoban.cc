@@ -125,8 +125,8 @@ class PhoneDevice(private val context: Context) : Device, AutoCloseable {
     override fun viewerMotion(type: cc.hyoban.moments.data.spec.MediaType) = cc.hyoban.moments.ui.viewer.phoneViewerMotion(type)
     override fun viewerMotion(type: cc.hyoban.moments.data.spec.MediaType, inDialog: Boolean) = cc.hyoban.moments.ui.viewer.phoneViewerMotion(type, window = !inDialog)
 
-    override suspend fun shareMedia(media: cc.hyoban.moments.data.spec.MomentMedia, urls: MediaUrls, text: String) =
-        cc.hyoban.moments.data.media.Share.media(context, media, urls, text)
+    override suspend fun shareMedia(media: cc.hyoban.moments.data.spec.MomentMedia, urls: MediaUrls, text: String, progress: (Float) -> Unit) =
+        cc.hyoban.moments.data.media.Share.media(context, media, urls, text, progress)
 
     @Composable
     override fun EditPlace(container: AppContainer, id: String, onDismiss: () -> Unit) =

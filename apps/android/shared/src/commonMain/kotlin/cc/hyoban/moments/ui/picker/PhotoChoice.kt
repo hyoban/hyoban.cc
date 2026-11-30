@@ -1,5 +1,12 @@
 package cc.hyoban.moments.ui.picker
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import cc.hyoban.moments.ui.design.ProgressRing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -142,6 +149,39 @@ class PhotoChoice internal constructor(
     var retry by mutableStateOf<(() -> Unit)?>(null)
         private set
 
+    /**
+     * What the viewer is doing for the photo it shows ([ViewerRun]), its button a ring meanwhile,
+     * [ring] how far that is (null while not known), and [notice] what to say over the viewer once
+     * it is done or failed. The viewer stays open throughout, and the share sheet opens over it.
+     */
+    var viewerRun by mutableStateOf<ViewerRun?>(null)
+        private set
+    var ring by mutableStateOf<Float?>(null)
+        private set
+    var notice by mutableStateOf<StringResource?>(null)
+    private var viewerJob: Job? = null
+
+    private fun startViewerRun(pick: Pick, action: ViewerAction) {
+        viewerRun = ViewerRun(pick.key, action)
+        ring = null
+    }
+
+    /**
+     * The viewer put away midway: a fetch goes on, showing how far it is at the page's foot; a
+     * published photo's share, which has no place there, stops.
+     */
+    fun leaveViewer() {
+        if (viewerRun == null) return
+        if (running == null) viewerJob?.cancel() else viewerRun = null
+        notice = null
+    }
+
+    /** Stops what the viewer is doing. */
+    fun stopViewerRun() {
+        viewerJob?.cancel()
+        if (viewerRun != null) running?.cancel()
+    }
+
     fun run(picks: List<Pick>, words: StringResource, then: (List<PhotoRef>) -> Unit) {
         retry = null
         runWords = words
@@ -157,24 +197,46 @@ class PhotoChoice internal constructor(
                     val these = picks.filter { it.source === source }
                     if (these.isEmpty()) return@forEach
                     val offset = before
-                    byKey += these.map { it.key }.zip(source.fetch(these) { index, fraction -> done = offset + index; within = fraction })
+                    byKey += these.map { it.key }.zip(source.fetch(these) { index, fraction -> done = offset + index; within = fraction; ring = fraction })
                     if (source.fetches) before += these.size
                 }
                 then(picks.mapNotNull { byKey[it.key] })
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 retry = { run(picks, words, then) }
-            } finally { running = null }
+                if (viewerRun != null) notice = Res.string.camera_download_failed
+            } finally {
+                running = null
+                viewerRun = null
+            }
         }
     }
 
-    val idle get() = running == null && deletion.job == null
+    val idle get() = running == null && viewerRun == null && deletion.job == null
 
     fun write(picks: List<Pick>) = run(picks, Res.string.album_saving) { refs -> onWrite?.invoke(refs); stop() }
 
     val share: ((List<Pick>) -> Unit)? = device.share?.let { hand -> { picks -> run(picks, Res.string.album_saving) { refs -> hand(refs) } } }
 
-    fun save(picks: List<Pick>) = run(picks.filter { it.source.fetches }, Res.string.album_saving) { if (picks.size > 1) stop() }
+    fun save(picks: List<Pick>) = run(picks.filter { it.source.fetches }, Res.string.album_saving) {
+        if (viewerRun != null) notice = Res.string.album_viewer_saved
+        if (picks.size > 1) stop()
+    }
+
+    /** Shares [pick], the one the viewer shows, fetched first while the viewer stays. */
+    fun shareFromViewer(pick: Pick) {
+        val share = share ?: return
+        startViewerRun(pick, ViewerAction.SHARE)
+        share(listOf(pick))
+        viewerJob = running
+    }
+
+    /** Saves [pick], the one the viewer shows, while the viewer stays. */
+    fun saveFromViewer(pick: Pick) {
+        startViewerRun(pick, ViewerAction.SAVE)
+        save(listOf(pick))
+        viewerJob = running
+    }
 
     /**
      * Keeps the NAS's original of a published photo linked to it, as the NAS's own are kept: the
@@ -184,7 +246,9 @@ class PhotoChoice internal constructor(
     fun saveNasOriginal(pick: Pick) {
         val link = pick.nasLink ?: return
         val nas = sources.filterIsInstance<NasSource>().firstOrNull() ?: return
-        scope.launch {
+        startViewerRun(pick, ViewerAction.SAVE_NAS)
+        viewerJob = scope.launch {
+          try {
             val linked = nas.nas.photo(link)
             val photo = if (linked.video) linked else nas.nas.linkedPhoto(link)?.let { sized ->
                 // A motion photo's clip is inside its original; else the NAS is asked for one beside it.
@@ -197,14 +261,37 @@ class PhotoChoice internal constructor(
                 sized.copy(live = start != null || nas.nas.probeClip(sized) != null)
             } ?: linked
             save(listOf(NasPick(photo, nas)))
+            viewerJob = running
+          } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            notice = Res.string.camera_download_failed
+          } finally {
+            // Once saving has started, it clears the ring itself when done.
+            if (running == null) viewerRun = null
+          }
         }
     }
 
-    /** Shares a published photo as the Moment's viewer does. */
+    /** Shares a published photo as the Moment's viewer does, the ring filling as it is fetched. */
     fun shareOwn(pick: Pick) {
-        scope.launch { pick.shareOwn() }
+        startViewerRun(pick, ViewerAction.SHARE)
+        viewerJob = scope.launch {
+            try {
+                pick.shareOwn { ring = it }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                notice = Res.string.error_share
+            } finally {
+                viewerRun = null
+            }
+        }
     }
 }
+
+/** What the viewer is doing for the photo [key]. */
+data class ViewerRun(val key: String, val action: ViewerAction)
+
+enum class ViewerAction { SHARE, SAVE, SAVE_NAS }
 
 @Composable
 fun rememberPhotoChoice(limit: Int, alwaysChoosing: Boolean, onWrite: ((List<PhotoRef>) -> Unit)?): PhotoChoice {
@@ -275,6 +362,11 @@ fun PhotoChoice.ViewerOver(
 ) {
     val viewable = remember(shown) { shown.filter { it.openable } }
     val start = viewing?.let { key -> viewable.indexOfFirst { it.key == key } }?.takeIf { it >= 0 } ?: return
+    val show = cc.hyoban.moments.ui.rememberShowMessage()
+    LaunchedEffect(notice) {
+        notice?.let { show(textOf(it)); notice = null }
+    }
+    DisposableEffect(Unit) { onDispose { leaveViewer() } }
     val viewer = @Composable {
             Viewer(
                 container, viewable, start, order, full, enabled = idle && !deletion.busy, busy = deletion.busy, onToggle = ::toggle,
@@ -290,14 +382,10 @@ fun PhotoChoice.ViewerOver(
                 actions = if (onWrite != null && !choosing) ({ pick ->
                     val moment = pick.moment
                     if (moment != null) {
-                        IconButton(onClick = { shareOwn(pick) }, modifier = Modifier.testTag("album_viewer_share")) {
-                            Icon(AppIcons.Share, contentDescription = stringResource(Res.string.action_share), tint = MediaOverlay.content)
-                        }
-                        if (pick.nasLink != null) IconButton(
-                            onClick = { viewing = null; saveNasOriginal(pick) }, enabled = idle, modifier = Modifier.testTag("album_viewer_nas_original"),
-                        ) {
-                            Icon(AppIcons.Download, contentDescription = stringResource(Res.string.album_save_nas_original), tint = MediaOverlay.content)
-                        }
+                        RingButton(pick, ViewerAction.SHARE, AppIcons.Share, stringResource(Res.string.action_share), "album_viewer_share") { shareOwn(pick) }
+                        if (pick.nasLink != null) RingButton(
+                            pick, ViewerAction.SAVE_NAS, AppIcons.Download, stringResource(Res.string.album_save_nas_original), "album_viewer_nas_original",
+                        ) { saveNasOriginal(pick) }
                         // Less on the site than the NAS's original: put back from its Moment's editor.
                         val lesser = (pick as? PublishedPick)?.let { it.media.uid in it.source.lesser.orEmpty() } == true
                         if (lesser && onEdit != null) IconButton(
@@ -306,14 +394,11 @@ fun PhotoChoice.ViewerOver(
                             Icon(AppIcons.Swap, contentDescription = stringResource(Res.string.action_replace_nas), tint = MediaOverlay.content)
                         }
                     } else {
-                        // What comes down first shows how far it is on the page, so the viewer makes way.
-                        val leaving = { if (pick.source.fetches) viewing = null }
-                        val share = share
-                        if (share != null) IconButton(onClick = { leaving(); share(listOf(pick)) }, enabled = idle, modifier = Modifier.testTag("album_viewer_share")) {
-                            Icon(AppIcons.Share, contentDescription = stringResource(Res.string.action_share), tint = MediaOverlay.content)
+                        if (share != null) RingButton(pick, ViewerAction.SHARE, AppIcons.Share, stringResource(Res.string.action_share), "album_viewer_share") {
+                            shareFromViewer(pick)
                         }
-                        if (pick.source.fetches) IconButton(onClick = { leaving(); save(listOf(pick)) }, enabled = idle, modifier = Modifier.testTag("album_viewer_save")) {
-                            Icon(AppIcons.Download, contentDescription = stringResource(device.saveWords), tint = MediaOverlay.content)
+                        if (pick.source.fetches) RingButton(pick, ViewerAction.SAVE, AppIcons.Download, stringResource(device.saveWords), "album_viewer_save") {
+                            saveFromViewer(pick)
                         }
                     }
                 }) else null,
@@ -340,6 +425,27 @@ fun PhotoChoice.ViewerOver(
     }
     if (overTabs) Dialog(onDismissRequest = { viewing = null }, properties = fullWindowDialogProperties()) { DialogPane { viewer() } }
     else viewer()
+}
+
+/**
+ * One of the viewer's buttons for [pick]: its icon, or while it is doing [action] for [pick] a ring
+ * filling as that goes, tapped to stop it. Set back while something else goes on.
+ */
+@Composable
+private fun PhotoChoice.RingButton(pick: Pick, action: ViewerAction, icon: ImageVector, words: String, tag: String, onClick: () -> Unit) {
+    val choice = this
+    val busy = choice.viewerRun == ViewerRun(pick.key, action)
+    val stopWords = stringResource(Res.string.camera_stop)
+    IconButton(
+        onClick = { if (busy) choice.stopViewerRun() else onClick() },
+        enabled = busy || choice.idle,
+        modifier = Modifier.testTag(tag),
+    ) {
+        Crossfade(busy, animationSpec = AppTheme.motionScheme.fastEffectsSpec(), label = "viewer action") { ringing ->
+            if (ringing) ProgressRing(choice.ring, Modifier.size(24.dp).semantics { contentDescription = stopWords }, color = MediaOverlay.content)
+            else Icon(icon, contentDescription = words, tint = MediaOverlay.content)
+        }
+    }
 }
 
 /**

@@ -48,8 +48,9 @@ object Outgoing {
      * [part] written to [directory] as `<name>.<its extension>`, and its type. The device's copy
      * is read when it is still there; a published one is downloaded into [originals] only when
      * the device's copy is gone or isn't the one published, and kept there for the next time.
+     * [progress] is told how much of a download has come, 0 to 1; it may throw to stop it.
      */
-    fun fetch(part: Part, urls: MediaUrls, files: Files, directory: File, originals: File, name: String): Pair<File, String> {
+    fun fetch(part: Part, urls: MediaUrls, files: Files, directory: File, originals: File, name: String, progress: (Float) -> Unit = {}): Pair<File, String> {
         val published = part.published
         part.local?.let { local ->
             val own = if (published == null) {
@@ -70,7 +71,19 @@ object Outgoing {
             try {
                 Http.client.newCall(Request.Builder().url(urls.asset(published.key)).build()).execute().use { response ->
                     if (!response.isSuccessful) throw IOException("GET ${published.key} answered ${response.code}")
-                    partial.outputStream().use { response.body!!.byteStream().copyTo(it) }
+                    val total = published.bytes.takeIf { it > 0 } ?: response.body!!.contentLength()
+                    partial.outputStream().use { out ->
+                        val from = response.body!!.byteStream()
+                        val buffer = ByteArray(64 * 1024)
+                        var read = 0L
+                        while (true) {
+                            val n = from.read(buffer)
+                            if (n < 0) break
+                            out.write(buffer, 0, n)
+                            read += n
+                            if (total > 0) progress((read.toFloat() / total).coerceAtMost(1f))
+                        }
+                    }
                 }
                 if (!partial.renameTo(cached)) throw IOException("Can't keep ${published.key}")
             } finally {
@@ -79,6 +92,7 @@ object Outgoing {
         } else {
             cached.setLastModified(System.currentTimeMillis())
         }
+        progress(1f)
         val file = File(directory, "$name.${files.extension(type)}")
         cached.copyTo(file, overwrite = true)
         blank(file, part.video || type.startsWith("video/"), directory)

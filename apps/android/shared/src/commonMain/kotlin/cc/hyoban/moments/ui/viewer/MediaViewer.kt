@@ -4,7 +4,7 @@ import cc.hyoban.moments.plugins.nas
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.design.rememberHaptics
 import cc.hyoban.moments.ui.design.AppIcons
-import cc.hyoban.moments.ui.design.Spinner
+import cc.hyoban.moments.ui.design.ProgressRing
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animate
@@ -54,6 +54,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -114,6 +116,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import me.saket.telephoto.zoomable.DoubleClickToZoomListener
 import me.saket.telephoto.zoomable.ZoomSpec
@@ -211,35 +214,41 @@ fun MomentMediaViewer(
     )
 }
 
-/** The one shown with its Moment's words, fetched first when it's the site's, the spinner in its place meanwhile. */
+/**
+ * The one shown with its Moment's words, fetched first when it's the site's: the viewer stays,
+ * a ring filling in the button's place meanwhile, tapped to stop.
+ */
 @Composable
 private fun ShareShown(container: AppContainer, shown: MomentMedia, text: String) {
     val device = LocalDevice.current
     val show = rememberShowMessage()
     val scope = rememberCoroutineScope()
-    var sharing by remember { mutableStateOf(false) }
-    Tooltip(stringResource(Res.string.action_share)) {
+    var sharing by remember { mutableStateOf<Job?>(null) }
+    var fraction by remember { mutableStateOf<Float?>(null) }
+    val busy = sharing != null
+    Tooltip(stringResource(if (busy) Res.string.camera_stop else Res.string.action_share)) {
         IconButton(
             onClick = {
-                sharing = true
-                scope.launch {
+                sharing?.let { it.cancel(); return@IconButton }
+                fraction = null
+                sharing = scope.launch {
                     try {
-                        device.shareMedia(shown, container.mediaUrls, text)
+                        device.shareMedia(shown, container.mediaUrls, text) { fraction = it }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
                         show(textOf(Res.string.error_share))
                     } finally {
-                        sharing = false
+                        sharing = null
                     }
                 }
             },
-            enabled = !sharing,
             modifier = Modifier.testTag("share"),
         ) {
-            Crossfade(sharing, animationSpec = AppTheme.motionScheme.fastEffectsSpec(), label = "sharing") { busy ->
+            val stopWords = stringResource(Res.string.camera_stop)
+            Crossfade(busy, animationSpec = AppTheme.motionScheme.fastEffectsSpec(), label = "sharing") { busy ->
                 if (busy) {
-                    Spinner(Modifier.size(24.dp), color = MediaOverlay.content)
+                    ProgressRing(fraction, Modifier.size(24.dp).semantics { contentDescription = stopWords }, color = MediaOverlay.content)
                 } else {
                     Icon(AppIcons.Share, contentDescription = stringResource(Res.string.action_share), tint = MediaOverlay.content)
                 }

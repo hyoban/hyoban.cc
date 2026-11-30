@@ -1583,6 +1583,7 @@
     <string name="album_open_moment">Open Moment</string>
     <string name="album_in_moment">In a Moment</string>
     <string name="album_save_nas_original">Save the NAS original</string>
+    <string name="album_viewer_saved">Saved</string>
     <string name="action_replace_nas">Use the NAS original</string>
     <string name="message_replace_failed">Couldn’t get the original from the NAS</string>
     <string name="message_nas_not_live">The original on the NAS isn’t a live photo</string>

@@ -113,8 +113,11 @@ interface Device {
     /** As [viewerMotion], in a viewer that is a dialog of its own ([inDialog]), where a video doesn't go on in a window when the app is left. */
     fun viewerMotion(type: cc.hyoban.moments.data.spec.MediaType, inDialog: Boolean): cc.hyoban.moments.ui.viewer.ViewerMotion? = viewerMotion(type)
 
-    /** Shares the one item [media] shown in the viewer, fetched first when it is the site's, with its Moment's [text] where the device can send words with it. */
-    suspend fun shareMedia(media: cc.hyoban.moments.data.spec.MomentMedia, urls: MediaUrls, text: String)
+    /**
+     * Shares the one item [media] shown in the viewer, fetched first when it is the site's, with its
+     * Moment's [text] where the device can send words with it; [progress] is told how far the fetch is, 0 to 1.
+     */
+    suspend fun shareMedia(media: cc.hyoban.moments.data.spec.MomentMedia, urls: MediaUrls, text: String, progress: (Float) -> Unit = {})
 
     /** Choosing a file of [types] (media types, or a name's ending): what the returned call opens, its address told to [onPicked]. */
     @Composable fun rememberFilePicker(types: List<String>, onPicked: (String) -> Unit): () -> Unit
