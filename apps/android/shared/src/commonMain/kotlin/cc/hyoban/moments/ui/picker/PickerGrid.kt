@@ -175,6 +175,8 @@ fun Grid(
     val across = if (sideways) Sideways else Upright
     val scope = rememberCoroutineScope()
     val pxDensity = LocalDensity.current
+    // The photos all but touch, a single pixel apart, as a gallery's do.
+    val hairline = with(pxDensity) { 1.toDp() }
     val topClearance = with(pxDensity) { LocalTopClearance.current.toPx() }
     val settleSpec = AppTheme.motionScheme.defaultSpatialSpec<Float>()
     val pinch = remember { Pinch() }
@@ -225,7 +227,7 @@ fun Grid(
         if (next == density) {
             pinch.settle = scope.launch { animate(pinch.scale, 1f, animationSpec = settleSpec) { v, _ -> pinch.scale = v } }
         } else {
-            val gap = with(pxDensity) { 3.dp.toPx() }
+            val gap = 1f
             val width = state.layoutInfo.viewportSize.width
             val side = (width - gap * (across[next] - 1)) / across[next]
             // Only a grid already scrolled is held at the photo under the fingers: scrolled here,
@@ -285,8 +287,8 @@ fun Grid(
             }.testTag("picker_grid"),
             state = state,
             contentPadding = PaddingValues(top = LocalTopClearance.current, bottom = 120.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(hairline),
+            verticalArrangement = Arrangement.spacedBy(hairline),
         ) {
             if (limited != null) item(key = "limited", span = { GridItemSpan(maxLineSpan) }) { limited() }
             if (shown.isEmpty() && empty) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
