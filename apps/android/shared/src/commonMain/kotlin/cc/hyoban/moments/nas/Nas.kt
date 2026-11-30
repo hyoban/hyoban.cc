@@ -11,6 +11,7 @@ import org.jetbrains.compose.resources.decodeToImageBitmap
 import cc.hyoban.moments.Token
 import cc.hyoban.moments.data.Http
 import cc.hyoban.moments.data.HttpException
+import cc.hyoban.moments.data.media.HeifExif
 import cc.hyoban.moments.data.media.MediaCache
 import cc.hyoban.moments.nas.NasProtocol.obj
 import kotlinx.coroutines.Dispatchers
@@ -517,27 +518,31 @@ class Nas(
     /** The start of [photo]'s original, enough for its EXIF. */
     suspend fun head(photo: NasPhoto): ByteArray? {
         val key = "head:${kept(photo)}"
-        withContext(Dispatchers.IO) {
-            keptData.bytes(key) ?: cached(photo)?.let { file -> file.inputStream().use { it.readNBytes(HEAD) } }
-        }?.let { return it }
-        return readHead(photo)?.also { bytes -> withContext(Dispatchers.IO) { keptData.put(key, bytes) } }
+        val kept = withContext(Dispatchers.IO) { keptData.bytes(key) }
+        val file = if (kept == null) withContext(Dispatchers.IO) { cached(photo) } else null
+        val start = kept ?: file?.let { withContext(Dispatchers.IO) { it.inputStream().use { input -> input.readNBytes(HEAD) } } }
+            ?: readRange(photo, 0, HEAD.toLong()) ?: return null
+        // A HEIF's EXIF is read as one block, and a phone's can run past the start.
+        val end = HeifExif.end(start)?.takeIf { it > start.size && it <= MAX_HEAD }
+        val whole = when {
+            end == null -> start
+            file != null -> withContext(Dispatchers.IO) { file.inputStream().use { input -> input.readNBytes(end.toInt()) } }
+            else -> readRange(photo, start.size.toLong(), end)?.let { start + it } ?: start
+        }
+        // An original in the cache is read again from there; a head kept before is kept whole now.
+        if (file == null && whole !== kept) withContext(Dispatchers.IO) { keptData.put(key, whole) }
+        return whole
     }
 
-    private suspend fun readHead(photo: NasPhoto): ByteArray? = runCatching {
-        val request = stream(photo, NasProtocol.ORIGINAL).newBuilder().header("Range", "bytes=0-${HEAD - 1}").build()
+    /** The bytes of [photo]'s original from [from] up to [until], or null. */
+    private suspend fun readRange(photo: NasPhoto, from: Long, until: Long): ByteArray? = runCatching {
+        val request = stream(photo, NasProtocol.ORIGINAL).newBuilder().header("Range", "bytes=$from-${until - 1}").build()
         withContext(Dispatchers.IO) {
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@use null
-                response.body?.byteStream()?.use { input ->
-                    val out = ByteArray(HEAD)
-                    var read = 0
-                    while (read < HEAD) {
-                        val n = input.read(out, read, HEAD - read)
-                        if (n < 0) break
-                        read += n
-                    }
-                    out.copyOf(read)
-                }
+                // A server that ignores the range sends it all from the start: only usable from 0.
+                if (from > 0 && response.code != 206) return@use null
+                response.body?.byteStream()?.use { input -> input.readNBytes((until - from).toInt()) }
             }
         }
     }.getOrNull()
@@ -845,6 +850,9 @@ class Nas(
         private const val RUN = 2_000
         private const val SPOTS = 5000
         private const val HEAD = 256 * 1024
+
+        /** The most of an original read for its EXIF, when a HEIF's runs past [HEAD]. */
+        private const val MAX_HEAD = 4L * 1024 * 1024
         private const val THUMBS = 400
         private const val LINKS = 500
         private const val SPOTS_KEY = "spots"

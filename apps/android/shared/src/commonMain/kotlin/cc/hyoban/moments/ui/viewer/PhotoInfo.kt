@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.data.Http
 import cc.hyoban.moments.data.local.Fix
+import cc.hyoban.moments.data.media.HeifExif
 import cc.hyoban.moments.ui.design.AppIcons
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.Icon
@@ -138,24 +139,26 @@ data class PhotoDetails(
         /** How much of a published original is fetched for its EXIF: it is at the start of the file. */
         private const val HEAD_BYTES = 256 * 1024
 
+        /** The most of a file read for its EXIF, when a HEIF's runs past [HEAD_BYTES]. */
+        private const val MAX_HEAD_BYTES = 4L * 1024 * 1024
+
         /** The start of the file at [url], enough for its EXIF, or null. */
-        suspend fun head(url: String): ByteArray? = withContext(Dispatchers.IO) {
+        suspend fun head(url: String): ByteArray? {
+            val start = range(url, 0, HEAD_BYTES.toLong()) ?: return null
+            // A HEIF's EXIF is read as one block, and a phone's can run past the start.
+            val end = HeifExif.end(start)?.takeIf { it > start.size && it <= MAX_HEAD_BYTES } ?: return start
+            return range(url, start.size.toLong(), end)?.let { start + it } ?: start
+        }
+
+        /** The bytes of the file at [url] from [from] up to [until], or null. */
+        private suspend fun range(url: String, from: Long, until: Long): ByteArray? = withContext(Dispatchers.IO) {
             runCatching {
-                val request = Request.Builder().url(url).header("Range", "bytes=0-${HEAD_BYTES - 1}").build()
+                val request = Request.Builder().url(url).header("Range", "bytes=$from-${until - 1}").build()
                 Http.client.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) return@use null
-                    val body = response.body ?: return@use null
-                    // A server that ignores the range sends it all: read only the start.
-                    body.byteStream().use { input ->
-                        val out = ByteArray(HEAD_BYTES)
-                        var read = 0
-                        while (read < HEAD_BYTES) {
-                            val n = input.read(out, read, HEAD_BYTES - read)
-                            if (n < 0) break
-                            read += n
-                        }
-                        out.copyOf(read)
-                    }
+                    // A server that ignores the range sends it all from the start: only usable from 0.
+                    if (from > 0 && response.code != 206) return@use null
+                    response.body?.byteStream()?.use { input -> input.readNBytes((until - from).toInt()) }
                 }
             }.getOrNull()
         }
