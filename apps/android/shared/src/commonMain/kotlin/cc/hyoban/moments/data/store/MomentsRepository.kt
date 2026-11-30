@@ -728,30 +728,23 @@ class MomentsRepository(
         val extra = outside?.pending(siteSpots()) ?: Outside()
         val trips = lock.withLock { changedTrips }
         if (changes.isEmpty() && deletions.isEmpty() && edits.isEmpty() && extra.size == 0 && trips.isEmpty()) return
-        // A bill of a Moment goes as a part of it, the Moment sent again with it (or without it,
-        // taken off) when it isn't among the changes already; a bill alone is an entry of its own.
-        val (ofMoments, notOfMoments) = lock.withLock {
-            extra.bills.partition { bill -> bill.txn.moment?.let { phone[it] ?: all[it] } != null }
-        }
-        // A bill of a check-in goes the same way, as a part of that check-in's entry.
-        val (ofCheckins, alone) = lock.withLock {
-            notOfMoments.partition { bill -> bill.txn.moment?.let { _entries.value[it] }?.let(::checkinOf) != null }
+        // Every bill is an entry of its own. One the site still has as a part of a Moment or a
+        // check-in, as bills were published before, goes out of it: that record is sent again
+        // without it (a Moment is sent without its bill unless given one), and the bill, public, as its own.
+        val alone = extra.bills
+        val carried = alone.mapNotNull { it.txn.carrier }.toSet()
+        val carriers = lock.withLock {
+            carried.mapNotNull { uid -> (phone[uid] ?: all[uid])?.takeIf { moment -> written.none { it.uid == moment.uid } } }
         }
         val checkinCarriers = lock.withLock {
-            ofCheckins.groupBy { it.txn.moment!! }.mapValues { (uid, bills) ->
-                val entry = things[uid] ?: _entries.value.getValue(uid)
+            carried.filter { uid -> phone[uid] == null && all[uid] == null }.mapNotNull { uid ->
+                val entry = things[uid] ?: _entries.value[uid]?.takeIf { checkinOf(it) != null } ?: return@mapNotNull null
                 val parts = (entry["parts"] as? kotlinx.serialization.json.JsonObject).orEmpty() - "bill"
-                val part = bills.firstNotNullOfOrNull { it.part }
-                kotlinx.serialization.json.JsonObject(entry + ("parts" to kotlinx.serialization.json.JsonObject(if (part == null) parts else parts + ("bill" to part))))
-            }
+                uid to kotlinx.serialization.json.JsonObject(entry + ("parts" to kotlinx.serialization.json.JsonObject(parts)))
+            }.toMap()
         }
         val sentThings = things + checkinCarriers
-        val carriers = lock.withLock {
-            ofMoments.mapNotNull { bill -> bill.txn.moment?.takeIf { uid -> written.none { it.uid == uid } }?.let { phone[it] ?: all[it] } }
-        }.distinctBy { it.uid }
         val moments = written + carriers
-        val parts = ofMoments.filter { it.part != null }.groupBy { it.txn.moment!! }
-            .mapValues { (_, bills) -> mapOf("bill" to bills.first().part!!) }
         // The site's places changed here go under their own ids, which the API takes the name, point and kind of.
         // An entry that isn't a Moment, as an import's check-in, may be at one of the phone's places too.
         val entryPlaces = things.values.mapNotNull { (it["place"] as? kotlinx.serialization.json.JsonPrimitive)?.content }
@@ -836,18 +829,16 @@ class MomentsRepository(
                     ChangeSet(
                         places,
                         moments,
-                        deletions + alone.filter { it.part == null }.map { it.uid },
+                        // One only ever a part of another's entry has none of its own to take off.
+                        deletions + alone.filter { it.part == null && it.txn.carrier == null }.map { it.uid },
                         entries = alone.filter { it.part != null }.map { it.entry() } + sentThings.values,
-                        parts = parts,
                         collections = trips.values.toList(),
                     ),
                 )
             }
-            // What the site kept of each bill, the part each was sent in by the entry carrying it: one it
-            // kept less of (an API older than the app drops what it doesn't know) stays to publish.
-            val sentBills = alone.mapNotNull { bill -> bill.part?.let { bill.uid to it } }.toMap() +
-                parts.mapValues { (_, part) -> part.getValue("bill") } +
-                checkinCarriers.mapNotNull { (uid, entry) -> ((entry["parts"] as? kotlinx.serialization.json.JsonObject)?.get("bill") as? kotlinx.serialization.json.JsonObject)?.let { uid to it } }
+            // What the site kept of each bill, the part its entry was sent with: one it kept less of
+            // (an API older than the app drops what it doesn't know) stays to publish.
+            val sentBills = alone.mapNotNull { bill -> bill.part?.let { bill.uid to it } }.toMap()
             val kept = extra.asKept(sentBills, applied.bills)
             val short = kept.bills.zip(extra.bills).count { (k, sent) -> k.part !== sent.part }
             if (short > 0) cc.hyoban.moments.logWarning("Moments", "The site kept less of $short bill(s) than was sent; they stay to publish")

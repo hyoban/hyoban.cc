@@ -85,13 +85,10 @@ fun BillScreen(container: AppContainer, id: String, nav: LedgerNav) {
     var deleting by remember { mutableStateOf(false) }
     val returns = ledger.returns[txn.id].orEmpty()
     val checkins by container.repository.checkins.collectAsStateWithLifecycle()
-    // The link it names, else the Moment or check-in at its very time.
-    val dayCheckins = (-1L..1L).flatMap { checkins.byDay[txn.date.plusDays(it).toString()].orEmpty() }
-    val link = remember(txn, moments, dayCheckins) {
-        txn.moment ?: cc.hyoban.moments.ledger.AutoLinks(moments, dayCheckins).of(txn)
-    }
+    // The Moment or check-in its time overlaps.
+    val link = remember(txn, moments, checkins) { cc.hyoban.moments.ledger.AutoLinks(moments, checkins.all).of(txn) }
     val moment = link?.let { uid -> moments.firstOrNull { it.uid == uid } }
-    val checkin = link?.takeIf { moment == null }?.let { uid -> dayCheckins.firstOrNull { it.uid == uid } ?: checkins.byDay.values.firstNotNullOfOrNull { day -> day.firstOrNull { it.uid == uid } } }
+    val checkin = link?.takeIf { moment == null }?.let { uid -> checkins.all.firstOrNull { it.uid == uid } }
     val openCheckin = cc.hyoban.moments.ui.feed.LocalCheckinNav.current
     val placeId = txn.place ?: moment?.places?.firstOrNull() ?: checkin?.place
     val tripId = tripOfTxn(txn, trips).takeIf { txn.kind != TxnKind.TRANSFER }

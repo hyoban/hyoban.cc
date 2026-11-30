@@ -5,7 +5,6 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.data.store.Records
-import cc.hyoban.moments.data.store.isPublic
 import cc.hyoban.moments.data.things.Checkins
 import cc.hyoban.moments.data.trips.isInTrip
 import cc.hyoban.moments.ledger.AutoLinks
@@ -88,11 +87,11 @@ internal class BillsShown(val bills: List<Txn>, val linkOf: (Txn) -> String?)
 
 /**
  * The bills of every book the ledger keeps open (all but the archived), money out and in and
- * back: one linked to a Moment or a check-in shown goes in its bubble whenever it was paid, the
- * rest loose on their days, and each day's spending on its header. On the timeline those on the
- * days shown; in a trip those paid in its span, and a public one of its Moments' or check-ins'
- * from any time, its spending what was paid in its span; at a place those paid there, what was
- * spent there at the page's head. On a day's map, each where it was paid.
+ * back: one whose time overlaps a Moment or a check-in shown goes in its bubble ([AutoLinks]),
+ * the rest loose on their days, and each day's spending on its header. On the timeline those on
+ * the days shown, and those that go with a record shown; in a trip those paid in its span; at a
+ * place those paid there, what was spent there at the page's head. On a day's map, each where it
+ * was paid.
  */
 internal object LedgerJoin : TimelineJoin {
     override val order = 1
@@ -126,10 +125,7 @@ internal object LedgerJoin : TimelineJoin {
             is JoinSpan.Trip -> {
                 val inSpan = txnsOfTrip(ledger, span.trip).filter { it.book in shown && it.kind in SHOWN_KINDS }
                 spent = inSpan.groupBy { it.dateKey }.mapValues { (_, txns) -> spendingOf(ledger, txns, currency).expense }
-                val ids = inSpan.mapTo(HashSet()) { it.id }
-                inSpan + ledger.txns.filter {
-                    it.id !in ids && it.book in shown && it.kind in SHOWN_KINDS && it.moment in uids && ledger.isPublic(it)
-                }
+                inSpan
             }
             is JoinSpan.Place -> txnsOfPlace(ledger, span.id, scope.allMoments.associateBy { it.uid })
                 .filter { it.book in shown && it.kind in SHOWN_KINDS }
@@ -141,6 +137,7 @@ internal object LedgerJoin : TimelineJoin {
                 }
         }
         into.put(BILLS_SHOWN, BillsShown(bills) { txn -> links.of(txn)?.takeIf { it in uids } })
+        into.put(LINKS_SHOWN, links)
         val (withMoment, without) = bills.partition { links.of(it) in uids }
         val linked = withMoment.groupBy { links.of(it)!! }.mapValues { (_, txns) -> txns.sortedBy { it.shownTime } }
         val loose = without.groupBy { it.dateKey }
@@ -155,9 +152,12 @@ internal object LedgerJoin : TimelineJoin {
 /** Where the bills shown are kept for the charges, apart from the ledger's own. */
 private const val BILLS_SHOWN = "bills-shown"
 
+/** Where what each bill shown goes with is kept, for the map. */
+private const val LINKS_SHOWN = "links-shown"
+
 /**
- * The day's bills on its map by their category: where it was paid, else its Moment's place or
- * its check-in's, else that of the check-in it was paid in, else where the footprints were then.
+ * The day's bills on its map by their category: where it was paid, else the place of the Moment
+ * or check-in it goes with, else that of the check-in it was paid near, else where the footprints were then.
  */
 private object BillMarks : DayMarks {
     override fun marks(scope: cc.hyoban.moments.ui.feed.MarkScope): List<DayMark> {
@@ -165,10 +165,12 @@ private object BillMarks : DayMarks {
         val checkins = joinedCheckins { scope.records.of(it) }[scope.day].orEmpty()
         val dayBills = (joined.loose[scope.day].orEmpty() + (scope.moments.map { it.uid } + checkins.map { it.uid }).flatMap { joined.linked[it].orEmpty() }).distinctBy { it.id }
         val byUid = scope.moments.associateBy { it.uid }
+        val links = scope.records.of<AutoLinks>(LINKS_SHOWN)
         return dayBills.mapNotNull { txn ->
+            val with = links?.of(txn)
             val at = scope.placed(txn.place)
-                ?: scope.placed(txn.moment?.let(byUid::get)?.places?.firstOrNull())
-                ?: scope.placed(checkins.firstOrNull { it.uid == txn.moment }?.place)
+                ?: scope.placed(with?.let(byUid::get)?.places?.firstOrNull())
+                ?: scope.placed(checkins.firstOrNull { it.uid == with }?.place)
                 ?: scope.placed(checkins.filter { it.place != null && it.span?.contains(txn.shownTime) == true }.minByOrNull { it.span!!.last - it.span!!.first }?.place)
                 ?: scope.tracked(txn.shownTime)
                 ?: return@mapNotNull null

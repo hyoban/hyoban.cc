@@ -122,7 +122,6 @@ class QuickBillState(ledger: Ledger, seenAt: Long) {
         note = "",
         reimburse = Reimburse.NONE,
         excluded = false,
-        moment = null,
         place = null,
     )
 
@@ -341,7 +340,7 @@ private fun CategoryChips(categories: List<Category>, selected: String?, enabled
 
 /**
  * [written], the sheet's bill made over [over], keeping what the sheet doesn't show: where it was,
- * what it is linked to, its reimbursement, visibility and discount, and its split while the amount
+ * the record the site has it in, its reimbursement, visibility and discount, and its split while the amount
  * stays the same.
  */
 fun updated(over: Txn, written: Txn): Txn {
@@ -351,7 +350,7 @@ fun updated(over: Txn, written: Txn): Txn {
         account = if (sameSplit) null else written.account,
         accountAmount = if (sameSplit) null else written.accountAmount,
         place = over.place,
-        moment = over.moment,
+        carrier = over.carrier,
         related = over.related,
         reimburse = over.reimburse,
         excluded = over.excluded,

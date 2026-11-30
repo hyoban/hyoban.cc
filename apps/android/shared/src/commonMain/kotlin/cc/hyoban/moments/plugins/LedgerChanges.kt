@@ -1,5 +1,6 @@
 package cc.hyoban.moments.plugins
 
+import cc.hyoban.moments.data.store.onlyMoves
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -154,7 +155,8 @@ fun LazyListScope.billSection(
                     )
                 }
                 is BillChange -> item(key = "bill-${row.uid}") {
-                    val revert = onRevert?.let { { it(row) } }
+                    // Taken out of the record that carried it, there is nothing to take back.
+                    val revert = onRevert?.takeUnless { row.onlyMoves }?.let { { it(row) } }
                     Box(Modifier.animateItem().padding(horizontal = Space.gutter).groupedRow(index, rows.size)) {
                         SwipeToRevert(revert) { BillRow(row, revert, onOpen.takeUnless { row.deleted }?.let { { it(row.txn.id) } }, placeName) }
                     }
@@ -270,6 +272,11 @@ private fun BillRow(change: BillChange, onRevert: (() -> Unit)?, onOpen: (() -> 
                             append(clock)
                         }
                         else -> {
+                            // Out of the Moment or check-in the site had it in, into its own entry.
+                            if (txn.carrier != null) {
+                                append(stringResource(Res.string.bill_out_of_record))
+                                append("  ")
+                            }
                             append(clockLine)
                             if (placeLine != null && placeLine.isNotEmpty()) {
                                 append("  ")

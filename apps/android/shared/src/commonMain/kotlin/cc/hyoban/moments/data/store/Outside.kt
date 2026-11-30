@@ -33,18 +33,16 @@ data class Outside(val bills: List<BillChange> = emptyList()) {
 }
 
 /**
- * What the site kept of [bills] after a publish: each bill as [kept] holds the part it went out in,
- * by the uid of the entry that carried it ([sent], the part each entry was sent with), where the
- * API kept less of it, as an API older than the app drops a field it doesn't know. Noted as
- * published so, such a bill stays waiting to publish rather than being taken for the site's.
+ * What the site kept of [bills] after a publish: each bill as [kept] holds the part its entry
+ * went out with ([sent], by uid), where the API kept less of it, as an API older than the app
+ * drops a field it doesn't know. Noted as published so, such a bill stays waiting to publish
+ * rather than being taken for the site's.
  */
 fun Outside.asKept(sent: Map<String, JsonObject>, kept: Map<String, JsonObject>): Outside = Outside(
     bills.map { change ->
         val part = change.part ?: return@map change
-        val carrier = if (change.uid in sent) change.uid else change.txn.moment
-        val stored = carrier?.let(kept::get)
-        // Only the bill whose part its entry was sent with: a Moment carries one of its bills.
-        if (stored == null || sent[carrier] != part || samePart(stored, part)) change else change.copy(part = stored)
+        val stored = kept[change.uid]
+        if (stored == null || sent[change.uid] != part || samePart(stored, part)) change else change.copy(part = stored)
     },
 )
 
@@ -94,14 +92,22 @@ fun Ledger.categoryLabel(txn: Txn): String? = categoriesById[txn.category]?.let 
 
 /**
  * Every bill whose public part isn't what was last published, or that the site has on its own
- * ([site], by uid) at another time or place than it is here; and every one deleted that the site
- * still has. A bill a Moment or a check-in carries is at that record's time and place.
+ * ([site], by uid) at another time or place than it is here, or still as a part of a Moment or a
+ * check-in ([Txn.carrier]), to go out of it into its own entry; and every one deleted that the
+ * site still has.
  */
 fun Ledger.pendingBills(site: Map<String, SiteSpot> = emptyMap()): List<BillChange> = txns.mapNotNull { txn ->
     val part = publicPart(txn)
-    val spot = site[txn.id]?.takeIf { part != null && txn.published != null && txn.moment == null && it.movedFrom(txn) }
-    if (part.isPublished(txn.published) && spot == null) null else BillChange(txn, part, categoryLabel(txn).orEmpty(), site = spot)
+    val spot = site[txn.id]?.takeIf { part != null && txn.published != null && txn.carrier == null && it.movedFrom(txn) }
+    if (part.isPublished(txn.published) && spot == null && txn.carrier == null) null else BillChange(txn, part, categoryLabel(txn).orEmpty(), site = spot)
 } + gone.map { txn -> BillChange(txn, null, categoryLabel(txn) ?: txn.note, deleted = true) }
+
+/**
+ * Whether [this] change only takes a bill out of the Moment or check-in the site has it in, into
+ * an entry of its own, saying the same: nothing to take back.
+ */
+val BillChange.onlyMoves: Boolean
+    get() = txn.carrier != null && !deleted && site == null && part.isPublished(txn.published)
 
 /**
  * Whether this part, or none, is what [published] says the site has: the same by what it says,
@@ -189,30 +195,26 @@ fun Ledger.writtenSincePublished(change: BillChange): Boolean {
     return !change.deleted && change.part != null && change.txn.published == null && change.txn.createdAt > since
 }
 
-/** A bill the site has: its entry's uid and time, its bill part, and whether that entry is a Moment carrying it. */
+/** A bill the site has: its entry's uid and time, its bill part, and whether that entry is a Moment or a check-in carrying it. */
 data class SiteBill(val uid: String, val at: String, val part: JsonObject, val moment: Boolean)
 
 /**
  * The bills here that are bills the site has though they don't say so, as an import in place of
  * the ledger once left them, under new ids and with nothing published: by the id here, the site's.
- * A bill of a Moment is the bill that Moment carries; one alone is a bill of the site's the ledger
- * has no bill for, of the same kind, amount and currency, the nearest within ten minutes (a bill
- * written here before iCost had it), each taken once.
+ * Each is a bill of the site's the ledger has no bill for (alone, or a part of a Moment or a
+ * check-in, as bills were published before), of the same kind, amount and currency, the nearest
+ * within ten minutes (a bill written here before iCost had it), each taken once.
  */
 fun Ledger.readoptions(site: List<SiteBill>): Map<String, SiteBill> {
-    val taken = (txns.map(Txn::id) + gone.map(Txn::id)).toSet()
-    val carried = site.filter { it.moment }.associateBy { it.uid }
-    val open = site.filter { !it.moment && it.uid !in taken }
+    val taken = (txns.map(Txn::id) + gone.map(Txn::id) + txns.mapNotNull(Txn::carrier)).toSet()
+    val open = site.filter { it.uid !in taken }
         .mapNotNull { bill -> runCatching { java.time.OffsetDateTime.parse(bill.at).toInstant().toEpochMilli() }.getOrNull()?.let { it to bill } }
         .toMutableList()
     val out = mutableMapOf<String, SiteBill>()
+    val siteUids = site.mapTo(HashSet()) { it.uid }
     for (txn in txns.sortedBy { it.time }) {
-        if (txn.published != null || (txn.kind != TxnKind.EXPENSE && txn.kind != TxnKind.INCOME)) continue
-        val moment = txn.moment
-        if (moment != null) {
-            carried[moment]?.let { out[txn.id] = it }
-            continue
-        }
+        // One the site has under its own id is its already.
+        if (txn.published != null || txn.id in siteUids || (txn.kind != TxnKind.EXPENSE && txn.kind != TxnKind.INCOME)) continue
         val same = open.filter { (time, bill) ->
             kotlin.math.abs(time - txn.time) <= SAME_BILL_MS &&
                 bill.part.text("kind") == txn.kind.value && bill.part.text("currency") == txn.currency &&

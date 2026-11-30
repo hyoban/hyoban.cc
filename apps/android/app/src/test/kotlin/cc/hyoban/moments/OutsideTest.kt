@@ -1,5 +1,6 @@
 package cc.hyoban.moments
 
+import cc.hyoban.moments.data.store.onlyMoves
 import cc.hyoban.moments.data.store.categoryLabel
 import cc.hyoban.moments.data.store.entry
 import cc.hyoban.moments.data.store.isPublic
@@ -52,10 +53,11 @@ class OutsideTest {
         assertTrue(ledger(published, public = true).pendingBills().isEmpty())
         val renoted = published.copy(note = "奶茶 少冰")
         assertEquals(listOf(renoted.id), ledger(renoted, public = true).pendingBills().map { it.txn.id })
-        // A bill a Moment carries, too.
-        val carried = published.copy(moment = "m-1")
-        assertTrue(ledger(carried, public = true).pendingBills().isEmpty())
-        assertEquals(1, ledger(carried.copy(note = "奶茶 少冰"), public = true).pendingBills().size)
+        // A bill a Moment still carries waits to go out of it, nothing else changed, and can't be taken back.
+        val carried = published.copy(carrier = "m-1")
+        val moving = ledger(carried, public = true).pendingBills().single()
+        assertTrue(moving.onlyMoves)
+        assertEquals(false, ledger(carried.copy(note = "奶茶 少冰"), public = true).pendingBills().single().onlyMoves)
         // Its note taken away, likewise.
         assertEquals(1, ledger(published.copy(note = ""), public = true).pendingBills().size)
     }
@@ -237,7 +239,10 @@ class OutsideTest {
         )
         val renamed = txn.copy(id = "NEW", time = txn.time + 60_000)
         assertEquals("OLD", ledger(renamed).readoptions(site)["NEW"]?.uid)
-        assertEquals("M1", ledger(renamed.copy(moment = "M1")).readoptions(site)["NEW"]?.uid)
+        // One a Moment carries is taken by time and amount as one alone is, once.
+        val carried = site.filter { it.uid != "OLD" }
+        assertEquals("M1", ledger(renamed).readoptions(carried)["NEW"]?.uid)
+        assertTrue(ledger(renamed, txn.copy(id = "KEPT", carrier = "M1")).readoptions(carried).isEmpty())
         assertTrue(ledger(renamed.copy(published = part.toString())).readoptions(site).isEmpty())
         assertTrue(ledger(txn.copy(id = "OLD")).readoptions(site).isEmpty())
         assertTrue(ledger(renamed.copy(time = txn.time + 11 * 60_000)).readoptions(site).isEmpty())
@@ -347,14 +352,6 @@ class OutsideTest {
         assertEquals(withRefund, Outside(listOf(sent)).asKept(mapOf(txn.id to withRefund), mapOf(txn.id to rewritten)).bills.single().part)
     }
 
-    @Test
-    fun `a Moment's bill that wasn't the one it carried is left as it was`() {
-        val first = Entries.billPart("expense", 12.5, "CNY", null, null)
-        val second = Entries.billPart("expense", 3.0, "CNY", null, null)
-        val change = ledger(txn, public = true).pendingBills().single().let { it.copy(txn = it.txn.copy(moment = "M1"), part = second) }
-        assertEquals(second, Outside(listOf(change)).asKept(mapOf("M1" to first), mapOf("M1" to first)).bills.single().part)
-    }
-
     private fun refundOf(expense: Txn, cents: Long) = expense.copy(id = "R", kind = TxnKind.REFUND, amount = cents, related = expense.id, published = null)
 
     @Test
@@ -375,7 +372,8 @@ class OutsideTest {
         // A bill made part way through a second is where the site has it to the second.
         val seconds = published.copy(time = txn.time + 400)
         assertTrue(public(seconds).pendingBills(mapOf(txn.id to SiteSpot(seconds.at, null))).isEmpty())
-        // A bill a Moment carries is at the Moment's time and place, not its own.
-        assertTrue(public(published.copy(moment = "M1")).pendingBills(mapOf(txn.id to SiteSpot(earlier, null))).isEmpty())
+        // A bill a Moment carries goes out of it at its own time and place, whatever the site has.
+        val out = public(published.copy(carrier = "M1")).pendingBills(mapOf(txn.id to SiteSpot(earlier, null))).single()
+        assertNull(out.site)
     }
 }

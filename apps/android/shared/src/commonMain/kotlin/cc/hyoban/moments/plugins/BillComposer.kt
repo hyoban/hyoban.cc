@@ -34,7 +34,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * A bill written in 写动态, only the phone's: with the Moment, kept in the ledger at its time and
- * place and linked to it, or alone, as the ledger's 记一笔 opens it, on the keypad when it fits.
+ * place, so it goes with it, or alone, as the ledger's 记一笔 opens it, on the keypad when it fits.
  * Until its own are chosen it takes the amount the parts before it typed, and a meal's category.
  */
 internal object BillComposer : ComposerPart {
@@ -91,7 +91,7 @@ internal object BillComposer : ComposerPart {
             }
 
             override suspend fun saved(moment: MomentRecord?) {
-                txn?.let { container.ledger.saveTxn(if (moment != null) it.copy(moment = moment.uid, place = moment.places.firstOrNull()) else it) }
+                txn?.let { container.ledger.saveTxn(if (moment != null) it.copy(place = moment.places.firstOrNull()) else it) }
             }
         }
     }

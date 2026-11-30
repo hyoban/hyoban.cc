@@ -85,6 +85,8 @@ export const momentRecordSchema = z
      * which is its uid, so its day, places and words can all change afterwards.
      */
     published: z.looseObject({ at: timestamp }).optional(),
+    /** When it ended, for one that lasted (a stay, an afternoon of photos), as its entry's `end`. */
+    end: timestamp.optional(),
     createdAt: timestamp,
     updatedAt: timestamp,
   })

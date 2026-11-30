@@ -486,7 +486,7 @@ object ICostImport {
                 id = old.id,
                 visibility = old.visibility,
                 published = old.published,
-                moment = txn.moment ?: old.moment,
+                carrier = old.carrier,
                 place = txn.place ?: old.place,
                 createdAt = old.createdAt,
             )

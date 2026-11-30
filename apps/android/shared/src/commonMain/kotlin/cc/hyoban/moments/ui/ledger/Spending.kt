@@ -47,10 +47,11 @@ fun billsOf(of: SpendingOf, ledger: Ledger, moments: Map<String, MomentRecord>, 
 fun momentBillRows(
     ledger: Ledger,
     moment: MomentRecord,
+    links: cc.hyoban.moments.ledger.AutoLinks,
     onBill: (String) -> Unit,
     onNewBill: (String) -> Unit,
 ): List<@Composable (ListItemShapes) -> Unit> {
-    val bills = txnsOfMoment(ledger, moment)
+    val bills = txnsOfMoment(ledger, moment, links)
     if (bills.isNotEmpty()) {
         return bills.map { txn ->
             { shapes ->

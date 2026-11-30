@@ -43,12 +43,13 @@ fun filterBills(ledger: Ledger, filter: LedgerFilter, query: String, moments: Ma
         ?: filter.categoryName?.let { name -> ledger.categories.filter { ledger.topCategoryName(it.id) == name }.map { it.id }.toSet() }
     // A trip's are its public expenses and incomes, each refund in its expense, as its page counts them.
     val ofTrip = filter.trip?.let { id -> trips.firstOrNull { it.id == id }?.let { trip -> txnsOfTrip(ledger, trip).mapTo(HashSet()) { it.id } }.orEmpty() }
+    val links = filter.place?.let { cc.hyoban.moments.ledger.AutoLinks(moments.values) }
     return ledger.txns.filter { txn ->
         (filter.book == null || txn.book == filter.book) &&
             (filter.account == null || txn.payers.any { it.account == filter.account } || txn.toAccount == filter.account) &&
             (categories == null || txn.category in categories) &&
             (ofTrip == null || txn.id in ofTrip) &&
-            (filter.place == null || (txn.kind != TxnKind.TRANSFER && placeOfTxn(txn, moments) == filter.place)) &&
+            (filter.place == null || (txn.kind != TxnKind.TRANSFER && placeOfTxn(txn, moments, links!!) == filter.place)) &&
             (filter.day == null || txn.dateKey == filter.day) &&
             filter.period.let { it == null || txn.dateKey.startsWith(it) } &&
             (words.isEmpty() || words.all { word ->

@@ -23,7 +23,7 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Where a bill was paid, for one with no place of its own nor a Moment's: the place of the
+ * Where a bill was paid, for one with no place of its own: the place of the
  * check-in whose time covers it, else the footprints' sample nearest its time, which is a known
  * place within [KNOWN_PLACE_M] or else named by Photon as a new Moment's place is. Only the point
  * goes out, nothing of the bill; Photon's name is kept beside the footprints so each spot is asked
@@ -102,13 +102,13 @@ class BillPlaces(
 /** The app's [BillPlaces], for the rows of any list of bills; none where the app doesn't give it. */
 val LocalBillPlaces = staticCompositionLocalOf<BillPlaces?> { null }
 
-/** Where [txn] was, for a bill with no place of its own nor a Moment's; null until it is known. */
+/** Where [txn] was, for a bill with no place of its own; null until it is known. */
 @Composable
 fun billSpot(txn: Txn): BillSpot? {
     val spots = LocalBillPlaces.current ?: return null
     val places by spots.places.collectAsStateWithLifecycle()
     val checkins by spots.checkins.collectAsStateWithLifecycle()
-    val wanted = txn.place == null && txn.moment == null
+    val wanted = txn.place == null
     return produceState<BillSpot?>(null, spots, wanted, txn.shownTime, places, checkins) {
         value = if (wanted) spots.spotAt(txn.shownTime) else null
     }.value

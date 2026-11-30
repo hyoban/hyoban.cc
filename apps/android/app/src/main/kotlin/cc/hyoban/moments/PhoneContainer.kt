@@ -147,14 +147,14 @@ class PhoneContainer private constructor(
 
     /**
      * Offers [place], a check-in's just kept from a stay, to the bills paid in that stay from
-     * [start] to [end] that have no place of their own nor a Moment's; nothing is said when
+     * [start] to [end] that have no place of their own; nothing is said when
      * there are none or the ledger is off.
      */
     override fun offerPlaceToBills(place: String, start: Long, end: Long) {
         if (!settings.isOn(Module.LEDGER)) return
         scope.launch {
             val bills = ledger.ledger.value.txns.filter {
-                it.kind != cc.hyoban.moments.ledger.TxnKind.TRANSFER && it.place == null && it.moment == null && it.shownTime in start..end
+                it.kind != cc.hyoban.moments.ledger.TxnKind.TRANSFER && it.place == null && it.shownTime in start..end
             }
             if (bills.isEmpty()) return@launch
             _messages.send(

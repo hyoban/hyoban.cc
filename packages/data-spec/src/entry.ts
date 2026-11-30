@@ -742,6 +742,7 @@ export function entryToMoment(entry: Entry, trip?: string): MomentRecord {
     ...rest,
     uid: entry.uid,
     occurredAt: entry.at,
+    ...(entry.end ? { end: entry.end } : {}),
     places: entry.place ? [entry.place] : [],
     text: entry.parts.text?.text ?? '',
     hidden: entry.visibility === 'private',

@@ -77,6 +77,8 @@ export type Moment = {
   locations: ResolvedMomentLocation[]
   media: ResolvedMomentMedia[]
   occurredAt: string
+  /** When it ended, for one that lasted. */
+  endedAt?: string
   occurredLabel?: string
   /** Where it sits among its day's Moments when times don't say (see `compareMoments`). */
   order?: number
@@ -99,6 +101,8 @@ export type MapCheckin = {
   /** Its place, the one it was at. */
   locations: [ResolvedMomentLocation]
   occurredAt: string
+  /** When the stay it was kept from ended. */
+  endedAt?: string
   occurredLabel?: string
   order?: number
   /** Settled by its owner: a lock before its time. */
@@ -169,6 +173,7 @@ export function getCheckins() {
         id: checkin.uid.toLowerCase(),
         locations: [{ id: locationId, ...getLocation(locations, locationId) }],
         occurredAt: checkin.at,
+        ...(checkin.end ? { endedAt: checkin.end } : {}),
         ...(checkin.at.length > 10 ? { occurredLabel: checkin.at.slice(11, 16) } : {}),
         ...(checkin.order === undefined ? {} : { order: checkin.order }),
         ...(checkin.locked ? { locked: true as const } : {}),
@@ -193,6 +198,8 @@ export type PublicBill = {
   locations: ResolvedMomentLocation[]
   note?: string
   occurredAt: string
+  /** When what it paid for ended (a parking, a stay, a ride). */
+  endedAt?: string
   occurredLabel?: string
   /** What its public refunds brought back of an expense; it cost `amount` less this. */
   refunded?: number
@@ -218,6 +225,7 @@ export function getBills() {
           : [],
       ...(bill.note ? { note: bill.note } : {}),
       occurredAt: bill.at,
+      ...(bill.end ? { endedAt: bill.end } : {}),
       ...(bill.at.length > 10 ? { occurredLabel: bill.at.slice(11, 16) } : {}),
       ...(bill.kind === 'expense' && bill.refunded ? { refunded: bill.refunded } : {}),
       uid: bill.uid,
@@ -532,6 +540,7 @@ function resolveMoment(entry: MomentEntry): Moment | undefined {
     }),
     media: record.media.map((media) => resolveMedia(record.uid, media)),
     occurredAt: record.occurredAt,
+    ...(record.end ? { endedAt: record.end } : {}),
     ...(record.order === undefined ? {} : { order: record.order }),
     ...(record.planned ? { planned: true as const } : {}),
     ...(record.planned && record.locked ? { locked: true as const } : {}),

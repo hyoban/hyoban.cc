@@ -154,7 +154,7 @@ class LedgerTest {
     @Test fun replacingKeepsWhatThePhoneSaid() {
         val first = read(row("2025/01/02 18:10", "支出", "-4.28", "饮料", "", "钱包", note = "奶茶"))
         val book = first.books.single().copy(visibility = "public", publicFrom = "2025-01-01")
-        val bill = first.txns.single().copy(visibility = "private", published = "{}", moment = "m1")
+        val bill = first.txns.single().copy(visibility = "private", published = "{}", carrier = "m1")
         val ledger = ledgerOf(first).copy(books = listOf(book), txns = listOf(bill))
         val replaced = ICostImport.keeping(
             read(
@@ -169,7 +169,7 @@ class LedgerTest {
         assertEquals(book.id, kept.book)
         assertEquals("private", kept.visibility)
         assertEquals("{}", kept.published)
-        assertEquals("m1", kept.moment)
+        assertEquals("m1", kept.carrier)
         val fresh = replaced.txns.single { it.id != bill.id }
         assertEquals(book.id, fresh.book)
         assertNull(fresh.published)

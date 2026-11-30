@@ -263,14 +263,17 @@ class LedgerStore(private val context: Context) : SQLiteOpenHelper(
         // When, so clearing knows a bill written since from one only made public.
         db.replace("meta", ContentValues().apply { put("key", "published_at"); put("value", at.toString()) })
         parts.forEach { (id, part) ->
-            db.update("txns", ContentValues().apply { put("published", part) }, "id = ?", arrayOf(id))
+            // Published, a bill is an entry of its own, out of any Moment or check-in that carried it.
+            db.update("txns", ContentValues().apply { put("published", part); putNull("moment") }, "id = ?", arrayOf(id))
             if (part == null) db.delete("gone", "id=?", arrayOf(id))
         }
     }
 
     /**
      * Takes back what the site has of the bills [found] to be its own: each bill alone the site's
-     * uid, its refunds and reimbursements following it, and every one what of it the site has.
+     * uid, its refunds and reimbursements following it, and every one what of it the site has. One
+     * the site has as a part of a Moment or a check-in keeps its id and notes that entry, to go out
+     * of it at the next publish.
      */
     suspend fun readopt(found: Map<String, cc.hyoban.moments.data.store.SiteBill>) = write { db ->
         val byId = _ledger.value.txnsById
@@ -278,7 +281,7 @@ class LedgerStore(private val context: Context) : SQLiteOpenHelper(
         for ((id, bill) in found) {
             val txn = byId[id] ?: continue
             db.delete("txns", "id=?", arrayOf(id))
-            db.putTxn(txn.copy(id = ids.getValue(id), published = bill.part.toString()))
+            db.putTxn(txn.copy(id = ids.getValue(id), published = bill.part.toString(), carrier = bill.uid.takeIf { bill.moment }))
         }
         for ((from, to) in ids) {
             if (from != to) db.update("txns", ContentValues().apply { put("related", to) }, "related=?", arrayOf(from))
@@ -310,7 +313,7 @@ private fun Txn.values() = ContentValues().apply {
     put("to_account", toAccount); put("to_amount", toAmount); put("fee", fee); put("fee_account", feeAccount)
     put("discount", discount); put("discount_account", discountAccount); put("note", note); put("tags", "")
     put("related", related); put("reimburse", reimburse.value); put("excluded", if (excluded) 1 else 0)
-    put("moment", moment); put("place", place); put("created", createdAt); put("updated", updatedAt)
+    put("moment", carrier); put("place", place); put("created", createdAt); put("updated", updatedAt)
     put("visibility", visibility); put("published", published); put("end_time", end)
 }
 

@@ -95,3 +95,44 @@ test('a charge is one line with the bill paid at its time, and each day the car 
     ['records drive 30'],
   ])
 })
+
+test('a bill goes with the shortest Moment or check-in its time overlaps, ends included', () => {
+  const ended = <T extends { endedAt?: string }>(record: T, endedAt: string) => ({
+    ...record,
+    endedAt,
+  })
+  const days = getTripChat(
+    trip,
+    [moment('coffee', '2026-03-07T10:20:00+08:00')],
+    [
+      ended(checkin('mall', '2026-03-07T10:00:00+08:00'), '2026-03-07T12:00:00+08:00'),
+      ended(checkin('shop', '2026-03-07T10:10:00+08:00'), '2026-03-07T10:30:00+08:00'),
+    ],
+    [
+      bill('latte', '2026-03-07T10:20:00+08:00'),
+      bill('shirt', '2026-03-07T10:15:00+08:00'),
+      bill('lunch', '2026-03-07T12:00:00+08:00'),
+      ended(bill('parking', '2026-03-07T09:00:00+08:00'), '2026-03-07T10:05:00+08:00'),
+      bill('later', '2026-03-07T13:00:00+08:00'),
+    ],
+  )
+
+  expect(read(days)).toEqual([
+    ['mall parking lunch ↓', 'shop shirt ↑ ↓', 'coffee latte ↑', 'records later'],
+  ])
+})
+
+test('records are told apart to the minute, as a bill written by hand is', () => {
+  const stay = {
+    ...checkin('noodles', '2026-03-07T18:25:28+08:00'),
+    endedAt: '2026-03-07T18:49:55+08:00',
+  }
+  const days = getTripChat(
+    trip,
+    [],
+    [stay],
+    [bill('dinner', '2026-03-07T18:25:00+08:00'), bill('before', '2026-03-07T18:24:00+08:00')],
+  )
+
+  expect(read(days)).toEqual([['records before', 'noodles dinner']])
+})

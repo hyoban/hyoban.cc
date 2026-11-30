@@ -132,9 +132,10 @@ in `apps/android`, also read [its guide](apps/android/AGENTS.md).
   with the original amount struck through.
 - A trip's bills, on phone and site, are its public expenses and incomes within its dates,
   by time alone, refunds counted with their expenses. Bills never name a trip.
-- On the phone, a bill linked to a shown record (by hand, or paid during a stay kept as a
-  check-in) appears in that record's bubble whatever its date (in a trip only if public),
-  and is not counted in the trip's or days' totals.
+- Bills are never linked to records by hand. On phone and site, a bill appears in the bubble
+  of the Moment or check-in whose time overlaps its own to the minute (start to end, ends
+  included), the shortest record when several do, then the one starting nearest it. Every
+  bill publishes as an entry of its own, never as a part of a Moment or check-in.
 - Footprints are never published, even simplified. A trip's public route comes only from
   the routers along the roads between its stops. The device may infer how each leg was
   travelled from footprints and show it, marked as inferred; only a mode the owner picks

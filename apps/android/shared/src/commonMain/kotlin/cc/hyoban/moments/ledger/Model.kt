@@ -174,8 +174,13 @@ data class Txn(
     val reimburse: Reimburse = Reimburse.NONE,
     /** Kept out of the books' sums, still moving its accounts. */
     val excluded: Boolean = false,
-    /** The entry it belongs to (a Moment or a check-in, by its uid) and its place, as the site names them. */
-    val moment: String? = null,
+    /**
+     * The entry the site has it in as a part (a Moment or a check-in, by its uid), as bills were
+     * published before each was an entry of its own; null once it is. Never set again: the next
+     * publish moves it into its own entry.
+     */
+    val carrier: String? = null,
+    /** Its place, as the site names it. */
     val place: String? = null,
     val createdAt: Long = time,
     val updatedAt: Long = time,

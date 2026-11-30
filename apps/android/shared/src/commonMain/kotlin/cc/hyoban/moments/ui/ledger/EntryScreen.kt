@@ -155,8 +155,8 @@ fun fieldOf(cents: Long?): String = cents?.let { formatCents(it).replace(",", ""
 /**
  * Writing a bill or changing one, a full-screen dialog as Material 3 has a form that is saved
  * as a whole: what it is, how much in which currency, its category, the account or accounts
- * paid from, its time and book, what it saved or cost besides, its note, and the
- * Moment and place it belongs to; its trip is the one its time falls in. A new bill of its own is written on the new Moment's
+ * paid from, its time and book, what it saved or cost besides, its note, and its
+ * place; the Moment or check-in it goes with is the one its time overlaps, its trip is the one its time falls in. A new bill of its own is written on the new Moment's
  * page instead, beside a Moment or alone; this one changes a bill, refunds or reimburses one,
  * or starts from a Moment, an account or a day.
  */
@@ -266,7 +266,6 @@ class BillDraft(
     note: String,
     reimburse: Reimburse,
     excluded: Boolean,
-    moment: String?,
     place: String?,
     visibility: String? = null,
     end: String? = null,
@@ -293,7 +292,6 @@ class BillDraft(
     var note by mutableStateOf(note)
     var reimburse by mutableStateOf(reimburse)
     var excluded by mutableStateOf(excluded)
-    var moment by mutableStateOf(moment)
     var place by mutableStateOf(place)
 
     /** What is open over the form, a sheet or a dialog, wherever it was opened from; not kept as the phone turns. */
@@ -365,7 +363,7 @@ class BillDraft(
             related = related?.id,
             reimburse = if (kind == TxnKind.EXPENSE) reimburse else Reimburse.NONE,
             excluded = excluded,
-            moment = moment,
+            carrier = original?.carrier,
             place = place,
             createdAt = original?.createdAt ?: now,
             updatedAt = now,
@@ -385,7 +383,7 @@ class BillDraft(
                 listOf(
                     it.kind.name, it.transfer.name, it.book, it.amount, it.currency, it.category, it.account, it.splitting, it.splits,
                     it.toAccount, it.toAmount, it.fee, it.discount, it.time, it.note, it.reimburse.name, it.excluded,
-                    it.moment, it.place, it.visibility, it.end,
+                    it.place, it.visibility, it.end,
                 )
             },
             restore = {
@@ -393,7 +391,7 @@ class BillDraft(
                     TxnKind.valueOf(it[0] as String), TransferType.valueOf(it[1] as String), it[2] as String?, it[3] as String, it[4] as String?,
                     it[5] as String?, it[6] as String?, it[7] as Boolean, it[8] as String, it[9] as String?, it[10] as String, it[11] as String,
                     it[12] as String, it[13] as String, it[14] as String, Reimburse.valueOf(it[15] as String), it[16] as Boolean,
-                    it[17] as String?, it[18] as String?, it.getOrNull(19) as String?, it.getOrNull(20) as String?,
+                    it[17] as String?, it.getOrNull(18) as String?, it.getOrNull(19) as String?,
                 )
             },
         )
@@ -434,7 +432,6 @@ fun rememberBillDraft(ledger: Ledger, original: Txn?, related: Txn?, moment: Mom
             note = original?.note ?: args.note.orEmpty(),
             reimburse = original?.reimburse ?: Reimburse.NONE,
             excluded = original?.excluded ?: false,
-            moment = original?.moment ?: args.moment,
             place = original?.place ?: moment?.places?.firstOrNull(),
             visibility = original?.visibility,
             end = original?.endAt ?: args.end?.let { OffsetDateTime.ofInstant(Instant.ofEpochMilli(it), zone).withNano(0) }?.toString(),
@@ -466,8 +463,6 @@ fun BillFields(
     withMoment: Boolean = false,
     keypad: Boolean = false,
 ) {
-    val moments by container.shownMoments.collectAsStateWithLifecycle()
-    val checkins by container.repository.checkins.collectAsStateWithLifecycle()
     val places by container.repository.places.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val bookId = draft.book ?: ledger.book?.id
@@ -649,37 +644,6 @@ fun BillFields(
             draft.category = null
             sheet = null
         }
-        Sheet.Moment -> {
-            val day = at.toLocalDate()
-            val near = moments.filter { m -> m.dateKey.let { it >= day.minusDays(1).toString() && it <= day.plusDays(1).toString() } }
-            ChoiceSheet(
-                near.map { it.uid to (formatDay(it.dateKey) + " " + it.text.lines().firstOrNull().orEmpty().take(40)) },
-                onDismiss = { sheet = null },
-                empty = stringResource(Res.string.ledger_no_moments_near),
-            ) { uid ->
-                draft.moment = uid
-                moments.firstOrNull { it.uid == uid }?.places?.firstOrNull()?.let { if (draft.place == null) draft.place = it }
-                sheet = null
-            }
-        }
-        // The check-ins of the days around it, nearest first; private ones out of sight in 演示模式.
-        Sheet.Checkin -> {
-            val day = at.toLocalDate()
-            val time = at.toInstant().toEpochMilli()
-            val demo = LocalSettings.current.demo
-            val near = (-1L..1L).flatMap { checkins.byDay[day.plusDays(it).toString()].orEmpty() }
-                .filter { !(demo && it.private) }
-                .sortedBy { checkin -> checkin.span?.let { kotlin.math.abs((it.first + it.last) / 2 - time) } ?: Long.MAX_VALUE }
-            ChoiceSheet(
-                near.map { it.uid to listOfNotNull(formatDay(it.at.take(10)), cc.hyoban.moments.plugins.checkinTime(it), it.venue).joinToString(" ") },
-                onDismiss = { sheet = null },
-                empty = stringResource(Res.string.ledger_no_checkins_near),
-            ) { uid ->
-                draft.moment = uid
-                near.firstOrNull { it.uid == uid }?.place?.let { if (draft.place == null) draft.place = it }
-                sheet = null
-            }
-        }
         // On the map, as a Moment's place is: on the bill's place, else where the footprints
         // put it then, else where the phone is.
         Sheet.Place -> {
@@ -696,7 +660,7 @@ fun BillFields(
     }
 }
 
-enum class Sheet { Account, From, To, Split, Book, Moment, Checkin, Place }
+enum class Sheet { Account, From, To, Split, Book, Place }
 
 @Composable
 private fun accountName(ledger: Ledger, id: String?): String? = id?.let(ledger.accountsById::get)?.let { accountName(it) }
@@ -862,17 +826,11 @@ private fun RowScope.CategoryTile(name: String, icon: androidx.compose.ui.graphi
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BillOptions(container: AppContainer, ledger: Ledger, draft: BillDraft, at: OffsetDateTime, fixedKind: TxnKind?, withMoment: Boolean, keypad: Boolean) {
-    val moments by container.shownMoments.collectAsStateWithLifecycle()
     val places by container.repository.places.collectAsStateWithLifecycle()
     val kind = draft.kind
     val account = draft.account
     val shownCurrency = draft.shownCurrency(ledger)
     val bookRecord = ledger.books.firstOrNull { it.id == (draft.book ?: ledger.book?.id) }
-    val checkins by container.repository.checkins.collectAsStateWithLifecycle()
-    val momentRecord = draft.moment?.let { uid -> moments.firstOrNull { it.uid == uid } }
-    // Linked to a check-in rather than a Moment: the same link, to the check-in's entry.
-    val checkinRecord = draft.moment?.takeIf { momentRecord == null }?.let { uid -> checkins.byDay.values.firstNotNullOfOrNull { day -> day.firstOrNull { it.uid == uid } } }
-    val checkinsOn = LocalSettings.current.isOn(Module.CHECKIN)
     val discount = parseAmount(draft.discount)?.takeIf { it > 0 }
     val chips: @Composable () -> Unit = {
         if (kind != TxnKind.TRANSFER && !draft.splitting) {
@@ -922,19 +880,8 @@ private fun BillOptions(container: AppContainer, ledger: Ledger, draft: BillDraf
             val public = (draft.visibility ?: if (bookPublic) "public" else "private") == "public"
             ToggleChip(public, stringResource(Res.string.visibility_public), "public") { draft.visibility = if (public) "private" else "public" }
         }
-        // What it belongs to among the Moments and check-ins, one of them, kept on the phone with
-        // the bill alone.
+        // Where it was paid; the Moment or check-in it goes with is the one its time overlaps.
         if (!withMoment) {
-            if (checkinRecord == null) LinkChip(
-                momentRecord?.let { it.text.lines().firstOrNull()?.take(20)?.ifBlank { null } ?: formatDay(it.dateKey) },
-                stringResource(Res.string.ledger_link_moment), AppIcons.Photos, "link_moment",
-                onClear = { draft.moment = null },
-            ) { draft.sheet = Sheet.Moment }
-            if (momentRecord == null && (checkinsOn || checkinRecord != null)) LinkChip(
-                checkinRecord?.venue,
-                stringResource(Res.string.ledger_link_checkin), AppIcons.Flag, "link_checkin",
-                onClear = { draft.moment = null },
-            ) { draft.sheet = Sheet.Checkin }
             LinkChip(
                 draft.place?.let { places[it]?.name ?: it },
                 stringResource(Res.string.ledger_link_place), AppIcons.Pin, "link_place",

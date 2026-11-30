@@ -821,8 +821,6 @@
     <string name="ledger_error_account">请选择账户</string>
     <string name="ledger_error_same_account">转出和转入账户不能相同</string>
     <string name="ledger_error_splits">各账户金额合计要等于总金额</string>
-    <string name="ledger_no_moments_near">前后一天没有时刻</string>
-    <string name="ledger_no_checkins_near">前后一天没有签到</string>
     <string name="ledger_account_name">账户名称</string>
     <string name="ledger_account_kind">类型</string>
     <string name="ledger_currency">币种</string>
@@ -952,6 +950,7 @@
     <string name="bills_day">%1$s · %2$d 笔</string>
     <string name="bill_refunded_amount">退款 %1$s</string>
     <string name="bill_made_private">改为私有</string>
+    <string name="bill_out_of_record">单独发布</string>
     <string name="bill_deleted_here">已在手机上删除</string>
     <string name="items_title">记录项与公开</string>
     <string name="items_books">账本</string>

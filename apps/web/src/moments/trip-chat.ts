@@ -3,10 +3,10 @@ import type { VehicleCharge } from '@hyoban/data-spec'
 import type { CarDay, MapCheckin, Moment, MomentTrip, PublicBill } from '@/moments'
 
 // A trip's sidebar as the app's trip is: a conversation, each day opening with its date in a
-// capsule, its Moments and check-ins bubbles from the right with what was paid and charged at
-// their very time at their foot, and every run of the other bills and charges between them one
-// bubble from the left, the day ending with what the car drove. A charge and the bill paid for
-// it at its very time are one line, wherever that bill would go.
+// capsule, its Moments and check-ins bubbles from the right with the bills whose time overlaps
+// theirs and what was charged at their very time at their foot, and every run of the other bills
+// and charges between them one bubble from the left, the day ending with what the car drove. A
+// charge and the bill paid for it at its very time are one line, wherever that bill would go.
 
 /** A charge with the bill paid for it, when the ledger has one at its very time. */
 export type ChatCharge = { charge: VehicleCharge; bill?: PublicBill }
@@ -59,6 +59,43 @@ function instantOf(at: string) {
   return at.length > 10 ? Date.parse(at) : undefined
 }
 
+/** [millis] down to its minute, as a bill written by hand is: records are told apart to the minute. */
+function minuteOf(millis: number) {
+  return Math.floor(millis / 60_000) * 60_000
+}
+
+/** The minutes a record covers, from its start to its end (its start alone without one); undefined for one known by its day alone. */
+function spanOf(at: string, endedAt?: string): [number, number] | undefined {
+  const start = instantOf(at)
+  if (start === undefined) return undefined
+  const end = endedAt === undefined ? undefined : instantOf(endedAt)
+  return [minuteOf(start), minuteOf(end !== undefined && end >= start ? end : start)]
+}
+
+/**
+ * What a bill goes with, as the app's `AutoLinks`: the Moment or check-in whose time overlaps
+ * the bill's to the minute, ends included, the shortest when several do, then the one starting nearest the
+ * bill, then a Moment over a check-in ([owners] has the Moments first).
+ */
+export function billOwner<T extends { occurredAt: string; endedAt?: string }>(
+  bill: { occurredAt: string; endedAt?: string },
+  owners: readonly T[],
+): T | undefined {
+  const span = spanOf(bill.occurredAt, bill.endedAt)
+  if (!span) return undefined
+  let best: { owner: T; length: number; distance: number } | undefined
+  for (const owner of owners) {
+    const covers = spanOf(owner.occurredAt, owner.endedAt)
+    if (!covers || covers[0] > span[1] || span[0] > covers[1]) continue
+    const length = covers[1] - covers[0]
+    const distance = Math.abs(covers[0] - span[0])
+    if (!best || length < best.length || (length === best.length && distance < best.distance)) {
+      best = { owner, length, distance }
+    }
+  }
+  return best?.owner
+}
+
 function dayLabel(start: string, dateKey: string) {
   const [, month, day] = dateKey.split('-').map((part) => Number.parseInt(part, 10))
   const date = new Date(`${dateKey}T00:00:00Z`)
@@ -69,9 +106,9 @@ function dayLabel(start: string, dateKey: string) {
 /**
  * The trip's [moments], public [checkins] and public [bills] in its span, with the car's
  * [charges] and the [days] it drove, as its days' conversation, oldest first. A bill goes to the
- * Moment, else the check-in, at its very time, as the app links one it wasn't given; the site's
- * bills name none. A charge takes the expense paid at its very time, and goes where that bill
- * would, else to the Moment or check-in at its own time, else among the day's records.
+ * Moment or check-in its time overlaps ([billOwner]), else among the day's records. A charge
+ * takes the expense paid at its very time, and goes where that bill would, else to the Moment or
+ * check-in at its own time, else among the day's records.
  */
 export function getTripChat(
   trip: MomentTrip,
@@ -113,16 +150,24 @@ export function getTripChat(
     })),
   ]
 
+  const owners: Owner[] = [...tripMoments, ...tripCheckins]
+
   for (const bill of tripBills) {
     if (paired.has(bill)) continue
-    const at = instantOf(bill.occurredAt)
-    const owner = at === undefined ? undefined : ownerAt.get(at)
+    const owner = billOwner(bill, owners)
     if (owner) linkedBills.set(owner, [...(linkedBills.get(owner) ?? []), bill])
     else timed.push({ at: bill.occurredAt, dateKey: bill.dateKey, line: { kind: 'bill', bill } })
   }
 
+  // In a bubble by when each ended, else when it was, as the app shows them.
+  const shownAt = (bill: PublicBill) => instantOf(bill.endedAt ?? bill.occurredAt) ?? 0
+  for (const list of linkedBills.values())
+    list.sort((first, second) => shownAt(first) - shownAt(second))
+
   for (const charge of tripChatCharges) {
-    const owner = ownerAt.get(Date.parse(charge.bill?.occurredAt ?? charge.charge.startedAt))
+    const owner =
+      (charge.bill && billOwner(charge.bill, owners)) ??
+      ownerAt.get(Date.parse(charge.charge.startedAt))
     if (owner) linkedCharges.set(owner, [...(linkedCharges.get(owner) ?? []), charge])
     else
       timed.push({

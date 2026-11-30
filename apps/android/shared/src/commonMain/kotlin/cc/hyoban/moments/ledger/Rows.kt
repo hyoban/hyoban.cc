@@ -48,7 +48,7 @@ fun txnOf(s: (String) -> String?, l: (String) -> Long?): Txn = Txn(
     related = s("related"),
     reimburse = Reimburse.of(s("reimburse")),
     excluded = l("excluded") == 1L,
-    moment = s("moment"),
+    carrier = s("moment"),
     place = s("place"),
     createdAt = l("created")!!,
     updatedAt = l("updated")!!,

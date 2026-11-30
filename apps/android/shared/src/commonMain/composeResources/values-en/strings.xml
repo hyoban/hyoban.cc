@@ -852,8 +852,6 @@
     <string name="ledger_error_account">Choose an account</string>
     <string name="ledger_error_same_account">The two accounts can't be the same</string>
     <string name="ledger_error_splits">The accounts' amounts must add up to the total</string>
-    <string name="ledger_no_moments_near">No Moments within a day</string>
-    <string name="ledger_no_checkins_near">No check-ins within a day</string>
     <string name="ledger_account_name">Account name</string>
     <string name="ledger_account_kind">Type</string>
     <string name="ledger_currency">Currency</string>
@@ -993,6 +991,7 @@
     <string name="bills_day">%1$s · %2$d</string>
     <string name="bill_refunded_amount">%1$s refunded</string>
     <string name="bill_made_private">Made private</string>
+    <string name="bill_out_of_record">On its own</string>
     <string name="bill_deleted_here">Deleted on the phone</string>
     <string name="items_title">Items and visibility</string>
     <string name="items_books">Books</string>

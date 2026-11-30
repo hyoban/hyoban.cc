@@ -779,12 +779,12 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `a bill of a check-in goes as a part of it, and an edit of the check-in keeps it`() = runBlocking {
+    fun `a bill a check-in still carries goes out of it into its own entry, and an edit of a check-in keeps a bill the site has on it`() = runBlocking {
         val writer = FakeWriter()
-        val stop = """{"uid":"STOP","at":"2026-10-02T12:00:00+08:00","place":"nanjing","parts":{"checkin":{"v":1,"venue":"Noodles","source":{"app":"phone"}}},"createdAt":"2026-10-02T04:00:00Z","updatedAt":"2026-10-02T04:00:00Z"}"""
-        api.putRow("entries", "STOP", stop)
         val part = Entries.billPart("expense", 32.0, "CNY", "餐饮", null)
-        val txn = cc.hyoban.moments.ledger.Txn("BILL", "book", cc.hyoban.moments.ledger.TxnKind.EXPENSE, 1_790_000_000_000L, 480, 3200, "CNY", moment = "STOP")
+        val stop = """{"uid":"STOP","at":"2026-10-02T12:00:00+08:00","place":"nanjing","parts":{"checkin":{"v":1,"venue":"Noodles","source":{"app":"phone"}},"bill":$part},"createdAt":"2026-10-02T04:00:00Z","updatedAt":"2026-10-02T04:00:00Z"}"""
+        api.putRow("entries", "STOP", stop)
+        val txn = cc.hyoban.moments.ledger.Txn("BILL", "book", cc.hyoban.moments.ledger.TxnKind.EXPENSE, 1_790_000_000_000L, 480, 3200, "CNY", carrier = "STOP", published = part.toString())
         var waiting = cc.hyoban.moments.data.store.Outside(listOf(cc.hyoban.moments.data.store.BillChange(txn, part, "餐饮")))
         val outside = object : cc.hyoban.moments.data.store.OutsideChanges {
             override fun pending(site: Map<String, cc.hyoban.moments.data.store.SiteSpot>) = waiting
@@ -796,14 +796,15 @@ class MomentsRepositoryTest {
 
         repository.publishPending()
 
-        val sent = writer.entries.single()
-        assertEquals("STOP", sent["uid"]?.toString()?.trim('"'), "no entry of the bill's own")
-        assertEquals(setOf("checkin", "bill"), sent.getValue("parts").let { it as kotlinx.serialization.json.JsonObject }.keys)
+        val sent = writer.entries.associateBy { it["uid"]?.toString()?.trim('"') }
+        assertEquals(setOf("BILL", "STOP"), sent.keys)
+        assertEquals(setOf("bill"), (sent.getValue("BILL").getValue("parts") as kotlinx.serialization.json.JsonObject).keys)
+        assertEquals(setOf("checkin"), (sent.getValue("STOP").getValue("parts") as kotlinx.serialization.json.JsonObject).keys, "taken out of the check-in")
 
-        // The site has it so now; an edit made without the bill keeps it.
-        api.putRow("entries", "STOP", sent.toString())
+        // A check-in the site has with a bill (as an older app published it) keeps it through an edit made without it.
+        api.putRow("entries", "STOP", stop)
         repository.refresh()
-        val edited = Spec.json.parseToJsonElement(stop.replace("Noodles", "Ramen")).let { it as kotlinx.serialization.json.JsonObject }
+        val edited = Spec.json.parseToJsonElement(stop.replace("Noodles", "Ramen").replace(",\"bill\":$part", "")).let { it as kotlinx.serialization.json.JsonObject }
         repository.saveEntry(edited)
         repository.publishPending()
         val again = writer.entries.single()

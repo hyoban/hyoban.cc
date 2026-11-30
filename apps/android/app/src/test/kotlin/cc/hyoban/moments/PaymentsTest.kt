@@ -197,15 +197,15 @@ class PaymentsTest {
     fun updatesOnlyWhatTheSheetShows() {
         val over = Txn(
             "t", "b", TxnKind.EXPENSE, 1_800_000_000_000, 480, 990, "CNY", category = "food", account = "w",
-            note = "旧备注", place = "p-1", moment = "m-1", visibility = "public", createdAt = 1, published = "e1",
+            note = "旧备注", place = "p-1", carrier = "m-1", visibility = "public", createdAt = 1, published = "e1",
         )
-        val written = over.copy(category = "drink", account = "c", note = "某某商店 咖啡", place = null, moment = null, visibility = null, updatedAt = 9)
+        val written = over.copy(category = "drink", account = "c", note = "某某商店 咖啡", place = null, carrier = null, visibility = null, updatedAt = 9)
         val updated = cc.hyoban.moments.ui.ledger.updated(over, written)
         assertEquals("drink", updated.category)
         assertEquals("c", updated.account)
         assertEquals("某某商店 咖啡", updated.note)
         assertEquals("p-1", updated.place)
-        assertEquals("m-1", updated.moment)
+        assertEquals("m-1", updated.carrier)
         assertEquals("public", updated.visibility)
         assertEquals("t", updated.id)
     }

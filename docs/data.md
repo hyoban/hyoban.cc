@@ -44,6 +44,9 @@ per plugin.
   - Older meals are a `food` part (dishes, verdict, cost, people), read as a cost until
     `vp run data:costs` moves them. The first shape reads a meal as its `food`, what it cost
     as its `bill`, and any other cost as `cost`.
+- **Bill**: always an entry of its own, never a part of a Moment or check-in (older ones may
+  still be). Timelines put it with the Moment or check-in whose `at`–`end` overlaps its own,
+  the shortest when several do.
 - **Device**: on the day it was bought; once sold, its sale price is written on it. A
   device's `id` names one device.
 - **Subscription**: on the day it was last paid, or, for software bought once, the day it

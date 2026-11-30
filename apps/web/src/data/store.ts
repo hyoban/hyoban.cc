@@ -141,6 +141,7 @@ export type CheckinPart = NonNullable<EntryParts['checkin']>
 export function readCheckins(root = getDataRoot()): (CheckinPart & {
   uid: string
   at: string
+  end?: string
   place: string
   order?: number
   locked?: true
@@ -152,6 +153,7 @@ export function readCheckins(root = getDataRoot()): (CheckinPart & {
             ...part,
             uid: entry.uid,
             at: entry.at,
+            ...(entry.end ? { end: entry.end } : {}),
             place: entry.place,
             ...(entry.order === undefined ? {} : { order: entry.order }),
             ...(entry.locked ? { locked: true as const } : {}),
@@ -169,11 +171,19 @@ export type BillPart = NonNullable<EntryParts['bill']>
  */
 export function readBills(
   root = getDataRoot(),
-): (BillPart & { uid: string; at: string; place?: string })[] {
+): (BillPart & { uid: string; at: string; end?: string; place?: string })[] {
   return readPublicParts('bill', root).flatMap(({ entry, part }) =>
     part.kind === 'transfer'
       ? []
-      : [{ ...part, uid: entry.uid, at: entry.at, ...(entry.place ? { place: entry.place } : {}) }],
+      : [
+          {
+            ...part,
+            uid: entry.uid,
+            at: entry.at,
+            ...(entry.end ? { end: entry.end } : {}),
+            ...(entry.place ? { place: entry.place } : {}),
+          },
+        ],
   )
 }
 
