@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.viewer
 
+import androidx.compose.foundation.layout.heightIn
 import org.jetbrains.compose.resources.StringResource
 import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.withTimeoutOrNull
@@ -227,14 +228,19 @@ internal fun specs(d: PhotoDetails): List<String> = listOfNotNull(
 @Composable
 private fun InfoRow(icon: ImageVector, title: String, caption: String?, trailing: String? = null, extra: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(vertical = Space.xs + 2.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-        Icon(icon, contentDescription = null, tint = tokens.tx2, modifier = Modifier.padding(top = 2.dp))
+        Icon(icon, contentDescription = null, tint = tokens.tx2, modifier = Modifier.size(ICON))
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                Text(title, style = AppTheme.typography.body, color = tokens.tx, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                trailing?.let { Text(it, style = AppTheme.typography.caption, color = tokens.tx2, maxLines = 1, modifier = Modifier.padding(bottom = 1.dp)) }
+            // The first line stands as tall as the icon and centred on it, whatever follows below.
+            Row(Modifier.heightIn(min = ICON), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                    Text(title, style = AppTheme.typography.body, color = tokens.tx, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).alignByBaseline())
+                    trailing?.let { Text(it, style = AppTheme.typography.caption, color = tokens.tx2, maxLines = 1, modifier = Modifier.alignByBaseline()) }
+                }
             }
             caption?.let { Text(it, style = AppTheme.typography.caption, color = tokens.tx2) }
             extra()
         }
     }
 }
+
+private val ICON = 24.dp
