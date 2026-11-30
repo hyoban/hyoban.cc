@@ -28,12 +28,18 @@ object Location {
         if (edits.isEmpty()) return file
 
         val copy = File.createTempFile("public-", ".${file.extension}", directory)
-        file.copyTo(copy, overwrite = true)
-        RandomAccessFile(copy, "rw").use { out ->
-            for (edit in edits) {
-                out.seek(edit.at)
-                out.write(edit.bytes)
+        try {
+            file.copyTo(copy, overwrite = true)
+            RandomAccessFile(copy, "rw").use { out ->
+                for (edit in edits) {
+                    out.seek(edit.at)
+                    out.write(edit.bytes)
+                }
             }
+        } catch (e: Throwable) {
+            // Half a copy is no use to anyone: it goes rather than staying in the cache.
+            copy.delete()
+            throw e
         }
         return copy
     }

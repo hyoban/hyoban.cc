@@ -716,6 +716,20 @@ class MomentsRepository(
      * the phone's other Moments too. The network is outside the lock, so a sync isn't held
      * up by the photos.
      */
+    /** The copies being sent by a publish under way in this run of the app, which no other clears. */
+    private val sending = mutableSetOf<File>()
+
+    /**
+     * Deletes the copies in [outgoing] no publish is sending, and those older versions left loose in
+     * the temporary folder (`public-…`), once they are a few minutes old.
+     */
+    private fun clearLeftCopies(outgoing: File) {
+        val busy = synchronized(sending) { sending.toSet() }
+        outgoing.listFiles()?.filter { it !in busy }?.forEach { it.delete() }
+        val old = System.currentTimeMillis() - 10 * 60 * 1000L
+        outgoing.parentFile?.listFiles { f -> f.isFile && f.name.startsWith("public-") && f.lastModified() < old }?.forEach { it.delete() }
+    }
+
     suspend fun publishPending(onProgress: (PublishProgress) -> Unit = {}) {
         val writer = checkNotNull(writer) { "No API to write to" }
         val (changes, known, own, deletions, edits) = lock.withLock {
@@ -769,11 +783,16 @@ class MomentsRepository(
                 Triple(uid to part, media, file)
             }
             // What goes is a copy without where it was taken (Location), gone once it is sent;
-            // the phone's own keeps it, for the photo's details.
+            // the phone's own keeps it, for the photo's details. The copies are made in a folder of
+            // their own, where any a publish cut short (the app stopped mid-upload) left are cleared first.
+            val outgoing = File(System.getProperty("java.io.tmpdir"), OUTGOING).apply { mkdirs() }
+            clearLeftCopies(outgoing)
             val files = mutableListOf<Triple<Pair<String, UploadPart>, MomentMedia, File>>()
             try {
                 for ((key, media, file) in sources) {
-                    files += Triple(key, media, Location.stripped(file, video = key.second == UploadPart.VIDEO))
+                    val copy = Location.stripped(file, video = key.second == UploadPart.VIDEO, directory = outgoing)
+                    if (copy != file) synchronized(sending) { sending += copy }
+                    files += Triple(key, media, copy)
                 }
                 val size = files.sumOf { (_, _, file) -> file.length() }
                 var done = 0
@@ -818,7 +837,12 @@ class MomentsRepository(
                     }.awaitAll()
                 }
             } finally {
-                files.forEachIndexed { index, (_, _, file) -> if (file != sources[index].third) file.delete() }
+                files.forEachIndexed { index, (_, _, file) ->
+                    if (file != sources[index].third) {
+                        file.delete()
+                        synchronized(sending) { sending -= file }
+                    }
+                }
             }
         }
         // Once the change set is on its way it goes through and the phone notes it: a cancel
@@ -1231,6 +1255,10 @@ class MomentsRepository(
 
 /** How many photos go up at once: enough to fill the connection, few enough to keep memory and the radio calm. */
 private const val UPLOADS_AT_ONCE = 3
+
+/** The temporary folder's folder for the copies a publish sends, without where they were taken. */
+private const val OUTGOING = "publishing"
+
 private const val UPLOAD_TRIES = 3
 /** The wait before an upload's second try, doubled before each after. */
 private const val RETRY_WAIT_MS = 2_000L
