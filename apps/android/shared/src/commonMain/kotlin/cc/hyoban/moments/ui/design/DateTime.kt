@@ -42,7 +42,6 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
-import java.util.Locale
 
 /**
  * Picking a day and the time on it in one dialog: a month of days, stepped through by its

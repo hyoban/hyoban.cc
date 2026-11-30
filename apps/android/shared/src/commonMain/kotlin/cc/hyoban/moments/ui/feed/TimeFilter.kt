@@ -2,8 +2,6 @@ package cc.hyoban.moments.ui.feed
 
 
 import cc.hyoban.moments.res.*
-import cc.hyoban.moments.ui.theme.Corners
-import cc.hyoban.moments.ui.theme.tokens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -25,14 +23,11 @@ import cc.hyoban.moments.ui.design.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
 import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.ui.format.formatMonthOnly
-import cc.hyoban.moments.ui.theme.LocalSurfaceLevel
 import cc.hyoban.moments.ui.theme.Space
-import cc.hyoban.moments.ui.theme.fill
 
 // Narrowing the Moments to a year, and within it to a month: a row of the years there
 // are Moments in, and under it, once a year is chosen, the months of that year that have

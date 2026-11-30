@@ -2,28 +2,16 @@ package cc.hyoban.moments.ui.picker
 
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.data.local.PhotoRef
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.window.Dialog
-import cc.hyoban.moments.ui.components.fullWindowDialogProperties
 import cc.hyoban.moments.ui.Album
 import cc.hyoban.moments.ui.LocalNavAccessory
-import cc.hyoban.moments.ui.LocalTabsHidden
 import cc.hyoban.moments.ui.components.BackHandler
-import cc.hyoban.moments.ui.components.DialogPane
 import cc.hyoban.moments.ui.components.TabPage
 import cc.hyoban.moments.ui.compose.MAX_PHOTOS
-import cc.hyoban.moments.ui.design.FloatingBar
-import cc.hyoban.moments.ui.design.ExtendedFloatingActionButton
-import androidx.compose.ui.draw.alpha
 import cc.hyoban.moments.ui.feed.NewMomentButton
-import cc.hyoban.moments.ui.theme.MediaOverlay
-import org.jetbrains.compose.resources.StringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,14 +21,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -59,16 +42,9 @@ import cc.hyoban.moments.ui.design.DateDialog
 import cc.hyoban.moments.ui.design.DropdownMenuItem
 import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.design.IconButton
-import cc.hyoban.moments.ui.design.LinearProgressIndicator
-import cc.hyoban.moments.ui.design.Surface
 import cc.hyoban.moments.ui.design.Text
-import cc.hyoban.moments.ui.design.TextButton
-import cc.hyoban.moments.ui.design.rememberHaptics
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.tokens
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 /**

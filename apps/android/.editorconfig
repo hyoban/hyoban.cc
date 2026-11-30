@@ -1,0 +1,10 @@
+# ktlint runs only to remove unused imports (the commit hook and `ktlint -F`); Android Studio
+# keeps formatting the code.
+[*.{kt,kts}]
+ktlint_standard = disabled
+ktlint_experimental = disabled
+ktlint_standard_no-unused-imports = enabled
+
+# Generated files change only through their generators.
+[{**/AppIcons.kt,**/Tokens.kt,**/Stickers.kt,**/Modules.kt,**/CopyTables.kt}]
+ktlint = disabled

@@ -9,7 +9,6 @@ import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.tokens
 import cc.hyoban.moments.ui.theme.dividerColor
 import cc.hyoban.moments.ui.design.HorizontalDivider
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import cc.hyoban.moments.ui.design.DropdownMenuItem
 import cc.hyoban.moments.ui.design.Icon

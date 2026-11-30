@@ -27,8 +27,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import cc.hyoban.moments.ui.design.Icon
-import cc.hyoban.moments.ui.design.IconButtonDefaults
-import cc.hyoban.moments.ui.design.ButtonDefaults
 import cc.hyoban.moments.ui.design.IconButton
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.Surface
@@ -43,11 +41,9 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import cc.hyoban.moments.ui.theme.ShadowElevation
-import androidx.compose.ui.window.DialogProperties
 
 /**
  * Material 3's full-screen dialog, for a task with fields to fill on a phone: the whole

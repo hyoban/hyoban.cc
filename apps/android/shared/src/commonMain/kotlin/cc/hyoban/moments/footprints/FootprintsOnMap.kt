@@ -10,15 +10,10 @@ import cc.hyoban.moments.data.spec.Module
 
 import cc.hyoban.moments.ui.design.ModalBottomSheet
 import cc.hyoban.moments.ui.design.AlertDialog
-import cc.hyoban.moments.ui.design.FilterChip
 import cc.hyoban.moments.ui.design.TextButton
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import cc.hyoban.moments.ui.design.*
-import cc.hyoban.moments.ui.design.IconButtonDefaults
-import cc.hyoban.moments.ui.design.ButtonDefaults
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -28,7 +23,6 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.plugins.Plugins
@@ -38,7 +32,6 @@ import cc.hyoban.moments.ui.components.testTagsAsResources
 import kotlinx.coroutines.flow.MutableStateFlow
 import cc.hyoban.moments.ui.components.AppColors
 import cc.hyoban.moments.ui.settings.SegmentedGroup
-import cc.hyoban.moments.ui.settings.SwitchRow
 import cc.hyoban.moments.ui.settings.segmentColors
 import cc.hyoban.moments.ui.theme.Space
 import kotlinx.coroutines.*

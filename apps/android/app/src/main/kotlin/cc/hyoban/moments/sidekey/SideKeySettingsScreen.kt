@@ -6,7 +6,6 @@ import cc.hyoban.moments.plugins.SideKeyPlugin
 
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.LocalSettings
-import cc.hyoban.moments.data.spec.Module
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.widget.Toast

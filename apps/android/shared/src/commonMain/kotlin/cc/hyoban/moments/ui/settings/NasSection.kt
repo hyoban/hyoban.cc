@@ -22,7 +22,6 @@ import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.logWarning
 import cc.hyoban.moments.nas.Nas
@@ -38,7 +37,6 @@ import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.design.IconButton
 import cc.hyoban.moments.ui.design.OutlinedSecureTextField
 import cc.hyoban.moments.ui.design.OutlinedTextField
-import cc.hyoban.moments.ui.design.SegmentedListItem
 import cc.hyoban.moments.ui.design.Text
 import cc.hyoban.moments.ui.design.TextButton
 import cc.hyoban.moments.ui.theme.Space

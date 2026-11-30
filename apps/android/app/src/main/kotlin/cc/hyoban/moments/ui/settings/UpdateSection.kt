@@ -21,7 +21,6 @@ import cc.hyoban.moments.update.Updates
 import cc.hyoban.moments.ui.design.AppIcons
 import cc.hyoban.moments.ui.design.PermissionFact
 import cc.hyoban.moments.ui.design.PermissionSheet
-import cc.hyoban.moments.ui.design.Text
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope

@@ -1,12 +1,7 @@
 package cc.hyoban.moments.ui.trips
 
 
-import cc.hyoban.moments.data.local.fix
-
-import cc.hyoban.moments.ui.ledger.SpendingOf
-import cc.hyoban.moments.ui.ledger.billsOf
 import cc.hyoban.moments.res.*
-import cc.hyoban.moments.data.spec.Module
 import cc.hyoban.moments.plugins.Plugins
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
@@ -14,7 +9,6 @@ import cc.hyoban.moments.ui.LocalSettings
 import cc.hyoban.moments.ui.LocalRailSpace
 import cc.hyoban.moments.ui.RailSpace
 import cc.hyoban.moments.ui.components.isPhoneLandscape
-import cc.hyoban.moments.ui.components.LocalTopClearance
 import cc.hyoban.moments.ui.design.strong
 import cc.hyoban.moments.ui.design.AppIcons
 import cc.hyoban.moments.ui.theme.tokens
@@ -34,7 +28,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import cc.hyoban.moments.ui.design.Icon
@@ -50,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -68,7 +60,6 @@ import cc.hyoban.moments.ui.components.SectionHeader
 import cc.hyoban.moments.ui.components.SubPage
 import cc.hyoban.moments.ui.components.Tooltip
 import cc.hyoban.moments.ui.components.kindLabel
-import cc.hyoban.moments.ui.components.landscape
 import cc.hyoban.moments.ui.feed.MomentFeed
 import cc.hyoban.moments.ui.ledger.LedgerFilter
 import cc.hyoban.moments.ui.ledger.LocalLedgerNav

@@ -5,13 +5,8 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
 import cc.hyoban.moments.data.media.Share
 import cc.hyoban.moments.res.*
-import cc.hyoban.moments.ui.viewer.VideoControls
-import cc.hyoban.moments.ui.viewer.VideoPlayback
-import cc.hyoban.moments.ui.viewer.VideoState
-import cc.hyoban.moments.ui.viewer.VideoWaiting
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 

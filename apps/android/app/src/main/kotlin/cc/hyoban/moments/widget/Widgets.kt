@@ -73,10 +73,6 @@ import cc.hyoban.moments.ui.format.formatRange
 import cc.hyoban.moments.ui.theme.MediaOverlay
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.appTokens
-import coil3.SingletonImageLoader
-import coil3.request.ImageRequest
-import coil3.request.SuccessResult
-import coil3.request.allowHardware
 import coil3.toBitmap
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first

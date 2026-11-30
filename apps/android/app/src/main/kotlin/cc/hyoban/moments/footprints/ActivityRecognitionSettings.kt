@@ -2,8 +2,6 @@ package cc.hyoban.moments.footprints
 
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.design.AppIcons
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import org.jetbrains.compose.resources.stringResource

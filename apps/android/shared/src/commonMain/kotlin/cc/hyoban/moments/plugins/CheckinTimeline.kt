@@ -19,9 +19,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cc.hyoban.moments.data.things.Checkin
-import cc.hyoban.moments.ledger.Ledger
-import cc.hyoban.moments.ledger.Txn
-import cc.hyoban.moments.ledger.TxnKind
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.design.AppIcons
 import cc.hyoban.moments.ui.design.AppTheme
@@ -33,23 +30,14 @@ import cc.hyoban.moments.ui.feed.DayAnchor
 import cc.hyoban.moments.ui.feed.DayRecord
 import cc.hyoban.moments.ui.feed.LocalCheckinNav
 import cc.hyoban.moments.ui.feed.PageRow
-import cc.hyoban.moments.ui.feed.RecordRow
 import cc.hyoban.moments.ui.feed.TAIL
 import cc.hyoban.moments.ui.feed.bubbleWidth
 import cc.hyoban.moments.ui.feed.instantOf
 import cc.hyoban.moments.ui.feed.timeSpan
 import cc.hyoban.moments.ui.format.formatDate
 import cc.hyoban.moments.ui.format.formatTime
-import cc.hyoban.moments.ui.ledger.LocalLedgerNav
-import cc.hyoban.moments.ui.ledger.TIME
-import cc.hyoban.moments.ui.ledger.amountColor
-import cc.hyoban.moments.ui.ledger.billAmount
-import cc.hyoban.moments.ui.ledger.txnIcon
-import cc.hyoban.moments.ui.ledger.txnSupporting
-import cc.hyoban.moments.ui.ledger.txnTitle
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.tokens
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** A check-in among the Moments: a stop of its own, the bills and charges paid there at its foot. */

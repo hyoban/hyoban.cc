@@ -4,8 +4,6 @@ import cc.hyoban.moments.ui.compose.label
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.plugins.Plugins
 import androidx.compose.ui.AbsoluteAlignment
-import cc.hyoban.moments.data.store.isPublic
-
 import cc.hyoban.moments.ui.LocalSettings
 import cc.hyoban.moments.ui.design.AppIcons
 import cc.hyoban.moments.ui.components.floatingElevation
@@ -34,7 +32,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -57,8 +54,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import cc.hyoban.moments.ui.design.IconButtonDefaults
-import cc.hyoban.moments.ui.design.ButtonDefaults
 import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.design.IconButton
 import cc.hyoban.moments.ui.design.ListItem
@@ -80,7 +75,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -93,16 +87,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.data.media.MediaUrls
-import cc.hyoban.moments.data.spec.FoodVerdict
 import cc.hyoban.moments.ui.ledger.LedgerEntryArgs
 import cc.hyoban.moments.ui.ledger.LocalLedgerNav
 import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.data.spec.Place
 import cc.hyoban.moments.data.spec.PlaceKind
-import cc.hyoban.moments.ui.format.verdictLabel
-import cc.hyoban.moments.ui.format.costAmountLine
-import cc.hyoban.moments.ui.format.costTitle
-import cc.hyoban.moments.ui.format.costVerdictLabel
 import cc.hyoban.moments.data.spec.TripRecord
 import cc.hyoban.moments.data.trips.countOf
 import cc.hyoban.moments.data.trips.tripOf
@@ -122,7 +111,6 @@ import cc.hyoban.moments.ui.components.shapeOf
 import cc.hyoban.moments.ui.components.sharedCard
 import cc.hyoban.moments.ui.components.sideInsetsPadding
 import cc.hyoban.moments.ui.format.formatDay
-import cc.hyoban.moments.ui.format.formatTime
 import cc.hyoban.moments.ui.rememberShowMessage
 import cc.hyoban.moments.ui.theme.MediaOverlay
 import cc.hyoban.moments.ui.theme.Radius

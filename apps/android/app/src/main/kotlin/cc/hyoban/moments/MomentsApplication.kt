@@ -10,8 +10,6 @@ import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.video.VideoFrameDecoder
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
-import cc.hyoban.moments.camera.CameraStore
 
 class MomentsApplication : Application(), SingletonImageLoader.Factory {
     lateinit var container: PhoneContainer

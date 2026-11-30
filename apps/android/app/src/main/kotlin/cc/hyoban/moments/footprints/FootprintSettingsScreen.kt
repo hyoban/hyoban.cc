@@ -19,11 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import cc.hyoban.moments.ui.design.AlertDialog
-import cc.hyoban.moments.ui.design.ButtonDefaults
-import cc.hyoban.moments.ui.design.Icon
-import cc.hyoban.moments.ui.design.ListItemShapes
 import cc.hyoban.moments.ui.design.AppTheme
-import cc.hyoban.moments.ui.design.SegmentedListItem
 import cc.hyoban.moments.ui.design.Text
 import cc.hyoban.moments.ui.design.TextButton
 import androidx.compose.runtime.Composable
@@ -33,9 +29,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -49,7 +43,6 @@ import cc.hyoban.moments.ui.components.SubPage
 import cc.hyoban.moments.ui.settings.SettingsGroupSpec
 import cc.hyoban.moments.ui.settings.SettingsGroupView
 import cc.hyoban.moments.ui.settings.SettingsRow
-import cc.hyoban.moments.ui.settings.segmentColors
 import cc.hyoban.moments.ui.theme.Space
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException

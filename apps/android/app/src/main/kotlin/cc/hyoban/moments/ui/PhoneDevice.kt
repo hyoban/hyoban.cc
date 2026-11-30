@@ -19,10 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.MainActivity
-import cc.hyoban.moments.PhoneContainer
 import cc.hyoban.moments.ui.components.openAppSettings
 import cc.hyoban.moments.res.*
 import org.jetbrains.compose.resources.stringResource

@@ -7,10 +7,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import java.time.LocalDate
-import kotlin.math.asin
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 // Trips the phone finds by itself, for the map's 可能的旅程: what lies between a check-in at home
 // on leaving and the next one there on coming back, when it went far enough to be a trip, that no

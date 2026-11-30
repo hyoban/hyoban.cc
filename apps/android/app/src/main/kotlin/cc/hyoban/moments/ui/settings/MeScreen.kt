@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,7 +38,6 @@ import cc.hyoban.moments.PhoneContainer
 import cc.hyoban.moments.BuildConfig
 import cc.hyoban.moments.R
 import cc.hyoban.moments.ui.LocalBottomClearance
-import cc.hyoban.moments.ui.LocalSettings
 import cc.hyoban.moments.ui.Preferences
 import cc.hyoban.moments.ui.components.LocalTopClearance
 import cc.hyoban.moments.ui.components.PageWidth
@@ -53,22 +51,7 @@ import cc.hyoban.moments.ui.design.strong
 import cc.hyoban.moments.ui.ledger.DemoButton
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.tokens
-import androidx.compose.ui.platform.LocalContext
-import android.provider.MediaStore
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.IntentSenderRequest
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
-import cc.hyoban.moments.data.media.ShareAlbums
-import cc.hyoban.moments.data.media.shareAlbums
-import cc.hyoban.moments.ui.picker.GalleryAccess
-import cc.hyoban.moments.ui.picker.LocalMedia
-import kotlinx.coroutines.launch
 
 /** Where a row of 我 leads: each a page of its own, the last one down. */
 class MeRoutes(

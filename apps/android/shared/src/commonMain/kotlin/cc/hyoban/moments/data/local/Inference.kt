@@ -7,11 +7,6 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import kotlin.math.asin
-import kotlin.math.cos
-import kotlin.math.pow
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 // When and where a Moment written on the phone happened, worked out from its photos or
 // from the phone: the earliest photo's time and the first place a photo was taken at,

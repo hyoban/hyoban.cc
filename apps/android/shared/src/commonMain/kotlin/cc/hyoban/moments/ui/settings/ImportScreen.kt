@@ -13,7 +13,6 @@ import androidx.compose.ui.platform.testTag
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.plugins.Plugins
 import cc.hyoban.moments.res.*
-import cc.hyoban.moments.ui.LocalDevice
 import cc.hyoban.moments.ui.LocalSettings
 import cc.hyoban.moments.ui.components.AppColors
 import cc.hyoban.moments.ui.components.LocalTopClearance

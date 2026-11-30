@@ -2,7 +2,6 @@ package cc.hyoban.moments.ui.feed
 
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.LocalSettings
-import cc.hyoban.moments.data.spec.Module
 import cc.hyoban.moments.ui.design.strong
 import cc.hyoban.moments.ui.design.AppIcons
 import androidx.compose.ui.unit.Dp
@@ -37,20 +36,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.data.spec.TripRecord
-import kotlin.math.roundToInt
-import cc.hyoban.moments.ui.ledger.TIME
-import cc.hyoban.moments.ui.ledger.amountColor
-import cc.hyoban.moments.ui.ledger.incoming
-import cc.hyoban.moments.ui.ledger.signedMoney
-import cc.hyoban.moments.ui.ledger.txnIcon
-import cc.hyoban.moments.ui.ledger.txnSupporting
-import cc.hyoban.moments.ui.ledger.txnTitle
 import cc.hyoban.moments.ui.theme.tokens
 import cc.hyoban.moments.ui.design.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.heightIn
-import cc.hyoban.moments.ui.ledger.money
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.trips.tripSummary
 import androidx.compose.ui.text.AnnotatedString

@@ -11,16 +11,12 @@ import cc.hyoban.moments.ui.components.isPhoneLandscape
 import cc.hyoban.moments.ui.components.LocalTopClearance
 import cc.hyoban.moments.ui.design.strong
 import cc.hyoban.moments.ui.design.TextButton
-import cc.hyoban.moments.ui.format.formatDay
 import cc.hyoban.moments.ui.feed.dayHeaderSpacing
 import androidx.compose.foundation.layout.width
 import cc.hyoban.moments.ui.design.AppIcons
 import cc.hyoban.moments.ui.design.SegmentedButton
 import cc.hyoban.moments.ui.design.SingleChoiceSegmentedButtonRow
-import cc.hyoban.moments.ui.components.AppColors
-import cc.hyoban.moments.ui.theme.dividerColor
 import cc.hyoban.moments.ui.theme.tokens
-import androidx.compose.ui.unit.Dp
 import cc.hyoban.moments.ui.components.SubPage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,11 +36,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import cc.hyoban.moments.ui.design.DropdownMenu
-import cc.hyoban.moments.ui.design.IconButtonDefaults
-import cc.hyoban.moments.ui.design.ButtonDefaults
 import cc.hyoban.moments.ui.design.DropdownMenuItem
-import cc.hyoban.moments.ui.design.FloatingActionButton
 import cc.hyoban.moments.ui.design.HorizontalDivider
 import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.design.IconButton
@@ -52,13 +44,11 @@ import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.SegmentedListItem
 import cc.hyoban.moments.ui.design.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -81,21 +71,15 @@ import cc.hyoban.moments.ledger.assetsOf
 import cc.hyoban.moments.ledger.summarize
 import cc.hyoban.moments.ui.LocalBottomClearance
 import cc.hyoban.moments.ui.LocalFabClearance
-import cc.hyoban.moments.ui.LocalNavAccessory
-import cc.hyoban.moments.ui.OnTabReselect
 import cc.hyoban.moments.ui.components.PageWidth
-import cc.hyoban.moments.ui.components.TabPage
 import cc.hyoban.moments.ui.components.railPadding
 import cc.hyoban.moments.ui.components.TitleMenu
 import cc.hyoban.moments.ui.components.Tooltip
-import cc.hyoban.moments.ui.components.isMediumWidth
 import cc.hyoban.moments.ui.format.formatMonth
 import cc.hyoban.moments.ui.LocalSettings
 import cc.hyoban.moments.ui.settings.SegmentedGroup
 import cc.hyoban.moments.ui.settings.segmentColors
-import cc.hyoban.moments.ui.theme.LocalSurfaceLevel
 import cc.hyoban.moments.ui.theme.Space
-import cc.hyoban.moments.ui.theme.fill
 import kotlinx.coroutines.launch
 
 private enum class LedgerTab(val label: StringResource, val tag: String) {

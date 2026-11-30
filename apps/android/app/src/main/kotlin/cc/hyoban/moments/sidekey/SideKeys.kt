@@ -2,7 +2,6 @@ package cc.hyoban.moments.sidekey
 
 import org.jetbrains.compose.resources.StringResource
 import cc.hyoban.moments.res.*
-import cc.hyoban.moments.data.spec.Module
 import cc.hyoban.moments.BuildConfig
 import android.content.ComponentName
 import android.content.Context

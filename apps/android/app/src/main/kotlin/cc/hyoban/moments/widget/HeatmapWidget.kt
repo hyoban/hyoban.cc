@@ -1,7 +1,6 @@
 package cc.hyoban.moments.widget
 
 import cc.hyoban.moments.res.*
-import cc.hyoban.moments.data.spec.Module
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
@@ -39,7 +38,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
@@ -76,12 +74,8 @@ import androidx.core.net.toUri
 import cc.hyoban.moments.ui.DEEP_LINK_SCHEME
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.Text
-import androidx.lifecycle.lifecycleScope
 import cc.hyoban.moments.MomentsApplication
 import cc.hyoban.moments.R
-import cc.hyoban.moments.footprints.TrackSelection
-import cc.hyoban.moments.footprints.trackStats
-import cc.hyoban.moments.ledger.summarize
 import cc.hyoban.moments.ui.components.LocalTopClearance
 import cc.hyoban.moments.ui.components.SubPage
 import cc.hyoban.moments.ui.design.AppIcons
@@ -94,13 +88,9 @@ import cc.hyoban.moments.ui.components.AppColors
 import cc.hyoban.moments.ui.theme.MomentsTheme
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.tokens
-import java.text.NumberFormat
 import java.time.LocalDate
-import java.util.concurrent.ConcurrentHashMap
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 // The heatmap widget: a square a day, as deep as that day's Moments, spending or footprints,
 // the weeks across as wide as the widget is, a year by months when it is large and a row of

@@ -8,7 +8,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import cc.hyoban.moments.PhoneContainer
 
 /**
  * 选照片 (39) over the page that asked: the gallery and the paired camera in one, and, when the

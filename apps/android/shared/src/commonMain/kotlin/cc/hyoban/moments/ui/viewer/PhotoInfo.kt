@@ -6,7 +6,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.withTimeoutOrNull
 import cc.hyoban.moments.res.*
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.data.Http
 import cc.hyoban.moments.data.local.Fix
-import cc.hyoban.moments.data.local.exifTime
 import cc.hyoban.moments.ui.design.AppIcons
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.Icon

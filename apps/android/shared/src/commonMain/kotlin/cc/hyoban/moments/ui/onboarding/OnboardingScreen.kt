@@ -1,7 +1,6 @@
 package cc.hyoban.moments.ui.onboarding
 
 import cc.hyoban.moments.AppContainer
-import cc.hyoban.moments.ui.LocalDevice
 import cc.hyoban.moments.ui.design.LocalDesktop
 import cc.hyoban.moments.ui.components.BackHandler
 import cc.hyoban.moments.ui.settings.ImportScreen
@@ -45,8 +44,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import cc.hyoban.moments.Setting
 import cc.hyoban.moments.ui.components.AppColors
 import cc.hyoban.moments.ui.components.LocalTopClearance
@@ -58,20 +55,12 @@ import cc.hyoban.moments.ui.design.Button
 import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.design.IconButton
 import cc.hyoban.moments.ui.design.OutlinedTextField
-import cc.hyoban.moments.ui.design.SegmentedListItem
 import cc.hyoban.moments.ui.design.Spinner
 import cc.hyoban.moments.ui.design.Text
-import cc.hyoban.moments.ui.design.TextButton
-import cc.hyoban.moments.ui.settings.ImportScreen
-import cc.hyoban.moments.ui.settings.Segment
-import cc.hyoban.moments.ui.settings.SegmentedGroup
-import cc.hyoban.moments.ui.settings.segmentColors
 import cc.hyoban.moments.ui.theme.Corners
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.tokens
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 private enum class Step { Welcome, Start, Connect, Import, Module }

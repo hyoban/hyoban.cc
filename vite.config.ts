@@ -6,6 +6,8 @@ export default defineConfig({
   defaultPackage: { pack: './packages/trip-map' },
   staged: {
     '*': 'vp check --fix',
+    // Kotlin has no formatter here (Android Studio formats it), only ktlint removing unused imports.
+    'apps/android/**/*.{kt,kts}': 'sh apps/android/scripts/remove-unused-imports.sh',
   },
   fmt: {
     // data/ is written by data:export and the scripts in their own canonical JSON, as is

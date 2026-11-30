@@ -1,7 +1,6 @@
 package cc.hyoban.moments.ui.components
 
 import cc.hyoban.moments.res.*
-import cc.hyoban.moments.data.spec.Module
 import cc.hyoban.moments.ui.LocalSettings
 import cc.hyoban.moments.ui.design.AppIcons
 import androidx.compose.ui.draw.clip
@@ -49,9 +48,7 @@ import cc.hyoban.moments.data.media.MediaUrls
 import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.data.spec.Place
 import cc.hyoban.moments.data.spec.TripRecord
-import cc.hyoban.moments.ui.format.costLine
 import cc.hyoban.moments.ui.format.formatDate
-import cc.hyoban.moments.ui.format.formatTime
 import cc.hyoban.moments.ui.theme.Corners
 import cc.hyoban.moments.ui.theme.ShadowElevation
 import cc.hyoban.moments.ui.theme.Space

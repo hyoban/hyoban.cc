@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.semantics
 import cc.hyoban.moments.ui.settings.ActionRow
 import cc.hyoban.moments.nas.NasKind
 import cc.hyoban.moments.nas.NasOption
-import cc.hyoban.moments.nas.NasProtocol
 import cc.hyoban.moments.nas.NasQuery
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.design.AppIcons

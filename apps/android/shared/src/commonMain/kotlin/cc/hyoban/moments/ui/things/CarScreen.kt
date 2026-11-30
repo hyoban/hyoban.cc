@@ -1,20 +1,15 @@
 package cc.hyoban.moments.ui.things
 
 import cc.hyoban.moments.res.*
-import cc.hyoban.moments.ui.components.LocalTopClearance
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,7 +31,6 @@ import cc.hyoban.moments.data.things.Things
 import cc.hyoban.moments.data.things.Vehicle
 import cc.hyoban.moments.data.things.VehicleMonth
 import cc.hyoban.moments.ui.components.AppColors
-import cc.hyoban.moments.ui.components.PageWidth
 import cc.hyoban.moments.ui.components.SubPage
 import cc.hyoban.moments.ui.components.TitleMenu
 import cc.hyoban.moments.ui.design.AppIcons

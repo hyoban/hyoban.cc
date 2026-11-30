@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.testTag
 import java.io.File
 import cc.hyoban.moments.res.Res
 import cc.hyoban.moments.res.desktop_photos_saved
@@ -22,9 +21,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.size
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.data.media.MediaUrls
 import cc.hyoban.moments.data.media.Outgoing

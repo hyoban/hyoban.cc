@@ -19,7 +19,6 @@ import cc.hyoban.moments.ui.design.FloatingBar
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import cc.hyoban.moments.ui.design.AppSnackbar
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.animation.animateColorAsState
 import cc.hyoban.moments.ui.design.LocalContentColor
 import androidx.compose.ui.semantics.Role
@@ -62,7 +61,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -86,14 +84,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -105,7 +101,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.pluralStringResource
@@ -119,7 +114,6 @@ import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
@@ -138,12 +132,9 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation.toRoute
 import cc.hyoban.moments.PhoneContainer
 import cc.hyoban.moments.MainActivity
-import cc.hyoban.moments.Settings
 import cc.hyoban.moments.plugins.AppLink
 import cc.hyoban.moments.plugins.Plugins
-import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.data.spec.Place
-import cc.hyoban.moments.data.spec.TripRecord
 import cc.hyoban.moments.data.trips.tripOf
 import cc.hyoban.moments.ui.components.AdaptiveStatusBarIcons
 import cc.hyoban.moments.ui.components.LandscapeSystemBars
@@ -168,17 +159,8 @@ import cc.hyoban.moments.ui.map.MapScreen
 import cc.hyoban.moments.ui.moment.MomentScreen
 import cc.hyoban.moments.ui.publish.ChangesScreen
 import cc.hyoban.moments.ui.settings.SyncScreen
-import cc.hyoban.moments.footprints.FootprintSettingsScreen
-import cc.hyoban.moments.ui.ledger.AccountEditScreen
-import cc.hyoban.moments.ui.ledger.AccountScreen
-import cc.hyoban.moments.ui.ledger.BillScreen
-import cc.hyoban.moments.ui.ledger.EntryScreen
 import cc.hyoban.moments.ui.ledger.LedgerEntryArgs
-import cc.hyoban.moments.ui.ledger.LedgerFilter
-import cc.hyoban.moments.ui.ledger.LedgerListScreen
 import cc.hyoban.moments.ui.ledger.LedgerNav
-import cc.hyoban.moments.ui.ledger.LedgerScreen
-import cc.hyoban.moments.ui.ledger.LedgerSettingsScreen
 import cc.hyoban.moments.ui.ledger.LocalLedgerNav
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.TransitionMotion
@@ -189,10 +171,8 @@ import cc.hyoban.moments.ui.viewer.MediaViewer
 import cc.hyoban.moments.ui.viewer.rememberInPictureInPicture
 import kotlin.reflect.KClass
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
 
 /** Keeps the open viewer across a rotation, as its Moment and index. */
 private val ViewerSaver = listSaver<Viewer?, Any>(

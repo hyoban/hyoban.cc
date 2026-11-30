@@ -19,7 +19,6 @@ import cc.hyoban.moments.ui.theme.SurfaceLevel
 import cc.hyoban.moments.ui.theme.cardBorder
 import androidx.compose.ui.graphics.StrokeCap
 import cc.hyoban.moments.ui.design.LinearProgressIndicator
-import cc.hyoban.moments.ui.components.restingElevation
 import cc.hyoban.moments.ui.components.floatingElevation
 import cc.hyoban.moments.ui.theme.Corners
 import cc.hyoban.moments.ui.theme.tokens
@@ -46,7 +45,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -55,7 +53,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import cc.hyoban.moments.ui.design.ButtonDefaults
 import cc.hyoban.moments.ui.design.HorizontalDivider
 import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.design.ListItem
@@ -91,7 +88,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.ui.compose.formatDistance
-import cc.hyoban.moments.data.spec.entryUid
 import cc.hyoban.moments.data.media.MediaUrls
 import cc.hyoban.moments.data.spec.MomentMedia
 import cc.hyoban.moments.data.spec.MomentRecord
@@ -103,7 +99,6 @@ import cc.hyoban.moments.ui.components.Tooltip
 import cc.hyoban.moments.ui.design.AlertDialog
 import cc.hyoban.moments.ui.design.IconButton
 import androidx.compose.runtime.saveable.rememberSaveable
-import cc.hyoban.moments.data.store.undo
 import cc.hyoban.moments.data.store.PlaceChange
 import cc.hyoban.moments.data.local.Fix
 import cc.hyoban.moments.data.local.distance

@@ -208,6 +208,9 @@ in `apps/android`, also read [its guide](apps/android/AGENTS.md).
 - trip-map bundle changes: `vp pack` (its `build` script also builds the CSS).
 - CI is `.github/workflows/verify.yml`. Run the Moment or Zeekr audits when changing their
   data.
+- The commit hook removes unused Kotlin imports with ktlint (`brew install ktlint`), limited to
+  that rule by `apps/android/.editorconfig`; `apps/android/scripts/remove-unused-imports.sh`
+  without arguments cleans the whole app.
 - Android and the Mac app use the Gradle wrapper, not Vite+. Apple apps: `swift test` in `apps/apple`
   when changing them or their code generators.
 - Generators write every platform's file at once; never hand-edit a `Generated` file.

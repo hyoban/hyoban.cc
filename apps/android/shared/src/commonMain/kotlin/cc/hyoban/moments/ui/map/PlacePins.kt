@@ -28,16 +28,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cc.hyoban.moments.data.media.MediaUrls
 import cc.hyoban.moments.data.spec.MomentMedia
-import cc.hyoban.moments.ui.components.readable
 import coil3.PlatformContext
-import coil3.SingletonImageLoader
 import coil3.compose.asPainter
-import coil3.request.ImageRequest
-import coil3.request.SuccessResult
-import coil3.size.Scale
 import kotlin.math.ceil
 import kotlin.math.max
-import kotlin.math.pow
 import kotlin.math.sqrt
 import org.maplibre.compose.map.MissingImageRequest
 import org.maplibre.compose.map.MissingImageResolver

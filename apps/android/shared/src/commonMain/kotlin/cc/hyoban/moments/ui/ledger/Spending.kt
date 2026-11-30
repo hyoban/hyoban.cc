@@ -19,7 +19,6 @@ import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.data.spec.TripRecord
 import cc.hyoban.moments.ledger.Ledger
 import cc.hyoban.moments.ledger.Txn
-import cc.hyoban.moments.ledger.TxnKind
 import cc.hyoban.moments.ledger.txnsOfDay
 import cc.hyoban.moments.ledger.txnsOfMoment
 import cc.hyoban.moments.ledger.txnsOfPlace

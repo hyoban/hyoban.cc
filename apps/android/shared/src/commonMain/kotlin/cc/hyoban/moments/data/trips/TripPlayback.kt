@@ -9,12 +9,10 @@ import cc.hyoban.moments.data.spec.TripRecord
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.PI
-import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.min
-import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tan
 

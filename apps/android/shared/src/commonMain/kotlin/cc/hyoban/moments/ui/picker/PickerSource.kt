@@ -3,7 +3,6 @@ package cc.hyoban.moments.ui.picker
 import cc.hyoban.moments.res.*
 import org.jetbrains.compose.resources.StringResource
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.runtime.staticCompositionLocalOf
 import cc.hyoban.moments.data.local.PhotoRef
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
