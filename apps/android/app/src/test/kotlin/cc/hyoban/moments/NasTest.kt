@@ -75,6 +75,15 @@ class NasTest {
             NasProtocol.candidates(lookup),
         )
         assertEquals(emptyList<String>(), NasProtocol.candidates(json("""{"code":404}""")))
+        assertEquals(listOf("https://10-0-0-2.someone.lan.ug.link:9443"), NasProtocol.near(lookup))
+    }
+
+    @Test
+    fun readsTheHomeAddressOutOfItsName() {
+        assertEquals("10.0.0.2", NasProtocol.addressIn("10-0-0-2.someone.lan.ug.link")?.hostAddress)
+        assertEquals(null, NasProtocol.addressIn("nas.example.com"))
+        assertEquals(null, NasProtocol.addressIn("10-0-0-300.someone.lan.ug.link"))
+        assertEquals(null, NasProtocol.addressIn("someone.cn1.ug.link"))
     }
 
     @Test

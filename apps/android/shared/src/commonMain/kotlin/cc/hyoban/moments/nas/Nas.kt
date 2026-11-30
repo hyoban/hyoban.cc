@@ -74,7 +74,7 @@ class Nas(
     cacheDir: File,
     private val keep: NasKeep,
     private val clientId: String,
-    private val client: OkHttpClient = Http.client,
+    private val client: OkHttpClient = Http.client.newBuilder().dns(NasProtocol.homeDns).build(),
 ) {
     /** The UGREENlink ID, or the NAS's own address. */
     val link = Setting(prefs, "link", "")
@@ -111,22 +111,38 @@ class Nas(
         get() = prefs.getString("base", null)
         set(value) = prefs.edit { if (value == null) remove("base") else putString("base", value) }
 
+    /**
+     * Its addresses on the home network, as UGREENlink last gave them: tried first every time, so at
+     * home the photos come straight from it rather than round UGREENlink's relay.
+     */
+    private var near: List<String>
+        get() = prefs.getString("near", null)?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+        set(value) = prefs.edit { if (value.isEmpty()) remove("near") else putString("near", value.joinToString("\n")) }
+
+    /** When the home network was last tried while signed in elsewhere. */
+    private var nearTriedAt = 0L
+
     private val json = Json { ignoreUnknownKeys = true }
     private val jsonType = "application/json".toMediaType()
 
     // Reaching the NAS ------------------------------------------------------------------
 
-    /** An address that answers the NAS's heartbeat, the last one first, else by the link. */
+    /** An address that answers the NAS's heartbeat: the home network's first, then the last one, else by the link. */
     private suspend fun reach(): String = withContext(Dispatchers.IO) {
-        lastBase?.let { if (alive(it, 3)) return@withContext it }
         val value = link.value
-        val candidates = if (value.contains("://") || value.contains('.') || value.contains(':')) {
-            listOf(if (value.contains("://")) value.trimEnd('/') else "https://$value")
-        } else lookup(value)
+        val byId = !(value.contains("://") || value.contains('.') || value.contains(':'))
+        // None known yet (a link set up before they were kept): asked for once.
+        if (byId && near.isEmpty()) runCatching { lookup(value) }
+        near.takeIf { it.isNotEmpty() }?.let { firstAlive(it, NEAR_SECONDS) }?.let { base ->
+            lastBase = base
+            return@withContext base
+        }
+        lastBase?.let { if (alive(it, 3)) return@withContext it }
+        val candidates = if (!byId) listOf(if (value.contains("://")) value.trimEnd('/') else "https://$value") else lookup(value)
         if (candidates.isEmpty()) throw NasException(NasFailure.NOT_FOUND, "UGREENlink knows no $value")
         // The home network's first, together, then the rest: the relay is the slowest.
-        val (near, far) = candidates.partition { it.contains(".lan.") }
-        val base = firstAlive(near, 3) ?: firstAlive(far, 8) ?: throw NasException(NasFailure.UNREACHABLE, "no address answered")
+        val (home, far) = candidates.partition { it in near }
+        val base = firstAlive(home, 3) ?: firstAlive(far, 8) ?: throw NasException(NasFailure.UNREACHABLE, "no address answered")
         lastBase = base
         base
     }
@@ -142,7 +158,7 @@ class Nas(
         }
     }.getOrDefault(false)
 
-    /** Where UGREENlink says the NAS of [id] is. */
+    /** Where UGREENlink says the NAS of [id] is, its home-network addresses kept as [near]. */
     private fun lookup(id: String): List<String> {
         val body = buildJsonObject { put("alias", id) }.toString().toRequestBody(jsonType)
         val request = Request.Builder().url(NasProtocol.LOOKUP).post(body).header("lang", "zh-CN").build()
@@ -153,12 +169,29 @@ class Nas(
         }
         val answer = runCatching { json.parseToJsonElement(text) as? JsonObject }.getOrNull()
         if (answer?.get("code")?.jsonPrimitive?.content != "200") throw NasException(NasFailure.NOT_FOUND, "UGREENlink: $text")
+        near = NasProtocol.near(answer)
         return NasProtocol.candidates(answer)
     }
 
     // Signing in ------------------------------------------------------------------------
 
-    private suspend fun signedIn(): Session = session ?: signIn()
+    /**
+     * The session, signed in again at home when it was made elsewhere (the relay, DDNS) and the home
+     * network now answers, tried no more than every [NEAR_RETRY_MS], so coming home speeds it up.
+     */
+    private suspend fun signedIn(): Session {
+        val s = session ?: return signIn()
+        val home = near
+        val now = System.currentTimeMillis()
+        if (home.isNotEmpty() && s.base !in home && now - nearTriedAt > NEAR_RETRY_MS) {
+            nearTriedAt = now
+            if (firstAlive(home, NEAR_SECONDS) != null) {
+                session = null
+                return signIn()
+            }
+        }
+        return s
+    }
 
     /** Signs in as the web app does: the password under the key /verify/check gives, then /verify/login. */
     private suspend fun signIn(): Session = withContext(Dispatchers.IO) {
@@ -798,6 +831,10 @@ class Nas(
             }
 
     companion object {
+        /** How long a home-network address has to answer before the others are tried. */
+        private const val NEAR_SECONDS = 2L
+        /** How often a session made elsewhere tries the home network again. */
+        private const val NEAR_RETRY_MS = 30_000L
         const val PAGE = 200
 
         /** How many photos of days not kept [everyPhoto] reads before keeping them. */

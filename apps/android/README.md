@@ -167,7 +167,10 @@ the app relies on.
 
 - **Discovery.** A UGREENlink ID resolves through `api.ugnas.com`
   (`p2p/v2/ta/nodeInfo/byAlias`) to LAN, DDNS and relay addresses, probed with
-  `/ugreen/v1/verify/heartbeat`.
+  `/ugreen/v1/verify/heartbeat`. The LAN ones are kept and tried first on every connect, and
+  every 30 seconds by a session made elsewhere, so at home photos never go round the relay. A
+  LAN name (`10-0-0-2.<id>.lan.ug.link`) is read as the address it spells, not asked of DNS,
+  which a VPN may answer with its own.
 - **Sign-in.** `verify/check` returns an RSA key in `x-rsa-token`; the password goes to
   `verify/login` encrypted in 117-character PKCS#1 v1.5 chunks. Requests carry
   `x-ugreen-token`, its MD5 as `x-ugreen-security-key` and `token_uid`; streams take

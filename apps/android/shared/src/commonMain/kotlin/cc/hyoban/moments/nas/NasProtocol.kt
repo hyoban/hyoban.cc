@@ -114,10 +114,35 @@ object NasProtocol {
         val data = lookup.obj("data") ?: return emptyList()
         val net = data.obj("netInfo")
         val port = net?.int("httpsPort") ?: 9443
-        val near = (net?.obj("smartdns") ?: net)?.let { (it.strings("lan") + it.strings("lanv6")) }.orEmpty()
-        val ddns = net?.strings("ddns").orEmpty()
+        val ddns = net?.strings("ddns").orEmpty().map { "https://$it:$port" }
         val relay = listOfNotNull(data.string("alias")?.let { alias -> data.string("relayDomain")?.let { "https://$alias.$it" } })
-        return (near + ddns).map { "https://$it:$port" } + relay
+        return near(lookup) + ddns + relay
+    }
+
+    /**
+     * The address a home-network name spells (`10-0-0-2.<id>.lan.ug.link` is 10.0.0.2), read without
+     * asking DNS, which a VPN on the phone may answer with an address of its own and route through
+     * itself; null for any other name. The name stays the host, so its certificate still matches.
+     */
+    fun addressIn(host: String): java.net.InetAddress? {
+        if (!host.contains(".lan.")) return null
+        val parts = host.substringBefore('.').split('-')
+        if (parts.size != 4) return null
+        val bytes = parts.map { it.toIntOrNull()?.takeIf { n -> n in 0..255 } ?: return null }
+        return java.net.InetAddress.getByAddress(host, ByteArray(4) { bytes[it].toByte() })
+    }
+
+    /** DNS for the NAS client: home-network names by [addressIn], the rest as the system resolves them. */
+    val homeDns = object : okhttp3.Dns {
+        override fun lookup(hostname: String): List<java.net.InetAddress> =
+            addressIn(hostname)?.let { listOf(it) } ?: okhttp3.Dns.SYSTEM.lookup(hostname)
+    }
+
+    /** Of [candidates], those on the home network. */
+    fun near(lookup: JsonObject): List<String> {
+        val net = lookup.obj("data")?.obj("netInfo") ?: return emptyList()
+        val port = net.int("httpsPort") ?: 9443
+        return (net.obj("smartdns") ?: net).let { it.strings("lan") + it.strings("lanv6") }.map { "https://$it:$port" }
     }
 
     /** A public key as the NAS sends it: a PEM, itself in base64. */
