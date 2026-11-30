@@ -16,7 +16,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -261,13 +261,15 @@ class Deletion(private val scope: CoroutineScope, val gone: (Set<String>) -> Uni
     }
 }
 
-/** [pick]'s thumbnail at [size] pixels, shared by the grid and the viewer. */
+/**
+ * [pick]'s thumbnail at [size] pixels, shared by the grid and the viewer: one in memory at once,
+ * with no work started for it, as most tiles scrolled to are; else read.
+ */
 @Composable
 fun rememberThumb(pick: Pick, size: Int = 320): State<ImageBitmap?> {
-    return produceState(pick.cachedThumb(size), pick.key, size) {
-        if (value != null) return@produceState
-        value = pick.thumbnail(size)
-    }
+    val state = remember(pick.key, size) { mutableStateOf(pick.cachedThumb(size)) }
+    if (state.value == null) LaunchedEffect(pick.key, size) { state.value = pick.thumbnail(size) }
+    return state
 }
 
 /** A source that couldn't be reached: why, and trying again. */

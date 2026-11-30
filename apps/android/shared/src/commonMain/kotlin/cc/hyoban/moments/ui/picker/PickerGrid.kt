@@ -1,11 +1,16 @@
 package cc.hyoban.moments.ui.picker
 
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.draw.drawBehind
 import cc.hyoban.moments.res.*
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,7 +55,6 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
@@ -264,6 +268,11 @@ fun Grid(
             },
         )
     }
+    // Read once for every tile rather than in each as it scrolls in.
+    val viewLabel = stringResource(Res.string.camera_view)
+    val chooseLabel = stringResource(Res.string.camera_choose)
+    val inMomentLabel = stringResource(Res.string.album_in_moment)
+    val fill = tokens.fill
     Box(Modifier.fillMaxSize().then(pinchModifier).then(holdModifier)) {
         LazyVerticalGrid(
             GridCells.Fixed(across[density]),
@@ -305,17 +314,19 @@ fun Grid(
                     val label = pick.description()
                     // At the limit, what can't be chosen any more is set back.
                     val setBack = full && index < 0
+                    // The fill and the thumbnail drawn by the tile itself, cropped to it: one node, no
+                    // layer of its own unless it is set back.
                     Box(
-                        Modifier.animateItem(placementSpec = placement).aspectRatio(1f).background(tokens.fill)
+                        Modifier.animateItem(placementSpec = placement).aspectRatio(1f)
+                            .drawThumb(thumb, fill, if (setBack) 0.38f else 1f)
                             .then(if (index >= 0) Modifier.border(3.dp, tokens.accent) else Modifier)
                             .semantics { contentDescription = label; selected = index >= 0 }
-                            .clickable(enabled = pick.openable, onClickLabel = stringResource(Res.string.camera_view)) { onOpen(pick) },
+                            .clickable(enabled = pick.openable, onClickLabel = viewLabel) { onOpen(pick) },
                     ) {
-                        thumb?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().alpha(if (setBack) 0.38f else 1f)) }
                         if (!byMonth) corner?.let { cc.hyoban.moments.ui.components.MediaBadge(it, Modifier.align(Alignment.BottomStart).padding(6.dp)) }
                         // In a Moment already: published, or waiting to be.
                         if (!byMonth && pick.linkedMoment != null) Icon(
-                            AppIcons.Cloud, contentDescription = stringResource(Res.string.album_in_moment), tint = MediaOverlay.content,
+                            AppIcons.Cloud, contentDescription = inMomentLabel, tint = MediaOverlay.content,
                             modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).size(16.dp),
                         )
                         else if (!byMonth) pick.Corner(Modifier.align(Alignment.BottomEnd).padding(6.dp))
@@ -325,10 +336,10 @@ fun Grid(
                             if (index >= 0) ChoiceMark(index, Modifier.align(Alignment.TopEnd).padding(4.dp).size(18.dp))
                         } else if (pick.choosable && circles) Box(
                             Modifier.align(Alignment.TopEnd).size(48.dp)
-                                .clickable(enabled = enabled && !setBack, role = Role.Checkbox, onClickLabel = stringResource(Res.string.camera_choose)) { onToggle(pick) }
+                                .clickable(enabled = enabled && !setBack, role = Role.Checkbox, onClickLabel = chooseLabel) { onToggle(pick) }
                                 .testTag("picker_choose_${pick.key}"),
                             contentAlignment = Alignment.TopEnd,
-                        ) { ChoiceMark(index, Modifier.padding(6.dp).size(22.dp).alpha(if (setBack) 0.38f else 1f)) }
+                        ) { ChoiceMark(index, Modifier.padding(6.dp).size(22.dp).then(if (setBack) Modifier.alpha(0.38f) else Modifier)) }
                     }
                 }
             }
@@ -459,10 +470,36 @@ private fun Modifier.pinchGesture(onStart: (Offset) -> Unit, onZoom: (Float) -> 
 /** Whether a photo is chosen: an empty ring, or the accent with its place among those chosen. */
 @Composable
 fun ChoiceMark(index: Int, modifier: Modifier) {
-    Box(
-        modifier.then(if (index >= 0) Modifier.background(tokens.accent, CircleShape) else Modifier.background(MediaOverlay.control, CircleShape).border(2.dp, MediaOverlay.content, CircleShape)),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (index >= 0) Text("${index + 1}", style = AppTheme.typography.caption.strong, color = tokens.onAccent)
+    if (index < 0) {
+        // Most tiles carry this one: drawn, not built of boxes.
+        val back = MediaOverlay.control
+        val line = MediaOverlay.content
+        Box(modifier.drawBehind {
+            val ring = 2.dp.toPx()
+            drawCircle(back)
+            drawCircle(line, radius = size.minDimension / 2 - ring / 2, style = Stroke(ring))
+        })
+        return
     }
+    Box(modifier.background(tokens.accent, CircleShape), contentAlignment = Alignment.Center) {
+        Text("${index + 1}", style = AppTheme.typography.caption.strong, color = tokens.onAccent)
+    }
+}
+
+/** [thumb] cropped to fill this, over [fill] until it comes, at [alpha]. */
+private fun Modifier.drawThumb(thumb: ImageBitmap?, fill: Color, alpha: Float): Modifier = drawBehind {
+    drawRect(fill)
+    if (thumb == null || thumb.width == 0 || thumb.height == 0) return@drawBehind
+    // The middle of it, as large as fits the tile's shape.
+    val scale = maxOf(size.width / thumb.width, size.height / thumb.height)
+    val w = (size.width / scale).roundToInt().coerceAtMost(thumb.width)
+    val h = (size.height / scale).roundToInt().coerceAtMost(thumb.height)
+    drawImage(
+        thumb,
+        srcOffset = IntOffset((thumb.width - w) / 2, (thumb.height - h) / 2),
+        srcSize = IntSize(w, h),
+        dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+        alpha = alpha,
+        filterQuality = FilterQuality.Low,
+    )
 }
