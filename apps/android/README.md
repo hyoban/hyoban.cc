@@ -77,8 +77,8 @@ Pages each have a `moments://` link; see `routeOf` in `ui/MomentsApp.kt`.
   the newest seven. Restoring stages files and swaps them in on the next start
   (`BackupArchive.restoreStaged`).
 - **清理缓存** (我, `data/media/Caches.kt`) shows and empties what the cache holds that can be
-  fetched or made again; WebView's and MapLibre's caches, a waiting update and files from the
-  last 10 minutes stay.
+  fetched or made again, WebView's through WebView; MapLibre's tiles (held to 50 MiB) and files
+  from the last 10 minutes stay.
 - **Import** (我 → 导入): Swarm exports (`data/swarm/Swarm.kt`), iCost backups and `.xlsx`
   exports, GPX, and 一生足迹 CSV. Re-importing the same file adds only what is new.
 
