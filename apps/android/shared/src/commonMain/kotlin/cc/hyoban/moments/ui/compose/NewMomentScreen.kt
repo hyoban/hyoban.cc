@@ -157,6 +157,7 @@ import cc.hyoban.moments.ui.components.PageWidth
 import cc.hyoban.moments.ui.components.SubPage
 import cc.hyoban.moments.ui.format.failureReason
 import cc.hyoban.moments.ui.format.formatDay
+import cc.hyoban.moments.ui.viewer.ViewerCaption
 import cc.hyoban.moments.ui.format.formatTime
 import cc.hyoban.moments.ui.settings.segmentColors
 import cc.hyoban.moments.ui.theme.ShadowElevation
@@ -912,14 +913,7 @@ fun NewMomentScreen(
                 onBack = { viewing = null },
                 caption = { shown ->
                     if (chosenMask?.first == refs[shown.uid]) return@MomentMediaViewer
-                    val at = refs[shown.uid]?.let { infos[it]?.takenAt }
-                    Text(
-                        at?.let { listOfNotNull(formatDay(stamp(it)), formatTime(stamp(it))).joinToString(" ") }.orEmpty(),
-                        style = AppTheme.typography.caption,
-                        color = MediaOverlay.contentVariant,
-                        maxLines = 1,
-                        modifier = Modifier.weight(1f).padding(horizontal = Space.s),
-                    )
+                    ViewerCaption(refs[shown.uid]?.let { infos[it]?.takenAt }?.let(::stamp))
                 },
                 actions = { shown ->
                     val ref = refs[shown.uid] ?: return@MomentMediaViewer

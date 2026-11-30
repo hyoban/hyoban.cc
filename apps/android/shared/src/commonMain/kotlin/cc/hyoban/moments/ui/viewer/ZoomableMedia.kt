@@ -2,7 +2,17 @@ package cc.hyoban.moments.ui.viewer
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -46,4 +56,43 @@ internal fun StillFailed(retry: () -> Unit, modifier: Modifier = Modifier) {
             Text(stringResource(Res.string.action_retry), color = MediaOverlay.content)
         }
     }
+}
+
+/**
+ * A photo held down at full size, every device's alike: a long press while not zoomed starts what
+ * [onHold] does, and the finger's lifting ends it.
+ */
+@Stable
+internal class PhotoHold(onHold: State<((Boolean) -> Unit)?>) {
+    private val hold by onHold
+    private var held = false
+
+    /** The long press, starting the hold unless [zoomed]; null where nothing is held. */
+    fun onLongClick(zoomed: Boolean): ((Offset) -> Unit)? = hold?.let { start ->
+        {
+            if (!zoomed) {
+                held = true
+                start(true)
+            }
+        }
+    }
+
+    /** Ends the hold as the finger lifts, telling [onTouch] each touch as it comes down. */
+    fun Modifier.endsHold(onTouch: () -> Unit = {}): Modifier = pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false)
+            onTouch()
+            waitForUpOrCancellation()
+            if (held) {
+                held = false
+                hold?.invoke(false)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun rememberPhotoHold(onHold: ((Boolean) -> Unit)?): PhotoHold {
+    val latest = rememberUpdatedState(onHold)
+    return remember { PhotoHold(latest) }
 }

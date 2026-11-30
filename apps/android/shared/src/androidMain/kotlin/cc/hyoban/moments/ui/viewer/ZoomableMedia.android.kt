@@ -2,9 +2,6 @@ package cc.hyoban.moments.ui.viewer
 
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,7 +12,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -30,7 +26,6 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
@@ -98,23 +93,10 @@ private fun ZoomableModel(
     // Where the one before was zoomed to, read as this one comes; it is shown only once there too.
     val from = remember { carry.bounds }
     var restored by remember { mutableStateOf(from == null) }
-    var held by remember { mutableStateOf(false) }
     var touched by remember { mutableStateOf(false) }
-    val hold by rememberUpdatedState(onHold)
+    val hold = rememberPhotoHold(onHold)
     Box(
-        Modifier.fillMaxSize()
-            // Held down, the finger's lifting ends what the hold started.
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                    touched = true
-                    waitForUpOrCancellation()
-                    if (held) {
-                        held = false
-                        hold?.invoke(false)
-                    }
-                }
-            },
+        with(hold) { Modifier.fillMaxSize().endsHold { touched = true } },
         contentAlignment = Alignment.Center,
     ) {
         // The thumbnail stays under it until the model has been drawn where it belongs.
@@ -158,16 +140,7 @@ private fun ZoomableModel(
             modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (restored) 1f else 0f },
             state = image,
             onClick = { onTap() },
-            onLongClick = if (onHold != null) {
-                {
-                    if (!zoomed) {
-                        held = true
-                        onHold(true)
-                    }
-                }
-            } else {
-                null
-            },
+            onLongClick = hold.onLongClick(zoomed),
             onDoubleClick = DoubleClickToZoomListener.cycle(DOUBLE_TAP_ZOOM),
         )
         // Over the photo, not in it, so laid onto where the photo is drawn now: a live clip playing

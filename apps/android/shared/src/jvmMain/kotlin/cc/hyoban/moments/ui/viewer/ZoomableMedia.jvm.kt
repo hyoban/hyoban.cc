@@ -1,9 +1,6 @@
 package cc.hyoban.moments.ui.viewer
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
@@ -12,15 +9,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import cc.hyoban.moments.ui.design.Spinner
 import cc.hyoban.moments.ui.theme.MediaOverlay
@@ -48,35 +42,14 @@ actual fun ZoomableMedia(
     val zoom = rememberZoomableState(ZoomSpec(maxZoomFactor = MAX_ZOOM))
     val zoomed = (zoom.zoomFraction ?: 0f) > 0.01f
     LaunchedEffect(zoomed) { onZoom(zoomed) }
-    var held by remember { mutableStateOf(false) }
-    val hold by rememberUpdatedState(onHold)
+    val hold = rememberPhotoHold(onHold)
     val tap by rememberUpdatedState(onTap)
     BoxWithConstraints(
-        Modifier.fillMaxSize()
-            // Held down, the finger's lifting ends what the hold started.
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                    waitForUpOrCancellation()
-                    if (held) {
-                        held = false
-                        hold?.invoke(false)
-                    }
-                }
-            }
+        with(hold) { Modifier.fillMaxSize().endsHold() }
             .zoomable(
                 zoom,
                 onClick = { tap() },
-                onLongClick = if (onHold != null) {
-                    {
-                        if (!zoomed) {
-                            held = true
-                            onHold(true)
-                        }
-                    }
-                } else {
-                    null
-                },
+                onLongClick = hold.onLongClick(zoomed),
                 onDoubleClick = DoubleClickToZoomListener.cycle(DOUBLE_TAP_ZOOM),
             ),
         contentAlignment = Alignment.Center,

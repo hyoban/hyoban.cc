@@ -1,12 +1,8 @@
 package cc.hyoban.moments.ui.picker
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import cc.hyoban.moments.ui.design.ProgressRing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -433,19 +429,16 @@ fun PhotoChoice.ViewerOver(
  */
 @Composable
 private fun PhotoChoice.RingButton(pick: Pick, action: ViewerAction, icon: ImageVector, words: String, tag: String, onClick: () -> Unit) {
-    val choice = this
-    val busy = choice.viewerRun == ViewerRun(pick.key, action)
-    val stopWords = stringResource(Res.string.camera_stop)
-    IconButton(
-        onClick = { if (busy) choice.stopViewerRun() else onClick() },
-        enabled = busy || choice.idle,
+    val busy = viewerRun == ViewerRun(pick.key, action)
+    cc.hyoban.moments.ui.viewer.ViewerActionButton(
+        icon,
+        words,
+        busy = busy,
+        progress = ring,
+        onClick = { if (busy) stopViewerRun() else onClick() },
+        enabled = busy || idle,
         modifier = Modifier.testTag(tag),
-    ) {
-        Crossfade(busy, animationSpec = AppTheme.motionScheme.fastEffectsSpec(), label = "viewer action") { ringing ->
-            if (ringing) ProgressRing(choice.ring, Modifier.size(24.dp).semantics { contentDescription = stopWords }, color = MediaOverlay.content)
-            else Icon(icon, contentDescription = words, tint = MediaOverlay.content)
-        }
-    }
+    )
 }
 
 /**

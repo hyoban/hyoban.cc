@@ -261,7 +261,7 @@ data class PublishedPick(val media: MomentMedia, val record: MomentRecord, overr
 
     override val type get() = viewed.type
 
-    @Composable override fun rememberStill(active: Boolean, deep: Boolean) = viewed.rememberStill(active, deep)
+    @Composable override fun rememberStill(active: Boolean) = viewed.rememberStill(active)
     @Composable override fun rememberClip(active: Boolean) = viewed.rememberClip(active)
     override fun infoNote(details: PhotoDetails?) = viewed.infoNote(details)
     override fun cachedThumb(size: Int): ImageBitmap? = source.cachedStill(media, size)

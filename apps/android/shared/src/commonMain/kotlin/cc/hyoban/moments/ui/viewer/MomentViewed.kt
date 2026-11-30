@@ -31,10 +31,10 @@ import kotlin.math.max
 
 /**
  * A Moment's photo or video, or one picked for a Moment being written, as the viewer shows it: the
- * site's copy, or the file on the phone not yet published, drawn first from what the card already
- * has in memory, then at the screen's size and wider once zoomed into. One linked to the NAS, with
- * [nas] given, is looked at as the NAS keeps it, its big thumbnail and then its original in tiles,
- * live if the NAS's is: the site's may be smaller, 打码'd or a still. Only what is looked at
+ * site's copy, or the file on the phone not yet published, drawn first from what is already in
+ * memory, then, once it is the one shown, the largest the site serves. One linked to the NAS, with
+ * [nas] given, is looked at as the NAS keeps it, its big thumbnail and then, once it is shown, its
+ * original in tiles, live if the NAS's is: the site's may be smaller, 打码'd or a still. Only what is looked at
  * changes; what is shared or saved stays the site's. [motion] says where its clip or video is read
  * otherwise; [occurredAt] is its Moment's time, for a photo that doesn't say its own.
  */
@@ -54,16 +54,16 @@ class MomentViewed(
     @Composable override fun description() = media.alt.ifEmpty { null }
 
     @Composable
-    override fun rememberStill(active: Boolean, deep: Boolean): ViewedStill {
+    override fun rememberStill(active: Boolean): ViewedStill {
         val shape = shapeOf(media)
-        val site = rememberSiteStill(shape, deep)
+        val site = rememberSiteStill(shape, active)
         val link = link ?: return site
         val nas = nas ?: return site
         val photo = remember(link) { nas.photo(link) }
         val big by produceState<ImageBitmap?>(null, link) { value = nas.thumbnail(photo, NasProtocol.BIG) }
         var loading by remember(link) { mutableStateOf<Float?>(null) }
-        val original by produceState(nas.cached(photo), link, deep) {
-            if (deep && value == null) {
+        val original by produceState(nas.cached(photo), link, active) {
+            if (active && value == null) {
                 loading = 0f
                 try {
                     value = nas.fetchOriginal(photo) { loading = it }
@@ -78,18 +78,21 @@ class MomentViewed(
     }
 
     /**
-     * The site's still, or the file on the phone: the one the card drew, already in memory, at once,
-     * so opening the viewer grows the photo out of its tile; then the screen's size, and three times
-     * that once zoomed into, which the site serves from its largest.
+     * The site's still, or the file on the phone: at once what is already in memory, the screen-sized
+     * one read ahead or else the one the card drew, so opening the viewer grows the photo out of its
+     * tile; then, while [whole], three times the screen's size, which the site serves from its
+     * largest, else the screen's.
      */
     @Composable
-    private fun rememberSiteStill(shape: Float, deep: Boolean): ViewedStill {
+    private fun rememberSiteStill(shape: Float, whole: Boolean): ViewedStill {
         val context = LocalPlatformContext.current
-        val drawn = remember(media.uid) {
-            DrawnStills.of(media.uid)?.let { url -> SingletonImageLoader.get(context).memoryCache?.get(MemoryCache.Key(url))?.image?.toImageBitmap() }
-        }
         val screen = LocalWindowInfo.current.containerSize.let { max(it.width, it.height) }.coerceAtLeast(1)
-        val url = container.mediaUrls.still(media, if (deep) screen * DEEP else screen)
+        val drawn = remember(media.uid, screen) {
+            val memory = SingletonImageLoader.get(context).memoryCache
+            listOfNotNull(container.mediaUrls.still(media, screen), DrawnStills.of(media.uid))
+                .firstNotNullOfOrNull { url -> memory?.get(MemoryCache.Key(url))?.image?.toImageBitmap() }
+        }
+        val url = container.mediaUrls.still(media, if (whole) screen * WHOLE else screen)
         var attempt by remember(media.uid) { mutableIntStateOf(0) }
         var failing by remember(media.uid) { mutableStateOf(false) }
         val request = remember(url, attempt) {
@@ -144,7 +147,7 @@ class MomentViewed(
     }
 
     private companion object {
-        /** How much wider than the screen a still zoomed into is asked for. */
-        const val DEEP = 3
+        /** How much wider than the screen the one shown is asked for, so it holds up zoomed into. */
+        const val WHOLE = 3
     }
 }

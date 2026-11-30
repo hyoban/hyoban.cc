@@ -12,12 +12,9 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -141,7 +138,7 @@ fun MediaViewerFrame(
 }
 
 /**
- * One item's page: its still, zoomed by [ZoomableMedia] and read sharper once zoomed into, with its
+ * One item's page: its still, zoomed by [ZoomableMedia] and read whole while it is shown, with its
  * live clip or video played over it while [active]. Held down, a live photo plays with its sound until
  * let go. A video the device doesn't play here keeps its poster with the play mark over it.
  */
@@ -157,18 +154,14 @@ private fun MediaPage(
     val clip = item.rememberClip(active)
     // Only the one shown says it has none: the others let theirs go as they are turned from.
     LaunchedEffect(item.key, clip, active) { if (clip != null || active) motions.found(item, clip) }
-    var deep by remember(item.key) { mutableStateOf(false) }
-    val still = item.rememberStill(active, deep)
+    val still = item.rememberStill(active)
     val motion = motions.of(item)
     val playing = clip?.takeIf { motion != null }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         ZoomableMedia(
             still,
             item.description(),
-            onZoom = { zoomed ->
-                if (zoomed) deep = true
-                onZoom(zoomed)
-            },
+            onZoom = onZoom,
             onTap = onTap,
             onHold = motion?.hold?.takeIf { playing != null && item.type == MediaType.LIVE_PHOTO },
             overlay = {

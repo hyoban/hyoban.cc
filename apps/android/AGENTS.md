@@ -271,6 +271,10 @@ passed on a copy.
   `outside`; tell them apart by `cx` and `cy`.
 - After changing map layers, toggle `adb shell cmd uimode night yes`/`no` on the map: the style
   is rebuilt, and anything kept outside it must start over.
+- Every photo and video viewer is `MediaViewerFrame` over a `ViewedMedia` per source; its bars use
+  `ViewerCaption` and `ViewerActionButton`. The one shown asks for the most whole copy there is
+  (the NAS's original, the site's largest, the camera's original) as soon as it opens, never only
+  once zoomed into.
 - The one shared element is a Moment's card growing into its page (`sharedCard`); other pages
   slide or fade, the photo viewer fades. It must not fight predictive back; check entering,
   leaving and in-between frames on the phone. Check animations frame by frame

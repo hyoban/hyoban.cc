@@ -40,7 +40,7 @@ class PhotoFilterTest {
         @Composable override fun description() = ""
         @Composable override fun place(): String? = null
         @Composable override fun rememberDetails(): PhotoDetails? = null
-        @Composable override fun rememberStill(active: Boolean, deep: Boolean) = cc.hyoban.moments.ui.viewer.ViewedStill(1f)
+        @Composable override fun rememberStill(active: Boolean) = cc.hyoban.moments.ui.viewer.ViewedStill(1f)
     }
 
     private val october = LocalDate.of(2025, 10, 12)

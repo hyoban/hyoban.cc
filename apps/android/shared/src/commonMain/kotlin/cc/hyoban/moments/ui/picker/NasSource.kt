@@ -367,7 +367,7 @@ data class NasSlot(val list: NasList, val index: Int, override val day: LocalDat
     @Composable override fun description() = stringResource(Res.string.section_nas)
     @Composable override fun place(): String? = null
     @Composable override fun rememberDetails(): PhotoDetails? = null
-    @Composable override fun rememberStill(active: Boolean, deep: Boolean) = cc.hyoban.moments.ui.viewer.ViewedStill(1f)
+    @Composable override fun rememberStill(active: Boolean) = cc.hyoban.moments.ui.viewer.ViewedStill(1f)
 }
 
 /** A photo of the NAS's; in its timeline, under the day the timeline puts it, [listedDay]. */
@@ -423,15 +423,15 @@ data class NasPick(val photo: NasPhoto, override val source: NasSource, val list
      * the fetch stops.
      */
     @Composable
-    override fun rememberStill(active: Boolean, deep: Boolean): cc.hyoban.moments.ui.viewer.ViewedStill {
+    override fun rememberStill(active: Boolean): cc.hyoban.moments.ui.viewer.ViewedStill {
         val small by rememberThumb(this)
         val large by rememberThumb(this, size = 1440)
         val shown = large ?: small
         val shape = shown?.let { it.width.toFloat() / it.height }
             ?: if (photo.width != null && photo.height != null && photo.height > 0) photo.width.toFloat() / photo.height else 1f
         var loading by remember(key) { mutableStateOf<Float?>(null) }
-        val original by produceState(if (photo.video) null else source.nas.cached(photo), key, deep || active) {
-            if (!photo.video && (deep || active) && value == null) {
+        val original by produceState(if (photo.video) null else source.nas.cached(photo), key, active) {
+            if (!photo.video && active && value == null) {
                 loading = 0f
                 try {
                     value = source.nas.fetchOriginal(photo) { loading = it }

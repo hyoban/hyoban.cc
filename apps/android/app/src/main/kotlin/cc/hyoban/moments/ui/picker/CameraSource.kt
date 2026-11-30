@@ -321,7 +321,7 @@ internal data class CameraPick(val photo: CameraPhoto, override val source: Came
      * its original is down in the cache, how far it is shown as every source's is, then the original in tiles.
      */
     @Composable
-    override fun rememberStill(active: Boolean, deep: Boolean): ViewedStill {
+    override fun rememberStill(active: Boolean): ViewedStill {
         val thumb by rememberThumb(this)
         val original = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) source.transfer?.originalOf(photo) else null
         val file = albumCopy() ?: original?.file

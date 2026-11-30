@@ -294,7 +294,7 @@ internal data class GalleryPick(val item: LocalItem, override val source: Galler
 
     /** Its large thumbnail over its small one, then the file itself, read in tiles as it zooms; a video's frame, large. */
     @Composable
-    override fun rememberStill(active: Boolean, deep: Boolean): cc.hyoban.moments.ui.viewer.ViewedStill {
+    override fun rememberStill(active: Boolean): cc.hyoban.moments.ui.viewer.ViewedStill {
         val small by rememberThumb(this)
         val large by rememberThumb(this, size = LARGE)
         val shape = if (item.width != null && item.height != null && item.height > 0) item.width.toFloat() / item.height

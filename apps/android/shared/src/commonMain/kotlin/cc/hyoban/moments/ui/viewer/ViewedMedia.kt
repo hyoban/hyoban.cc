@@ -1,13 +1,16 @@
 package cc.hyoban.moments.ui.viewer
 
 import androidx.compose.foundation.layout.height
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.unit.dp
 import cc.hyoban.moments.data.spec.MediaType
+import cc.hyoban.moments.ui.design.LinearProgressIndicator
+import cc.hyoban.moments.ui.theme.MediaOverlay
+import cc.hyoban.moments.ui.theme.Space
 import org.jetbrains.compose.resources.StringResource
 
 /**
@@ -33,8 +36,11 @@ interface ViewedMedia {
     /** What a screen reader says of the photo. */
     @Composable fun description(): String?
 
-    /** Its still as it comes, sharper once [deep], zoomed into; [active] while it is the one shown. */
-    @Composable fun rememberStill(active: Boolean, deep: Boolean): ViewedStill
+    /**
+     * Its still as it comes; while [active], the one shown, the most whole there is of it, its
+     * original where it has one, asked for as soon as it is opened rather than once zoomed into.
+     */
+    @Composable fun rememberStill(active: Boolean): ViewedStill
 
     /** Where its live clip or video is read, while [active]; null for a still, and until it is known. */
     @Composable fun rememberClip(active: Boolean): MotionSource? = null
@@ -85,13 +91,13 @@ val PLAYED_VIDEOS = setOf("video/mp4", "video/quicktime", "video/3gpp")
  * How much of a photo's original has come while it is fetched, every source alike: a short, faint
  * hairline at the photo's foot that doesn't draw the eye from the photo; nothing once it is whole.
  */
-@androidx.compose.runtime.Composable
-fun OriginalProgress(loading: Float?, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier) {
+@Composable
+fun OriginalProgress(loading: Float?, modifier: Modifier = Modifier) {
     if (loading == null) return
-    cc.hyoban.moments.ui.design.LinearProgressIndicator(
+    LinearProgressIndicator(
         progress = { loading },
-        modifier = modifier.padding(bottom = cc.hyoban.moments.ui.theme.Space.s).width(40.dp).height(2.dp),
-        color = cc.hyoban.moments.ui.theme.MediaOverlay.content.copy(alpha = 0.7f),
-        trackColor = cc.hyoban.moments.ui.theme.MediaOverlay.content.copy(alpha = 0.2f),
+        modifier = modifier.padding(bottom = Space.s).width(40.dp).height(2.dp),
+        color = MediaOverlay.content.copy(alpha = 0.7f),
+        trackColor = MediaOverlay.content.copy(alpha = 0.2f),
     )
 }

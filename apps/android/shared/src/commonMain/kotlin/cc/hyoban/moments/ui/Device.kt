@@ -106,12 +106,10 @@ interface Device {
 
     /**
      * What moves of an item of [type] in a viewer, a live photo's clip or a video; null for a still.
-     * A Moment's viewer and 相册's both play live photos by it.
+     * Every viewer plays live photos and videos by it. In a viewer that is a dialog of its own
+     * ([inDialog]), a video doesn't go on in a window when the app is left.
      */
-    fun viewerMotion(type: cc.hyoban.moments.data.spec.MediaType): cc.hyoban.moments.ui.viewer.ViewerMotion?
-
-    /** As [viewerMotion], in a viewer that is a dialog of its own ([inDialog]), where a video doesn't go on in a window when the app is left. */
-    fun viewerMotion(type: cc.hyoban.moments.data.spec.MediaType, inDialog: Boolean): cc.hyoban.moments.ui.viewer.ViewerMotion? = viewerMotion(type)
+    fun viewerMotion(type: cc.hyoban.moments.data.spec.MediaType, inDialog: Boolean): cc.hyoban.moments.ui.viewer.ViewerMotion?
 
     /**
      * Shares the one item [media] shown in the viewer, fetched first when it is the site's, with its
