@@ -65,6 +65,8 @@ fun AdaptiveStatusBarIcons() {
         var lastDrawn = 0L
         var firstDrawn = 0L
         var copying = false
+        // A sample that came while a copy was still out: the copy shows an older frame, so look again.
+        var again = false
         var stopped = false
 
         fun apply() {
@@ -94,12 +96,23 @@ fun AdaptiveStatusBarIcons() {
             }
             scheduled = false
             val bar = ViewCompat.getRootWindowInsets(view)?.getInsets(WindowInsetsCompat.Type.statusBars())?.top ?: 0
-            if (stopped || copying || bar <= 0 || view.width <= 0) return@Runnable
+            if (stopped || bar <= 0 || view.width <= 0) return@Runnable
+            if (copying) {
+                again = true
+                return@Runnable
+            }
             copying = true
             try {
                 PixelCopy.request(window, Rect(0, 0, view.width, bar), strip, { result ->
                     copying = false
-                    if (!stopped && result == PixelCopy.SUCCESS) apply()
+                    if (stopped) return@request
+                    if (result == PixelCopy.SUCCESS) apply()
+                    if (again && !scheduled) {
+                        again = false
+                        scheduled = true
+                        firstDrawn = SystemClock.uptimeMillis()
+                        handler.post(sample)
+                    }
                 }, handler)
             } catch (_: IllegalArgumentException) {
                 // The window has no surface yet, or no longer.
