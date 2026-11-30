@@ -4,6 +4,7 @@ import cc.hyoban.moments.ui.components.readStill
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.BuildConfig
 import androidx.core.net.toUri
+import androidx.core.content.edit
 import cc.hyoban.moments.ui.theme.Tokens
 import androidx.glance.color.colorProviders
 import androidx.glance.color.ColorProvider
@@ -80,12 +81,12 @@ import coil3.toBitmap
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 
-// The home screen's widgets: a Moment from this day in an earlier year, and the trip
-// under way or the last one (the heatmap is in HeatmapWidget.kt). Each is a photo with its words over a shade at the bottom,
+// The home screen's widgets: a public Moment from an earlier year and a public trip (the
+// heatmap is in HeatmapWidget.kt). Each is a photo with its words over a shade at the bottom,
 // and opens its page in the app when tapped. They read the copy on the phone, so they
 // draw without a network, and are drawn again after each sync and every few hours.
 
-/** A Moment from this day in an earlier year, or any earlier one, with its photo. */
+/** A public Moment from an earlier year, often one from this day, with its photo. */
 class MemoryWidget : GlanceAppWidget() {
     override val sizeMode = SIZES
 
@@ -101,8 +102,10 @@ class MemoryWidget : GlanceAppWidget() {
 
     private suspend fun memoryCard(context: Context): Card {
         val container = container(context)
-        val memory = memoryFor(shown(container).moments, LocalDate.now()) { container.mediaUrls.still(it, PHOTO_WIDTH) != null }
+        val history = history(context, "memory")
+        val (memory, next) = memoryFor(public(container).moments, LocalDate.now(), history) { container.mediaUrls.still(it, PHOTO_WIDTH) != null }
             ?: return Card.Empty(textOf(Res.string.widget_memory_empty))
+        keep(context, "memory", history, next)
         val moment = memory.moment
         val places = container.repository.places.value
         val words = moment.text.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }
@@ -121,7 +124,7 @@ class MemoryWidget : GlanceAppWidget() {
     }
 }
 
-/** The trip under way, else the last one, with one of its photos. */
+/** A public trip, one a day at random, with one of its photos. */
 class TripWidget : GlanceAppWidget() {
     override val sizeMode = SIZES
 
@@ -138,8 +141,10 @@ class TripWidget : GlanceAppWidget() {
     private suspend fun tripCard(context: Context): Card {
         val container = container(context)
         val today = LocalDate.now()
-        val (moments, trips) = shown(container)
-        val (trip, phase) = tripFor(trips, today) ?: return Card.Empty(textOf(Res.string.empty_trips))
+        val (moments, trips) = public(container)
+        val history = history(context, "trip")
+        val (trip, phase, next) = tripFor(trips, today, history) ?: return Card.Empty(textOf(Res.string.empty_trips))
+        keep(context, "trip", history, next)
         val total = daysBetween(trip.start, trip.end)
         val when_ = when (phase) {
             TripPhase.ONGOING -> textOf(Res.string.trip_day, daysBetween(trip.start, today.toString())) + " " +
@@ -359,8 +364,8 @@ internal suspend fun container(context: Context): PhoneContainer =
     (context.applicationContext as MomentsApplication).container.also { it.repository.loaded.first { loaded -> loaded } }
 
 /**
- * [first], made again by [card] when what the app shows changes while the widget is drawn:
- * demo mode turning arrives so, as an update to the session, not as a new provideGlance.
+ * [first], made again by [card] when what the public sees changes while the widget is drawn:
+ * such a change arrives as an update to the session, not as a new provideGlance.
  */
 @Composable
 private fun redrawn(context: Context, first: Card, card: suspend (Context) -> Card): Card {
@@ -368,17 +373,39 @@ private fun redrawn(context: Context, first: Card, card: suspend (Context) -> Ca
     val changed by container.shown.collectAsState()
     var drawn by remember { mutableStateOf<Shown?>(null) }
     val made by produceState(first, changed) {
-        val now = shown(container)
+        val now = public(container)
         if (drawn != null && now != drawn) value = card(context)
         drawn = now
     }
     return made
 }
 
-/** The Moments and trips the widgets may show: all of them, or in demo mode only the public's. */
+/** The Moments and trips the heatmap counts: all of them, or in demo mode only the public's. */
 internal fun shown(container: PhoneContainer): Shown {
     val repository = container.repository
     return shown(repository.moments.value, repository.trips.value, container.settings.demo, repository::isTripPrivate)
+}
+
+/**
+ * The Moments and trips the photo widgets may show: only what the public sees, demo mode or not,
+ * as a home screen is seen by others too.
+ */
+private fun public(container: PhoneContainer): Shown {
+    val repository = container.repository
+    return shown(repository.moments.value, repository.trips.value, demo = true, repository::isTripPrivate)
+}
+
+private fun widgetPrefs(context: Context) = context.getSharedPreferences("widget-picks", Context.MODE_PRIVATE)
+
+/** What the [widget] showed on earlier days. */
+private fun history(context: Context, widget: String): PickHistory = widgetPrefs(context).run {
+    PickHistory(getString("$widget.day", null), getString("$widget.id", null), getStringSet("$widget.seen", null).orEmpty())
+}
+
+private fun keep(context: Context, widget: String, old: PickHistory, new: PickHistory) {
+    if (new != old) widgetPrefs(context).edit {
+        putString("$widget.day", new.day).putString("$widget.id", new.id).putStringSet("$widget.seen", new.seen)
+    }
 }
 
 /** A media item's still, from Coil's cache when it has it, small enough for a widget to carry. */

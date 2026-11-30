@@ -68,7 +68,9 @@ Pages each have a `moments://` link; see `routeOf` in `ui/MomentsApp.kt`.
   app's composer and never posts. 准备图文 is the fallback for any app. The opt-in
   分享与记账助手 accessibility service fills Telegram, Threads and Instagram composers and
   stops before sending; each is an `AssistAdapter` in `share/` with page fixtures.
-- **Widgets** (Glance): 那年今天, 旅程 and 热力图.
+- **Widgets** (Glance): 那年今天, 旅程 and 热力图. 那年今天 and 旅程 show only what the
+  public sees, one a day at random, none again until all have been shown; on a day an earlier
+  year has Moments, 那年今天 shows one of those half the time.
 - **Updates.** 更新 reads this repository's GitHub `releases.atom` (not the API, whose
   unauthenticated limit runs out behind shared proxies), then downloads the APK, checks its
   package, version and signature, and hands it to the system installer.
