@@ -286,6 +286,41 @@ internal object SharePlugin : Plugin, MeRowItem {
 }
 
 /**
+ * 清理缓存 on 我: how much the app's cache holds of what it can fetch or make again, emptied on a
+ * tap; nothing is lost, so it isn't asked about first.
+ */
+internal object CachePlugin : Plugin, MeRowItem {
+    override val group = MeGroup.SETTINGS
+    override val order = 80
+
+    override fun Contributions.contribute() {
+        add(PhonePoints.meRows, this@CachePlugin)
+    }
+
+    @Composable
+    override fun row(container: PhoneContainer, nav: MeNav): SettingsRow? {
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        var size by remember { mutableStateOf<Long?>(null) }
+        var clearing by remember { mutableStateOf(false) }
+        // Back on 我, what was looked at since may have filled it again.
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { scope.launch { size = cc.hyoban.moments.data.media.Caches.size(context) } }
+        return SettingsRow.Action(
+            AppIcons.Trash, stringResource(Res.string.cache_clear), "settings_cache",
+            trailing = size?.let { cc.hyoban.moments.ui.viewer.fileSize(it) },
+            enabled = !clearing && (size ?: 0L) > 0L,
+            busy = clearing,
+        ) {
+            clearing = true
+            scope.launch {
+                size = runCatching { cc.hyoban.moments.data.media.Caches.clear(context) }.getOrNull() ?: size
+                clearing = false
+            }
+        }
+    }
+}
+
+/**
  * The NAS's part on the phone: its client, its settings in their own shared preferences, its
  * password beside the other secrets out of the backup, and its originals kept in the gallery.
  * Nothing is asked of the NAS until it is set up.

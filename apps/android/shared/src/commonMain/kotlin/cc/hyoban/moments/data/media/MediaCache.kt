@@ -50,6 +50,11 @@ class MediaCache private constructor(private val disk: DiskCache) {
         disk.remove(key)
     }
 
+    /** Empties it, through its own cache so one being read or written isn't spoiled. */
+    fun clear() {
+        disk.clear()
+    }
+
     companion object {
         private val made = mutableMapOf<String, MediaCache>()
 
@@ -67,6 +72,15 @@ class MediaCache private constructor(private val disk: DiskCache) {
          * the map's places, shown while they are read again.
          */
         fun nasData(cacheDir: File) = of(cacheDir, "nas-data", DATA)
+
+        /** The folders under the app's cache these keep, open or not. */
+        val names = listOf("camera-originals", "camera-thumbnails", "nas-originals", "nas-thumbnails", "nas-data")
+
+        /** Empties every one of them: those open through themselves, the rest by their folders under [cacheDir]. */
+        fun clearAll(cacheDir: File) {
+            val open = synchronized(made) { made.toMap() }
+            names.forEach { name -> open[name]?.clear() ?: File(cacheDir, name).deleteRecursively() }
+        }
 
         private fun of(cacheDir: File, name: String, size: Long): MediaCache = synchronized(made) {
             made.getOrPut(name) {

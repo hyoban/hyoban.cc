@@ -49,13 +49,22 @@ import java.io.File
 internal object MotionCache {
     @Volatile private var cache: SimpleCache? = null
 
+    /** Empties it: through the open cache, which can't have its files taken from under it, else its folder. */
+    fun clear(context: Context) {
+        val open = cache
+        if (open != null) open.keys.toList().forEach { runCatching { open.removeResource(it) } }
+        else File(context.applicationContext.cacheDir, FOLDER).deleteRecursively()
+    }
+
     fun of(context: Context): SimpleCache = cache ?: synchronized(this) {
         cache ?: SimpleCache(
-            File(context.applicationContext.cacheDir, "motion"),
+            File(context.applicationContext.cacheDir, FOLDER),
             LeastRecentlyUsedCacheEvictor(300L * 1024 * 1024),
             StandaloneDatabaseProvider(context.applicationContext),
         ).also { cache = it }
     }
+
+    const val FOLDER = "motion"
 }
 
 /**

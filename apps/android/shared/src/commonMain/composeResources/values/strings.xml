@@ -72,6 +72,7 @@
         <item quantity="other">%1$d 张照片已保存到相册「%2$s」，按原顺序编号。相册会保留。</item>
     </plurals>
     <string name="share_albums_clean">清理分享相册</string>
+    <string name="cache_clear">清理缓存</string>
     <plurals name="share_albums">
         <item quantity="other">%1$d 个相册</item>
     </plurals>

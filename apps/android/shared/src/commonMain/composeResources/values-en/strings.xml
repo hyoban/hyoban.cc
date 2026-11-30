@@ -76,6 +76,7 @@
         <item quantity="other">%1$d photos saved to “%2$s,” numbered in their original order. The album is kept.</item>
     </plurals>
     <string name="share_albums_clean">Clean up share albums</string>
+    <string name="cache_clear">Clear cache</string>
     <plurals name="share_albums">
         <item quantity="one">%1$d album</item>
         <item quantity="other">%1$d albums</item>
