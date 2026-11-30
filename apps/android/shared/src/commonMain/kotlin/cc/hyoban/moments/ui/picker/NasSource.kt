@@ -443,6 +443,10 @@ data class NasPick(val photo: NasPhoto, override val source: NasSource, val list
         return cc.hyoban.moments.ui.viewer.ViewedStill(shape, thumb = shown, model = original, loading = loading)
     }
 
+    /** One read already, at once, so a tile scrolled back to shows it in its first frame rather than blank. */
+    override fun cachedThumb(size: Int): ImageBitmap? =
+        source.nas.cachedThumbnail(photo, if (size > 320) NasProtocol.BIG else NasProtocol.SMALL)
+
     /** The NAS keeps its own thumbnails, small for the grid and big for the viewer, and its client caches them. */
     override suspend fun thumbnail(size: Int): ImageBitmap? =
         source.nas.thumbnail(photo, if (size > 320) NasProtocol.BIG else NasProtocol.SMALL)

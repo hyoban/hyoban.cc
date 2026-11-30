@@ -414,6 +414,10 @@ class Nas(
     /** The rest read off it that is worth keeping ([MediaCache.nasData]). */
     private val keptData = MediaCache.nasData(cacheDir)
 
+    /** [photo]'s thumbnail at [size] if it is in memory already, without waiting. */
+    fun cachedThumbnail(photo: NasPhoto, size: Int = NasProtocol.SMALL): ImageBitmap? =
+        synchronized(thumbs) { thumbs["${photo.key}@$size"] }
+
     /**
      * [photo]'s thumbnail, [size] the stream's, small for the grid and big for the viewer; null when
      * it couldn't be had. Kept in memory, and on disk for the next visit.
