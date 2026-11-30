@@ -30,7 +30,6 @@ import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.theme.MediaOverlay
 import cc.hyoban.moments.ui.theme.Space
 import kotlinx.coroutines.delay
-import org.jetbrains.compose.resources.stringResource
 
 /**
  * What moves of a viewer's items, each its own by key so the bars work the one shown, and the clips
@@ -114,12 +113,12 @@ fun MediaViewerFrame(
         thumb = { items[it].Thumb(Modifier.fillMaxSize()) },
         thumbLabel = { thumbLabel(items[it]) },
         marked = marked,
-        // Its own for each, so turning to one starts from what is known of it, never the last one's.
+        // Each one's details are read as its own, never the last one's; the panel keeps showing the
+        // last one's until they are whole, then changes at once.
         info = { panel ->
-            key(shown.key) {
-                val details = shown.rememberDetails()
-                PhotoInfoPanel(container, details, panel, note = shown.infoNote(details)?.let { stringResource(it) })
-            }
+            val details = key(shown.key) { shown.rememberDetails() }
+            val noteOf = shown::infoNote
+            PhotoInfoPanel(container, details, panel, note = noteOf)
         },
         onSpace = { motions.playing(shown)?.toggle() },
         top = { at ->

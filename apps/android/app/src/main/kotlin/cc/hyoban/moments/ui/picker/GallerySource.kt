@@ -326,7 +326,6 @@ internal data class GalleryPick(val item: LocalItem, override val source: Galler
                 name = item.name, format = PhotoDetails.format(item.mime, item.name),
                 width = item.width, height = item.height, bytes = item.bytes, album = item.album,
             )
-            value = base
             value = if (item.video) base else PhotoDetails.readLocal(context, base, LocalMedia.forMoment(context, item.uri))
         }.value
     }

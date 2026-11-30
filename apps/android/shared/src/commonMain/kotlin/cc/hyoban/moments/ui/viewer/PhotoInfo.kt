@@ -1,15 +1,14 @@
 package cc.hyoban.moments.ui.viewer
 
+import org.jetbrains.compose.resources.StringResource
+import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.coroutines.withTimeoutOrNull
 import cc.hyoban.moments.res.*
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,8 +37,6 @@ import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.design.SheetHandle
 import cc.hyoban.moments.ui.design.Text
 import cc.hyoban.moments.ui.design.sheetSurface
-import cc.hyoban.moments.ui.map.SharedPointMap
-import cc.hyoban.moments.ui.theme.Corners
 import cc.hyoban.moments.ui.theme.DarkTokens
 import cc.hyoban.moments.ui.theme.LocalDarkTheme
 import cc.hyoban.moments.ui.theme.LocalTokens
@@ -133,43 +130,48 @@ data class PhotoDetails(
 
 /**
  * The photo's info under it in a viewer (PhotoInfo): a dark surface whatever the theme, as the
- * viewer is black, with its time and zone, the camera's settings, where it was taken on a small
- * map, and the file; a row the photo has nothing for is left out. [note] says what isn't known yet.
+ * viewer is black, with its time and zone, the camera's settings, where it was taken, and the
+ * file; a row the photo has nothing for is left out. [note] says what isn't known yet.
+ * Until [details] are whole it keeps showing the last ones, so the rows never blank or fill in by halves.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PhotoInfoPanel(container: AppContainer, details: PhotoDetails?, modifier: Modifier = Modifier, note: String? = null) {
-    val place by produceState<String?>(null, details?.fix) {
-        value = details?.fix?.let { runCatching { container.placeSearch.around(it).name }.getOrNull() }
+fun PhotoInfoPanel(container: AppContainer, details: PhotoDetails?, modifier: Modifier = Modifier, note: (PhotoDetails) -> StringResource? = { null }) {
+    // The rows come up once, whole: the place's name is looked up before they show, so nothing
+    // is filled in or pushed down under the reader. A name not found in time stays unsaid.
+    val noteOf by rememberUpdatedState(note)
+    val shown by produceState(details?.let { d -> d.fix?.let { f -> PlaceNames.cached(f)?.let { Shown(d, it, note(d)) } } ?: Shown(d, null, note(d)).takeIf { d.fix == null } }, details) {
+        val d = details ?: return@produceState
+        if (value?.details == d) return@produceState
+        val name = d.fix?.let { fix ->
+            PlaceNames.cached(fix) ?: withTimeoutOrNull(PLACE_WAIT_MS) { runCatching { container.placeSearch.around(fix).name }.getOrNull() }
+                ?.also { PlaceNames.keep(fix, it) }
+        }
+        value = Shown(d, name, noteOf(d))
     }
     CompositionLocalProvider(LocalTokens provides DarkTokens, LocalDarkTheme provides true) {
         Column(
             modifier.fillMaxWidth().sheetSurface(tokens.surface, AppTheme.shapes.large.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize))
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(start = Space.gutter, end = Space.gutter, bottom = Space.m)
+                .padding(start = Space.gutter, end = Space.gutter, bottom = Space.s)
                 .testTag("photo_info"),
-            verticalArrangement = Arrangement.spacedBy(Space.xs),
         ) {
             SheetHandle(Modifier.align(Alignment.CenterHorizontally))
-            if (details == null) return@Column
+            val (details, place, noteRes) = shown ?: return@Column
+            val note = noteRes?.let { stringResource(it) }
             details.takenAt?.let { at ->
                 InfoRow(AppIcons.Clock, at.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(Locale.getDefault())),
-                    details.offset?.let { "GMT$it" })
+                    null, trailing = details.offset?.let { "GMT$it" })
             }
             val camera = listOfNotNull(details.make, details.model).joinToString(" ").ifEmpty { null }
-            val specs = specs(details)
-            if (camera != null || details.lens != null || specs.isNotEmpty()) {
-                InfoRow(AppIcons.Aperture, camera ?: details.lens ?: specs.first(), details.lens.takeIf { camera != null }) {
-                    if (specs.isNotEmpty()) FlowRow(Modifier.padding(top = Space.s), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        specs.forEach { Text(it, style = AppTheme.typography.caption, color = tokens.tx, modifier = Modifier.background(tokens.fill, Corners.full).padding(horizontal = Space.s, vertical = 2.dp)) }
-                    }
-                }
+            // A phone's lens often starts with the phone's own name again: say only the rest.
+            val lens = details.lens?.let { l -> camera?.let { l.removePrefix(it).trim() } ?: l }?.ifEmpty { null }
+            val specs = specs(details).joinToString("  ·  ").ifEmpty { null }
+            if (camera != null || lens != null || specs != null) {
+                InfoRow(AppIcons.Aperture, camera ?: lens ?: specs!!, listOfNotNull(lens.takeIf { camera != null }, specs.takeIf { camera != null || lens != null }).joinToString("\n").ifEmpty { null })
             }
             details.fix?.let { fix ->
-                InfoRow(AppIcons.Pin, place ?: stringResource(Res.string.photo_info_place), "%.4f, %.4f".format(Locale.ROOT, fix.latitude, fix.longitude)) {
-                    SharedPointMap(fix, Modifier.padding(top = Space.s).fillMaxWidth().height(112.dp).background(tokens.fill, AppTheme.shapes.medium))
-                }
+                InfoRow(AppIcons.Pin, place ?: stringResource(Res.string.photo_info_place), "%.4f, %.4f".format(Locale.ROOT, fix.latitude, fix.longitude))
             }
             val file = listOfNotNull(
                 details.format,
@@ -181,6 +183,22 @@ fun PhotoInfoPanel(container: AppContainer, details: PhotoDetails?, modifier: Mo
             note?.let { Text(it, style = AppTheme.typography.caption, color = tokens.tx2, modifier = Modifier.padding(start = 36.dp)) }
         }
     }
+}
+
+/** What the panel shows: a photo's whole details, its place's name, and what isn't known of it. */
+private data class Shown(val details: PhotoDetails, val place: String?, val note: StringResource?)
+
+/** How long the panel waits for a place's name before showing its rows without it. */
+private const val PLACE_WAIT_MS = 2_000L
+
+/** Places' names already looked up while the app runs, so turning back to a photo shows its name at once. */
+private object PlaceNames {
+    private val kept = object : LinkedHashMap<String, String>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>) = size > 300
+    }
+    private fun key(fix: Fix) = "%.4f,%.4f".format(Locale.ROOT, fix.latitude, fix.longitude)
+    fun cached(fix: Fix): String? = synchronized(kept) { kept[key(fix)] }
+    fun keep(fix: Fix, name: String) = synchronized(kept) { kept[key(fix)] = name }
 }
 
 /** These, with what the EXIF in [input] says filled in where it says it: the phone's reader, or the computer's. */
@@ -207,14 +225,16 @@ internal fun specs(d: PhotoDetails): List<String> = listOfNotNull(
 )
 
 @Composable
-private fun InfoRow(icon: ImageVector, title: String, caption: String?, extra: @Composable () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(vertical = Space.s).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+private fun InfoRow(icon: ImageVector, title: String, caption: String?, trailing: String? = null, extra: @Composable () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().padding(vertical = Space.xs + 2.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
         Icon(icon, contentDescription = null, tint = tokens.tx2, modifier = Modifier.padding(top = 2.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = AppTheme.typography.body, color = tokens.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                Text(title, style = AppTheme.typography.body, color = tokens.tx, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                trailing?.let { Text(it, style = AppTheme.typography.caption, color = tokens.tx2, maxLines = 1, modifier = Modifier.padding(bottom = 1.dp)) }
+            }
             caption?.let { Text(it, style = AppTheme.typography.caption, color = tokens.tx2) }
             extra()
         }
     }
 }
-

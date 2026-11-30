@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import cc.hyoban.moments.data.spec.Place
-import cc.hyoban.moments.data.local.Fix
 import cc.hyoban.moments.data.trips.RouteSegment
 import cc.hyoban.moments.data.trips.Stop
 import cc.hyoban.moments.ui.DayMark
@@ -259,20 +258,6 @@ fun SharedPlaceMap(place: Place, modifier: Modifier = Modifier, topInset: Dp = 0
         modifier = modifier,
         interactive = false,
         topInset = topInset,
-        closest = PlaceClosest,
-    )
-}
-
-/** Where a photo was taken, a dot on its streets in the viewer's information sheet. */
-@Composable
-fun SharedPointMap(fix: Fix, modifier: Modifier = Modifier) {
-    SharedPointsMap(
-        points = listOf(positionOf(fix.latitude, fix.longitude)),
-        lines = emptyList(),
-        dot = 7.dp,
-        padding = 24.dp,
-        modifier = modifier,
-        interactive = false,
         closest = PlaceClosest,
     )
 }

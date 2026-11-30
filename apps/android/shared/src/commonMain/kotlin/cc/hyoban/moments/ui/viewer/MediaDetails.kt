@@ -73,15 +73,13 @@ class MediaDetails(private val container: AppContainer) {
     }
 
     /**
-     * The info panel's details of [media] in a viewer: kept from before when read already, else the
-     * record's own, then the rest once read. Its own for each photo, as the viewer keys it.
+     * The info panel's details of [media] in a viewer: kept from before when read already, else null
+     * until it is read whole, so the panel never fills in by halves. Its own for each photo, as the viewer keys it.
      */
     @androidx.compose.runtime.Composable
     fun remember(media: MomentMedia, occurredAt: String? = null): PhotoDetails? =
         androidx.compose.runtime.produceState(cached(media, occurredAt), key(media)) {
-            if (value != null) return@produceState
-            value = base(media, occurredAt)
-            value = read(media, occurredAt)
+            if (value == null) value = read(media, occurredAt)
         }.value
 
     private companion object {

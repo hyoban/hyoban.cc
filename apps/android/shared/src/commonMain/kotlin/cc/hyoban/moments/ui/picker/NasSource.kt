@@ -439,7 +439,6 @@ data class NasPick(val photo: NasPhoto, override val source: NasSource, val list
                 name = photo.name, format = PhotoDetails.format(photo.mime, photo.name),
                 width = photo.width, height = photo.height, bytes = photo.size, album = photo.album?.name ?: nasName,
             )
-            value = base
             // Its EXIF from the start of the original, as a published one's.
             val head = if (photo.video) null else source.nas.head(photo)
             value = if (head != null) PhotoDetails.read(base) { head.inputStream() } else base

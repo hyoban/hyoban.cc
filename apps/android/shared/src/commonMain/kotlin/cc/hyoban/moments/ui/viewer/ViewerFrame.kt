@@ -193,7 +193,9 @@ fun ViewerFrame(
         // Upright the info comes up under the photo; on its side it opens beside it. It is a sheet,
         // dragged down (on its side, out to the end) by its handle, or by what it holds once that
         // is at its top, as every sheet is.
-        val panelHeight = maxHeight * 0.55f
+        // Upright it is one fixed height, enough for every row of a photo's info, so the photo keeps
+        // the rest and nothing moves as the place name arrives or the pages turn; more scrolls.
+        val panelHeight = 300.dp.coerceAtMost(maxHeight * 0.5f)
         val panelWidth = 360.dp
         val panelTravel = with(density) { (if (sideways) panelWidth else panelHeight).toPx() }
         val panel = rememberSheetDrag(onSettled = { to -> if (to > 0f && showInfo) hideInfo() })
