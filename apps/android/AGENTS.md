@@ -163,10 +163,7 @@ passed on a copy.
 
 ### Before committing
 
-- Run what CI runs (`.github/workflows/verify.yml`):
-  `./gradlew :app:testDebugUnitTest :app:assembleDebug :desktop:classes --no-daemon`.
-  Docs-only changes use the shared guide's docs checks.
-- Afterwards, close any emulator you started and stop this task's idle Gradle/Kotlin daemons:
+- Close any emulator you started and stop this task's idle Gradle/Kotlin daemons:
   check `./gradlew --status` first, use `adb -s <serial> emu kill` and `./gradlew --stop` only
   when every affected daemon is idle and yours, and confirm they exited. Never close the user's
   IDE or interrupt unrelated processes or builds.
