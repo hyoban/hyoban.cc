@@ -1,6 +1,8 @@
 package cc.hyoban.moments.ui.viewer
 
 import android.content.Context
+import android.view.SurfaceView
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.annotation.OptIn
 import androidx.compose.animation.core.animateFloatAsState
 import cc.hyoban.moments.ui.design.AppTheme
@@ -12,7 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -35,8 +36,6 @@ import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.mp4.Mp4Extractor
 import androidx.media3.extractor.text.SubtitleParser
-import androidx.media3.ui.compose.PlayerSurface
-import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import androidx.media3.ui.compose.state.rememberPresentationState
 import cc.hyoban.moments.data.Http
 import java.io.File
@@ -143,6 +142,11 @@ fun rememberCachedPlayer(
 /**
  * Where [player] draws, over whatever is under it: hidden until its first frame, and
  * while [shown] is false, fading in and out so neither cuts to the other.
+ *
+ * A surface view, not a texture: a texture turns an HDR clip into SDR on the way, dimmer than
+ * the photo it plays over, while a surface view hands the frames to the display as they are.
+ * It fades by its own alpha, which the hole it cuts in the window takes too, so at none the still
+ * shows; it stays visible all the same, as a hidden one has no surface and never gets a first frame.
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -150,6 +154,11 @@ fun MediaSurface(player: Player?, modifier: Modifier = Modifier, shown: Boolean 
     val presentation = rememberPresentationState(player)
     val visible = shown && !presentation.coverSurface
     val alpha by animateFloatAsState(if (visible) 1f else 0f, if (visible) AppTheme.motionScheme.fastEffectsSpec() else AppTheme.motionScheme.defaultEffectsSpec(), label = "surface")
-    // A texture rather than a surface view, so it fades, clips and zooms with the still.
-    PlayerSurface(player, modifier.graphicsLayer { this.alpha = alpha }, surfaceType = SURFACE_TYPE_TEXTURE_VIEW)
+    val context = LocalContext.current
+    val surface = remember(context) { SurfaceView(context) }
+    DisposableEffect(player, surface) {
+        player?.setVideoSurfaceView(surface)
+        onDispose { player?.clearVideoSurfaceView(surface) }
+    }
+    AndroidView({ surface }, modifier) { it.alpha = alpha }
 }

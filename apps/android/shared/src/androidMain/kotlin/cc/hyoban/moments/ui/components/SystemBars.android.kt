@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.DisposableEffect
 import android.app.Activity
+import android.content.pm.ActivityInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.LaunchedEffect
@@ -43,7 +44,8 @@ actual fun fullWindowDialogProperties(): DialogProperties =
 /**
  * White navigation icons over the black while the viewer is open, and the
  * bars themselves hidden when everything but the photo is; a swipe from the edge shows
- * them for a moment.
+ * them for a moment. The window is in HDR while it is open, so an Ultra HDR photo shows as bright as
+ * it was taken; it goes back to the app's own colour mode when the viewer closes.
  */
 @Composable
 actual fun ViewerSystemBars(hidden: Boolean) {
@@ -58,7 +60,10 @@ actual fun ViewerSystemBars(hidden: Boolean) {
         val navigation = controller.isAppearanceLightNavigationBars
         controller.isAppearanceLightNavigationBars = false
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        val colorMode = window.colorMode
+        window.colorMode = ActivityInfo.COLOR_MODE_HDR
         onDispose {
+            window.colorMode = colorMode
             controller.isAppearanceLightNavigationBars = navigation
             if (!landscape) controller.show(WindowInsetsCompat.Type.systemBars())
         }
