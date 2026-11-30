@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.viewer
 
+import androidx.compose.ui.layout.onSizeChanged
 import cc.hyoban.moments.res.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
@@ -195,7 +196,7 @@ fun ViewerFrame(
         // is at its top, as every sheet is.
         // Upright it is one fixed height, enough for every row of a photo's info, so the photo keeps
         // the rest and nothing moves as the place name arrives or the pages turn; more scrolls.
-        val panelHeight = 300.dp.coerceAtMost(maxHeight * 0.5f)
+        val panelHeight = 320.dp.coerceAtMost(maxHeight * 0.5f)
         val panelWidth = 360.dp
         val panelTravel = with(density) { (if (sideways) panelWidth else panelHeight).toPx() }
         val panel = rememberSheetDrag(onSettled = { to -> if (to > 0f && showInfo) hideInfo() })
@@ -206,12 +207,16 @@ fun ViewerFrame(
             if (!first) panel.animateTo(to)
         }
         val opened = panel.position.let { if (it.isNaN() || panelTravel <= 0f) 0f else (1f - it / panelTravel).coerceIn(0f, 1f) }
+        // How tall the top bar is, the status bar's room included: with the info up the photo is centred
+        // between it and the sheet. It is the same for every photo, so nothing moves as pages turn.
+        var barHeight by remember { mutableStateOf(0.dp) }
         val backdrop = Color.Black
         Box(Modifier.fillMaxSize().drawBehind { drawRect(backdrop.copy(alpha = 1f - progress())) })
         HorizontalPager(
             pager,
             Modifier.fillMaxSize()
                 .padding(
+                    top = if (sideways || info == null) 0.dp else barHeight * opened,
                     bottom = if (sideways || info == null) 0.dp else panelHeight * opened,
                     end = if (sideways && info != null) panelWidth * opened else 0.dp,
                 )
@@ -257,7 +262,7 @@ fun ViewerFrame(
         val bars = chrome && !dragging && !inPip
         AnimatedVisibility(bars, enter = fadeIn(motion.fastEffectsSpec()), exit = fadeOut(motion.fastEffectsSpec())) {
             // Close at the start, which of how many in the middle, and the viewer's own at the end.
-            Box(Modifier.fillMaxWidth().background(MediaOverlay.bar).statusBarsPadding().sideInsetsPadding().padding(Space.xs)) {
+            Box(Modifier.fillMaxWidth().onSizeChanged { barHeight = with(density) { it.height.toDp() } }.background(MediaOverlay.bar).statusBarsPadding().sideInsetsPadding().padding(Space.xs)) {
                 // On a desktop, clear of the window's own buttons at its top left (D03): close at the end.
                 val desktop = LocalDesktop.current
                 Tooltip(stringResource(Res.string.action_close), below = true, modifier = Modifier.align(if (desktop) Alignment.CenterEnd else Alignment.CenterStart)) {
@@ -391,3 +396,4 @@ private fun Filmstrip(
 
 /** How big each of the filmstrip's items is. */
 private val THUMB = 44.dp
+

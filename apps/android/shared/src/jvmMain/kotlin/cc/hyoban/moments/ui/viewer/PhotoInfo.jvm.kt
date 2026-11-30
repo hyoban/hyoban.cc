@@ -36,6 +36,13 @@ actual fun PhotoDetails.withExif(input: InputStream): PhotoDetails {
         bias = number(ExifDirectoryBase.TAG_EXPOSURE_BIAS) ?: bias,
         fix = metadata.getFirstDirectoryOfType(GpsDirectory::class.java)?.geoLocation
             ?.takeIf { !it.isZero }?.let { Fix(it.latitude, it.longitude) } ?: fix,
+        colorSpace = colorSpace ?: "sRGB".takeIf { sub?.getInteger(ExifDirectoryBase.TAG_COLOR_SPACE) == 1 },
+        program = int(ExifDirectoryBase.TAG_EXPOSURE_PROGRAM) ?: program,
+        metering = int(ExifDirectoryBase.TAG_METERING_MODE) ?: metering,
+        whiteBalance = sub?.getInteger(ExifDirectoryBase.TAG_WHITE_BALANCE_MODE) ?: whiteBalance,
+        flash = sub?.getInteger(ExifDirectoryBase.TAG_FLASH)?.let { it and 1 == 1 } ?: flash,
+        digitalZoom = number(ExifDirectoryBase.TAG_DIGITAL_ZOOM_RATIO)?.takeIf { it > 1.0 } ?: digitalZoom,
+        software = text(ExifDirectoryBase.TAG_SOFTWARE) ?: software,
         width = width ?: (if (turned) h else w),
         height = height ?: (if (turned) w else h),
     )

@@ -116,7 +116,8 @@ fun MediaViewerFrame(
         // Each one's details are read as its own, never the last one's; the panel keeps showing the
         // last one's until they are whole, then changes at once.
         info = { panel ->
-            val details = key(shown.key) { shown.rememberDetails() }
+            // A live photo the viewer plays as one is live, whatever its still's file says.
+            val details = key(shown.key) { shown.rememberDetails() }?.let { if (shown.type == MediaType.LIVE_PHOTO && !it.live) it.copy(live = true) else it }
             val noteOf = shown::infoNote
             PhotoInfoPanel(container, details, panel, note = noteOf)
         },

@@ -81,6 +81,21 @@ data class PhotoDetails(
     val height: Int? = null,
     val bytes: Long? = null,
     val album: String? = null,
+    /** It carries an HDR gain map (Ultra HDR, Apple's or ISO 21496-1's), so it is brighter than SDR on an HDR screen. */
+    val hdr: Boolean = false,
+    /** A motion photo: its clip is in the file after the still. */
+    val live: Boolean = false,
+    /** Display P3, Adobe RGB, sRGB… as its colour profile or EXIF says. */
+    val colorSpace: String? = null,
+    /** EXIF's exposure program, metering mode and white balance, as numbered there. */
+    val program: Int? = null,
+    val metering: Int? = null,
+    val whiteBalance: Int? = null,
+    /** Whether the flash fired; null when the photo doesn't say. */
+    val flash: Boolean? = null,
+    val digitalZoom: Double? = null,
+    /** What made or last saved the file. */
+    val software: String? = null,
 ) {
     companion object {
         /** The format to show for a [mime] type. */
@@ -93,10 +108,34 @@ data class PhotoDetails(
             else -> mime.substringAfter('/').uppercase()
         }
 
-        /** [base] with what the EXIF read from [open] says; [base] alone when it can't be read. */
+        /** [base] with what the EXIF read from [open] says, and its first bytes; [base] alone when it can't be read. */
         suspend fun read(base: PhotoDetails, open: () -> InputStream?): PhotoDetails = withContext(Dispatchers.IO) {
-            runCatching { open()?.use { base.withExif(it) } }.getOrNull() ?: base
+            runCatching {
+                open()?.use { raw ->
+                    val input = raw.buffered(HEAD_BYTES)
+                    input.mark(HEAD_BYTES)
+                    val head = ByteArray(HEAD_BYTES)
+                    var read = 0
+                    while (read < HEAD_BYTES) {
+                        val n = input.read(head, read, HEAD_BYTES - read)
+                        if (n < 0) break
+                        read += n
+                    }
+                    input.reset()
+                    base.withExif(input).withHead(String(head, 0, read, Charsets.ISO_8859_1))
+                }
+            }.getOrNull() ?: base
         }
+
+        /** What a photo's first bytes say of it beyond the EXIF: its gain map, its clip, its colour profile. */
+        internal fun PhotoDetails.withHead(head: String): PhotoDetails = copy(
+            hdr = hdr || HDR_MARKS.any { it in head },
+            live = live || cc.hyoban.moments.data.local.MotionPhotos.videoLength(head) != null,
+            colorSpace = PROFILES.firstOrNull { it in head } ?: colorSpace,
+        )
+
+        private val HDR_MARKS = listOf("hdrgm:Version", "urn:com:apple:photo:2020:aux:hdrgainmap", "urn:iso:std:iso:ts:21496:-1", "HDRGainMap")
+        private val PROFILES = listOf("Display P3", "Adobe RGB", "ProPhoto RGB", "Rec. 2020")
 
         /** How much of a published original is fetched for its EXIF: it is at the start of the file. */
         private const val HEAD_BYTES = 256 * 1024
@@ -168,19 +207,26 @@ fun PhotoInfoPanel(container: AppContainer, details: PhotoDetails?, modifier: Mo
             // A phone's lens often starts with the phone's own name again: say only the rest.
             val lens = details.lens?.let { l -> camera?.let { l.removePrefix(it).trim() } ?: l }?.ifEmpty { null }
             val specs = specs(details).joinToString("  ·  ").ifEmpty { null }
-            if (camera != null || lens != null || specs != null) {
-                InfoRow(AppIcons.Aperture, camera ?: lens ?: specs!!, listOfNotNull(lens.takeIf { camera != null }, specs.takeIf { camera != null || lens != null }).joinToString("\n").ifEmpty { null })
+            val modes = modes(details).joinToString("  ·  ").ifEmpty { null }
+            if (camera != null || lens != null || specs != null || modes != null) {
+                val title = camera ?: lens ?: specs ?: modes!!
+                InfoRow(AppIcons.Aperture, title, listOfNotNull(lens, specs, modes).filter { it != title }.joinToString("\n").ifEmpty { null })
             }
             details.fix?.let { fix ->
                 InfoRow(AppIcons.Pin, place ?: stringResource(Res.string.photo_info_place), "%.4f, %.4f".format(Locale.ROOT, fix.latitude, fix.longitude))
             }
             val file = listOfNotNull(
                 details.format,
+                "HDR".takeIf { details.hdr },
+                stringResource(Res.string.photo_info_live).takeIf { details.live },
+                details.colorSpace,
                 if (details.width != null && details.height != null) "${details.width} × ${details.height}" else null,
                 details.bytes?.let(::fileSize),
                 details.album,
             ).joinToString(" · ").ifEmpty { null }
-            if (details.name != null || file != null) InfoRow(AppIcons.File, details.name ?: file!!, file.takeIf { details.name != null })
+            if (details.name != null || file != null) {
+                InfoRow(AppIcons.File, details.name ?: file!!, listOfNotNull(file.takeIf { details.name != null }, details.software).joinToString("\n").ifEmpty { null })
+            }
             note?.let { Text(it, style = AppTheme.typography.caption, color = tokens.tx2, modifier = Modifier.padding(start = 36.dp)) }
         }
     }
@@ -212,6 +258,30 @@ fun fileSize(bytes: Long): String = when {
     bytes < 1000L * 1000 * 1000 -> "${"%.1f".format(Locale.ROOT, bytes / 1e6).removeSuffix(".0")} MB"
     else -> "${"%.2f".format(Locale.ROOT, bytes / 1e9)} GB"
 }
+
+/** How it was exposed beyond the numbers: the program, metering, white balance, flash and digital zoom. */
+@Composable
+private fun modes(d: PhotoDetails): List<String> = listOfNotNull(
+    PROGRAMS[d.program]?.let { stringResource(it) },
+    METERINGS[d.metering]?.let { stringResource(it) },
+    when (d.whiteBalance) {
+        0 -> stringResource(Res.string.photo_info_wb_auto)
+        1 -> stringResource(Res.string.photo_info_wb_manual)
+        else -> null
+    },
+    d.flash?.let { stringResource(if (it) Res.string.photo_info_flash_on else Res.string.photo_info_flash_off) },
+    d.digitalZoom?.let { stringResource(Res.string.photo_info_zoom, "%.1f".format(Locale.ROOT, it).removeSuffix(".0")) },
+)
+
+private val PROGRAMS = mapOf(
+    1 to Res.string.photo_info_program_1, 2 to Res.string.photo_info_program_2, 3 to Res.string.photo_info_program_3,
+    4 to Res.string.photo_info_program_4, 5 to Res.string.photo_info_program_5, 6 to Res.string.photo_info_program_6,
+    7 to Res.string.photo_info_program_7, 8 to Res.string.photo_info_program_8,
+)
+private val METERINGS = mapOf(
+    1 to Res.string.photo_info_metering_1, 2 to Res.string.photo_info_metering_2, 3 to Res.string.photo_info_metering_3,
+    4 to Res.string.photo_info_metering_4, 5 to Res.string.photo_info_metering_5, 6 to Res.string.photo_info_metering_6,
+)
 
 /** The shooting settings, each one written as a camera does: 35 mm, ƒ/1.8, 1/250 s, ISO 100, +0.3 EV. */
 internal fun specs(d: PhotoDetails): List<String> = listOfNotNull(

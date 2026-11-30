@@ -9,6 +9,7 @@ actual fun PhotoDetails.withExif(input: InputStream): PhotoDetails {
     val exif = ExifInterface(input)
     fun text(tag: String) = exif.getAttribute(tag)?.trim()?.takeIf { it.isNotEmpty() }
     fun number(tag: String) = exif.getAttributeDouble(tag, Double.NaN).takeIf { !it.isNaN() && it != 0.0 }
+    fun int(tag: String) = exif.getAttributeInt(tag, 0).takeIf { it > 0 }
     val zone = text(ExifInterface.TAG_OFFSET_TIME_ORIGINAL) ?: text(ExifInterface.TAG_OFFSET_TIME)
     val turned = exif.rotationDegrees == 90 || exif.rotationDegrees == 270
     val w = exif.getAttributeInt(ExifInterface.TAG_PIXEL_X_DIMENSION, 0).takeIf { it > 0 }
@@ -30,6 +31,13 @@ actual fun PhotoDetails.withExif(input: InputStream): PhotoDetails {
         iso = exif.getAttributeInt(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, 0).takeIf { it > 0 } ?: iso,
         bias = number(ExifInterface.TAG_EXPOSURE_BIAS_VALUE) ?: bias,
         fix = exif.latLong?.let { (lat, lng) -> Fix(lat, lng) }?.takeIf { it.latitude != 0.0 || it.longitude != 0.0 } ?: fix,
+        colorSpace = colorSpace ?: "sRGB".takeIf { exif.getAttributeInt(ExifInterface.TAG_COLOR_SPACE, 0) == 1 },
+        program = int(ExifInterface.TAG_EXPOSURE_PROGRAM) ?: program,
+        metering = int(ExifInterface.TAG_METERING_MODE) ?: metering,
+        whiteBalance = exif.getAttribute(ExifInterface.TAG_WHITE_BALANCE)?.toIntOrNull() ?: whiteBalance,
+        flash = exif.getAttribute(ExifInterface.TAG_FLASH)?.toIntOrNull()?.let { it and 1 == 1 } ?: flash,
+        digitalZoom = number(ExifInterface.TAG_DIGITAL_ZOOM_RATIO)?.takeIf { it > 1.0 } ?: digitalZoom,
+        software = text(ExifInterface.TAG_SOFTWARE) ?: software,
         width = width ?: (if (turned) h else w),
         height = height ?: (if (turned) w else h),
     )
