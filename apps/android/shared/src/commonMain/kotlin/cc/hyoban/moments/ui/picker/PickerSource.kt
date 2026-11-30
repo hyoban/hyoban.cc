@@ -217,6 +217,12 @@ interface Pick : cc.hyoban.moments.ui.viewer.ViewedMedia {
     /** What the viewer says beside when it was taken. */
     @Composable fun place(): String?
 
+    /**
+     * When its source's list says it was taken, known without reading the file, so the viewer's
+     * caption has a time from the first frame while [rememberDetails] is still read.
+     */
+    val listedAt: java.time.OffsetDateTime? get() = null
+
     /** What it says of itself for the info panel: what the list knows, and the EXIF once it can be read. */
     @Composable override fun rememberDetails(): PhotoDetails?
 }

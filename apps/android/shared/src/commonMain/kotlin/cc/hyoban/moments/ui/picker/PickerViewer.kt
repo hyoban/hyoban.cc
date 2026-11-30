@@ -126,7 +126,8 @@ fun Viewer(
         },
         actions = { item -> if (actions != null) actions(item as Pick) },
         caption = {
-            val at = details?.takenAt
+            // The list's time until the file is read, so the caption never drops its time between photos.
+            val at = details?.takenAt ?: current?.listedAt
             Text(
                 listOfNotNull(at?.let { "${formatDay(it.toLocalDate().toString())} ${"%02d:%02d".format(it.hour, it.minute)}" }, current?.place()).joinToString(" · "),
                 style = AppTheme.typography.caption, color = MediaOverlay.contentVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,

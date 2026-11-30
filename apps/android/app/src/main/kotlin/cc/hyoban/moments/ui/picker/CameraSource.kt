@@ -275,6 +275,8 @@ internal data class CameraPick(val photo: CameraPhoto, override val source: Came
     @Composable
     override fun place() = photo.name
 
+    override val listedAt get() = photo.captured?.atZone(ZoneId.systemDefault())?.toOffsetDateTime()
+
     @Composable
     override fun rememberDetails(): PhotoDetails? {
         val cardName = stringResource(Res.string.picker_camera_card)

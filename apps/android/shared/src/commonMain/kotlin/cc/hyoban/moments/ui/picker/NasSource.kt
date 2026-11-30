@@ -471,6 +471,8 @@ data class NasPick(val photo: NasPhoto, override val source: NasSource, val list
     @Composable
     override fun place() = photo.album?.name ?: stringResource(Res.string.section_nas)
 
+    override val listedAt get() = photo.taken?.atZone(ZoneId.systemDefault())?.toOffsetDateTime()
+
     @Composable
     override fun rememberDetails(): PhotoDetails? {
         val nasName = stringResource(Res.string.section_nas)

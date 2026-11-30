@@ -322,6 +322,8 @@ internal data class GalleryPick(val item: LocalItem, override val source: Galler
     @Composable
     override fun place() = item.album
 
+    override val listedAt get() = Instant.ofEpochMilli(item.taken).atZone(ZoneId.systemDefault()).toOffsetDateTime()
+
     @Composable
     override fun rememberDetails(): PhotoDetails? {
         val context = LocalContext.current
