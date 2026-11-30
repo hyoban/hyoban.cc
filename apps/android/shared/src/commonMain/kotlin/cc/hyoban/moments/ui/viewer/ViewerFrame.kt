@@ -285,8 +285,10 @@ fun ViewerFrame(
                 top(if (desktop) Alignment.CenterStart else Alignment.CenterEnd)
             }
         }
+        // Under the info, which covers it once all the way up: as the sheet goes down, by its handle or
+        // a drag, the bar is already there beneath it rather than coming back after it settles.
         AnimatedVisibility(
-            bars && !showInfo,
+            bars && (!showInfo || opened < 1f),
             enter = fadeIn(motion.fastEffectsSpec()),
             exit = fadeOut(motion.fastEffectsSpec()),
             modifier = Modifier.align(Alignment.BottomCenter),
