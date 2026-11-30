@@ -269,4 +269,28 @@ class ConnectionRulesTest {
         e.bluetooth("A", true, seed = true)
         assertEquals("daily_on", requireNotNull(e.steady()).command(off))
     }
+
+    @Test fun aRestartOnChosenWifiPausesOnlyWhatAConnectionStarted() {
+        val e = engine()
+        e.wifi(setOf("Home"), seed = true)
+        assertNull(e.settle(on)) // The restart's snapshot changes nothing by itself.
+        assertEquals("pause", requireNotNull(e.missedPause(on, "wifi")).command(on))
+        assertEquals("pause", requireNotNull(e.missedPause(on, "bluetooth")).command(on))
+        assertNull(e.missedPause(on, "manual"))
+        assertNull(e.missedPause(on, null))
+        assertNull(e.missedPause(on.copy(paused = true), "wifi"))
+        e.bluetooth("A", true, seed = true)
+        assertNull(e.missedPause(on, "wifi")) // A chosen device still connected keeps it recording.
+    }
+
+    @Test fun noMissedPauseAwayFromChosenWifiOrWhileItIsUnknown() {
+        val e = engine()
+        e.wifi(setOf("Cafe"), seed = true)
+        assertNull(e.missedPause(on, "wifi"))
+        e.wifi(null)
+        assertNull(e.missedPause(on, "wifi"))
+        e.wifi(setOf("Home"))
+        e.resolvingWifi(true)
+        assertNull(e.missedPause(on, "wifi"))
+    }
 }

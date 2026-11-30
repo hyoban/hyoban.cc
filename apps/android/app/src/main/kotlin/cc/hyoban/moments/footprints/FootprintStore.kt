@@ -113,6 +113,12 @@ class FootprintStore(context: Context) : SQLiteOpenHelper(
         _revision.value++
     }
 
+    /** Who gave the latest recording command ([command]'s source), or null. */
+    @Synchronized fun lastCommandSource(): String? = readableDatabase.rawQuery(
+        "SELECT detail FROM events WHERE kind IN ('daily_on','daily_off','start_trip','end_trip','pause','resume') ORDER BY time DESC, id DESC LIMIT 1",
+        null,
+    ).use { if (it.moveToFirst() && !it.isNull(0)) it.getString(0) else null }
+
     /** A settled connection event must not overwrite a newer manual recording choice. */
     @Synchronized fun commandIfUnchanged(action: String, expected: RecordingState, source: String? = null): Boolean {
         if (state() != expected) return false

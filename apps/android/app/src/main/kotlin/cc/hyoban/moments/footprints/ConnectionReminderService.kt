@@ -351,7 +351,8 @@ class ConnectionReminderService : Service() {
                     return@post
                 }
                 val settled = transitions.settle(state)
-                val signal = settled ?: if (applyPending && transitions.steadyKnown) transitions.steady() else null
+                val signal = settled ?: if (applyPending && transitions.steadyKnown) transitions.steady()
+                    else transitions.missedPause(state, withContext(Dispatchers.IO) { container.footprints.lastCommandSource() })
                 if (settled != null || transitions.steadyKnown) applyPending = false
                 if (signal == null) return@post
                 val action = signal.command(state) ?: return@post

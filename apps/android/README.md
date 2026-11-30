@@ -120,6 +120,9 @@ synced or published; they leave the phone only in the WebDAV backup.
   the fixes' speeds go still, so walking in and out is a move. A stay can be kept as a
   place or a check-in.
 - 连接自动控制 starts and pauses recording by chosen Wi-Fi networks and Bluetooth devices.
+  It acts on changes, not on what it finds at startup, except that a recording a connection
+  started is paused when the connections now say pause (a pause missed while the process was
+  killed).
 - Diagnostics are rotating JSONL files in `noBackupFilesDir/footprint-diagnostics/`, never
   holding a coordinate, network name or token.
 

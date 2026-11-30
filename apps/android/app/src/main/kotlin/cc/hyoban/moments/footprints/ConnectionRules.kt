@@ -90,6 +90,17 @@ class ConnectionTransitions(private val rules: ConnectionRules) {
             else ConnectionSignal(ConnectionKind.WIFI, rules.wifi.min(), false)
     }
 
+    /**
+     * A recording a connection started ([startedBy] is the latest command's source) that the
+     * connections now say to pause: its pause was missed, e.g. the process was killed while a
+     * rejoined Wi-Fi settled, and the restart took that Wi-Fi as its starting point. A recording
+     * started by hand is left alone.
+     */
+    fun missedPause(state: RecordingState, startedBy: String?): ConnectionSignal? {
+        if (!state.recording || ConnectionKind.entries.none { it.name.lowercase() == startedBy }) return null
+        return steady()?.takeIf { !it.start }
+    }
+
     /** Consume the settled changes and return at most one action, with Bluetooth taking priority. */
     fun settle(state: RecordingState, manual: Boolean = false): ConnectionSignal? {
         val changes = mutableListOf<ConnectionSignal>()
