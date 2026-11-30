@@ -427,8 +427,15 @@ data class NasPick(val photo: NasPhoto, override val source: NasSource, val list
         val small by rememberThumb(this)
         val large by rememberThumb(this, size = 1440)
         val shown = large ?: small
-        val shape = shown?.let { it.width.toFloat() / it.height }
-            ?: if (photo.width != null && photo.height != null && photo.height > 0) photo.width.toFloat() / photo.height else 1f
+        // The original's own shape, so it lands where its thumbnail was: the NAS's size of it, which may
+        // not be turned upright, turned as the thumbnail is; the thumbnail's own where the NAS says none.
+        val thumbShape = shown?.let { it.width.toFloat() / it.height }
+        val own = if (photo.width != null && photo.height != null && photo.width > 0 && photo.height > 0) photo.width.toFloat() / photo.height else null
+        val shape = when {
+            own == null -> thumbShape ?: 1f
+            thumbShape == null || (own >= 1f) == (thumbShape >= 1f) -> own
+            else -> 1f / own
+        }
         var loading by remember(key) { mutableStateOf<Float?>(null) }
         val original by produceState(if (photo.video) null else source.nas.cached(photo), key, active) {
             if (!photo.video && active && value == null) {

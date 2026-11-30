@@ -12,6 +12,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +44,17 @@ expect fun ZoomableMedia(
     onHold: ((Boolean) -> Unit)? = null,
     overlay: @Composable () -> Unit = {},
 )
+
+/**
+ * How a still's [thumb] fills the place its photo takes at [shape]: stretched onto it when they differ
+ * only by a thumbnail's rounding or its own few pixels, so the original replaces it without its
+ * edges moving; fitted inside when they really differ.
+ */
+internal fun thumbScale(thumb: ImageBitmap, shape: Float): ContentScale =
+    if (thumb.height > 0 && kotlin.math.abs(thumb.width.toFloat() / thumb.height - shape) / shape < SAME_SHAPE) ContentScale.FillBounds else ContentScale.Fit
+
+/** How far a thumbnail's shape may be from its photo's and still be taken for the same, stretched onto it. */
+private const val SAME_SHAPE = 0.03f
 
 /** As far as a photo zooms, and how far a double tap takes it. */
 const val MAX_ZOOM = 6f

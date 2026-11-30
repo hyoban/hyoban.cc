@@ -3,6 +3,7 @@ package cc.hyoban.moments.ui.viewer
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -19,10 +20,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -37,15 +38,18 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import me.saket.telephoto.zoomable.DoubleClickToZoomListener
 import me.saket.telephoto.zoomable.ZoomSpec
+import me.saket.telephoto.zoomable.ZoomableContentLocation
 import me.saket.telephoto.zoomable.ZoomableState
 import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
 import me.saket.telephoto.zoomable.rememberZoomableImageState
 import me.saket.telephoto.zoomable.rememberZoomableState
+import me.saket.telephoto.zoomable.zoomable
 
 /**
  * On the phone telephoto reads [ViewedStill.model] in tiles as it zooms, so the detail holds up as
- * far as it goes rather than a screen-sized picture being stretched; the thumbnail stands in until
- * it is drawn, and is zoomed itself while there is nothing more.
+ * far as it goes rather than a screen-sized picture being stretched. Until it comes, the thumbnail
+ * stands in and is zoomed itself, laid out at the photo's own shape rather than its own, so each
+ * one that replaces it lands where it was.
  */
 @Composable
 actual fun ZoomableMedia(
@@ -58,14 +62,15 @@ actual fun ZoomableMedia(
 ) {
     val shape = still.shape
     val thumb = still.thumb
-    // Coil reads a Bitmap but not Compose's ImageBitmap: until the original comes, the
-    // thumbnail stands in as one, so it zooms and the zoom can fetch the original.
-    val model = (still.model ?: thumb)?.let { if (it is ImageBitmap) it.asAndroidBitmap() else it }
+    // What telephoto reads; a bitmap already had (a NAS's big thumbnail) only stands in, as the
+    // thumbnail does: telephoto would place it by its own few pixels, a little off the photo's shape.
+    val model = still.model?.takeUnless { it is ImageBitmap }
+    val standIn = still.model as? ImageBitmap ?: thumb
     // A new model (a camera's original replacing its thumbnail) gets a zoom of its own: the last
     // one's would place the original by the thumbnail's size for its first frames, too large and
     // off centre, then nowhere, before fitting it. Where the last one was zoomed to is carried over.
     val carry = remember { ZoomCarry() }
-    key(model) { ZoomableModel(still, model, carry, contentDescription, onZoom, onTap, onHold, overlay) }
+    key(model ?: standIn) { ZoomableModel(still, model, standIn, carry, contentDescription, onZoom, onTap, onHold, overlay) }
 }
 
 /** Where the photo is drawn while zoomed in, so the model that replaces it opens zoomed to the same spot. */
@@ -77,6 +82,7 @@ private class ZoomCarry {
 private fun ZoomableModel(
     still: ViewedStill,
     model: Any?,
+    standIn: ImageBitmap?,
     carry: ZoomCarry,
     contentDescription: String?,
     onZoom: (Boolean) -> Unit,
@@ -101,7 +107,7 @@ private fun ZoomableModel(
     ) {
         // The thumbnail stays under it until the model has been drawn where it belongs.
         var covered by remember { mutableStateOf(false) }
-        val placed = image.isImageDisplayed && zoom.contentTransformation.isSpecified
+        val placed = (model == null || image.isImageDisplayed) && zoom.contentTransformation.isSpecified
         LaunchedEffect(placed) {
             if (placed) {
                 if (from != null) {
@@ -112,7 +118,7 @@ private fun ZoomableModel(
                     // Going from its first decode to its tiles moves it again, so it is put back until
                     // it is drawn whole there, or the finger takes over.
                     withTimeoutOrNull(SETTLE_MS) {
-                        snapshotFlow { Triple(zoom.transformedContentBounds, image.isImageDisplayedInFullQuality, touched) }.first { (now, whole, _) ->
+                        snapshotFlow { Triple(zoom.transformedContentBounds, model == null || image.isImageDisplayedInFullQuality, touched) }.first { (now, whole, _) ->
                             if (touched) return@first true
                             val off = !now.isNear(from)
                             if (off) zoom.moveOnto(from)
@@ -126,14 +132,14 @@ private fun ZoomableModel(
                 covered = true
             }
         }
-        if (!covered) {
+        if (!covered && model != null) {
             thumb?.let {
                 Box(Modifier.fillMaxSize().graphicsLayer { from?.let { drawnAt(it, shape) } }, contentAlignment = Alignment.Center) {
-                    Image(it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.aspectRatio(shape))
+                    Image(it, contentDescription = null, contentScale = thumbScale(it, shape), modifier = Modifier.aspectRatio(shape))
                 }
             }
         }
-        if (model == null && still.failed == null) Spinner(color = MediaOverlay.content)
+        if (model == null && standIn == null && still.failed == null) Spinner(color = MediaOverlay.content)
         if (model != null) ZoomableAsyncImage(
             model,
             contentDescription = contentDescription,
@@ -142,7 +148,25 @@ private fun ZoomableModel(
             onClick = { onTap() },
             onLongClick = hold.onLongClick(zoomed),
             onDoubleClick = DoubleClickToZoomListener.cycle(DOUBLE_TAP_ZOOM),
-        )
+        ) else if (standIn != null) BoxWithConstraints(
+            Modifier.fillMaxSize().graphicsLayer { alpha = if (restored) 1f else 0f }.zoomable(
+                zoom,
+                onClick = { onTap() },
+                onLongClick = hold.onLongClick(zoomed),
+                onDoubleClick = DoubleClickToZoomListener.cycle(DOUBLE_TAP_ZOOM),
+            ),
+            contentAlignment = Alignment.Center,
+        ) {
+            // Fitted and centred at the photo's shape, so a pan stops at its edges and the original
+            // that replaces it, at that shape too, lands where it is.
+            val fitted = remember(shape, constraints) {
+                val width = constraints.maxWidth.toFloat()
+                val height = constraints.maxHeight.toFloat()
+                if (width / height > shape) Size(height * shape, height) else Size(width, width / shape)
+            }
+            SideEffect { zoom.setContentLocation(ZoomableContentLocation.scaledInsideAndCenterAligned(fitted)) }
+            Image(standIn, contentDescription = contentDescription, contentScale = thumbScale(standIn, shape), modifier = Modifier.aspectRatio(shape))
+        }
         // Over the photo, not in it, so laid onto where the photo is drawn now: a live clip playing
         // while it is pinched stays on it. That is read from the photo's bounds on the screen, not
         // the zoom's transformation, which also fits and centres the original once it is read in

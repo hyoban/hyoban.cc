@@ -63,7 +63,7 @@ actual fun ZoomableMedia(
         }
         SideEffect { zoom.setContentLocation(ZoomableContentLocation.scaledInsideAndCenterAligned(fitted)) }
         Box(Modifier.aspectRatio(shape)) {
-            still.thumb?.let { Image(it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
+            still.thumb?.let { Image(it, contentDescription = null, contentScale = thumbScale(it, shape), modifier = Modifier.fillMaxSize()) }
             when (val model = still.model) {
                 null -> if (still.thumb == null && still.failed == null) Spinner(Modifier.align(Alignment.Center), color = MediaOverlay.content)
                 // Coil doesn't read Compose's own bitmaps: one already had is drawn as it is.
