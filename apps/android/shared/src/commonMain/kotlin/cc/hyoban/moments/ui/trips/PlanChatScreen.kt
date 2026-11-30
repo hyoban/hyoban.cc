@@ -135,7 +135,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 
-// 和 AI 规划: a plan talked over with the model set in 同步与来源. The owner writes; the model
+// 和 AI 规划: a plan talked over with the model set in 服务. The owner writes; the model
 // answers, and what it suggests stands under its words a line each, added to the plan one by one
 // as a planned Moment, kept on the phone until published like any written by hand.
 

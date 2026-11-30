@@ -219,8 +219,14 @@ interface KeptStops {
 
 /** The settings pages plugins bring groups to. */
 enum class SettingsPage {
-    /** 同步与来源. */
-    SYNC,
+    /** 备份: where the device keeps a copy of what is only its own. */
+    BACKUP,
+
+    /** 服务: other people's services the device talks to (the NAS, the map's keys, the model). */
+    SERVICES,
+
+    /** 更新: the app's own updates. */
+    UPDATES,
 
     /** The ledger's 设置. */
     LEDGER,

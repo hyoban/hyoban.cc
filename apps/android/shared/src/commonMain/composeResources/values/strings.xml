@@ -466,7 +466,7 @@
     <string name="notification_publish_waiting">网络断开了，联网后接着发布</string>
     <string name="notification_publish_failed">没能发布到网站</string>
     <string name="note_publish_all">发布后所有人都能看到：新写的时刻和照片、视频会上传，改过的会更新，要删除的会从网站上删掉。中途失败的话，没发出去的会留在这里。</string>
-    <string name="note_publish_needs_token">在同步与来源里填上 API 地址和令牌后才能发布</string>
+    <string name="note_publish_needs_token">在站点与同步里填上 API 地址和令牌后才能发布</string>
     <string name="change_text">文字</string>
     <string name="change_photos">照片</string>
     <string name="change_cover">封面</string>
@@ -1101,10 +1101,17 @@
     <string name="side_key_torch_off">手电筒已关闭</string>
     <string name="side_key_torch_unavailable">手电筒暂不可用，请检查相机是否正在使用</string>
     <string name="me_settings">设置</string>
+    <string name="me_group_records">记录</string>
+    <string name="me_group_connections">连接</string>
+    <string name="me_group_device">本机</string>
+    <string name="me_group_storage">存储</string>
+    <string name="me_group_about">关于</string>
+    <string name="services_title">服务</string>
+    <string name="me_update_version">Here %1$s</string>
+    <string name="me_update_available">可以更新到 %1$s</string>
     <string name="me_footprints_recording">记录中</string>
     <string name="me_footer">%1$s %2$s 图标里的猫是馒头</string>
-    <string name="sync_title">同步与来源</string>
-    <string name="section_site">网站</string>
+    <string name="sync_title">站点与同步</string>
     <string name="me_sync_token_set">令牌已设置</string>
     <string name="me_sync_token_unset">没有令牌，不能同步</string>
     <string name="me_sync_no_api">未连接 API</string>
@@ -1403,7 +1410,7 @@
     <string name="footprints_auto_start_path">应用信息 › 耗电管理 › 允许自动启动，重启后才能接着记</string>
     <string name="place_no_location">定位没有打开</string>
     <string name="place_no_location_note">拖动地图选，或在系统设置里允许</string>
-    <!-- 更新 on 同步与来源, its notification and the sheet before 安装未知应用. -->
+    <!-- 更新, its notification and the sheet before 安装未知应用. -->
     <string name="section_update">更新</string>
     <string name="update_auto">每天检查更新</string>
     <string name="update_auto_note">有新版本时发一条通知</string>
@@ -1586,7 +1593,7 @@
     <string name="message_replace_failed">没能从 NAS 取到原图</string>
     <string name="message_nas_not_live">NAS 上的原图不是实况</string>
     <string name="album_no_nas">还没有接上 NAS</string>
-    <string name="album_no_nas_note">在 同步与来源 里填好绿联 NAS 的 ID、用户名和密码。</string>
+    <string name="album_no_nas_note">在 服务 里填好绿联 NAS 的 ID、用户名和密码。</string>
     <string name="album_save_pictures">存到「图片」</string>
     <string name="section_nas">绿联 NAS</string>
     <string name="nas_photos">相册</string>
@@ -1608,7 +1615,7 @@
     <string name="nas_failed_unreachable">连不上 NAS</string>
     <string name="nas_failed_sign_in">没登录上 NAS</string>
     <string name="nas_failed_other">NAS 没给出照片</string>
-    <string name="nas_failed_note">NAS 的 ID、用户名和密码在 同步与来源 里改。</string>
+    <string name="nas_failed_note">NAS 的 ID、用户名和密码在 服务 里改。</string>
     <string name="nas_delete_bin">%1$s 会移到 NAS 的回收站。</string>
     <string name="nas_delete_bin_many">它们会移到 NAS 的回收站。</string>
     <string name="nas_delete_forever">%1$s 会从 NAS 上删掉。NAS 没开回收站，不能恢复。</string>
@@ -1650,7 +1657,7 @@
     <string name="desktop_mine">我的</string>
     <string name="desktop_backup_at">手机的备份　%1$s</string>
     <string name="desktop_no_backup">还没有读到手机的备份</string>
-    <string name="desktop_backup_hint">在设置的「同步与来源」里填上手机 WebDAV 备份的地址，这里就会显示账本和足迹。</string>
+    <string name="desktop_backup_hint">在设置的「备份」里填上手机 WebDAV 备份的地址，这里就会显示账本和足迹。</string>
     <string name="webdav_title">WebDAV 备份</string>
     <string name="webdav_address">地址</string>
     <string name="webdav_note">读手机最近一次备份里的账本和足迹，只读，不写回</string>

@@ -152,7 +152,7 @@ fun TripScreen(
                             Spacer(Modifier.width(Space.xs))
                             Text(stringResource(Res.string.trip_write_plan))
                         }
-                        // Beside it, with a model set in 同步与来源, talking the plan over.
+                        // Beside it, with a model set in 服务, talking the plan over.
                         onPlanChat?.takeIf { LocalSettings.current.aiReady }?.let { chat ->
                             cc.hyoban.moments.ui.design.TextButton(onClick = { chat(trip.id) }, modifier = Modifier.testTag("plan_chat_open")) {
                                 Text(stringResource(Res.string.plan_chat_title))

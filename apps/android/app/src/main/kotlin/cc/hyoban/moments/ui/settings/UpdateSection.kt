@@ -27,7 +27,7 @@ import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-// 更新 on 同步与来源: checking once a day, checking now with how the last one went, and, with a
+// 更新, its own page under 我: checking once a day, checking now with how the last one went, and, with a
 // newer release, installing it.
 
 /** 更新 as its rows, drawing the sheet it opens before the system's 安装未知应用. */

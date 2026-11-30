@@ -55,7 +55,7 @@ class PhonePages(
 
 /** The points the phone's own pages read. */
 object PhonePoints {
-    /** A row on 我, among what is kept here or among the settings, each given only while it should be shown. */
+    /** A row on 我, in one of its groups, each given only while it should be shown. */
     val meRows = Point<MeRowItem>("me-rows")
 
     /** Background work brought in line with its module's switch, just turned on or off. */
@@ -80,14 +80,21 @@ object PhonePoints {
     val channels = Point<PhoneChannel>("channels")
 }
 
-/** Where a row on 我 goes: among what is kept here, under the changes, or among the settings under 设置. */
-enum class MeGroup { KEPT, SETTINGS }
+/**
+ * The groups of 我, top to bottom: what is kept here, under the changes and without a caption;
+ * 记录, how records count and where they come from; 连接, who the phone talks to; 本机, this phone's
+ * own; 存储, what can be cleared; 关于, the app itself.
+ */
+enum class MeGroup { KEPT, RECORDS, CONNECTIONS, DEVICE, STORAGE, ABOUT }
 
 interface MeRowItem {
-    /** The part of 我 its row is in. */
+    /** The group of 我 its row is in. */
     val group: MeGroup get() = MeGroup.KEPT
 
-    /** Where its row stands among the settings, beside the page's own (记录项与公开 0, 家 10, 同步与来源 20, 导入 30); what is kept here keeps the plugins' order. */
+    /**
+     * Where its row stands in its group, beside the page's own (记录项与公开 0, 家 10, 对齐时间 20,
+     * 导入 30; 站点与同步 0, 服务 20); what is kept here keeps the plugins' order.
+     */
     val order: Int get() = 0
 
     /** Its row on 我, a page it opens; null while it shows nothing (its module off, or the phone without what it needs). */

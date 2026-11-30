@@ -93,10 +93,10 @@ internal object DesktopPlugins {
 
 /**
  * The phone's WebDAV backup, which the Mac reads its ledger and footprints from: where it is, its
- * group on 同步与来源, and a way to start from it in 初次打开.
+ * group on 备份, and a way to start from it in 初次打开.
  */
 private object PhoneBackupPlugin : cc.hyoban.moments.plugins.Plugin, cc.hyoban.moments.plugins.SettingsGroup, cc.hyoban.moments.plugins.OnboardingStart {
-    override val page = cc.hyoban.moments.plugins.SettingsPage.SYNC
+    override val page = cc.hyoban.moments.plugins.SettingsPage.BACKUP
     override val order = 10
 
     override fun cc.hyoban.moments.plugins.Contributions.contribute() {

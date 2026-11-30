@@ -68,13 +68,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 // Where the app reads from and what lets it write, a page under 我: rows grouped on one surface
 // under a small caption, a note under the group, and a tap on a row opening a dialog to change it.
 
-/**
- * 同步与来源: the API, its token and reading from it again, then the groups the plugins bring
- * (where the device keeps things beside the API, the map's keys, the model a plan is talked over
- * with, the app's updates); [navigate] opens a page a group leads to, where the device has one.
- */
+/** 站点与同步: the API, its token and reading from it again. */
 @Composable
-fun SyncScreen(container: AppContainer, onBack: () -> Unit, navigate: ((Any) -> Unit)? = null) {
+fun SyncScreen(container: AppContainer, onBack: () -> Unit) {
     val settings = container.settings
     var editingApi by rememberSaveable { mutableStateOf(false) }
     var editingToken by rememberSaveable { mutableStateOf(false) }
@@ -106,8 +102,8 @@ fun SyncScreen(container: AppContainer, onBack: () -> Unit, navigate: ((Any) -> 
                     enabled = connected,
                     busy = syncing,
                 ) { if (!syncing) container.refresh() }
-                SettingsGroupView(SettingsGroupSpec(stringResource(Res.string.section_site), stringResource(Res.string.settings_api_note), listOf(address, token, refresh)))
-                PluginGroups(container, cc.hyoban.moments.plugins.SettingsPage.SYNC, cc.hyoban.moments.plugins.SettingsPageNav(navigate))
+                // The page's one group, so without a caption of its own.
+                SettingsGroupView(SettingsGroupSpec(null, stringResource(Res.string.settings_api_note), listOf(address, token, refresh)))
             }
         }
     }

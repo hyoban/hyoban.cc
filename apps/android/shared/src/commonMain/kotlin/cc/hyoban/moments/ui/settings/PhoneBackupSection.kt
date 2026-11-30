@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * 同步与来源's WebDAV backup on a desktop or a tablet (D25), drawing the dialog it opens: where the phone backs up to, and
+ * 备份's WebDAV backup on a desktop or a tablet (D25), drawing the dialog it opens: where the phone backs up to, and
  * reading its latest backup again, the ledger and the footprints shown here coming from it alone.
  */
 @Composable

@@ -62,7 +62,7 @@ import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
-// 备份 on 同步与来源: the WebDAV directory, backing up once a day, backing up now with
+// 备份, its own page under 我: the WebDAV directory, backing up once a day, backing up now with
 // how the last one went, and restoring one of the backups there.
 
 /** 备份 as its rows, [onEdit] opening the WebDAV directory's dialog and [onRestore] restoring's. */
@@ -109,7 +109,7 @@ internal fun timeText(context: Context, at: LocalDateTime): String {
 }
 
 /** `今天 03:12 已备份`, or when it failed and why. */
-private fun statusText(context: Context, status: BackupStatus): String {
+internal fun statusText(context: Context, status: BackupStatus): String {
     val time = timeText(context, Instant.ofEpochMilli(status.at).atZone(ZoneId.systemDefault()).toLocalDateTime())
     val failure = status.failure ?: return textOf(Res.string.backup_done, time)
     return textOf(Res.string.backup_failed, time, textOf(reasonOf(failure)))

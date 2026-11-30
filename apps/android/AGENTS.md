@@ -279,7 +279,7 @@ passed on a copy.
 ## Product rules
 
 - The app works on the phone alone: the build has no API address or media origin (the API
-  reports its own), and nothing requests records until an API and token are set in 同步与来源.
+  reports its own), and nothing requests records until an API and token are set in 站点与同步.
   Don't add a default API. Until then nothing says 未发布 or points to publishing.
 - Nothing reaches the site until 全部发布 sends the reviewed changes as one change set to
   `POST /v2/changes`. Don't add writes that bypass it.
@@ -327,6 +327,8 @@ passed on a copy.
   (`com.instagram.android:id/…`), and an empty caption reads its hint as text.
 - 演示模式 (`Settings.demo`) hides private things everywhere, widgets included: screens read
   `container.shownMoments`, `shownTrips` and `shownCheckins`, never the repository directly.
+- The 那年今天 and 旅程 widgets show only what the public sees, demo mode or not, and pick
+  at random one a day, none again until all have been shown; never pin them to the latest.
 - Trip discovery uses check-ins at the places chosen as 家, leaving and returning, never a
   guessed home. It uses general distance and time thresholds, never exceptions for an export,
   city or date. Test with made-up records; private exports are local regression checks only.
@@ -352,7 +354,7 @@ passed on a copy.
     day's driving ask the keyless routers by coordinates alone; when unreachable, they and
     `route_time` fall back to AMap or Tencent with the owner's keys (in China, never for
     trains), within each key's rate.
-  - `search_notes` (phone only, after the owner signs in to Xiaohongshu in 同步与来源, at the
+  - `search_notes` (phone only, after the owner signs in to Xiaohongshu in 服务, at the
     owner's own risk to their account) reads search results in a hidden WebView: no taps,
     typing or posting, a few pages per search, at most one per 1.5 seconds. Its session stays
     out of Android's backups.
@@ -361,6 +363,6 @@ passed on a copy.
 - Beyond the services above, the app's only request of its own is for updates: this repository's
   GitHub releases feed (not the API) and the APK (`update/`), carrying nothing from the phone.
 - No keys in the build (README, Keys and services): keyed services take the owner's own keys,
-  typed into 同步与来源 and stored beside the API token.
+  typed into 服务 and stored beside the API token.
 - APK size matters: the release is arm64 only; weigh what each new dependency costs. Pin a newer
   library version only for a reason, given in its comment in `gradle/libs.versions.toml`.

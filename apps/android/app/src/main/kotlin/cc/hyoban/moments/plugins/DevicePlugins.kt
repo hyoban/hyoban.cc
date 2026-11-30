@@ -27,7 +27,10 @@ import cc.hyoban.moments.data.media.shareAlbums
 import cc.hyoban.moments.data.spec.Module
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.sidekey.SideKeys
+import cc.hyoban.moments.ui.BackupSettings
 import cc.hyoban.moments.ui.CameraSettings
+import cc.hyoban.moments.ui.UpdateSettings
+import cc.hyoban.moments.ui.settings.GroupsScreen
 import cc.hyoban.moments.ui.GalleryAlbums
 import cc.hyoban.moments.ui.SideKeySettings
 import cc.hyoban.moments.ui.design.AppIcons
@@ -77,14 +80,21 @@ internal object AutoBillPlugin : Plugin, SettingsGroup, SideKeyActions, StartWor
     override fun started(context: Context, container: PhoneContainer) = cc.hyoban.moments.ledger.AutoBill.retireChannels(context)
 }
 
-/** The phone's WebDAV backup: its group on 同步与来源 with the dialogs it opens, and backing up once a day. */
-internal object BackupPlugin : Plugin, SettingsGroup, StartWork {
-    override val page = SettingsPage.SYNC
-    override val order = 10
+/**
+ * The phone's WebDAV backup: 备份 on 我 with when it last ran, its page of one group with the
+ * dialogs it opens, and backing up once a day.
+ */
+internal object BackupPlugin : Plugin, SettingsGroup, StartWork, MeRowItem, PhonePageSet {
+    override val page = SettingsPage.BACKUP
+    override val order = 0
+
+    override val group = MeGroup.CONNECTIONS
 
     override fun Contributions.contribute() {
         add(Points.settingsGroups, this@BackupPlugin)
         add(PhonePoints.starts, this@BackupPlugin)
+        add(PhonePoints.meRows, this@BackupPlugin)
+        add(PhonePoints.pages, this@BackupPlugin)
         // Its own sign-in stays out of the backups it makes.
         add(Points.kept, KeptFiles(left = listOf("webdav-password")))
     }
@@ -116,18 +126,46 @@ internal object BackupPlugin : Plugin, SettingsGroup, StartWork {
         return backupGroup(backup, onEdit = { editingBackup = true }, onRestore = { restoring = true })
     }
 
+    /** When it last backed up, or that it isn't set. */
+    @Composable
+    override fun row(container: PhoneContainer, nav: MeNav): SettingsRow {
+        val backup = container.backup
+        val running by backup.running.collectAsStateWithLifecycle()
+        val status by backup.status.collectAsStateWithLifecycle()
+        val context = LocalContext.current
+        return SettingsRow.Page(
+            AppIcons.CloudUpload, stringResource(Res.string.section_backup), "settings_backup",
+            supporting = when {
+                !backup.configured -> stringResource(Res.string.setting_unset)
+                running -> stringResource(Res.string.backup_running)
+                else -> status?.let { cc.hyoban.moments.ui.settings.statusText(context, it) } ?: stringResource(Res.string.backup_never)
+            },
+        ) { nav.navigate(BackupSettings) }
+    }
+
+    override fun androidx.navigation.NavGraphBuilder.pages(pages: PhonePages) {
+        screen<BackupSettings> { GroupsScreen(pages.container, SettingsPage.BACKUP, onBack = pages.back) }
+    }
+
     override fun started(context: Context, container: PhoneContainer) =
         cc.hyoban.moments.backup.BackupWorker.schedule(context.applicationContext, container.backup, replace = false)
 }
 
-/** The app's own updates, from its GitHub releases: its group on 同步与来源, and checking once a day. */
-internal object UpdatePlugin : Plugin, SettingsGroup, StartWork {
-    override val page = SettingsPage.SYNC
-    override val order = 50
+/**
+ * The app's own updates, from its GitHub releases: 更新 on 我 with the version, or the newer one
+ * there is; its page of one group; and checking once a day.
+ */
+internal object UpdatePlugin : Plugin, SettingsGroup, StartWork, MeRowItem, PhonePageSet {
+    override val page = SettingsPage.UPDATES
+    override val order = 0
+
+    override val group = MeGroup.ABOUT
 
     override fun Contributions.contribute() {
         add(Points.settingsGroups, this@UpdatePlugin)
         add(PhonePoints.starts, this@UpdatePlugin)
+        add(PhonePoints.meRows, this@UpdatePlugin)
+        add(PhonePoints.pages, this@UpdatePlugin)
         add(PhonePoints.needs, *UpdateNeeds.all.toTypedArray())
         add(PhonePoints.channels, UpdateChannels.updates)
     }
@@ -138,14 +176,29 @@ internal object UpdatePlugin : Plugin, SettingsGroup, StartWork {
         return updateGroup(phone.updates, phone.scope)
     }
 
+    @Composable
+    override fun row(container: PhoneContainer, nav: MeNav): SettingsRow {
+        val state by container.updates.state.collectAsStateWithLifecycle()
+        val latest = state.latest
+        return SettingsRow.Page(
+            AppIcons.Download, stringResource(Res.string.section_update), "settings_updates",
+            supporting = if (latest != null) stringResource(Res.string.me_update_available, latest.version)
+            else stringResource(Res.string.me_update_version, cc.hyoban.moments.BuildConfig.VERSION_NAME),
+        ) { nav.navigate(UpdateSettings) }
+    }
+
+    override fun androidx.navigation.NavGraphBuilder.pages(pages: PhonePages) {
+        screen<UpdateSettings> { GroupsScreen(pages.container, SettingsPage.UPDATES, onBack = pages.back) }
+    }
+
     override fun started(context: Context, container: PhoneContainer) =
         cc.hyoban.moments.update.UpdateWorker.schedule(context.applicationContext, container.updates.auto)
 }
 
 /** The phone's gallery in 相册, 选照片 and 地图's photos, and 相簿 on 我 while it may be read. */
 internal object GalleryPlugin : Plugin, MeRowItem, PhonePageSet {
-    override val group = MeGroup.SETTINGS
-    override val order = 40
+    override val group = MeGroup.DEVICE
+    override val order = 0
 
     override fun Contributions.contribute() {
         add(Points.photoSources, cc.hyoban.moments.ui.picker.GalleryPhotoSources)
@@ -174,8 +227,8 @@ internal object GalleryPlugin : Plugin, MeRowItem, PhonePageSet {
 
 /** 侧键, only on the phone whose key it is: its row on 我 and its page, and the key listened to as the app starts. */
 internal object SideKeyPlugin : Plugin, MeRowItem, PhonePageSet, StartWork {
-    override val group = MeGroup.SETTINGS
-    override val order = 60
+    override val group = MeGroup.DEVICE
+    override val order = 20
 
     override fun Contributions.contribute() {
         add(PhonePoints.meRows, this@SideKeyPlugin)
@@ -212,8 +265,8 @@ object CameraPlugin : Plugin, MeRowItem, PhonePageSet, StartWork {
 
     override val switchKey = KEY
 
-    override val group = MeGroup.SETTINGS
-    override val order = 50
+    override val group = MeGroup.DEVICE
+    override val order = 10
 
     override fun Contributions.contribute() {
         add(Points.photoSources, cc.hyoban.moments.ui.picker.CameraPhotoSources)
@@ -253,8 +306,8 @@ object CameraPlugin : Plugin, MeRowItem, PhonePageSet, StartWork {
  * are copies, so one tap hands them all to the system's delete prompt, which asks itself.
  */
 internal object SharePlugin : Plugin, MeRowItem {
-    override val group = MeGroup.SETTINGS
-    override val order = 70
+    override val group = MeGroup.STORAGE
+    override val order = 0
 
     override fun Contributions.contribute() {
         add(PhonePoints.meRows, this@SharePlugin)
@@ -290,8 +343,8 @@ internal object SharePlugin : Plugin, MeRowItem {
  * tap; nothing is lost, so it isn't asked about first.
  */
 internal object CachePlugin : Plugin, MeRowItem {
-    override val group = MeGroup.SETTINGS
-    override val order = 80
+    override val group = MeGroup.STORAGE
+    override val order = 10
 
     override fun Contributions.contribute() {
         add(PhonePoints.meRows, this@CachePlugin)

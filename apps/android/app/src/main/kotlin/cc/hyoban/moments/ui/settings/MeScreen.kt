@@ -5,7 +5,7 @@ import cc.hyoban.moments.plugins.MeGroup
 import cc.hyoban.moments.plugins.MeNav
 import cc.hyoban.moments.plugins.PhonePoints
 import cc.hyoban.moments.plugins.Plugins
-import cc.hyoban.moments.plugins.Points
+import cc.hyoban.moments.plugins.SettingsPage
 
 import cc.hyoban.moments.res.*
 import androidx.compose.foundation.Image
@@ -73,46 +73,34 @@ import kotlinx.coroutines.launch
 /** Where a row of 我 leads: each a page of its own, the last one down. */
 class MeRoutes(
     val changes: () -> Unit,
-    /** The ledger on its tab: 0 the bills, 1 the sums, 2 the accounts. */
-    /** Where the modules' rows go (`PhonePoints.meRows`). */
+    /** Where the plugins' rows go (`PhonePoints.meRows`). */
     val modules: MeNav,
     val items: () -> Unit,
     val homes: () -> Unit,
     val alignTimes: () -> Unit,
     val sync: () -> Unit,
+    val services: () -> Unit,
     val imports: () -> Unit,
 )
 
 /**
- * The 我 tab, one screen: the changes waiting to be published, on a card at the top; three rows
- * of what is kept here, the ledger with this month's spending under its name, the footprints and
- * the things; then one group of settings, each row a page with what it is set to under its name.
- * Under 我 there is one level of pages and no more: what goes deeper opens over them, as a sheet
- * or a dialog. The ledger's and the footprints' own settings are reached from their own pages,
- * not from here. Nothing is switched on this page itself.
+ * The 我 tab, one scroll: the changes waiting to be published, on a card at the top; what is kept
+ * here (the ledger with this month's spending, the footprints, the things, the occasions); then
+ * the groups by what they are for, each under its caption and gone when it has no row: 记录, 连接,
+ * 本机, 存储 and 关于. Each row is a page with what it is set to under its name, or, in 存储, done
+ * on a tap. Under 我 there is one level of pages and no more: what goes deeper opens over them, as
+ * a sheet or a dialog. The ledger's and the footprints' own settings are reached from their own
+ * pages, not from here. Nothing is switched on this page itself.
  */
 @Composable
 fun MeScreen(container: PhoneContainer, routes: MeRoutes) {
     val pending by container.repository.pending.collectAsStateWithLifecycle()
     val ledger by container.ledger.ledger.collectAsStateWithLifecycle()
     val books = ledger.books.filter { !it.archived }
-    // On its side, one scroll in two columns: what is waiting and what is kept here at the start,
-    // the settings beside them (H15).
-    val sideways = isPhoneLandscape()
-    val first: @Composable () -> Unit = {
-        // With no API to publish to, what is kept here is simply the phone's.
-        if (pending.size > 0 && container.canPublish) PublishCard(pending.size, routes.changes)
-        // A row for each module that is on (记录项与公开), as its plugin gives it.
-        SettingsRowsOnPage(
-            Plugins.registry.all(PhonePoints.meRows).filter { it.group == MeGroup.KEPT }.mapNotNull { it.row(container, routes.modules) },
-            Modifier.padding(top = Space.s),
-        )
-    }
-    val second: @Composable () -> Unit = {
-        PageCaption(stringResource(Res.string.me_settings))
-        // The sources of the modules that are on; with none, nothing to import into.
-        val sources = importSources()
-        val own = listOf(
+    // The page's own rows, by group and order; the plugins' rows join them (`MeRowItem.order`).
+    val sources = importSources()
+    val own: Map<MeGroup, List<Pair<Int, SettingsRow?>>> = mapOf(
+        MeGroup.RECORDS to listOf(
             0 to SettingsRow.Page(
                 AppIcons.Eye, stringResource(Res.string.me_items), "settings_items",
                 supporting = stringResource(Res.string.me_items_public, books.count { it.visibility == "public" }),
@@ -123,12 +111,20 @@ fun MeScreen(container: PhoneContainer, routes: MeRoutes) {
                 supporting = homesSummary(container),
                 onClick = routes.homes,
             ),
-            15 to SettingsRow.Page(
+            20 to SettingsRow.Page(
                 AppIcons.Clock, stringResource(Res.string.align_times_title), "settings_align_times",
                 supporting = stringResource(Res.string.align_times_note),
                 onClick = routes.alignTimes,
             ),
-            20 to SettingsRow.Page(
+            // The sources of the modules that are on; with none, nothing to import into.
+            30 to if (sources.isNotEmpty()) SettingsRow.Page(
+                AppIcons.FileOpen, stringResource(Res.string.import_title), "settings_import",
+                supporting = sources.joinToString(stringResource(Res.string.separator_list)),
+                onClick = routes.imports,
+            ) else null,
+        ),
+        MeGroup.CONNECTIONS to listOf(
+            0 to SettingsRow.Page(
                 AppIcons.CloudSync, stringResource(Res.string.sync_title), "settings_sync",
                 supporting = stringResource(
                     when {
@@ -139,16 +135,47 @@ fun MeScreen(container: PhoneContainer, routes: MeRoutes) {
                 ),
                 onClick = routes.sync,
             ),
-            30 to if (sources.isNotEmpty()) SettingsRow.Page(
-                AppIcons.FileOpen, stringResource(Res.string.import_title), "settings_import",
-                supporting = sources.joinToString(stringResource(Res.string.separator_list)),
-                onClick = routes.imports,
+            // The services the plugins that are on bring (the NAS, the map's keys, the model).
+            20 to if (SettingsPage.SERVICES.hasGroups(container)) SettingsRow.Page(
+                AppIcons.Link, stringResource(Res.string.services_title), "settings_services",
+                onClick = routes.services,
             ) else null,
-        )
-        // The plugins' rows among them by their order, each only where it applies.
-        val brought = Plugins.registry.all(PhonePoints.meRows).filter { it.group == MeGroup.SETTINGS }.map { it.order to it.row(container, routes.modules) }
-        val rows = (own + brought).sortedBy { it.first }.mapNotNull { it.second }
-        SettingsRowsOnPage(rows)
+        ),
+    )
+    val brought = Plugins.registry.all(PhonePoints.meRows).groupBy { it.group }
+    val groups = MeGroup.entries.associateWith { group ->
+        val rows = own[group].orEmpty() + brought[group].orEmpty().map { it.order to it.row(container, routes.modules) }
+        // What is kept here keeps the plugins' order; the rest stand by their order.
+        (if (group == MeGroup.KEPT) rows else rows.sortedBy { it.first }).mapNotNull { it.second }
+    }
+    val captions = mapOf(
+        MeGroup.RECORDS to Res.string.me_group_records,
+        MeGroup.CONNECTIONS to Res.string.me_group_connections,
+        MeGroup.DEVICE to Res.string.me_group_device,
+        MeGroup.STORAGE to Res.string.me_group_storage,
+        MeGroup.ABOUT to Res.string.me_group_about,
+    )
+    val section: @Composable (MeGroup) -> Unit = { group ->
+        val rows = groups.getValue(group)
+        if (rows.isNotEmpty()) {
+            captions[group]?.let { PageCaption(stringResource(it)) }
+            SettingsRowsOnPage(rows, if (group == MeGroup.KEPT) Modifier.padding(top = Space.s) else Modifier)
+        }
+    }
+    // On its side, one scroll in two columns: what is waiting, what is kept here and 记录 at the
+    // start, the rest beside them (H15).
+    val sideways = isPhoneLandscape()
+    val first: @Composable () -> Unit = {
+        // With no API to publish to, what is kept here is simply the phone's.
+        if (pending.size > 0 && container.canPublish) PublishCard(pending.size, routes.changes)
+        section(MeGroup.KEPT)
+        section(MeGroup.RECORDS)
+    }
+    val second: @Composable () -> Unit = {
+        section(MeGroup.CONNECTIONS)
+        section(MeGroup.DEVICE)
+        section(MeGroup.STORAGE)
+        section(MeGroup.ABOUT)
         Credits()
     }
     // Demo mode at the top, where it is there with or without a ledger.

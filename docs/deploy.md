@@ -117,4 +117,4 @@ exists only once the site's build does.
 
 Release by pushing an `android-v<x.y.z>` or `mac-v<x.y.z>` tag
 ([the app's README](../apps/android/README.md#releasing)). Set the API and its token in the
-app under 我 → 同步与来源.
+app under 我 → 站点与同步.

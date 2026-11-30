@@ -24,7 +24,7 @@ import cc.hyoban.moments.MomentsApplication
 import cc.hyoban.moments.R
 import java.util.concurrent.TimeUnit
 
-/** 每天检查更新: asks GitHub once a day and, the first time a release is newer, says so in a notification that opens 同步与来源. */
+/** 每天检查更新: asks GitHub once a day and, the first time a release is newer, says so in a notification that opens 更新. */
 class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val updates = (applicationContext as MomentsApplication).container.updates
@@ -61,7 +61,7 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             val open = PendingIntent.getActivity(
                 context,
                 NOTIFICATION_ID,
-                Intent(Intent.ACTION_VIEW, "moments://sync".toUri(), context, MainActivity::class.java)
+                Intent(Intent.ACTION_VIEW, "moments://updates".toUri(), context, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )

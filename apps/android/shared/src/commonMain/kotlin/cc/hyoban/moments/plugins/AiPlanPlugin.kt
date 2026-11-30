@@ -49,12 +49,12 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Planning with AI, on every device: its group on 同步与来源, the model a plan is talked over with
+ * Planning with AI, on every device: its group on 服务, the model a plan is talked over with
  * (its address, the owner's key, the model's name and what the owner tells it besides), and,
  * where the device reads it, Xiaohongshu, signed in to on its own page.
  */
 object AiPlanPlugin : Plugin, SettingsGroup {
-    override val page = SettingsPage.SYNC
+    override val page = SettingsPage.SERVICES
     override val order = 40
 
     private val KEY = TokenWords(Res.string.setting_ai_key, Res.string.ai_key_hint, Res.string.tencent_key_replace, Res.string.settings_ai_key_note, Res.string.action_forget_tencent_key, Res.string.action_show_key, Res.string.action_hide_key)

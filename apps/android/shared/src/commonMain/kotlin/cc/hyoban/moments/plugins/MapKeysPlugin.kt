@@ -18,10 +18,10 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The keys the place picker asks AMap and Tencent with in China, on every device: their group on
- * 同步与来源, kept beside the map's styles, and, with both, which it asks first, a menu under the row.
+ * 服务, beside the NAS and the model, and, with both, which it asks first, a menu under the row.
  */
 object MapKeysPlugin : Plugin, SettingsGroup {
-    override val page = SettingsPage.SYNC
+    override val page = SettingsPage.SERVICES
     override val order = 30
 
     private val TENCENT = TokenWords(Res.string.setting_tencent_key, Res.string.tencent_key_hint, Res.string.tencent_key_replace, Res.string.settings_tencent_key_note, Res.string.action_forget_tencent_key, Res.string.action_show_key, Res.string.action_hide_key)

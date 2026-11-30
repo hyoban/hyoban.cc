@@ -40,7 +40,7 @@ data class TripEdit(
 @Serializable
 data class TripPlay(val id: String)
 
-/** 和 AI 规划: the plan [id] talked over with the model set in 同步与来源. */
+/** 和 AI 规划: the plan [id] talked over with the model set in 服务. */
 @Serializable
 data class TripPlanChat(val id: String)
 
@@ -58,9 +58,21 @@ data class PlaceMoments(val id: String)
 @Serializable
 object Preferences
 
-/** 同步与来源: the API, its token, the photos' origin and the map's styles. */
+/** 站点与同步: the API and its token. */
 @Serializable
 object SyncSettings
+
+/** 备份: where the phone backs up what is only its own. */
+@Serializable
+object BackupSettings
+
+/** 服务: the NAS, the map's keys and the model, the other services the app talks to. */
+@Serializable
+object ServiceSettings
+
+/** 更新: the app's own updates. */
+@Serializable
+object UpdateSettings
 
 /** Signing in to Xiaohongshu's website, for planning with AI to search its notes; the phone's alone. */
 @Serializable

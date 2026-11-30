@@ -44,7 +44,7 @@ import cc.hyoban.moments.ui.design.TextButton
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.tokens
 
-// 绿联 NAS on 同步与来源: the NAS whose photo app 选照片 reads, by its UGREENlink ID or an
+// 绿联 NAS on 服务: the NAS whose photo app 选照片 reads, by its UGREENlink ID or an
 // address, and who signs in.
 
 /** 绿联 NAS as its rows: 在相册里显示, who signs in where, and 关联已发布的照片 once it is set. */

@@ -17,14 +17,14 @@ import cc.hyoban.moments.ui.settings.nasGroup
 /** The owner's NAS client, as the device's NAS plugin gives it from where the device keeps its settings. */
 val AppContainer.nas: cc.hyoban.moments.nas.Nas get() = Plugins.registry.own(Services.nas, this)
 
-/** The NAS: its photos in 相册, 选照片 and 地图's photos, and its group on 同步与来源 with the dialog it opens, on every device. */
+/** The NAS: its photos in 相册, 选照片 and 地图's photos, and its group on 服务 with the dialog it opens, on every device. */
 object NasPlugin : Plugin, SettingsGroup {
-    /** Its switch, 在相册里显示 at the top of 绿联 NAS on 同步与来源. */
+    /** Its switch, 在相册里显示 at the top of 绿联 NAS on 服务. */
     const val KEY = "nas"
 
     override val switchKey = KEY
 
-    override val page = SettingsPage.SYNC
+    override val page = SettingsPage.SERVICES
     override val order = 20
 
     override fun Contributions.contribute() {

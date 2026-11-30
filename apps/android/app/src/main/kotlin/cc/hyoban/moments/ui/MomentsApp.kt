@@ -698,12 +698,16 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                             homes = { navController.navigate(Homes) },
                                             alignTimes = { navController.navigate(AlignTimes) },
                                             sync = { navController.navigate(SyncSettings) },
+                                            services = { navController.navigate(ServiceSettings) },
                                             imports = { navController.navigate(Imports) },
                                         ),
                                     )
                                 }
                                 screen<SyncSettings> {
-                                    SyncScreen(container, onBack = back, navigate = { navController.navigate(it) })
+                                    SyncScreen(container, onBack = back)
+                                }
+                                screen<ServiceSettings> {
+                                    cc.hyoban.moments.ui.settings.GroupsScreen(container, cc.hyoban.moments.plugins.SettingsPage.SERVICES, onBack = back, navigate = { navController.navigate(it) })
                                 }
                                 screen<Imports> {
                                     cc.hyoban.moments.ui.settings.ImportScreen(container, onBack = back)
@@ -1036,7 +1040,7 @@ fun pagesOf(route: Any): List<Any> {
 private fun tabOf(route: Any): Any = when (route) {
     Feed, Atlas, Album, Preferences -> route
     is Trip, is TripEdit, is TripPlay, is PlaceMoments -> Atlas
-    SyncSettings, Imports, SideKeySettings, CameraSettings, GalleryAlbums, Items, Homes, AlignTimes, Changes, is Things -> Preferences
+    SyncSettings, BackupSettings, ServiceSettings, UpdateSettings, Imports, SideKeySettings, CameraSettings, GalleryAlbums, Items, Homes, AlignTimes, Changes, is Things -> Preferences
     // The plugins' own pages are 我's.
     else -> if (cc.hyoban.moments.plugins.Plugins.registry.all(cc.hyoban.moments.plugins.Points.pages).any { it.owns(route) }) Preferences else Feed
 }
@@ -1057,6 +1061,9 @@ fun routeOf(link: Uri): Any? {
         "trips" -> Atlas
         "settings" -> Preferences
         "sync" -> SyncSettings
+        "backup" -> BackupSettings
+        "services" -> ServiceSettings
+        "updates" -> UpdateSettings
         "import" -> Imports
         "items" -> Items
         "homes" -> Homes

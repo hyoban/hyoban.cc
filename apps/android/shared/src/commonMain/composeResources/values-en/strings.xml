@@ -494,7 +494,7 @@
     <string name="notification_publish_waiting">Connection lost; publishing goes on once you’re back online</string>
     <string name="notification_publish_failed">Couldn’t publish to the site</string>
     <string name="note_publish_all">Publishing makes everything here public. New Moments and their photos and videos are uploaded, edited ones are updated, and deleted ones are taken off the site. If publishing stops partway, anything not sent stays here.</string>
-    <string name="note_publish_needs_token">Add an API address and token under Sync and sources to publish</string>
+    <string name="note_publish_needs_token">Add an API address and token under Site and sync to publish</string>
     <string name="change_text">text</string>
     <string name="change_photos">photos</string>
     <string name="change_cover">covers</string>
@@ -1148,10 +1148,17 @@
     <string name="side_key_torch_off">Flashlight off</string>
     <string name="side_key_torch_unavailable">Flashlight unavailable. Check whether the camera is in use</string>
     <string name="me_settings">Settings</string>
+    <string name="me_group_records">Records</string>
+    <string name="me_group_connections">Connections</string>
+    <string name="me_group_device">This phone</string>
+    <string name="me_group_storage">Storage</string>
+    <string name="me_group_about">About</string>
+    <string name="services_title">Services</string>
+    <string name="me_update_version">Here %1$s</string>
+    <string name="me_update_available">Update to %1$s</string>
     <string name="me_footprints_recording">Recording</string>
     <string name="me_footer">%1$s %2$s The cat on the icon is Mantou</string>
-    <string name="sync_title">Sync and sources</string>
-    <string name="section_site">Site</string>
+    <string name="sync_title">Site and sync</string>
     <string name="me_sync_token_set">Token set</string>
     <string name="me_sync_token_unset">No token, can’t sync</string>
     <string name="me_sync_no_api">No API connected</string>
@@ -1403,7 +1410,7 @@
     <string name="footprints_auto_start_path">App info › Battery usage › Allow auto launch, to resume after a reboot</string>
     <string name="place_no_location">Location is off</string>
     <string name="place_no_location_note">Drag the map to choose, or allow it in system settings</string>
-    <!-- 更新 on 同步与来源, its notification and the sheet before 安装未知应用. -->
+    <!-- 更新, its notification and the sheet before 安装未知应用. -->
     <string name="section_update">Updates</string>
     <string name="update_auto">Check daily</string>
     <string name="update_auto_note">A notification when there is a new version</string>
@@ -1588,7 +1595,7 @@
     <string name="message_replace_failed">Couldn’t get the original from the NAS</string>
     <string name="message_nas_not_live">The original on the NAS isn’t a live photo</string>
     <string name="album_no_nas">No NAS connected</string>
-    <string name="album_no_nas_note">Fill in the UGREEN NAS's ID, user and password in Sync &amp; sources.</string>
+    <string name="album_no_nas_note">Fill in the UGREEN NAS's ID, user and password in Services.</string>
     <string name="album_save_pictures">Save to Pictures</string>
     <string name="section_nas">UGREEN NAS</string>
     <string name="nas_photos">Photos</string>
@@ -1610,7 +1617,7 @@
     <string name="nas_failed_unreachable">Couldn’t reach the NAS</string>
     <string name="nas_failed_sign_in">Couldn’t sign in to the NAS</string>
     <string name="nas_failed_other">The NAS gave no photos</string>
-    <string name="nas_failed_note">Change the NAS’s ID, user name and password in Sync and sources.</string>
+    <string name="nas_failed_note">Change the NAS’s ID, user name and password in Services.</string>
     <string name="nas_delete_bin">%1$s will go to the NAS’s recycle bin.</string>
     <string name="nas_delete_bin_many">They will go to the NAS’s recycle bin.</string>
     <string name="nas_delete_forever">%1$s will be deleted from the NAS. Its recycle bin is off, so it can’t be restored.</string>
@@ -1652,7 +1659,7 @@
     <string name="desktop_mine">Mine</string>
     <string name="desktop_backup_at">Phone backup　%1$s</string>
     <string name="desktop_no_backup">No phone backup read yet</string>
-    <string name="desktop_backup_hint">Add the address of the phone's WebDAV backup under Sync &amp; sources to see the ledger and footprints here.</string>
+    <string name="desktop_backup_hint">Add the address of the phone's WebDAV backup under Backup to see the ledger and footprints here.</string>
     <string name="webdav_title">WebDAV backup</string>
     <string name="webdav_address">Address</string>
     <string name="webdav_note">Reads the ledger and footprints from the phone's latest backup, read-only, never written back</string>

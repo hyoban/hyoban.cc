@@ -55,6 +55,8 @@ enum class SettingsPane(val title: StringResource, val icon: ImageVector) {
     Homes(Res.string.homes_title, AppIcons.Home),
     AlignTimes(Res.string.align_times_title, AppIcons.Clock),
     Sync(Res.string.sync_title, AppIcons.CloudSync),
+    Backup(Res.string.section_backup, AppIcons.CloudUpload),
+    Services(Res.string.services_title, AppIcons.Link),
     Import(Res.string.import_title, AppIcons.Download),
 }
 

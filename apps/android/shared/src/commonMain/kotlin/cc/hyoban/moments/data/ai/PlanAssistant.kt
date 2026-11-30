@@ -34,7 +34,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.ContinuationInterceptor
 
 // Planning a trip by talking it over with a model the owner chose: any service that speaks
-// OpenAI's chat completions, at the address, with the key and the model set in 同步与来源,
+// OpenAI's chat completions, at the address, with the key and the model set in 服务,
 // asked straight from the device. What it is sent is said in [PlanContext]; what it suggests
 // comes back as [PlanItem]s, which the owner adds to the plan one by one.
 
@@ -68,7 +68,7 @@ data class PlanContext(
     val records: List<PlanRecord> = emptyList(),
     /** Now, where the device is: its time with its offset, and its zone's name. */
     val now: String = "",
-    /** What the owner set in 同步与来源 to tell the model besides, sent after the app's own instructions. */
+    /** What the owner set in 服务 to tell the model besides, sent after the app's own instructions. */
     val notes: String = "",
     /** How long and how far each day's places are apart by road, in order, by day (`YYYY-MM-DD`): the days worked out in full. */
     val driving: Map<String, Routers.Travel> = emptyMap(),
