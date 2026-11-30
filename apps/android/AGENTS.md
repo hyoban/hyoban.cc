@@ -207,9 +207,8 @@ passed on a copy.
 - No bars: `TopBar` floats `IconButton`s as circles (`LocalFloatingIconButtons`). Every
   `SubPage` and `TabPage` runs under its bar with `TopBarLargeTitle` in the page's layer, padding
   by `LocalTopClearance`; a control that stays under the circles is its `accessory`. Scroll
-  edges use `edgeBlur` (a Haze blur faded by an eased mask over a `hazeSource` that draws the
-  page colour; not Haze's progressive blur, which takes most of a 120 Hz frame's GPU under a
-  scrolling page), or blur only the text. `TitleMenu` switches between sibling pages; `subtitleAction` puts a
+  edges use `edgeBlur` (Haze progressive blur over a `hazeSource` that draws the page colour),
+  or blur only the text. `TitleMenu` switches between sibling pages; `subtitleAction` puts a
   control over the subtitle's figures. Floating controls over photos or maps are
   `FloatingButton`.
 - Continuous corners are paths, clipped by a software mask every frame. Where content keeps
