@@ -98,6 +98,7 @@ actual fun ZoomableMedia(
                 else -> AsyncImage(model, contentDescription = contentDescription, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
             }
             overlay()
+            OriginalProgress(still.loading, Modifier.align(Alignment.BottomCenter))
         }
         if (still.thumb == null) still.failed?.let { StillFailed(it) }
     }

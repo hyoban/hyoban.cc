@@ -152,7 +152,10 @@ private fun ZoomableModel(
             },
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.aspectRatio(shape)) { overlay() }
+            Box(Modifier.aspectRatio(shape)) {
+                overlay()
+                OriginalProgress(still.loading, Modifier.align(Alignment.BottomCenter))
+            }
         }
         // Not read, and nothing else of it to show.
         if (thumb == null) still.failed?.let { StillFailed(it) }

@@ -395,7 +395,11 @@ data class NasPick(val photo: NasPhoto, override val source: NasSource, val list
             }
         }.value
 
-    /** Its big thumbnail over its small one; the original comes down once it is zoomed into, or when it is added, read in tiles as it zooms. */
+    /**
+     * Its big thumbnail over its small one, then its original, fetched as soon as it is the one shown
+     * (or zoomed into, or added) and read in tiles as it zooms; turned away from before it is whole,
+     * the fetch stops.
+     */
     @Composable
     override fun rememberStill(active: Boolean, deep: Boolean): cc.hyoban.moments.ui.viewer.ViewedStill {
         val small by rememberThumb(this)
@@ -403,10 +407,18 @@ data class NasPick(val photo: NasPhoto, override val source: NasSource, val list
         val shown = large ?: small
         val shape = shown?.let { it.width.toFloat() / it.height }
             ?: if (photo.width != null && photo.height != null && photo.height > 0) photo.width.toFloat() / photo.height else 1f
-        val original by produceState(if (photo.video) null else source.nas.cached(photo), key, deep) {
-            if (!photo.video && deep && value == null) value = source.nas.fetchOriginal(photo)
+        var loading by remember(key) { mutableStateOf<Float?>(null) }
+        val original by produceState(if (photo.video) null else source.nas.cached(photo), key, deep || active) {
+            if (!photo.video && (deep || active) && value == null) {
+                loading = 0f
+                try {
+                    value = source.nas.fetchOriginal(photo) { loading = it }
+                } finally {
+                    loading = null
+                }
+            }
         }
-        return cc.hyoban.moments.ui.viewer.ViewedStill(shape, thumb = shown, model = original)
+        return cc.hyoban.moments.ui.viewer.ViewedStill(shape, thumb = shown, model = original, loading = loading)
     }
 
     /** The NAS keeps its own thumbnails, small for the grid and big for the viewer, and its client caches them. */

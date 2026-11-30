@@ -61,12 +61,20 @@ class MomentViewed(
         val nas = nas ?: return site
         val photo = remember(link) { nas.photo(link) }
         val big by produceState<ImageBitmap?>(null, link) { value = nas.thumbnail(photo, NasProtocol.BIG) }
+        var loading by remember(link) { mutableStateOf<Float?>(null) }
         val original by produceState(nas.cached(photo), link, deep) {
-            if (deep && value == null) value = nas.fetchOriginal(photo)
+            if (deep && value == null) {
+                loading = 0f
+                try {
+                    value = nas.fetchOriginal(photo) { loading = it }
+                } finally {
+                    loading = null
+                }
+            }
         }
         // The NAS not reached: the site's stands in, in the same place, so nothing starts over.
         if (big == null && original == null) return site
-        return ViewedStill(shape, thumb = big ?: site.thumb, model = original ?: big)
+        return ViewedStill(shape, thumb = big ?: site.thumb, model = original ?: big, loading = loading)
     }
 
     /**

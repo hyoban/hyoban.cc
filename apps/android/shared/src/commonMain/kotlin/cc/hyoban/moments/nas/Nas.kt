@@ -427,9 +427,10 @@ class Nas(
 
     /**
      * [photo]'s original in the cache, fetched the first time, for the viewer to read in tiles
-     * as it zooms; null when it couldn't be had. Leaving the page stops the fetch.
+     * as it zooms; null when it couldn't be had. Leaving the page stops the fetch. [progress] hears how
+     * much of it has come, 0 to 1, where its size is known.
      */
-    suspend fun fetchOriginal(photo: NasPhoto): File? {
+    suspend fun fetchOriginal(photo: NasPhoto, progress: (Float) -> Unit = {}): File? {
         cached(photo)?.let { return it }
         val lock = synchronized(fetching) { fetching.getOrPut(photo.key) { Mutex() } }
         return lock.withLock {
@@ -440,14 +441,24 @@ class Nas(
                     client.newCall(request).execute().use { response ->
                         if (!response.isSuccessful) throw HttpException(response.code, "original answered ${response.code}")
                         val body = response.body ?: throw IOException("original without a body")
+                        val total = body.contentLength().takeIf { it > 0 } ?: photo.size.takeIf { it > 0 }
                         originals.put(kept(photo)) { out ->
                             body.byteStream().use { input ->
                                 val buffer = ByteArray(1 shl 16)
+                                var read = 0L
+                                var told = -1
                                 while (true) {
                                     if (!job.isActive) throw kotlinx.coroutines.CancellationException()
                                     val n = input.read(buffer)
                                     if (n < 0) break
                                     out.write(buffer, 0, n)
+                                    read += n
+                                    // In hundredths, so a large original isn't told thousands of times.
+                                    val percent = if (total != null) (read * 100 / total).toInt() else -1
+                                    if (percent > told) {
+                                        told = percent
+                                        progress(percent / 100f)
+                                    }
                                 }
                             }
                         }

@@ -1,5 +1,8 @@
 package cc.hyoban.moments.ui.viewer
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -70,7 +73,24 @@ data class ViewedStill(
     val thumb: ImageBitmap? = null,
     val model: Any? = null,
     val failed: (() -> Unit)? = null,
+    /** How much of [model]'s original has come, 0 to 1, while it is being fetched; null otherwise. */
+    val loading: Float? = null,
 )
 
 /** The videos the players read, MP4 and its kin, by their types; another kind shows its poster. */
 val PLAYED_VIDEOS = setOf("video/mp4", "video/quicktime", "video/3gpp")
+
+/**
+ * How much of a photo's original has come while it is fetched, a short line at the photo's foot;
+ * nothing once it is whole.
+ */
+@androidx.compose.runtime.Composable
+fun OriginalProgress(loading: Float?, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier) {
+    if (loading == null) return
+    cc.hyoban.moments.ui.design.LinearProgressIndicator(
+        progress = { loading },
+        modifier = modifier.padding(bottom = cc.hyoban.moments.ui.theme.Space.m).width(64.dp),
+        color = cc.hyoban.moments.ui.theme.MediaOverlay.content,
+        trackColor = cc.hyoban.moments.ui.theme.MediaOverlay.content.copy(alpha = 0.3f),
+    )
+}
