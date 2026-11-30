@@ -47,6 +47,11 @@ Pages each have a `moments://` link; see `routeOf` in `ui/MomentsApp.kt`.
   their photos' earliest to latest time (a photo without one takes the NAS's, by its link or as
   关联已发布的照片 would match it), check-ins to the footprint stay they fall in within 300 m.
   The chosen ones become unpublished changes.
+- **Viewing 相册's photos.** Gallery, NAS and camera load alike: the grid shows small
+  thumbnails, the viewer a 1440 px one at once (the camera has only its own small one), then the original by itself (read in tiles as it
+  zooms) and those of the photos either side once it is whole. A faint line at the photo's foot
+  shows an original still coming. Only the camera's originals are also saved to the gallery
+  (Saving the card).
 - **打码.** Newly picked photos get faces and Chinese license plates covered by default (ML
   Kit, on device). Saving writes an upright JPEG with the patches drawn in and no motion clip
   or gain map; the gallery's original is untouched.

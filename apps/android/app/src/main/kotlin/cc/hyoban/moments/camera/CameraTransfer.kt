@@ -370,7 +370,7 @@ class CameraTransfer(private val context: Context) {
 
     private fun cached(photo: CameraPhoto) = originals.file(photo.kept)?.takeIf { it.length() == photo.size }
 
-    /** A photo's original on its way to the cache: how much of it is down, since when, and the file once it all is. */
+    /** A photo's original on its way to the cache: how much of it is down, and the file once it all is. */
     class Original(val size: Long) {
         var done by mutableLongStateOf(0L)
             internal set
@@ -378,7 +378,6 @@ class CameraTransfer(private val context: Context) {
             internal set
         var failed by mutableStateOf(false)
             internal set
-        val started = SystemClock.elapsedRealtime()
     }
 
     /** The originals asked for, by [CameraPhoto.key]; the viewer reads them as they fill in. */
@@ -422,16 +421,23 @@ class CameraTransfer(private val context: Context) {
         }
     }
 
-    private var prefetching: Job? = null
+    /** The photo those being read ahead are beside, and their waits. */
+    private var prefetchingFor: String? = null
+    private val prefetching = mutableListOf<Job>()
 
     /**
      * Fetches [next]'s original once [after]'s, the one shown, is down, so turning to it finds it
-     * there; only the latest asked for waits, so moving on doesn't line them up.
+     * there; those either side are fetched in the order asked, and moving on to another photo drops
+     * the ones still waiting for the last.
      */
     fun prefetch(next: CameraPhoto, after: CameraPhoto) {
-        prefetching?.cancel()
+        if (prefetchingFor != after.key) {
+            prefetching.forEach { it.cancel() }
+            prefetching.clear()
+            prefetchingFor = after.key
+        }
         if (!next.photo) return
-        prefetching = scope.launch {
+        prefetching += scope.launch {
             snapshotFlow { loading[after.key]?.let { it.file != null || it.failed } ?: true }.first { it }
             loadOriginal(next)
         }

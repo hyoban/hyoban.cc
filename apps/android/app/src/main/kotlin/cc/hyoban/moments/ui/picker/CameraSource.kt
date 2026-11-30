@@ -11,8 +11,6 @@ import android.content.Context
 import androidx.compose.ui.graphics.ImageBitmap
 import android.net.Uri
 import android.os.Build
-import android.os.SystemClock
-import android.text.format.Formatter
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
@@ -318,22 +316,24 @@ internal data class CameraPick(val photo: CameraPhoto, override val source: Came
 
     /**
      * Its copy in the album on the phone, read as a photo there is; else its thumbnail enlarged until
-     * its original is down in the cache, then the original in tiles.
+     * its original is down in the cache, how far it is shown as every source's is, then the original in tiles.
      */
     @Composable
     override fun rememberStill(active: Boolean, deep: Boolean): ViewedStill {
         val thumb by rememberThumb(this)
-        val file = albumCopy() ?: if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) source.transfer?.originalOf(photo)?.file else null
-        return ViewedStill(thumb?.let { it.width.toFloat() / it.height } ?: 1.5f, thumb = thumb, model = file)
+        val original = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) source.transfer?.originalOf(photo) else null
+        val file = albumCopy() ?: original?.file
+        val loading = original?.takeIf { file == null && !it.failed && photo.photo }?.let { if (it.size > 0) it.done.toFloat() / it.size else 0f }
+        return ViewedStill(thumb?.let { it.width.toFloat() / it.height } ?: 1.5f, thumb = thumb, model = file, loading = loading)
     }
 
-    /** Its original coming down, over it. */
+    /** Its original that couldn't be had, over it, to try again. */
     @Composable
     override fun Decor() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val transfer = source.transfer ?: return
         val original = transfer.originalOf(photo)
-        if (photo.photo && albumCopy() == null && original != null && original.file == null) Loading(original) { transfer.loadOriginal(photo) }
+        if (photo.photo && albumCopy() == null && original != null && original.failed) Failed { transfer.loadOriginal(photo) }
     }
 }
 
@@ -372,23 +372,13 @@ private fun Saving(at: Int, of: Int) {
     )
 }
 
-/** How far an original is: the spinner, how much is down of how much, and how fast; or that it failed, to try again. */
+/** An original that couldn't be had: said quietly at the photo's foot, to try again. */
 @Composable
-private fun Loading(original: CameraTransfer.Original, onRetry: () -> Unit) {
-    val context = LocalContext.current
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s, Alignment.CenterVertically)) {
-        if (original.failed) {
-            Text(stringResource(Res.string.camera_download_failed), style = AppTheme.typography.body, color = MediaOverlay.content)
+private fun Failed(onRetry: () -> Unit) {
+    Box(Modifier.fillMaxSize().padding(bottom = Space.xl), contentAlignment = Alignment.BottomCenter) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+            Text(stringResource(Res.string.camera_download_failed), style = AppTheme.typography.caption, color = MediaOverlay.content)
             TextButton(onClick = onRetry) { Text(stringResource(Res.string.action_retry), color = MediaOverlay.content) }
-            return@Column
         }
-        Spinner(color = MediaOverlay.content)
-        val seconds = (SystemClock.elapsedRealtime() - original.started) / 1000f
-        val perSecond = if (seconds > 0.3f) (original.done / seconds).toLong() else 0L
-        Text(
-            stringResource(Res.string.camera_loading, Formatter.formatShortFileSize(context, original.done), Formatter.formatShortFileSize(context, original.size),
-                Formatter.formatShortFileSize(context, perSecond)),
-            style = AppTheme.typography.caption, color = MediaOverlay.content,
-        )
     }
 }

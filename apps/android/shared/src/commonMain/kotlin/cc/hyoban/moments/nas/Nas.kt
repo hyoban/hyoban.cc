@@ -472,6 +472,11 @@ class Nas(
         }
     }
 
+    /** Waits for [photo]'s original while it is being fetched; at once when it isn't. */
+    suspend fun awaitFetch(photo: NasPhoto) {
+        synchronized(fetching) { fetching[photo.key] }?.withLock { }
+    }
+
     /** The start of [photo]'s original, enough for its EXIF. */
     suspend fun head(photo: NasPhoto): ByteArray? {
         val key = "head:${kept(photo)}"

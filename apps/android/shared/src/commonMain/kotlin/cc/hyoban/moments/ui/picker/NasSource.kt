@@ -124,6 +124,28 @@ class NasSource(
         if (!photo.video) scope.launch { nas.head(photo) }
     }
 
+    /** The photo the originals being read ahead are beside, and those fetches. */
+    private var aheadOf: String? = null
+    private val aheadJobs = mutableListOf<Job>()
+
+    /**
+     * Fetches [photo]'s original once [after]'s, the one shown, is down, so turning to it finds it
+     * whole; moving on to another photo stops those still read for the last one.
+     */
+    fun prefetchOriginal(photo: NasPhoto, after: NasPhoto) {
+        if (photo.video) return
+        if (aheadOf != after.key) {
+            aheadJobs.forEach { it.cancel() }
+            aheadJobs.clear()
+            aheadOf = after.key
+        }
+        if (nas.cached(photo) != null) return
+        aheadJobs += scope.launch {
+            nas.awaitFetch(after)
+            nas.fetchOriginal(photo)
+        }
+    }
+
     /**
      * Reads the first page of [album]'s photos under [filter], the timeline's without one, and the
      * albums if they aren't yet. Asked whether they have a place, it reads where they were taken first.
@@ -425,8 +447,11 @@ data class NasPick(val photo: NasPhoto, override val source: NasSource, val list
     override suspend fun thumbnail(size: Int): ImageBitmap? =
         source.nas.thumbnail(photo, if (size > 320) NasProtocol.BIG else NasProtocol.SMALL)
 
-    /** Its big thumbnail and the start of its original (its EXIF, kept), fetched ahead so turning to it shows it at once. */
-    override fun ahead(from: cc.hyoban.moments.ui.viewer.ViewedMedia, reading: cc.hyoban.moments.ui.viewer.ReadAhead) = source.prefetch(photo)
+    /** Its big thumbnail and the start of its original (its EXIF, kept), then the original itself, fetched ahead so turning to it shows it whole. */
+    override fun ahead(from: cc.hyoban.moments.ui.viewer.ViewedMedia, reading: cc.hyoban.moments.ui.viewer.ReadAhead) {
+        source.prefetch(photo)
+        (from as? NasPick)?.let { source.prefetchOriginal(photo, after = it.photo) }
+    }
 
     @Composable
     override fun badge(): BadgeKind? = when {

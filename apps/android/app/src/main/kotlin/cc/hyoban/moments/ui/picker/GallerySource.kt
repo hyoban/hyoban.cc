@@ -292,14 +292,19 @@ internal data class GalleryPick(val item: LocalItem, override val source: Galler
         }.value
     }
 
-    /** From the file itself, read in tiles as it zooms, over its thumbnail; a video's frame, large. */
+    /** Its large thumbnail over its small one, then the file itself, read in tiles as it zooms; a video's frame, large. */
     @Composable
     override fun rememberStill(active: Boolean, deep: Boolean): cc.hyoban.moments.ui.viewer.ViewedStill {
         val small by rememberThumb(this)
-        val large = if (item.video) rememberThumb(this, size = 1440).value else null
+        val large by rememberThumb(this, size = LARGE)
         val shape = if (item.width != null && item.height != null && item.height > 0) item.width.toFloat() / item.height
             else small?.let { it.width.toFloat() / it.height } ?: 1f
         return cc.hyoban.moments.ui.viewer.ViewedStill(shape, thumb = large ?: small, model = if (item.video) null else item.uri)
+    }
+
+    /** Its large thumbnail, read ahead so turning to it shows it at once; the file itself is on the phone already. */
+    override fun ahead(from: cc.hyoban.moments.ui.viewer.ViewedMedia, reading: cc.hyoban.moments.ui.viewer.ReadAhead) {
+        if (cachedThumb(LARGE) == null) reading.scope.launch { thumbnail(LARGE) }
     }
 
     /** A video and its length, or a motion photo as the media store says, listed once for all of them. */
@@ -343,3 +348,6 @@ private fun Limited(count: Int, onChange: () -> Unit) {
         TextButton(onClick = onChange, modifier = Modifier.testTag("picker_limited_change")) { Text(stringResource(Res.string.picker_change)) }
     }
 }
+
+/** The large thumbnail's longest side, as the NAS's big one. */
+private const val LARGE = 1440

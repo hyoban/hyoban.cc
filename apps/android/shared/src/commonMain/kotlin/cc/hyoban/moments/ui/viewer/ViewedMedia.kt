@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.viewer
 
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
@@ -81,16 +82,16 @@ data class ViewedStill(
 val PLAYED_VIDEOS = setOf("video/mp4", "video/quicktime", "video/3gpp")
 
 /**
- * How much of a photo's original has come while it is fetched, a short line at the photo's foot;
- * nothing once it is whole.
+ * How much of a photo's original has come while it is fetched, every source alike: a short, faint
+ * hairline at the photo's foot that doesn't draw the eye from the photo; nothing once it is whole.
  */
 @androidx.compose.runtime.Composable
 fun OriginalProgress(loading: Float?, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier) {
     if (loading == null) return
     cc.hyoban.moments.ui.design.LinearProgressIndicator(
         progress = { loading },
-        modifier = modifier.padding(bottom = cc.hyoban.moments.ui.theme.Space.m).width(64.dp),
-        color = cc.hyoban.moments.ui.theme.MediaOverlay.content,
-        trackColor = cc.hyoban.moments.ui.theme.MediaOverlay.content.copy(alpha = 0.3f),
+        modifier = modifier.padding(bottom = cc.hyoban.moments.ui.theme.Space.s).width(40.dp).height(2.dp),
+        color = cc.hyoban.moments.ui.theme.MediaOverlay.content.copy(alpha = 0.7f),
+        trackColor = cc.hyoban.moments.ui.theme.MediaOverlay.content.copy(alpha = 0.2f),
     )
 }
