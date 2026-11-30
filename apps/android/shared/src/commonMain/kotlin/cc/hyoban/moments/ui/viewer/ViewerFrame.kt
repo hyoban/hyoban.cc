@@ -210,14 +210,18 @@ fun ViewerFrame(
         // How tall the top bar is, the status bar's room included: with the info up the photo is centred
         // between it and the sheet. It is the same for every photo, so nothing moves as pages turn.
         var barHeight by remember { mutableStateOf(0.dp) }
+        // The bottom bar's too: upright with the bars up, the photo is centred between them rather
+        // than under them; with the bars put away by a tap it has the whole screen again.
+        var bottomBarHeight by remember { mutableStateOf(0.dp) }
+        val barsUp by animateFloatAsState(if (chrome && !inPip && !sideways) 1f else 0f, AppTheme.motionScheme.defaultSpatialSpec(), label = "bars")
         val backdrop = Color.Black
         Box(Modifier.fillMaxSize().drawBehind { drawRect(backdrop.copy(alpha = 1f - progress())) })
         HorizontalPager(
             pager,
             Modifier.fillMaxSize()
                 .padding(
-                    top = if (sideways || info == null) 0.dp else barHeight * opened,
-                    bottom = if (sideways || info == null) 0.dp else panelHeight * opened,
+                    top = if (sideways) 0.dp else barHeight * maxOf(barsUp, if (info == null) 0f else opened),
+                    bottom = if (sideways) 0.dp else (if (info == null) 0.dp else panelHeight * opened) + bottomBarHeight * barsUp * (1f - opened),
                     end = if (sideways && info != null) panelWidth * opened else 0.dp,
                 )
                 // The drag moves and shrinks the photo in layout, not just in drawing, so
@@ -287,7 +291,7 @@ fun ViewerFrame(
             exit = fadeOut(motion.fastEffectsSpec()),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            Column(Modifier.fillMaxWidth().background(MediaOverlay.bar).navigationBarsPadding().sideInsetsPadding()) {
+            Column(Modifier.fillMaxWidth().onSizeChanged { bottomBarHeight = with(density) { it.height.toDp() } }.background(MediaOverlay.bar).navigationBarsPadding().sideInsetsPadding()) {
                 controls()
                 if (!sideways && count > 1) Filmstrip(pager, key, thumb, thumbLabel, marked, Modifier.padding(top = Space.s))
                 Row(Modifier.padding(start = Space.gutter - Space.s, end = Space.xs, bottom = Space.xs), verticalAlignment = Alignment.CenterVertically) {
