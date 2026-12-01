@@ -2,13 +2,15 @@ name: Android release
 
 # Pushing a tag `android-v1.2.3` builds the app at that version, signed with the release key,
 # and puts the APK in a GitHub release of the same name. The app finds its updates by that tag and
-# the APK's name, `here-1.2.3.apk`, so keep both.
+# the APK's name, `here-1.2.3.apk`, so keep both. Tests aren't run again here: the release waits for
+# the commit's Verify run on `main` and publishes only if its `android` job passed.
 on:
   push:
     tags:
       - 'android-v*'
 
 permissions:
+  actions: read
   contents: write
 
 jobs:
@@ -48,8 +50,29 @@ jobs:
           ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
         run: |
           version="${GITHUB_REF_NAME#android-v}"
-          ./gradlew :app:testDebugUnitTest :app:assembleRelease -PappVersion="$version" --no-daemon
+          # R8 runs inside Gradle and is the slowest task. The runner has 16 GB, and Kotlin's daemon
+          # takes the same heap setting.
+          ./gradlew :app:assembleRelease -PappVersion="$version" --no-daemon \
+            -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8"
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/here-$version.apk"
+      - name: Wait for the commit's Verify run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          run_id=$(gh run list --workflow verify.yml --event push --commit "$GITHUB_SHA" \
+            --json databaseId --jq '.[0].databaseId')
+          if [ -z "$run_id" ]; then
+            echo "::error::No Verify run for $GITHUB_SHA; tag a commit that was pushed to main"
+            exit 1
+          fi
+          gh run watch "$run_id" --interval 15 > /dev/null || true
+          conclusion=$(gh run view "$run_id" --json jobs \
+            --jq '.jobs[] | select(.name == "android") | .conclusion')
+          if [ "$conclusion" != success ]; then
+            echo "::error::Verify's android job for $GITHUB_SHA is '${conclusion:-missing}'"
+            exit 1
+          fi
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}

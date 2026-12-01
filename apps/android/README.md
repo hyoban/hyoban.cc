@@ -263,9 +263,10 @@ adb -s emulator-5554 shell am instrument -w -e class cc.hyoban.moments.footprint
 ## Releasing
 
 - **Android.** Pushing a tag `android-v1.2.3` runs `.github/workflows/android-release.yml`:
-  unit tests, a release build (version code 10203, each part under 100), and `here-1.2.3.apk`
-  in a GitHub release of the same name. Other builds take their version from the newest tag,
-  so a local build installs over the release.
+  a release build (version code 10203, each part under 100) and, once the commit's `verify.yml`
+  run on `main` has passed its `android` job (unit tests included), `here-1.2.3.apk` in a GitHub
+  release of the same name. Tag only commits already pushed to `main`. Other builds take their
+  version from the newest tag, so a local build installs over the release.
 - **Mac.** Pushing `mac-v1.2.3` runs `.github/workflows/mac-release.yml`, which runs
   `./gradlew :desktop:packageReleaseDmg -PappVersion=1.2.3` (ProGuard with
   `desktop/rules.pro`, shrinking only) and publishes `Here-1.2.3.dmg`. It packages with
