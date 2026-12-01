@@ -1,5 +1,5 @@
 ---
-title: 复刻 Telegram 的返回和切换
+title: 在 Compose 里复刻 Telegram 的返回和切换
 link: telegram-back
 description: 由 AI 撰写：参数、算法和可直接改用的 Compose 代码。
 ogImage: https://image.hyoban.cc/posts/telegram-back/cover.jpg
@@ -19,11 +19,21 @@ pubDate: '2026-12-01T13:00:00.000Z'
 
 最少要做的事：
 
-1. 照着[参数](#系统返回手势)实现三段动画。
-2. 用[返回控制器](#返回控制器)接管 Navigation 的返回，并给 NavHost 一个独立的 dispatcher。
+1. 看[三段动画](#三段动画)的参数，知道要做成什么样。
+2. 复制[返回控制器](#返回控制器)接管 Navigation 的返回，并给 NavHost 一个独立的 dispatcher。
 3. 每个页面套上[页面绘制](#页面绘制)，被推入的页面再加上[页面横滑](#页面横滑-1)。
 4. 在 `MainActivity` 里加上[一行窗口设置](#接入-navhost)，否则部分系统不发返回进度。
 5. 对照[检查清单](#检查清单)逐条确认。
+
+## 为什么不用默认的过渡
+
+Navigation Compose 自带的过渡（`DefaultNavTransitions`）是：进入和退出都淡入淡出 700ms，pop 用同样的过渡；预测式返回时，回来的页面淡入，离开的页面以中心为原点缩到 0.7，进度由系统手势直接 seek。和 Telegram 比，差在这几处：
+
+- **只能从屏幕边缘起手。** 预测式返回只响应系统手势，没有「在页面任意位置横滑」。
+- **形状不对。** 缩放中心固定在页面中心，不跟手指的高度；没有 56dp 的位移上限，也没有随位移变化的遮罩。
+- **松手后的节奏不对。** 完成时播的是 pop 过渡本身，取消时按剩余进度 × 过渡总时长回到原处，都不能按距离算时长、换成 ease-out quint。
+
+这些都要按手势状态逐帧算，所以页面自己画，Navigation 只负责同时保留两个页面。
 
 ## 适用范围
 
@@ -50,7 +60,7 @@ ease-out quint 在 Telegram 里是 `CubicBezierInterpolator.EASE_OUT_QUINT`，�
 | 松手返回 | 滑到 屏宽 + 56dp，`max(200ms × 剩余距离 ÷ 屏宽, 380ms)`，ease-out quint |
 | 松手取消 | 回到 0，`max(320ms × 距离 ÷ 屏宽, 320ms)`，ease-out quint               |
 
-来源：`LaunchActivity` 的 `LAZY_START`；`ActionBarLayout` 的 `onBackProgress`、`drawChild`、`animateBackEndAnimation`。
+来源：[`LaunchActivity` 的 `LAZY_START`](https://github.com/DrKLO/Telegram/blob/378037ad3c81fe838d8e16fbf3af0b4b58e9f0df/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java#L786)；`ActionBarLayout` 的 [`onBackProgress`](https://github.com/DrKLO/Telegram/blob/378037ad3c81fe838d8e16fbf3af0b4b58e9f0df/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java#L1681)、[`drawChild`](https://github.com/DrKLO/Telegram/blob/378037ad3c81fe838d8e16fbf3af0b4b58e9f0df/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java#L1194)、[`animateBackEndAnimation`](https://github.com/DrKLO/Telegram/blob/378037ad3c81fe838d8e16fbf3af0b4b58e9f0df/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java#L1710)。
 
 ```text
 手势中：  p' = max(0, progress − 0.015) / 0.985
@@ -83,11 +93,12 @@ xychart
 | 起动       | 横向 ≥ 0.4cm，且 横向 ÷ 3 > 纵向                                     |
 | 手势中     | 一比一跟手，不缩放                                                   |
 | 判定返回   | 不满足「距离 < 屏宽/3 且（速度 < 3500px/s 或 横向速度 < 纵向速度）」 |
+| 速度单位   | 物理像素每秒，没按密度换算：同样的甩动，在密度高的屏幕上数值更大     |
 | 没起动就甩 | 横向速度 ≥ 3500px/s 且大于纵向，也算返回                             |
 | 松手返回   | `max(200ms × 剩余距离 ÷ 屏宽, 50ms)`，accelerate-decelerate          |
 | 松手取消   | `max(320ms × 距离 ÷ 屏宽, 120ms)`，accelerate-decelerate             |
 
-来源：`ActionBarLayout` 的 `onTouchEvent`、`animateBackEndAnimation`。圆角和遮罩与系统手势相同。
+来源：`ActionBarLayout` 的 [`onTouchEvent`](https://github.com/DrKLO/Telegram/blob/378037ad3c81fe838d8e16fbf3af0b4b58e9f0df/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java#L1522)（[起动](https://github.com/DrKLO/Telegram/blob/378037ad3c81fe838d8e16fbf3af0b4b58e9f0df/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java#L1549)、[判定](https://github.com/DrKLO/Telegram/blob/378037ad3c81fe838d8e16fbf3af0b4b58e9f0df/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java#L1599)）、[`animateBackEndAnimation`](https://github.com/DrKLO/Telegram/blob/378037ad3c81fe838d8e16fbf3af0b4b58e9f0df/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java#L1710)。圆角和遮罩与系统手势相同。
 
 ```text
 起动：    dx ≥ 0.4cm 且 dx / 3 > |dy|，且触摸没有被子组件消费；起点重置为起动时的手指位置
@@ -116,7 +127,7 @@ flowchart TB
 | 时长                | 320ms，ease-out quint                               |
 | 非首页 tab 上按返回 | 滑回首页，不退出                                    |
 
-来源：`ViewPagerActivity.getManualScrollDuration`、`ViewPagerFixed.scrollToPosition`、`MainTabsActivity.onBackPressed`。
+来源：[`ViewPagerActivity.getManualScrollDuration`](https://github.com/DrKLO/Telegram/blob/378037ad3c81fe838d8e16fbf3af0b4b58e9f0df/TMessagesProj/src/main/java/org/telegram/ui/ViewPagerActivity.java#L529)、[`ViewPagerFixed.scrollToPosition`](https://github.com/DrKLO/Telegram/blob/378037ad3c81fe838d8e16fbf3af0b4b58e9f0df/TMessagesProj/src/main/java/org/telegram/ui/Components/ViewPagerFixed.java#L255)、[`MainTabsActivity.onBackPressed`](https://github.com/DrKLO/Telegram/blob/378037ad3c81fe838d8e16fbf3af0b4b58e9f0df/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java#L819)。
 
 ```text
 forward = 新 tab 的序号 > 旧 tab 的序号
@@ -126,6 +137,8 @@ forward = 新 tab 的序号 > 旧 tab 的序号
 ```
 
 ## 在 Compose 中实现
+
+下面的代码是节选，省略了 import 和项目里的其他部分。完整的文件在 Here 的仓库里：[BackPreview.kt](https://github.com/hyoban/hyoban.cc/blob/27b21ad05771d151dc40b4598e6b8482649a2071/apps/android/app/src/main/kotlin/cc/hyoban/moments/ui/BackPreview.kt)（返回控制器、页面绘制、页面横滑）、[TabSlide.kt](https://github.com/hyoban/hyoban.cc/blob/27b21ad05771d151dc40b4598e6b8482649a2071/apps/android/app/src/main/kotlin/cc/hyoban/moments/ui/TabSlide.kt)、[MomentsApp.kt](https://github.com/hyoban/hyoban.cc/blob/27b21ad05771d151dc40b4598e6b8482649a2071/apps/android/app/src/main/kotlin/cc/hyoban/moments/ui/MomentsApp.kt)（接入 NavHost 和 tab）、[MainActivity.kt](https://github.com/hyoban/hyoban.cc/blob/27b21ad05771d151dc40b4598e6b8482649a2071/apps/android/app/src/main/kotlin/cc/hyoban/moments/MainActivity.kt)。
 
 ### 结构
 
@@ -477,16 +490,7 @@ override fun onAttachedToWindow() {
 
 ### 点击 tab 切换
 
-先导航，再让新旧两页一起滑；新页面显示后的头几帧可能很慢，要等它们过去再开始滑。
-
-```mermaid 不等的话，320ms 的动画会在一两帧里放完
-gantt
-  dateFormat x
-  axisFormat %Lms
-  section 点击 tab
-  等新页面的头几帧（最多 200ms） : a, 0, 200ms
-  滑动 320ms，ease-out quint : b, after a, 320ms
-```
+先导航，再让新旧两页一起滑。隐藏过的页面重新显示后，头几帧可能要 40–200ms；不等的话，320ms 的动画会在一两帧里放完。所以先等到帧间隔回到 20ms 以内（最多等 200ms），再开始滑。
 
 <details>
 <summary>代码：TabSlide（40 行）</summary>
@@ -561,7 +565,7 @@ BackHandler(enabled = !canGoBack && current != null && current != firstTab) {
 
 ## 检查清单
 
-每条先写看到的现象，再写原因和做法。前七条都在 Here 上遇到并确认过，括号里是依据；后两条是按代码推出来的预防。
+每条先写看到的现象，再写原因和做法。前八条都在 Here 上遇到并确认过，括号里是依据；后两条是按代码推出来的预防。
 
 - **后台的 tab 页面还会吃掉返回。** activity 1.13 的 `BackHandler` 优先使用 `LocalNavigationEventDispatcherOwner`，找不到才用 `LocalOnBackPressedDispatcherOwner`（反编译 `BackHandlerKt`），所以替换后者已经屏蔽不了。给后台页面一个 `rememberNavigationEventDispatcherOwner(enabled = false)`。
 - **系统返回手势时页面完全不动。** ColorOS 不发返回进度：系统日志里只有 `dispatchOnBackStarted` 和之后的取消或完成（在另一个 Compose 应用里确认）。在 `onAttachedToWindow` 里执行 `window.attributes = window.attributes` 后才收到。
@@ -588,10 +592,45 @@ BackHandler(enabled = !canGoBack && current != null && current != firstTab) {
 
 ## 验证
 
-- 拖到一半的样子：`adb shell "input motionevent DOWN …; input motionevent MOVE …; sleep 0.3; screencap -p /sdcard/a.png"`，截图在手机上直接完成，不受传输延迟影响。
-- 动画曲线：`adb shell screenrecord` 录屏后，用 ffmpeg 抽出某一行像素（`crop=W:1:0:Y,format=gray`），逐帧计算页面边缘的位置。
-- 帧耗时：`adb shell dumpsys gfxinfo <package> framestats`，看每帧 `SyncQueued − HandleInputStart`（UI 线程）和总时长。
-- adb 注入的快速甩动，速度估算不可靠，甩动阈值要用真手指测。
+先取屏幕尺寸和包名：
+
+```bash
+read W H <<<"$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | tr x ' ')"
+PKG=com.example.app
+```
+
+**拖到一半的样子。** 在手机上注入一次停在半路的横滑并截图，截图在手机上完成，不受 adb 传输延迟影响：
+
+```bash
+Y=$((H / 2))
+adb shell "input motionevent DOWN $((W / 3)) $Y; \
+  input motionevent MOVE $((W / 2)) $Y; input motionevent MOVE $((W * 2 / 3)) $Y; \
+  sleep 0.3; screencap -p /sdcard/mid.png; input motionevent UP $((W * 2 / 3)) $Y"
+adb pull /sdcard/mid.png
+```
+
+**动画曲线。** 录下一次返回，从每一帧取屏幕中间的一行像素，按帧从上到下拼成一张图：页面边缘在图里画出的线就是位移随时间的曲线，每行是一帧。
+
+```bash
+adb shell screenrecord --time-limit 4 /sdcard/back.mp4 &
+sleep 1 && adb shell input swipe $((W / 3)) $((H / 2)) $((W * 5 / 6)) $((H / 2)) 120
+wait && adb pull /sdcard/back.mp4
+ffmpeg -loglevel error -i back.mp4 -vf "format=gray,crop=iw:1:0:ih/2" -f rawvideo rows.raw
+VW=$(ffprobe -v error -select_streams v -show_entries stream=width -of csv=p=0 back.mp4)
+{ printf 'P5\n%d %d\n255\n' "$VW" $(($(wc -c < rows.raw) / VW)); cat rows.raw; } > rows.pgm
+```
+
+**帧耗时。** 先清零，操作一次，再读每帧的时间戳：
+
+```bash
+adb shell dumpsys gfxinfo $PKG reset
+# 在手机上点一次 tab 或返回一次
+adb shell dumpsys gfxinfo $PKG framestats | grep -A200 "PROFILEDATA"
+```
+
+UI 线程耗时看每行的 `SyncQueued − HandleInputStart`，整帧看 `FrameCompleted − IntendedVsync`（单位纳秒）。
+
+adb 注入的快速甩动，速度估算不可靠，3500px/s 的甩动阈值要用真手指测。
 
 ## 致谢
 
