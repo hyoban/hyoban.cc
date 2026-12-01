@@ -1,7 +1,7 @@
 import type { Mode } from './year-share-pictures.ts'
 
-// The year review's share button (src/pages/[year].astro) and its menu: a long picture or
-// squares. What draws them (./year-share-pictures.ts) loads only once one is picked, so
+// The year review's share button (src/pages/[year].astro) and its menu: a long picture, or
+// cards for WeChat Moments or Xiaohongshu. What draws them (./year-share-pictures.ts) loads only once one is picked, so
 // the page loads with this alone.
 
 /** Hands `files` to the share sheet; false when the tap that asked for it has gone stale. */

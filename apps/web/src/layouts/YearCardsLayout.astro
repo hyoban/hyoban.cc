@@ -1,0 +1,59 @@
+---
+import '@/styles/index.css'
+
+// The page a year review's share cards are drawn from (src/components/Review.astro with
+// `cards`): loaded out of sight by src/year-share-pictures.ts, never linked or indexed. Laid
+// out 640px wide, the narrowest width the review's parts keep their wide layouts at, with
+// the text set larger than the page's, since the pictures are seen shrunk to a phone's width.
+// `?ratio=portrait` makes the cards 3:4 for Xiaohongshu; square, for WeChat Moments' grid,
+// otherwise.
+
+// The same props as the page's layout (src/layouts/Layout.astro), its title alone used.
+interface Props {
+  title: string
+  shareTitle?: string | undefined
+  description?: string | undefined
+  image?: string | undefined
+}
+
+const { title } = Astro.props
+---
+
+<html lang="zh-Hans" class="is-sharing year-cards-page">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=640" />
+    <meta name="robots" content="noindex" />
+    <title>{title}</title>
+    <script is:inline>
+      document.documentElement.dataset.ratio =
+        new URLSearchParams(location.search).get('ratio') === 'portrait' ? 'portrait' : 'square'
+      // Every part as the reader ends up seeing it on the page.
+      addEventListener('DOMContentLoaded', () => {
+        for (const section of document.querySelectorAll('.year-section')) section.classList.add('is-revealed')
+      })
+    </script>
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>
+
+<style is:global>
+  html.year-cards-page {
+    --card-width: 640px;
+    --card-height: 640px;
+    overflow: hidden;
+    font-size: 20px;
+
+    &[data-ratio='portrait'] {
+      --card-height: calc(640px * 4 / 3);
+    }
+
+    & body {
+      width: var(--card-width);
+      margin: 0;
+      padding: 0;
+    }
+  }
+</style>

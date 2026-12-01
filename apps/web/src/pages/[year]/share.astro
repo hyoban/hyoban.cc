@@ -1,0 +1,20 @@
+---
+import Review from '@/components/Review.astro'
+import { getMoments } from '@/moments'
+import { getReviewYears } from '@/year-review'
+
+// A year's review as share cards (src/components/Review.astro with `cards`), drawn into
+// pictures by src/year-share-pictures.ts.
+export async function getStaticPaths() {
+  const years = getReviewYears(await getMoments())
+  return years.map((year, index) => ({
+    params: { year: String(year) },
+    // The year before, for the cities first reached this year.
+    props: { year, previous: years[index - 1], years },
+  }))
+}
+
+const { year, previous, years } = Astro.props as { year: number; previous?: number; years: number[] }
+---
+
+<Review year={year} previous={previous} years={years} cards />

@@ -1,42 +1,27 @@
-import { SITE_HOST, site } from './site-config.ts'
 import { getSeed, SEED_PARAMETER } from './year-random.ts'
 
-// A year review as pictures to share: the page's own content drawn in the browser by
-// modern-screenshot, everything shown at once as it ends up. As one long picture with the
-// site's mark at the foot; or cut between its parts and laid out on squares, a few short
-// parts to a square and a tall one shrunk to fit its own, nine at most where shrinking a
-// little more gets there, each marked and numbered. A long
-// picture on a phone is the page as the phone lays it out; everything else is drawn from
-// the page loaded again out of sight at the narrowest wide layout, where the footprint and
-// the days, which spread wider than the words on a big screen, keep to their column, and
-// a square isn't left with a phone's tall, narrow columns. The photos come from
-// the image origin, which answers with Access-Control-Allow-Origin so the drawing can be
-// read back. A phone hands the pictures to the share sheet; anything else saves them, the
-// squares as one ZIP. Loaded only once a picture is asked for (./year-share.ts), so none of
-// it, nor modern-screenshot or fflate, weighs on the page's load.
+// A year review as pictures to share, drawn in the browser by modern-screenshot. As one
+// long picture with the site's mark at the foot: on a phone the page as the phone lays it
+// out, anything else the page loaded again out of sight at the narrowest wide layout, where
+// the footprint and the days, which spread wider than the words on a big screen, keep to
+// their column. Or as cards, one picture each, square for WeChat Moments' grid or 3:4 for
+// Xiaohongshu: the review's own share cards (/<year>/share/, Review.astro with `cards`),
+// loaded out of sight. The photos come from the image origin, which answers with
+// Access-Control-Allow-Origin so the drawing can be read back. A phone hands the pictures
+// to the share sheet; anything else saves them, cards as one ZIP. Loaded only once a picture
+// is asked for (./year-share.ts), so none of it, nor modern-screenshot or fflate, weighs on
+// the page's load.
 
 // The most pixels one canvas may hold on iOS Safari; past it the drawing comes out blank.
 const MAX_PIXELS = 16_000_000
 const MAX_SCALE = 3
 const PADDING = { x: 32, y: 48 }
 const IMAGE_WAIT = 10_000
-/** A square's room for its mark, and the space between the parts on it, in CSS pixels. */
-const SQUARE_FOOTER = 32
-const SQUARE_GAP = 40
-/**
- * How far past the column a square still takes from the drawing, in CSS pixels: the year's
- * numerals and the clock's labels lean out of it a little, and keep their edges.
- */
-const SQUARE_BLEED = 24
-/** As many squares as a post takes in a grid of nine. */
-const MAX_SQUARES = 9
-/** How much more than a square holds a run may take to keep within MAX_SQUARES, shrunk. */
-const MAX_STRETCH = 1.6
+/** How wide a card is laid out (src/layouts/YearCardsLayout.astro), and drawn, in pixels. */
+const CARD_WIDTH = 640
+const CARD_PICTURE_WIDTH = 1080
 
-export type Mode = 'long' | 'square'
-/** A part of the page, from the heading down: where it lies in the drawing, in CSS pixels. */
-type Block = { top: number; height: number }
-type Drawing = { canvas: HTMLCanvasElement; scale: number; width: number; blocks: Block[] }
+export type Mode = 'long' | 'square' | 'portrait'
 
 /**
  * The narrowest screen the page lays out wide for (40rem), with room for the wide
@@ -55,8 +40,8 @@ function load(image: HTMLImageElement) {
   })
 }
 
-/** The page loaded again out of sight at FRAME_WIDTH, for its content's layout. */
-async function openWide() {
+/** `url` loaded out of sight, `width` wide, with this visit's seed for the same photos. */
+async function openFrame(url: URL, width: number) {
   const frame = document.createElement('iframe')
   frame.setAttribute('aria-hidden', 'true')
   frame.tabIndex = -1
@@ -64,36 +49,54 @@ async function openWide() {
     position: 'fixed',
     top: '0',
     left: '-20000px',
-    width: `${FRAME_WIDTH}px`,
+    width: `${width}px`,
     height: '800px',
     border: '0',
     pointerEvents: 'none',
   })
   const loaded = new Promise((resolve) => frame.addEventListener('load', resolve, { once: true }))
-  // This visit's seed, so the frame shows the same photos in the same order as the page.
-  const url = new URL(location.href)
   url.searchParams.set(SEED_PARAMETER, String(getSeed()))
   frame.src = url.href
   document.body.append(frame)
   await loaded
   const page = frame.contentDocument
-  // No scrollbar: where one takes room (Windows, or macOS set to show them always), the
-  // column narrows by it while the wide sections, sized by 100vw, don't, and spill over.
-  page?.documentElement.style.setProperty('overflow', 'hidden')
-  const content = page?.querySelector<HTMLElement>(CONTENT)
-  if (!content) {
+  if (!page) {
     frame.remove()
     throw new Error('The page did not load to be drawn.')
   }
-  return { content, close: () => frame.remove() }
+  // No scrollbar: where one takes room (Windows, or macOS set to show them always), the
+  // column narrows by it while the wide sections, sized by 100vw, don't, and spill over.
+  page.documentElement.style.setProperty('overflow', 'hidden')
+  return { page, close: () => frame.remove() }
+}
+
+/** The page loaded again out of sight at FRAME_WIDTH, for its content's layout. */
+async function openWide() {
+  const { page, close } = await openFrame(new URL(location.href), FRAME_WIDTH)
+  const content = page.querySelector<HTMLElement>(CONTENT)
+  if (!content) {
+    close()
+    throw new Error('The page did not load to be drawn.')
+  }
+  return { content, close }
+}
+
+/** Waits for the photos in `root` to load, those waiting to be scrolled to as well, and fonts. */
+async function settle(root: HTMLElement) {
+  // The picture needs them all, but not one that never comes.
+  await Promise.race([
+    Promise.all([...root.querySelectorAll('img')].map(load)),
+    new Promise((resolve) => setTimeout(resolve, IMAGE_WAIT)),
+  ])
+  await root.ownerDocument.fonts.ready
 }
 
 /** Whether `node` is an element matching `selector`, from this page or one in a frame. */
 const matches = (node: Node, selector: string) =>
   node.nodeType === Node.ELEMENT_NODE && (node as Element).matches(selector)
 
-/** Draws `content` on a canvas as sharp as one may be, with where each of its parts lies. */
-async function drawYear(content: HTMLElement): Promise<Drawing> {
+/** Draws `content` on a canvas as sharp as one may be, with the site's mark at its foot. */
+async function drawYear(content: HTMLElement) {
   const page = content.ownerDocument
   const root = page.documentElement
   root.classList.add('is-sharing')
@@ -108,31 +111,12 @@ async function drawYear(content: HTMLElement): Promise<Drawing> {
   }
 
   try {
-    // Photos further down wait to load until they're scrolled to; the picture needs them
-    // all, but not one that never comes.
-    await Promise.race([
-      Promise.all([...content.querySelectorAll('img')].map(load)),
-      new Promise((resolve) => setTimeout(resolve, IMAGE_WAIT)),
-    ])
-    await page.fonts.ready
+    await settle(content)
     const { domToCanvas } = await import('modern-screenshot')
     const width = content.offsetWidth + PADDING.x * 2
     const height = content.offsetHeight + PADDING.y * 2
     const scale = Math.min(MAX_SCALE, Math.sqrt(MAX_PIXELS / (width * height)))
-
-    const top = content.getBoundingClientRect().top
-    const blocks = [...content.children]
-      .filter(
-        (child) =>
-          child.getBoundingClientRect().height > 0 &&
-          !matches(child, '[data-share-skip], .year-share-mark, script, style'),
-      )
-      .map((child) => {
-        const rect = child.getBoundingClientRect()
-        return { top: PADDING.y + rect.top - top, height: rect.height }
-      })
-
-    const canvas = await domToCanvas(content, {
+    return await domToCanvas(content, {
       width,
       height,
       scale,
@@ -143,88 +127,41 @@ async function drawYear(content: HTMLElement): Promise<Drawing> {
       // to be read back, without the header that allows it: ask for it again.
       fetch: { requestInit: { cache: 'reload' } },
     })
-    return { canvas, scale, width: content.offsetWidth, blocks }
   } finally {
     root.classList.remove('is-sharing')
   }
 }
 
-/**
- * The parts in runs of squares, no more than MAX_SQUARES when they can be: packed into
- * `room`, and if that takes too many, into a little more room each time, a run then
- * shrunk to fit its square, as far as MAX_STRETCH.
- */
-function packSquares(blocks: Block[], room: number) {
-  for (let stretch = 1; ; stretch += 0.05) {
-    const squares = packRuns(blocks, room * stretch)
-    if (squares.length <= MAX_SQUARES || stretch >= MAX_STRETCH) return squares
-  }
-}
-
-/** The parts in runs that fit `room` each, in order; a part too tall for one has its own. */
-function packRuns(blocks: Block[], room: number) {
-  const squares: Block[][] = []
-  let height = Infinity
-  for (const block of blocks) {
-    const added = height + SQUARE_GAP + block.height
-    if (squares.length > 0 && added <= room) {
-      squares.at(-1)!.push(block)
-      height = added
-    } else {
-      squares.push([block])
-      height = block.height
-    }
-  }
-  return squares
-}
-
-/** The drawing cut between its parts and laid out on squares, each with the site's mark. */
-function drawSquares({ canvas, scale, width, blocks }: Drawing, mark: string) {
-  const side = width + PADDING.x * 2
-  const room = side - PADDING.y * 2 - SQUARE_FOOTER
-  const style = getComputedStyle(document.body)
-  const squares = packSquares(blocks, room)
-
-  return squares.map((run, index) => {
-    const square = document.createElement('canvas')
-    square.width = square.height = Math.round(side * scale)
-    const context = square.getContext('2d')!
-    context.scale(scale, scale)
-    context.fillStyle = style.backgroundColor
-    context.fillRect(0, 0, side, side)
-
-    // The run in the middle of the room above the mark, shrunk to fit it with its gaps.
-    const gaps = SQUARE_GAP * (run.length - 1)
-    const fit = Math.min(1, (room - gaps) / run.reduce((total, block) => total + block.height, 0))
-    const height = run.reduce((total, block) => total + block.height * fit, 0)
-    let y = PADDING.y + (room - height - gaps) / 2
-    for (const block of run) {
-      const taken = width + SQUARE_BLEED * 2
-      const drawn = { width: taken * fit, height: block.height * fit }
-      context.drawImage(
-        canvas,
-        (PADDING.x - SQUARE_BLEED) * scale,
-        block.top * scale,
-        taken * scale,
-        block.height * scale,
-        (side - drawn.width) / 2,
-        y,
-        drawn.width,
-        drawn.height,
+/** The review's share cards (`year`'s, or `life`), each drawn CARD_PICTURE_WIDTH wide. */
+async function drawCards(mode: 'square' | 'portrait', year: string) {
+  const url = new URL(`/${year}/share/`, location.href)
+  url.searchParams.set('ratio', mode)
+  const { page, close } = await openFrame(url, CARD_WIDTH)
+  try {
+    await settle(page.body)
+    const { domToCanvas } = await import('modern-screenshot')
+    const scale = CARD_PICTURE_WIDTH / CARD_WIDTH
+    const canvases = []
+    // One at a time: each holds its photos in memory while it's drawn.
+    for (const card of page.querySelectorAll<HTMLElement>('.year-card')) {
+      canvases.push(
+        await domToCanvas(card, {
+          // Half a pixel over, so the canvas, which takes the whole pixels of its size, comes
+          // out 1440 tall at 3:4 rather than a hair under it.
+          width: CARD_WIDTH,
+          height: ((mode === 'portrait' ? 4 / 3 : 1) * CARD_PICTURE_WIDTH + 0.5) / scale,
+          scale,
+          backgroundColor: getComputedStyle(page.body).backgroundColor,
+          fetch: { requestInit: { cache: 'reload' } },
+        }),
       )
-      y += drawn.height + SQUARE_GAP
     }
-
-    context.font = `500 13px ${style.fontFamily}`
-    context.textBaseline = 'alphabetic'
-    context.fillStyle = style.getPropertyValue('--color-tx-3')
-    const baseline = side - PADDING.y / 2
-    context.textAlign = 'left'
-    context.fillText(site.author, PADDING.x, baseline)
-    context.textAlign = 'right'
-    context.fillText(`${mark} ${index + 1}/${squares.length}`, side - PADDING.x, baseline)
-    return square
-  })
+    if (canvases.length === 0) throw new Error('The cards did not load to be drawn.')
+    return { canvases, close }
+  } catch (error) {
+    close()
+    throw error
+  }
 }
 
 function toJpeg(canvas: HTMLCanvasElement) {
@@ -258,18 +195,25 @@ export async function download(files: File[], name: string) {
 
 /** The pictures of the year review in `content`, as JPEG files named for `year`. */
 export async function drawPictures(mode: Mode, content: HTMLElement, year: string) {
-  const frame = mode === 'square' || innerWidth > FRAME_WIDTH ? await openWide() : undefined
-  try {
-    const drawing = await drawYear(frame?.content ?? content)
-    const canvases =
-      mode === 'long' ? [drawing.canvas] : drawSquares(drawing, `${SITE_HOST}/${year}`)
-    // Encoded before the frame goes: a canvas of its page draws nothing once it's gone.
-    return await Promise.all(
+  const encode = (canvases: HTMLCanvasElement[]) =>
+    Promise.all(
       canvases.map(async (canvas, index) => {
         const name = mode === 'long' ? `hyoban-${year}.jpg` : `hyoban-${year}-${index + 1}.jpg`
         return new File([await toJpeg(canvas)], name, { type: 'image/jpeg' })
       }),
     )
+  if (mode !== 'long') {
+    const { canvases, close } = await drawCards(mode, year)
+    // Encoded before the frame goes: a canvas of its page draws nothing once it's gone.
+    try {
+      return await encode(canvases)
+    } finally {
+      close()
+    }
+  }
+  const frame = innerWidth > FRAME_WIDTH ? await openWide() : undefined
+  try {
+    return await encode([await drawYear(frame?.content ?? content)])
   } finally {
     frame?.close()
   }

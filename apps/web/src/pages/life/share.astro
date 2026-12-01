@@ -1,0 +1,11 @@
+---
+import Review from '@/components/Review.astro'
+import { getMoments } from '@/moments'
+import { getReviewYears } from '@/year-review'
+
+// Every year's review as share cards (src/components/Review.astro with `cards`), drawn into
+// pictures by src/year-share-pictures.ts.
+const years = getReviewYears(await getMoments())
+---
+
+<Review years={years} cards />

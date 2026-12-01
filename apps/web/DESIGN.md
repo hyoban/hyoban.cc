@@ -43,6 +43,13 @@ to its review, the footprint, the menu and the driving.
   still (`site/zeekr-007gt-7.webp`) becomes the same model.
 - **Motion plays once.** Counts roll up and sections rise in the first time they're seen.
   None of it runs under reduced motion, and without the script nothing waits hidden.
+- **Share pictures** ([year-share-pictures.ts](src/year-share-pictures.ts)). 长图 draws the
+  page itself. 朋友圈 and 小红书 draw the review's share cards (`/<year>/share/`,
+  `/life/share/`, Review.astro with `cards`), one picture per part at 1080×1080 or
+  1080×1440. Each card is the page's part laid out for its frame at 640px with larger text,
+  cut to what fits rather than shrunk: the trips' covers, the menu's first course, the driving
+  apart from what it cost. A year makes nine, a grid's worth; keep it there when adding a
+  part.
 
 ## Calendar and map
 

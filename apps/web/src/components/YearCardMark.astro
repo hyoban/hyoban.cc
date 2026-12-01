@@ -1,0 +1,54 @@
+---
+import { getAssetUrl } from '@/asset-url'
+import { SITE_HOST, site } from '@/site-config'
+
+// The site's mark at the foot of a year review's share card (Review.astro with `cards`): who,
+// where to find the rest, and which of the cards this is.
+
+interface Props {
+  /** The review's address under the site: a year or `life`. */
+  path: string
+  /** This card's place among them, from 1. */
+  index: number
+  count: number
+}
+
+const { path, index, count } = Astro.props
+---
+
+<footer class="year-card-mark" aria-hidden="true">
+  <img src={getAssetUrl('site/avatar-80.webp')} alt="" width="32" height="32" />
+  <span class="year-card-mark__author">{site.author}</span>
+  <span class="year-card-mark__url">{SITE_HOST}/{path}</span>
+  <span class="year-card-mark__index">{index}/{count}</span>
+</footer>
+
+<style>
+  .year-card-mark {
+    position: absolute;
+    right: 2rem;
+    bottom: 1.5rem;
+    left: 2rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--color-tx-3);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+
+    & img {
+      width: 1.5rem;
+      height: 1.5rem;
+      border-radius: 999px;
+    }
+  }
+
+  .year-card-mark__author {
+    color: var(--color-tx-2);
+    font-weight: 500;
+  }
+
+  .year-card-mark__url {
+    margin-left: auto;
+  }
+</style>

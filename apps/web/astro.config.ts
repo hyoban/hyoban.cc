@@ -25,7 +25,7 @@ export default defineConfig({
     // its year, /trip/2026/yunnan/, and /calendar/, the latest month.
     Sitemap({
       filter: (page) =>
-        !/\/(calendar|map\/(.*\/moments|places\/\d+)|trip\/[^/]+\/moments|trip\/\d{4}-[^/]+(\/play)?)\/$/.test(
+        !/\/(calendar|(\d{4}|life)\/share|map\/(.*\/moments|places\/\d+)|trip\/[^/]+\/moments|trip\/\d{4}-[^/]+(\/play)?)\/$/.test(
           page,
         ),
     }),

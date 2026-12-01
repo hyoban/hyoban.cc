@@ -2,7 +2,7 @@
 import { getTripPath } from '@/trip-path'
 import CarModel from '@/components/CarModel.astro'
 import YearClock from '@/components/YearClock.astro'
-import { formatCarDate, getCarDays, isDrivenDay } from '@/car-model'
+import { CAR_STILL, formatCarDate, getCarDays, isDrivenDay } from '@/car-model'
 import { formatKilometers, getCarSummary } from '@/car'
 import { DELIVERED_ON, getDistanceLevel, getYearWeeks, type Outing } from '@/data/vehicle'
 import {
@@ -30,9 +30,17 @@ import { getActiveDateKeys, getMomentPath, getMoments } from '@/moments'
 interface Props {
   /** The year, or none for every year the car's records reach into. */
   year?: number
+  /**
+   * For a share card (Review.astro with `cards`), one part alone: the driving, with the car's
+   * still for its model; what it charged and cost; or either of those alone.
+   */
+  part?: 'drive' | 'money' | 'charging' | 'spending'
 }
 
-const { year } = Astro.props
+const { year, part } = Astro.props
+const showDriving = part === undefined || part === 'drive'
+const showCharging = part === undefined || part === 'money' || part === 'charging'
+const showSpending = part === undefined || part === 'money' || part === 'spending'
 const car = await getCarSummary()
 // Shown only where the car drove (Review.astro), so its records have a span.
 const span = car.span!
@@ -203,10 +211,13 @@ const spendingTiles: Tile[] = [
 ]
 ---
 
+{showDriving && (
 <div class="year-driving__stage">
   <div class="year-driving__pin">
     {
-      carDays && (
+      part === 'drive' ? (
+        <img class="year-driving__still" src={CAR_STILL.src} alt="" width={CAR_STILL.width} height={CAR_STILL.height} />
+      ) : carDays && (
         <CarModel year={{ caption: year === undefined ? '至今' : `${year} 年`, ...carDays }} />
       )
     }
@@ -293,10 +304,11 @@ const spendingTiles: Tile[] = [
     </div>
   </div>
 </div>
+)}
 {
-  charges.length > 0 && (
+  showCharging && charges.length > 0 && (
     <>
-      <h3 class="year-driving__part">充电</h3>
+      <h3 class="year-driving__part" data-card-named>充电</h3>
       <YearClock
         hours={hours.map((hour) => hour.total)}
         inner={hours.map((hour) => hour.ac)}
@@ -327,9 +339,9 @@ const spendingTiles: Tile[] = [
   )
 }
 {
-  spending.total > 0 && (
+  showSpending && spending.total > 0 && (
     <>
-      <h3 class="year-driving__part">花费</h3>
+      <h3 class="year-driving__part" data-card-named>花费</h3>
       <dl class="year-driving__tiles">
         {spendingTiles.map((tile) => (
           <div>
@@ -369,7 +381,7 @@ const spendingTiles: Tile[] = [
   )
 }
 {
-  ownership && (
+  showSpending && ownership && (
     <>
       <h3 class="year-driving__part">提车以来</h3>
       <dl class="year-driving__tiles">
@@ -561,6 +573,22 @@ const spendingTiles: Tile[] = [
 
   .year-driving__pin {
     display: flow-root;
+  }
+
+  /* On a share card, the car's still where its model would be, smaller. */
+  .year-driving__still {
+    display: block;
+    width: 62%;
+    margin: 0 auto 0.5rem;
+  }
+
+  :global(html[data-ratio='portrait']) .year-driving__still {
+    width: 80%;
+  }
+
+  /* A square holding more than a year's days has no room for the car. */
+  :global(html[data-ratio='square']) .year-driving__pin:has(.year-driving__year) .year-driving__still {
+    display: none;
   }
 
   /* The day it has got to, and what had been charged and spent by then. */
