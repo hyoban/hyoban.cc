@@ -281,10 +281,12 @@ passed on a copy.
   slide or fade, the photo viewer fades. A tapped tab's page slides in as Telegram's do
   (`TabSlide`: side by side a screen apart, from its tab's side, 320ms ease-out quint, started
   once the page coming has been drawn); tabs are not swiped between. Back on a tab other than
-  时间线 slides to 时间线; on 时间线 it leaves the app. It must not
-  fight predictive back; check entering, leaving and in-between frames on the phone. Check
-  animations frame by frame (`adb shell screenrecord`, frames extracted with ffmpeg), not from a
-  few screenshots.
+  时间线 slides to 时间线, following the system's gesture while it is under way (`TabSlide`'s
+  `backStart`/`backMove`/`backEnd`, by a pushed page's slide: past 1.5%, up to 56dp,
+  decelerating), and goes there only once let go; on 时间线 it leaves the app, under the
+  system's own preview. It must not fight predictive back; check entering, leaving and
+  in-between frames on the phone. Check animations frame by frame (`adb shell screenrecord`,
+  frames extracted with ffmpeg), not from a few screenshots.
 - Tab pages stay composed behind the NavHost once opened (`KeptTabsLayer`), which holds only
   their places; only the tab shown is measured and placed. A kept page writes its own
   tabs-hidden and snackbar-lift slots, which the app reads only while it is the tab on top, and

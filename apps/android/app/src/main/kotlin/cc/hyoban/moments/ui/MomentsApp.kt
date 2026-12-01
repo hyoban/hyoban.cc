@@ -31,7 +31,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.navigationevent.DirectNavigationEventInput
+import androidx.navigationevent.NavigationEvent
 import androidx.navigationevent.NavigationEventDispatcher
+import androidx.navigationevent.NavigationEventHandler
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
@@ -167,6 +169,7 @@ import kotlin.reflect.KClass
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlin.math.max
 
 /** Keeps the open viewer across a rotation, as its Moment and index. */
 private val ViewerSaver = listSaver<Viewer?, Any>(
@@ -422,8 +425,45 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     }
     val pushed = stack.count { it.destination !is NavGraph } > 1
     SideEffect { backGesture.handler.isBackEnabled = pushed }
-    // Back on a tab other than the first goes to the first, as Telegram's tabs do; on the first it leaves the app.
-    BackHandler(enabled = !pushed && current != null && current != Feed) { current?.let { tabSlide.tap(it, Feed, isForward = false) } }
+    // Back on a tab other than the first goes to the first, as Telegram's tabs do, the first's page
+    // coming in under the system's gesture (TabSlide); on the first it leaves the app. Registered
+    // where the pages' own come after it, so theirs still come first.
+    val currentTab by rememberUpdatedState(current)
+    val tabBack = remember(tabSlide, density) {
+        object : NavigationEventHandler<TabSlide.Info>(TabSlide.Info, false) {
+            /** Whether this gesture moves the pages: the first tab's page is there to come in. */
+            var moving = false
+
+            override fun onBackStarted(event: NavigationEvent) {
+                val from = currentTab ?: return
+                moving = keptTabs.byRoute[Feed]?.content != null
+                if (moving) tabSlide.backStart(from, Feed)
+            }
+
+            override fun onBackProgressed(event: NavigationEvent) {
+                if (!moving) return
+                // As far as a pushed page slides under the gesture (BackGesture): past 1.5%, up to 56dp, decelerating.
+                val p = (max(0f, event.progress - BackGesture.LAZY_START) / (1f - BackGesture.LAZY_START)).coerceIn(0f, 1f)
+                val slide = BackGesture.SHIFT * density.density * BackGesture.STANDARD_DECELERATE.transform(p)
+                tabSlide.backMove(slide / windowWidth.coerceAtLeast(1f))
+            }
+
+            override fun onBackCompleted() {
+                if (moving) tabSlide.backEnd(back = true) else currentTab?.let { tabSlide.tap(it, Feed, isForward = false) }
+                moving = false
+            }
+
+            override fun onBackCancelled() {
+                if (moving) tabSlide.backEnd(back = false)
+                moving = false
+            }
+        }
+    }
+    DisposableEffect(appEvents, tabBack) {
+        appEvents?.addHandler(tabBack)
+        onDispose { tabBack.remove() }
+    }
+    SideEffect { tabBack.isBackEnabled = !pushed && current != null && current != Feed }
     // The system's back gesture's edges, which the swipe across the page leaves to it.
     val gestureEdges = WindowInsets.systemGestures
     val layoutDirection = LocalLayoutDirection.current
