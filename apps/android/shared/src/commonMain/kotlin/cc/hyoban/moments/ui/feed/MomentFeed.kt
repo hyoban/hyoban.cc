@@ -188,13 +188,7 @@ fun MomentFeed(
         }
     } }
     val bottom = LocalBottomClearance.current + LocalFabClearance.current + Space.xl
-    // The day the list opens at when it opens at its end: today, or the last day before it, the
-    // planned days to come after it.
-    val today = remember(timeline, fromEnd) {
-        val now = java.time.LocalDate.now().toString()
-        if (fromEnd && chronological) timeline.lastOrNull { it.first <= now }?.first else null
-    }
-    val todayEnd = remember { TodayEnd() }
+    val opened = remember { OpenedAtEnd() }
     val card: @Composable (MomentRecord, Modifier, Boolean) -> Unit = { moment, cardModifier, showDate ->
         MomentCard(
             moment,
@@ -253,12 +247,10 @@ fun MomentFeed(
             }
         } else {
             if (fromEnd) {
-                // At today until it is scrolled away from, and again once scrolled back to it: the
-                // end of today, or of the last day before it, at the bottom, the planned days still
-                // to come below it.
+                // At its end until it is scrolled away from, and again once scrolled back to it.
                 var atEnd by rememberSaveable { mutableStateOf(true) }
                 val currentOnAtEnd by androidx.compose.runtime.rememberUpdatedState(onAtEnd)
-                fun target() = todayEnd.index.takeIf { it >= 0 } ?: (state.layoutInfo.totalItemsCount - 1)
+                fun target() = state.layoutInfo.totalItemsCount - 1
                 LaunchedEffect(state) {
                     launch {
                         snapshotFlow { state.isScrollInProgress }.drop(1).filter { !it }.collect {
@@ -284,7 +276,6 @@ fun MomentFeed(
                 state = state,
                 contentPadding = PaddingValues(start = columns.margin, top = LocalTopClearance.current, end = columns.margin, bottom = bottom),
             ) { CountingScope(this).run {
-                todayEnd.index = -1
                 leadingRows(leading)
                 var month: String? = null
                 val bannered = mutableSetOf<String>()
@@ -390,7 +381,6 @@ fun MomentFeed(
                                 }
                             }
                         }
-                        if (day == today) todayEnd.index = count - 1
                         return@forEach
                     }
                     // The day's header row above it, then the day across the column, days set
@@ -435,13 +425,12 @@ fun MomentFeed(
                             is DayItem.Track -> TrackRow(item.day, item.piece, onClick = { onDay?.invoke(item.day) }, itemModifier)
                         }
                     }
-                    if (day == today) todayEnd.index = count - 1
                 }
-                // A list opening at today starts there, rather than laying out its first days only
-                // to be taken from them; its LaunchedEffect then brings today's end to the bottom.
-                if (fromEnd && !todayEnd.opened) {
-                    todayEnd.opened = true
-                    val end = todayEnd.index.takeIf { it >= 0 } ?: (count - 1)
+                // A list opening at its end starts there, rather than laying out its first days only
+                // to be taken from them; its LaunchedEffect then brings the end to the bottom.
+                if (fromEnd && !opened.done) {
+                    opened.done = true
+                    val end = count - 1
                     androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation {
                         if (end > 0 && state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0) state.requestScrollToItem(end)
                     }
@@ -451,12 +440,9 @@ fun MomentFeed(
     }
 }
 
-/** Where the list's day of today ends, worked out as its rows are laid out. */
-private class TodayEnd {
-    var index = -1
-
-    /** Whether the list has been put at today once, before its first layout. */
-    var opened = false
+/** Whether a list opening at its end has been put there once, before its first layout. */
+private class OpenedAtEnd {
+    var done = false
 }
 
 /** A list's rows, counted as they are added, so a row's index is known by where it was added. */
