@@ -14,10 +14,14 @@ import cc.hyoban.moments.data.HttpException
 import cc.hyoban.moments.data.media.HeifExif
 import cc.hyoban.moments.data.media.MediaCache
 import cc.hyoban.moments.nas.NasProtocol.obj
+import cc.hyoban.moments.data.await
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
@@ -123,41 +127,59 @@ class Nas(
     /** When the home network was last tried while signed in elsewhere. */
     private var nearTriedAt = 0L
 
+    /** Whether that try found the home network answering, so the next call signs in there. */
+    @Volatile private var homeAnswered = false
+
+    /** Where the home network is tried while signed in elsewhere, so no call waits on it. */
+    private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     private val json = Json { ignoreUnknownKeys = true }
     private val jsonType = "application/json".toMediaType()
 
     // Reaching the NAS ------------------------------------------------------------------
 
-    /** An address that answers the NAS's heartbeat: the home network's first, then the last one, else by the link. */
+    /**
+     * An address that answers the NAS's heartbeat: the home network's first, then the last one, else
+     * by the link. Each address is tried once a time, so one that didn't answer isn't waited on again.
+     */
     private suspend fun reach(): String = withContext(Dispatchers.IO) {
         val value = link.value
         val byId = !(value.contains("://") || value.contains('.') || value.contains(':'))
         // None known yet (a link set up before they were kept): asked for once.
         if (byId && near.isEmpty()) runCatching { lookup(value) }
-        near.takeIf { it.isNotEmpty() }?.let { firstAlive(it, NEAR_SECONDS) }?.let { base ->
-            lastBase = base
-            return@withContext base
-        }
-        lastBase?.let { if (alive(it, 3)) return@withContext it }
-        val candidates = if (!byId) listOf(if (value.contains("://")) value.trimEnd('/') else "https://$value") else lookup(value)
-        if (candidates.isEmpty()) throw NasException(NasFailure.NOT_FOUND, "UGREENlink knows no $value")
-        // The home network's first, together, then the rest: the relay is the slowest.
-        val (home, far) = candidates.partition { it in near }
-        val base = firstAlive(home, 3) ?: firstAlive(far, 8) ?: throw NasException(NasFailure.UNREACHABLE, "no address answered")
+        val tried = mutableSetOf<String>()
+        suspend fun answering(bases: List<String>, seconds: Long): String? =
+            firstAlive(bases.filter { tried.add(it) }, seconds)
+        val base = answering(near, NEAR_SECONDS)
+            ?: lastBase?.let { answering(listOf(it), 3) }
+            ?: run {
+                val candidates = if (!byId) listOf(if (value.contains("://")) value.trimEnd('/') else "https://$value") else lookup(value)
+                if (candidates.isEmpty()) throw NasException(NasFailure.NOT_FOUND, "UGREENlink knows no $value")
+                // The home network's first, together, then the rest: the relay is the slowest.
+                val (home, far) = candidates.partition { it in near }
+                answering(home, 3) ?: answering(far, 8)
+            }
+            ?: throw NasException(NasFailure.UNREACHABLE, "no address answered")
         lastBase = base
         base
     }
 
-    private suspend fun firstAlive(bases: List<String>, seconds: Long): String? = coroutineScope {
-        bases.map { base -> async { base.takeIf { alive(it, seconds) } } }.awaitAll().firstOrNull { it != null }
+    /** The first of [bases] to answer, the others stopped then rather than waited for; null when none does. */
+    private suspend fun firstAlive(bases: List<String>, seconds: Long): String? {
+        if (bases.isEmpty()) return null
+        val quick = client.newBuilder().connectTimeout(seconds, TimeUnit.SECONDS).readTimeout(seconds, TimeUnit.SECONDS).build()
+        return channelFlow { bases.forEach { base -> launch { if (alive(quick, base)) send(base) } } }.firstOrNull()
     }
 
-    private fun alive(base: String, seconds: Long): Boolean = runCatching {
-        val quick = client.newBuilder().connectTimeout(seconds, TimeUnit.SECONDS).readTimeout(seconds, TimeUnit.SECONDS).build()
-        quick.newCall(Request.Builder().url("$base/ugreen/v1/verify/heartbeat").build()).execute().use { response ->
+    private suspend fun alive(quick: OkHttpClient, base: String): Boolean = try {
+        quick.newCall(Request.Builder().url("$base/ugreen/v1/verify/heartbeat").build()).await().use { response ->
             response.isSuccessful && response.body?.string()?.let { json.parseToJsonElement(it) as? JsonObject }?.get("code")?.jsonPrimitive?.int == 200
         }
-    }.getOrDefault(false)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        false
+    }
 
     /** Where UGREENlink says the NAS of [id] is, its home-network addresses kept as [near]. */
     private fun lookup(id: String): List<String> {
@@ -178,24 +200,28 @@ class Nas(
 
     /**
      * The session, signed in again at home when it was made elsewhere (the relay, DDNS) and the home
-     * network now answers, tried no more than every [NEAR_RETRY_MS], so coming home speeds it up.
+     * network has answered since, so coming home speeds it up. The home network is tried in the
+     * background, no more than every [NEAR_RETRY_MS], so away from home no call waits on it.
      */
     private suspend fun signedIn(): Session {
         val s = session ?: return signIn()
         val home = near
+        if (home.isEmpty() || s.base in home) return s
+        if (homeAnswered) {
+            session = null
+            return signIn()
+        }
         val now = System.currentTimeMillis()
-        if (home.isNotEmpty() && s.base !in home && now - nearTriedAt > NEAR_RETRY_MS) {
+        if (now - nearTriedAt > NEAR_RETRY_MS) {
             nearTriedAt = now
-            if (firstAlive(home, NEAR_SECONDS) != null) {
-                session = null
-                return signIn()
-            }
+            background.launch { if (firstAlive(home, NEAR_SECONDS) != null) homeAnswered = true }
         }
         return s
     }
 
     /** Signs in as the web app does: the password under the key /verify/check gives, then /verify/login. */
     private suspend fun signIn(): Session = withContext(Dispatchers.IO) {
+        homeAnswered = false
         val base = reach()
         val check = Request.Builder().url("$base/ugreen/v1/verify/check")
             .post(buildJsonObject { put("username", user.value) }.toString().toRequestBody(jsonType)).build()
