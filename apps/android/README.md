@@ -34,8 +34,11 @@ field) stays waiting. 清除全部更改 reverts everything to what the site has
 
 Pages each have a `moments://` link; see `routeOf` in `ui/MomentsApp.kt`.
 
-- **时间线, 地图, 相册, 我** are the four tabs, with 记录 beside them. Wide windows and
-  landscape phones move the tabs to the side, away from the camera cutout.
+- **时间线, 地图, 相册** have slots of their own on the glass tab bar (`ui/GlassTabBar.kt`), with
+  记录 beside it on every tab. Its last slot shows the menu page last chosen (账本, 东西, 纪念日 while their
+  modules are on, and **我**) and goes to it; tapped again there, held, or slid up, it opens
+  the menu of those pages. Wide windows and landscape phones move the
+  tabs to the side, away from the camera cutout.
 - **我** (`ui/settings/MeScreen.kt`) lists what is kept on the phone, then its settings in groups:
   记录, 连接 (站点与同步, 备份, 服务), 本机, 存储 and 关于. Rows come from plugins
   (`PhonePoints.meRows`, by `MeGroup`); 备份, 服务 and 更新 are pages of the plugins' groups
@@ -281,7 +284,7 @@ adb -s emulator-5554 shell am instrument -w -e class cc.hyoban.moments.footprint
 
 `adb shell am start -d moments://<route>` opens any page. Buttons, tabs and cards carry test
 tags that `uiautomator dump` reports as resource ids (`tab_moments`, `tab_map`, `tab_album`,
-`tab_me`, `back`, `moment_{uid}`, `trip_{id}`, …). `scripts/ui.py` wraps both:
+`tab_menu`, `tab_menu_<page>`, `back`, `moment_{uid}`, `trip_{id}`, …). `scripts/ui.py` wraps both:
 
 ```sh
 scripts/ui.py open moment/<uid>

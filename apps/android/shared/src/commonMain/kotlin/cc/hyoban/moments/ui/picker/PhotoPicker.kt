@@ -4,14 +4,10 @@ import cc.hyoban.moments.res.*
 import cc.hyoban.moments.data.local.PhotoRef
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.rememberUpdatedState
 import cc.hyoban.moments.ui.Album
-import cc.hyoban.moments.ui.LocalNavAccessory
 import cc.hyoban.moments.ui.components.BackHandler
 import cc.hyoban.moments.ui.components.TabPage
 import cc.hyoban.moments.ui.compose.MAX_PHOTOS
-import cc.hyoban.moments.ui.feed.NewMomentButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,14 +57,13 @@ fun PhotoPickerScreen(container: AppContainer, limit: Int, onClose: () -> Unit, 
  * 相册 (40), the third tab: the same page looked through, without circles until 选择 or a photo
  * held starts choosing. What is chosen is then written into a new Moment ([onWrite], nine at
  * most), shared, saved to the gallery (the camera's and the NAS's) or deleted, from a bar in
- * place of the tabs. [onNew] is the tab's own button, as the timeline's; a published photo opens
- * its Moment with [onMoment].
+ * place of the tabs. A published photo opens its Moment with [onMoment].
  */
 @Composable
-fun AlbumScreen(container: AppContainer, onNew: () -> Unit, onWrite: () -> Unit, onMoment: (String) -> Unit, onEdit: (String) -> Unit = onMoment) =
+fun AlbumScreen(container: AppContainer, onWrite: () -> Unit, onMoment: (String) -> Unit, onEdit: (String) -> Unit = onMoment) =
     PhotoBrowser(
         container, Int.MAX_VALUE,
-        album = AlbumActions(onNew, onMoment, onEdit) { uris -> container.offerPhotos(uris); onWrite() },
+        album = AlbumActions(onMoment, onEdit) { uris -> container.offerPhotos(uris); onWrite() },
         onClose = {}, onFallback = {}, onAdded = {},
     )
 
@@ -84,8 +79,8 @@ private fun rememberedListing(tag: String, sources: List<PhotoSource>): Listing?
     return sources.firstNotNullOfOrNull { it.rememberedListing(tag) }
 }
 
-/** What 相册 does that 选照片 doesn't: its tab's button, a published photo's Moment and its editor, and a new Moment with the photos given. */
-private class AlbumActions(val onNew: () -> Unit, val onMoment: (String) -> Unit, val onEdit: (String) -> Unit, val onWrite: (List<PhotoRef>) -> Unit)
+/** What 相册 does that 选照片 doesn't: a published photo's Moment and its editor, and a new Moment with the photos given. */
+private class AlbumActions(val onMoment: (String) -> Unit, val onEdit: (String) -> Unit, val onWrite: (List<PhotoRef>) -> Unit)
 
 /**
  * The gallery, the paired camera, the published photos (相册's alone) and the NAS in one page, one
@@ -171,14 +166,7 @@ private fun PhotoBrowser(container: AppContainer, limit: Int, album: AlbumAction
     val listedChosen = chosen.filter { it.source === listed }
 
     if (album != null) {
-        // The tab's button beside the tabs while looking through; choosing, the bar of what to do takes their place.
-        val accessory = LocalNavAccessory.current
-        val onNew by rememberUpdatedState(album.onNew)
-        val newBeside = remember<@Composable () -> Unit> { { NewMomentButton(onClick = { onNew() }) } }
-        DisposableEffect(accessory) {
-            accessory.value = newBeside
-            onDispose { if (accessory.value === newBeside) accessory.value = null }
-        }
+        // Choosing, the bar of what to do takes the tabs' place.
         choice.TabsGiveWay()
     }
 

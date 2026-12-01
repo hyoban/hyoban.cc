@@ -31,6 +31,13 @@ public struct Tokens: Sendable {
     public let series4: Color
     public let series5: Color
     public let series6: Color
+    public let glass: Color
+    public let glassMenu: Color
+    public let glassPlatter: Color
+    public let glassRim: Color
+    public let glassLine: Color
+    public let glassMenuLine: Color
+    public let glassMenuShine: Color
 }
 
 extension Tokens {
@@ -71,7 +78,14 @@ extension Tokens {
         series3: rgb(0x1BAF7A),
         series4: rgb(0xEDA100),
         series5: rgb(0xE87BA4),
-        series6: rgb(0x008300)
+        series6: rgb(0x008300),
+        glass: rgb(0xF4F4F4, 0.576),
+        glassMenu: rgb(0xF9F9F8, 0.55),
+        glassPlatter: rgb(0xE2E2E5, 0.85),
+        glassRim: rgb(0xFFFFFF, 0.6),
+        glassLine: rgb(0x000000, 0.104),
+        glassMenuLine: rgb(0x000000, 0.06),
+        glassMenuShine: rgb(0xFFFFFF, 0.16)
     )
 
     public static let dark = Tokens(
@@ -101,7 +115,14 @@ extension Tokens {
         series3: rgb(0x199E70),
         series4: rgb(0xC98500),
         series5: rgb(0xD55181),
-        series6: rgb(0x008300)
+        series6: rgb(0x008300),
+        glass: rgb(0x191918, 0.48),
+        glassMenu: rgb(0x191918, 0.63),
+        glassPlatter: rgb(0x0A0A0C, 0.85),
+        glassRim: rgb(0xFFFFFF, 0.35),
+        glassLine: rgb(0x000000, 0),
+        glassMenuLine: rgb(0x000000, 0.05),
+        glassMenuShine: rgb(0xFFFFFF, 0.22)
     )
 
     /// The colours of a colour scheme.
@@ -140,9 +161,25 @@ public enum Shadow {
     public static let opacity: Double = 0.1
 }
 
+/// One of the glass's shadows: black at `light` or `dark` opacity, `y` down, blurred by `blur`.
+public struct GlassShadow: Sendable {
+    public let y: CGFloat
+    public let blur: CGFloat
+    public let light: Double
+    public let dark: Double
+}
+
+/// The glass's shadows, its lens's and its menu's; it casts none at rest.
+public enum GlassShadows {
+    public static let lens = GlassShadow(y: 8, blur: 5, light: 0.055, dark: 0.165)
+    public static let menu = GlassShadow(y: 8, blur: 29, light: 0.118, dark: 0.177)
+}
+
 /// How far the page is blurred under what is fixed over it.
 public enum Blur {
     public static let edge: CGFloat = 28
+    public static let glass: CGFloat = 16
+    public static let glassMenu: CGFloat = 12
 }
 
 /// The sizes every component shares.
@@ -180,7 +217,7 @@ public enum TextStyles {
     public static let caption = TextToken(size: 12, lineHeight: 18, weight: .regular)
 }
 
-/// A spring that doesn't overshoot, by its damping ratio and stiffness at a mass of one.
+/// A spring, by its damping ratio and stiffness at a mass of one: only the glass's overshoot.
 public struct SpringToken: Sendable {
     public let dampingRatio: Double
     public let stiffness: Double
@@ -196,4 +233,17 @@ public enum Springs {
     public static let spatialDefault = SpringToken(dampingRatio: 0.9, stiffness: 700)
     public static let effectsFast = SpringToken(dampingRatio: 1, stiffness: 3800)
     public static let effectsDefault = SpringToken(dampingRatio: 1, stiffness: 1600)
+    public static let glassPress = SpringToken(dampingRatio: 0.593, stiffness: 311)
+    public static let glassLift = SpringToken(dampingRatio: 1, stiffness: 632)
+    public static let glassTravel = SpringToken(dampingRatio: 0.85, stiffness: 247)
+    public static let glassFollow = SpringToken(dampingRatio: 0.9, stiffness: 1024)
+    public static let glassTrack = SpringToken(dampingRatio: 1, stiffness: 2742)
+    public static let glassJelly = SpringToken(dampingRatio: 0.4, stiffness: 100)
+    public static let glassGlowIn = SpringToken(dampingRatio: 1, stiffness: 3948)
+    public static let glassGlowOut = SpringToken(dampingRatio: 1, stiffness: 158)
+    public static let glassMenuOpen = SpringToken(dampingRatio: 0.72, stiffness: 322)
+    public static let glassMenuClose = SpringToken(dampingRatio: 0.94, stiffness: 504)
+    public static let glassMenuPinchOpen = SpringToken(dampingRatio: 1, stiffness: 158)
+    public static let glassMenuPinchClose = SpringToken(dampingRatio: 1, stiffness: 305)
+    public static let glassMenuRow = SpringToken(dampingRatio: 0.58, stiffness: 273)
 }

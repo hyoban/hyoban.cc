@@ -45,6 +45,13 @@ class Tokens(
     val series4: Color,
     val series5: Color,
     val series6: Color,
+    val glass: Color,
+    val glassMenu: Color,
+    val glassPlatter: Color,
+    val glassRim: Color,
+    val glassLine: Color,
+    val glassMenuLine: Color,
+    val glassMenuShine: Color,
 )
 
 val LightTokens = Tokens(
@@ -75,6 +82,13 @@ val LightTokens = Tokens(
     series4 = Color(0xFFEDA100),
     series5 = Color(0xFFE87BA4),
     series6 = Color(0xFF008300),
+    glass = Color(0x93F4F4F4),
+    glassMenu = Color(0x8CF9F9F8),
+    glassPlatter = Color(0xD9E2E2E5),
+    glassRim = Color(0x99FFFFFF),
+    glassLine = Color(0x1B000000),
+    glassMenuLine = Color(0x0F000000),
+    glassMenuShine = Color(0x29FFFFFF),
 )
 
 val DarkTokens = Tokens(
@@ -105,6 +119,13 @@ val DarkTokens = Tokens(
     series4 = Color(0xFFC98500),
     series5 = Color(0xFFD55181),
     series6 = Color(0xFF008300),
+    glass = Color(0x7A191918),
+    glassMenu = Color(0xA1191918),
+    glassPlatter = Color(0xD90A0A0C),
+    glassRim = Color(0x59FFFFFF),
+    glassLine = Color(0x00000000),
+    glassMenuLine = Color(0x0D000000),
+    glassMenuShine = Color(0x38FFFFFF),
 )
 
 /** The map's year colours in order, the same in both themes and on the site. */
@@ -130,9 +151,20 @@ object Radius {
 /** The one shadow, as the level softShadow draws: a blur of 6× it, 1.5× it down, 10% black. */
 val ShadowElevation = 2.dp
 
+/** One of the glass's shadows: black at [light] or [dark] opacity, [y] down, blurred by [blur]. */
+class GlassShadow(val y: Dp, val blur: Dp, val light: Float, val dark: Float)
+
+/** The glass's shadows, its lens's and its menu's; it casts none at rest. */
+object GlassShadows {
+    val lens = GlassShadow(8.dp, 5.dp, 0.055f, 0.165f)
+    val menu = GlassShadow(8.dp, 29.dp, 0.118f, 0.177f)
+}
+
 /** How far the page is blurred under what is fixed over it. */
 object Blur {
     val edge = 28.dp
+    val glass = 16.dp
+    val glassMenu = 12.dp
 }
 
 /** How strong a wash or a fade is. */
@@ -160,7 +192,7 @@ val TokenTypography = Typography(
     caption = style(12, 18, FontWeight.Normal),
 )
 
-/** A spring that doesn't overshoot. */
+/** A spring, by its damping ratio and stiffness at a mass of one: only the glass's overshoot. */
 class SpringToken(val dampingRatio: Float, val stiffness: Float)
 
 /** The springs everything moves on. */
@@ -169,4 +201,17 @@ object Springs {
     val spatialDefault = SpringToken(0.9f, 700.0f)
     val effectsFast = SpringToken(1.0f, 3800.0f)
     val effectsDefault = SpringToken(1.0f, 1600.0f)
+    val glassPress = SpringToken(0.593f, 311.0f)
+    val glassLift = SpringToken(1.0f, 632.0f)
+    val glassTravel = SpringToken(0.85f, 247.0f)
+    val glassFollow = SpringToken(0.9f, 1024.0f)
+    val glassTrack = SpringToken(1.0f, 2742.0f)
+    val glassJelly = SpringToken(0.4f, 100.0f)
+    val glassGlowIn = SpringToken(1.0f, 3948.0f)
+    val glassGlowOut = SpringToken(1.0f, 158.0f)
+    val glassMenuOpen = SpringToken(0.72f, 322.0f)
+    val glassMenuClose = SpringToken(0.94f, 504.0f)
+    val glassMenuPinchOpen = SpringToken(1.0f, 158.0f)
+    val glassMenuPinchClose = SpringToken(1.0f, 305.0f)
+    val glassMenuRow = SpringToken(0.58f, 273.0f)
 }

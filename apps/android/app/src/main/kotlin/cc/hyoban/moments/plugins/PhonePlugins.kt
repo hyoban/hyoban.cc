@@ -5,7 +5,6 @@ import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.hyoban.moments.PhoneContainer
 import cc.hyoban.moments.ui.settings.ICostGroup
@@ -14,8 +13,6 @@ import org.jetbrains.compose.resources.StringResource
 import cc.hyoban.moments.data.spec.Module
 import cc.hyoban.moments.footprints.ConnectionReminderService
 import cc.hyoban.moments.footprints.RecordingService
-import cc.hyoban.moments.ledger.Ledger
-import cc.hyoban.moments.ledger.summarize
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.LedgerHome
 import cc.hyoban.moments.ui.LocalSettings
@@ -23,14 +20,11 @@ import cc.hyoban.moments.ui.screen
 import androidx.navigation.toRoute
 import cc.hyoban.moments.ui.Occasions
 import cc.hyoban.moments.ui.Things
-import cc.hyoban.moments.ui.ledger.money
 import cc.hyoban.moments.ui.settings.SettingsRow
-import cc.hyoban.moments.ui.things.APART
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
-import java.time.LocalDate
 
 /** The phone's own ledger, which it writes, as its ledger plugin gives it, on or off. */
 val PhoneContainer.ledger: cc.hyoban.moments.ledger.LedgerStore
@@ -76,6 +70,21 @@ object PhonePoints {
 
     /** The notification channels it posts in. */
     val channels = Point<PhoneChannel>("channels")
+
+    /** A page the tab bar's menu opens as a tab of its own, above 我, in plugin order. */
+    val menuTabs = Point<MenuTabItem>("menu-tabs")
+}
+
+/** A row of the tab bar's menu: a module's page, shown as a tab while [shown]. */
+interface MenuTabItem {
+    /** The page it opens, and the type that page's route has, by which the shown page is told to be its. */
+    val route: Any
+    val type: kotlin.reflect.KClass<*>
+    val label: StringResource
+    val icon: androidx.compose.ui.graphics.vector.ImageVector
+
+    /** Whether its row is in the menu: its module on, or whatever else its page needs. The bar is outside the pages, so this reads [PhoneContainer.settings], not `LocalSettings`. */
+    @Composable fun shown(container: PhoneContainer): Boolean
 }
 
 /**
@@ -153,27 +162,22 @@ object PhonePlugins {
     }
 }
 
-private object LedgerPhone : Plugin, MeRowItem, ImportGroup, PhonePageSet {
+private object LedgerPhone : Plugin, ImportGroup, PhonePageSet, MenuTabItem {
     override val module = Module.LEDGER
+    override val route: Any = LedgerHome(0)
+    override val type = LedgerHome::class
+    override val label = Res.string.me_ledger
+    override val icon = LedgerPlugin.icon
+
+    @Composable override fun shown(container: PhoneContainer) = container.settings.isOn(module)
 
     override fun Contributions.contribute() {
         // The ledger stays on this phone, outside API sync and Android's backup; only its public bills publish.
         provide(Services.ledger) { cc.hyoban.moments.ledger.LedgerStore((it as PhoneContainer).appContext) }
-        add(PhonePoints.meRows, this@LedgerPhone)
         add(Points.imports, this@LedgerPhone)
         add(PhonePoints.pages, this@LedgerPhone)
         add(PhonePoints.heat, SpendingHeat)
-    }
-
-    @Composable override fun row(container: PhoneContainer, nav: MeNav): SettingsRow? {
-        if (!LocalSettings.current.isOn(module)) return null
-        val ledger by container.ledger.ledger.collectAsStateWithLifecycle()
-        // This month's spending in the shown books, in the book's currency, under the ledger's name.
-        val month = remember(ledger) { monthExpense(ledger) }
-        return SettingsRow.Page(
-            LedgerPlugin.icon, stringResource(Res.string.me_ledger), "me_ledger",
-            supporting = month?.let { (expense, currency) -> stringResource(Res.string.me_month_expense) + APART + money(expense, currency) },
-        ) { nav.goTo(LedgerHome(0)) }
+        add(PhonePoints.menuTabs, this@LedgerPhone)
     }
 
     override val sources = listOf(Res.string.import_source_icost)
@@ -229,20 +233,6 @@ object PhoneLedgerDevice : cc.hyoban.moments.ui.ledger.LedgerDevice {
 
     @Composable
     override fun billSpot(txn: cc.hyoban.moments.ledger.Txn) = cc.hyoban.moments.footprints.billSpot(txn)
-}
-
-// This month's spending, kept with the ledger it was summed from: the tab's page is made again
-// each time the tab is chosen, and summing every bill then held up the change of tab.
-private var monthSpent: Triple<Ledger, LocalDate, Pair<Long, String>?>? = null
-
-private fun monthExpense(ledger: Ledger): Pair<Long, String>? {
-    val start = LocalDate.now().withDayOfMonth(1)
-    monthSpent?.let { (from, month, spent) -> if (from === ledger && month == start) return spent }
-    val spent = ledger.book?.let { book ->
-        summarize(ledger.entries.filter { it.txn.book in ledger.shownBooks }, ledger.rates, book.currency, start, start.plusMonths(1)).expense to book.currency
-    }
-    monthSpent = Triple(ledger, start, spent)
-    return spent
 }
 
 internal object FootprintsPhone : Plugin, MeRowItem, ImportGroup, BackgroundWork, PhonePageSet, OnboardingStep {
@@ -307,49 +297,43 @@ internal object FootprintsPhone : Plugin, MeRowItem, ImportGroup, BackgroundWork
     }
 }
 
-/** The things' row, which the car's page shares: it names what of it is on. */
-private object ThingsPhone : Plugin, MeRowItem {
+/** The things' page in the tab bar's menu, which the car's page shares. */
+private object ThingsPhone : Plugin, MenuTabItem {
     override val module = Module.THINGS
+    override val route: Any = Things()
+    override val type = Things::class
+    override val label = Res.string.me_things
+    override val icon = ThingsPlugin.icon
 
     override fun Contributions.contribute() {
-        add(PhonePoints.meRows, this@ThingsPhone)
+        add(PhonePoints.menuTabs, this@ThingsPhone)
     }
 
-    @Composable override fun row(container: PhoneContainer, nav: MeNav): SettingsRow? {
-        val settings = LocalSettings.current
-        val things = listOfNotNull(
-            stringResource(Res.string.devices_title).takeIf { settings.isOn(Module.THINGS) },
-            stringResource(Res.string.subscriptions_title).takeIf { settings.isOn(Module.THINGS) },
-            // The car's data comes only from an import into the API, so without one there is none.
-            stringResource(Res.string.car_title).takeIf { settings.connected && settings.isOn(Module.CAR) },
-        )
-        if (things.isEmpty()) return null
-        return SettingsRow.Page(
-            ThingsPlugin.icon, stringResource(Res.string.me_things), "me_things",
-            supporting = things.joinToString(stringResource(Res.string.separator_list)),
-        ) { nav.navigate(Things()) }
+    /** While the things are on, or the car has its data, which comes only from an import into the API. */
+    @Composable override fun shown(container: PhoneContainer): Boolean {
+        val settings = container.settings
+        return settings.isOn(Module.THINGS) || (settings.connected && settings.isOn(Module.CAR))
     }
+
 }
 
-private object OccasionsPhone : Plugin, MeRowItem, PhonePageSet {
+private object OccasionsPhone : Plugin, PhonePageSet, MenuTabItem {
     override val module = Module.OCCASIONS
+    override val route: Any = Occasions()
+    override val type = Occasions::class
+    override val label = Res.string.occasions_title
+    override val icon = OccasionsPlugin.icon
+
+    @Composable override fun shown(container: PhoneContainer) = container.settings.isOn(module)
 
     override fun Contributions.contribute() {
         add(PhonePoints.pages, this@OccasionsPhone)
-        add(PhonePoints.meRows, this@OccasionsPhone)
+        add(PhonePoints.menuTabs, this@OccasionsPhone)
     }
 
     override fun androidx.navigation.NavGraphBuilder.pages(pages: PhonePages) {
         screen<Occasions> { entry ->
             cc.hyoban.moments.ui.occasions.OccasionsScreen(pages.container, onBack = pages.back, open = entry.toRoute<Occasions>().open)
         }
-    }
-
-    @Composable override fun row(container: PhoneContainer, nav: MeNav): SettingsRow? {
-        if (!LocalSettings.current.isOn(module)) return null
-        return SettingsRow.Page(
-            OccasionsPlugin.icon, stringResource(Res.string.occasions_title), "me_occasions",
-            supporting = cc.hyoban.moments.ui.occasions.nextOccasionSummary(container)?.takeIf { it.isNotEmpty() },
-        ) { nav.navigate(Occasions()) }
     }
 }

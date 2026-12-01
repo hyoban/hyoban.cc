@@ -122,9 +122,9 @@ export function renderSwift(tokens, motion) {
   out.push('}', '')
 
   // The one shadow, as the CSS it is written in: each platform draws it its own way.
-  const [shadow] = tokens.shadow.tokens
+  const [shadow, ...glassShadows] = tokens.shadow.tokens
   const match = /^0 (\d+)px (\d+)px rgba\(0, 0, 0, ([\d.]+)\)$/.exec(shadow.value)
-  if (tokens.shadow.tokens.length !== 1 || !match) throw new Error(`Not one plain shadow`)
+  if (shadow.name !== 'elevation' || !match) throw new Error(`Not one plain shadow`)
   out.push(
     '/// The one shadow, as the design writes it: black at `opacity`, `y` down, blurred by `blur`.',
     'public enum Shadow {',
@@ -134,6 +134,34 @@ export function renderSwift(tokens, motion) {
     '}',
     '',
   )
+  // The glass's own shadows, black at an opacity for each theme.
+  const plain = (value) => {
+    const parts = /^0 (\d+(?:\.\d+)?)px (\d+(?:\.\d+)?)px rgba\(0, 0, 0, ([\d.]+)\)$/.exec(value)
+    if (!parts) throw new Error(`Not a plain shadow: ${value}`)
+    return parts.slice(1)
+  }
+  out.push(
+    "/// One of the glass's shadows: black at `light` or `dark` opacity, `y` down, blurred by `blur`.",
+    'public struct GlassShadow: Sendable {',
+    '    public let y: CGFloat',
+    '    public let blur: CGFloat',
+    '    public let light: Double',
+    '    public let dark: Double',
+    '}',
+    '',
+    "/// The glass's shadows, its lens's and its menu's; it casts none at rest.",
+    'public enum GlassShadows {',
+  )
+  for (const token of glassShadows) {
+    if (!token.name.startsWith('shadow-glass-'))
+      throw new Error(`An extra shadow that isn't the glass's: ${token.name}`)
+    const [y, blur, light] = plain(token.value)
+    const [, , dark] = plain(token.dark ?? token.value)
+    out.push(
+      `    public static let ${camel(token.name.replace(/^shadow-glass-/, ''))} = GlassShadow(y: ${y}, blur: ${blur}, light: ${light}, dark: ${dark})`,
+    )
+  }
+  out.push('}', '')
 
   out.push('/// How far the page is blurred under what is fixed over it.', 'public enum Blur {')
   for (const token of tokens.blur.tokens) {
@@ -189,7 +217,7 @@ export function renderSwift(tokens, motion) {
   out.push('}', '')
 
   out.push(
-    "/// A spring that doesn't overshoot, by its damping ratio and stiffness at a mass of one.",
+    "/// A spring, by its damping ratio and stiffness at a mass of one: only the glass's overshoot.",
     'public struct SpringToken: Sendable {',
     '    public let dampingRatio: Double',
     '    public let stiffness: Double',

@@ -1,5 +1,5 @@
 {
-  "note": "The springs everything moves on, which tokens.json's format can't hold. None overshoots: position and size at a damping ratio of 0.9, colour and fades at 1. Each platform converts them to its own spring parameters, keeping the damping ratio and stiffness.",
+  "note": "The springs everything moves on, which tokens.json's format can't hold. Everything but the glass moves without overshoot: position and size at a damping ratio of 0.9, colour and fades at 1. The glass tab bar's springs follow iOS 27's, as prism_ui measured them, and some bounce. Each platform converts them to its own spring parameters, keeping the damping ratio and stiffness.",
   "springs": [
     {
       "name": "spatial-fast",
@@ -24,6 +24,84 @@
       "dampingRatio": 1,
       "stiffness": 1600,
       "usage": "Colour and fades by default, content arriving."
+    },
+    {
+      "name": "glass-press",
+      "dampingRatio": 0.593,
+      "stiffness": 311,
+      "usage": "The glass swelling under a press and springing back, and its pull past either end; a little bounce."
+    },
+    {
+      "name": "glass-lift",
+      "dampingRatio": 1,
+      "stiffness": 632,
+      "usage": "The lens rising out of the platter and coming down. About 0.25s."
+    },
+    {
+      "name": "glass-travel",
+      "dampingRatio": 0.85,
+      "stiffness": 247,
+      "usage": "The lens or the platter travelling to a tab, a flick carried on included. About 0.4s, a little bounce."
+    },
+    {
+      "name": "glass-follow",
+      "dampingRatio": 0.9,
+      "stiffness": 1024,
+      "usage": "The lens under a dragging finger, stepped each frame."
+    },
+    {
+      "name": "glass-track",
+      "dampingRatio": 1,
+      "stiffness": 2742,
+      "usage": "The bar pulled after a finger past its ends, stepped each frame. About 0.12s."
+    },
+    {
+      "name": "glass-jelly",
+      "dampingRatio": 0.4,
+      "stiffness": 100,
+      "usage": "The lens drawn out as it speeds and squashed as it brakes."
+    },
+    {
+      "name": "glass-glow-in",
+      "dampingRatio": 1,
+      "stiffness": 3948,
+      "usage": "The light a press sheds from the finger, coming on. About 0.1s."
+    },
+    {
+      "name": "glass-glow-out",
+      "dampingRatio": 1,
+      "stiffness": 158,
+      "usage": "That light spreading as it fades on release. About 0.5s."
+    },
+    {
+      "name": "glass-menu-open",
+      "dampingRatio": 0.72,
+      "stiffness": 322,
+      "usage": "The glass growing out of the bar into its menu; a little bounce."
+    },
+    {
+      "name": "glass-menu-close",
+      "dampingRatio": 0.94,
+      "stiffness": 504,
+      "usage": "The menu folding back into the bar."
+    },
+    {
+      "name": "glass-menu-pinch-open",
+      "dampingRatio": 1,
+      "stiffness": 158,
+      "usage": "The glass drawn in along the bar as the menu opens, struck and let out."
+    },
+    {
+      "name": "glass-menu-pinch-close",
+      "dampingRatio": 1,
+      "stiffness": 305,
+      "usage": "The same as the menu closes."
+    },
+    {
+      "name": "glass-menu-row",
+      "dampingRatio": 0.58,
+      "stiffness": 273,
+      "usage": "A menu row rising into its place; a little bounce."
     }
   ]
 }

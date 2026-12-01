@@ -12,51 +12,44 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.size
-import cc.hyoban.moments.ui.theme.Corners
-import cc.hyoban.moments.ui.design.FloatingBar
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import cc.hyoban.moments.ui.design.AppSnackbar
-import androidx.compose.animation.animateColorAsState
-import cc.hyoban.moments.ui.design.LocalContentColor
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.background
-import cc.hyoban.moments.ui.theme.tokens
 import cc.hyoban.moments.ui.settings.MeRoutes
 import cc.hyoban.moments.ui.things.ThingKind
 import cc.hyoban.moments.ui.settings.MeScreen
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
-import androidx.compose.animation.AnimatedContent
+import cc.hyoban.moments.ui.feed.NewMomentButton
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.OnBackPressedDispatcherOwner
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.layout.Layout
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
@@ -70,9 +63,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import cc.hyoban.moments.ui.design.Badge
-import cc.hyoban.moments.ui.design.BadgedBox
-import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.MotionScheme
 import cc.hyoban.moments.ui.design.SnackbarDuration
@@ -102,10 +92,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
@@ -180,65 +168,38 @@ private val ViewerSaver = listSaver<Viewer?, Any>(
     restore = { if (it.isEmpty()) null else Viewer(it[0] as String, it[1] as Int) },
 )
 
-/**
- * A tab's icon, filled once chosen; 我's with a dot in the accent while changes wait to be
- * published and another tab is shown, read out as how many.
- */
-@Composable
-private fun TabIcon(tab: Tab, selected: Boolean, pending: Int) {
-    val icon = if (selected) tab.selectedIcon else tab.icon
-    if (tab == Tab.ME && !selected && pending > 0) {
-        val waiting = pluralStringResource(Res.plurals.count_changes, pending, pending)
-        BadgedBox(
-            badge = { Badge(containerColor = tokens.accent) },
-            modifier = Modifier.semantics { contentDescription = waiting },
-        ) {
-            Icon(icon, contentDescription = null)
-        }
-    } else {
-        Icon(icon, contentDescription = null)
-    }
-}
-
-/**
- * The tabs, floating over the page at its foot: a capsule on the surface with its hairline and
- * a soft shadow, each tab its icon alone, named for a screen reader, the chosen one filled and
- * in the text colour, the rest outlined in the faintest.
- */
-@Composable
-private fun TabBar(selected: Int, pending: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier) {
-    FloatingBar(modifier.selectableGroup()) {
-        Tab.entries.forEachIndexed { index, tab -> TabItem(tab, index == selected, pending, Modifier.size(56.dp, 48.dp)) { onTab(index) } }
-    }
-}
-
-/** One tab, on the bar or the rail: its icon alone, named, filled and in the text colour once chosen, outlined in the faintest otherwise. */
-@Composable
-private fun TabItem(tab: Tab, chosen: Boolean, pending: Int, modifier: Modifier, onClick: () -> Unit) {
-    val color by animateColorAsState(if (chosen) tokens.tx else tokens.tx3, AppTheme.motionScheme.fastEffectsSpec(), label = "tab")
-    val name = stringResource(tab.label)
-    Box(
-        modifier
-            .clip(Corners.full)
-            .selectable(chosen, role = Role.Tab, onClick = onClick)
-            .semantics { contentDescription = name }
-            .testTag("tab_${tab.name.lowercase()}"),
-        contentAlignment = Alignment.Center,
-    ) {
-        CompositionLocalProvider(LocalContentColor provides color) { TabIcon(tab, selected = chosen, pending = pending) }
-    }
-}
-
 /** How wide the tabs stand down the side of a wide window or a phone on its side: the capsule and 12 either side. */
 private val RAIL_WIDTH = 80.dp
 
-/** The tabs at the bottom; everything else opens over them. */
+/** The tabs; everything else opens over them. Moments, map and album have a slot of their own, 我 a row of the bar's menu. */
 private enum class Tab(val route: Any, val type: KClass<*>, val label: StringResource, val icon: ImageVector, val selectedIcon: ImageVector) {
     MOMENTS(Feed, Feed::class, Res.string.tab_moments, AppIcons.Timeline, AppIcons.TimelineFill),
     MAP(Atlas, Atlas::class, Res.string.tab_map, AppIcons.Map, AppIcons.MapFill),
     ALBUM(Album, Album::class, Res.string.tab_album, AppIcons.Photos, AppIcons.PhotosFill),
     ME(Preferences, Preferences::class, Res.string.tab_me, AppIcons.Me, AppIcons.MeFill),
 }
+
+/** The tabs with a slot of their own on the bar. */
+private val slotTabs = listOf(Tab.MOMENTS, Tab.MAP, Tab.ALBUM)
+
+/** The modules' pages the bar's menu opens as tabs, whatever is on. */
+private val menuTabs: List<cc.hyoban.moments.plugins.MenuTabItem>
+    get() = Plugins.registry.all(cc.hyoban.moments.plugins.PhonePoints.menuTabs)
+
+/**
+ * The tab [entry] is the page of, by its route: a tab's own page, or a module's page from the
+ * menu when it is the page at the foot of the stack, [root], rather than one pushed over a page.
+ */
+private fun tabRouteOf(entry: NavBackStackEntry, root: String?): Any? {
+    Tab.entries.firstOrNull { entry.destination.hasRoute(it.type) }?.let { return it.route }
+    if (entry.id != root) return null
+    return menuTabs.firstOrNull { entry.destination.hasRoute(it.type) }?.route
+}
+
+/** The id of the page at the foot of the stack, which a menu page is a tab's when it is. */
+private val NavController.rootId: String?
+    get() = backStack.value.firstOrNull { it.destination !is NavGraph }?.id
+
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -252,7 +213,9 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     // with that page rather than going as the dialog opens.
     val stack by navController.backStack.collectAsStateWithLifecycle()
     val entry = stack.lastOrNull { it.destination !is NavGraph && it.destination.navigatorName != DIALOG_NAVIGATOR }
-    val current = Tab.entries.firstOrNull { tab -> entry?.destination?.hasRoute(tab.type) == true }
+    val rootId = stack.firstOrNull { it.destination !is NavGraph }?.id
+    // The tab whose page is shown, by its route: one of Tab's, or a menu page's.
+    val current: Any? = entry?.let { tabRouteOf(it, rootId) }
     // Writing or changing a Moment: a page on a compact window, a dialog from the medium breakpoint on;
     // a page again on a phone on its side, too short for a dialog to hold the keyboard and the words (H07).
     val wide by rememberUpdatedState(isMediumWidth() && !cc.hyoban.moments.ui.components.isPhoneLandscape())
@@ -343,9 +306,9 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     // Once visited, the atlas stays composed behind navigation. Its Surface then survives tab
     // changes instead of paying SurfaceView and EGL setup again on every return.
     var atlasMounted by rememberSaveable { mutableStateOf(pages.any { it == Atlas }) }
-    val selectTab: (Int) -> Unit = { index ->
-        if (index == Tab.MAP.ordinal) atlasMounted = true
-        navController.navigate(Tab.entries[index].route) {
+    val selectRoute: (Any) -> Unit = { route ->
+        if (route == Atlas) atlasMounted = true
+        navController.navigate(route) {
             // The tab takes the place of the one before rather than going on top of it, so
             // back on any tab leaves the app, as the system's back to home; each keeps its state.
             val bottom = navController.backStack.value.firstOrNull { it.destination !is NavGraph }?.destination
@@ -357,6 +320,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
             restoreState = true
         }
     }
+    val selectTab: (Int) -> Unit = { index -> selectRoute(Tab.entries[index].route) }
     val showOnMap: (MapFocus) -> Unit = { focus ->
         mapFocus = focus
         // From a page pushed on the map tab itself, back down to the map: switching to the tab
@@ -397,9 +361,18 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     }
     // A tab tapped twice, told to its page: back to its top, or the map to every place.
     val tabReselects = remember { MutableSharedFlow<Any>(extraBufferCapacity = 1) }
-    // A tab's floating action button, which the app places: above the navigation bar at its
-    // end, or at the top of the rail.
-    val accessorySlot = remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
+    // 记录, the one button beside the tabs, on every tab alike, as iOS 27 keeps its prominent tab
+    // beside its tab bar: the bar keeps its length and place whichever tab is shown. Beside the
+    // floating bar, or under it down the rail.
+    val currentOpenEditor by rememberUpdatedState(openEditor)
+    val railedNow by rememberUpdatedState(railed)
+    val tabAccessory: @Composable () -> Unit = remember {
+        { NewMomentButton(onClick = { currentOpenEditor(null, false) }, inRail = railedNow) }
+    }
+    // The tabs' pages, kept composed behind navigation once opened, as the map is.
+    val keptTabs = remember { KeptTabs() }
+    // The kept page shown as the tab, whose tabs and snackbar lift are the app's while it is.
+    val activeKept = current?.let { keptTabs.byRoute[it] }
     // Brief messages from any page, one at a time, at the foot of the screen above the tabs.
     val messages = remember { SnackbarHostState() }
     // How much a page's own controls at its foot, a floating toolbar, lift the snackbar above them.
@@ -428,8 +401,9 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     // The tab's button's room above the bar. Not animated: the pages lay their lists out with
     // it, and a value changing every frame would lay out every list on the tab every frame; the
     // snackbar, which moves with it, eases on its own.
-    val tabFab = if (!railed && accessorySlot.value != null) fabHeight else 0.dp
+    val tabFab = if (!railed) fabHeight else 0.dp
     val tabsHidden = remember { mutableStateOf(false) }
+    val tabsHiddenNow = if (activeKept != null) activeKept.tabsHidden.value else tabsHidden.value
 
     // The Moment whose card grows into its page, or its page shrinks back, while that page and
     // the one its card is on are both in sight; none between any other two pages.
@@ -479,7 +453,6 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                 LocalFabClearance provides if (current != null) tabFab else 0.dp,
                 LocalTabClearance provides TabClearance(tabClearance, tabFab),
                 LocalRailSpace provides rail,
-                LocalNavAccessory provides accessorySlot,
                 LocalTabsHidden provides tabsHidden,
                 LocalMessages provides messages,
                 LocalSnackbarLift provides snackbarLift,
@@ -502,13 +475,14 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                         LocalInPictureInPicture provides inPictureInPicture,
                         LocalMomentActions provides momentActions,
                         LocalNavController provides navController,
+                        LocalKeptTabs provides keptTabs,
                         LocalLedgerNav provides ledgerNav,
                         cc.hyoban.moments.ui.ledger.LocalLedgerDevice provides cc.hyoban.moments.plugins.PhoneLedgerDevice,
                         cc.hyoban.moments.ui.feed.LocalThingNav provides thingNav,
                         cc.hyoban.moments.ui.feed.LocalCheckinNav provides checkinNav,
                     ) {
                         var atlasAnimatedScope by remember { mutableStateOf<AnimatedVisibilityScope?>(null) }
-                        val atlasShown = current == Tab.MAP
+                        val atlasShown = current == Atlas
                         // Made once: a new one each time the app is composed again would differ from
                         // the last, and the map, covered on another tab, would be composed again with it.
                         val atlasHidden = remember { Modifier.fillMaxSize().clearAndSetSemantics {} }
@@ -551,16 +525,14 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                         // Another tab, and every page pushed on it, covers the retained Surface, so
                         // the map never shows through while such a page slides in or out. Pages
                         // pushed on the atlas do not: they need it underneath their shared-card transition.
-                        val owner = stack.lastOrNull { e -> Tab.entries.any { e.destination.hasRoute(it.type) } }
-                            ?.let { e -> Tab.entries.first { e.destination.hasRoute(it.type) } }
-                        AnimatedVisibility(
-                            visible = atlasMounted && owner != null && owner != Tab.MAP,
-                            enter = fadeIn(tween(FADE_THROUGH_OUT_MS)),
-                            exit = fadeOut(tween(FADE_THROUGH_IN_MS)),
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
+                        val owner = stack.asReversed().firstNotNullOfOrNull { e -> tabRouteOf(e, rootId) }
+                        // Tabs change at once, so the cover comes and goes with them.
+                        if (atlasMounted && owner != null && owner != Atlas) {
                             Box(Modifier.fillMaxSize().background(AppColors.page))
                         }
+                        // The other tabs' pages, kept composed once opened: a tab change shows one
+                        // rather than building it again. The NavHost holds only their places.
+                        KeptTabsLayer(keptTabs, shown = owner.takeIf { it != Atlas }, active = current, clearance = TabClearance(tabClearance, tabFab))
                         // The pages, made once, and a link's page put over its tab before the first
                         // frame, as the NavHost below would set them up: the app opens on it
                         // rather than sliding it in, and back, the top bar's and the system's, and
@@ -572,7 +544,6 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                         container,
                                         onMoment = openMoment,
                                         onDay = openDay,
-                                        onNew = { openEditor(null, false) },
                                         onChanges = { navController.navigate(Changes) },
                                         onSearch = { navController.navigate(Search) },
                                         onMedia = openMedia,
@@ -658,7 +629,6 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                 screen<Album> {
                                     cc.hyoban.moments.ui.picker.AlbumScreen(
                                         container,
-                                        onNew = { openEditor(null, false) },
                                         onWrite = { navController.navigate(opened(NewMoment())) },
                                         onMoment = openMoment,
                                         onEdit = { openEditor(it, false) },
@@ -763,13 +733,13 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                             graph = graph,
                             // A back swipe plays going back as it came, under the finger: a Moment
                             // shrinks into its card, a pushed page slides back.
-                            predictivePopEnterTransition = { _ -> enter(forward = false, transitions) },
-                            predictivePopExitTransition = { _ -> exit(forward = false, transitions) },
+                            predictivePopEnterTransition = { _ -> enter(forward = false, transitions, navController.rootId) },
+                            predictivePopExitTransition = { _ -> exit(forward = false, transitions, navController.rootId) },
                             // From tab to tab the pages fade through; anything else as [enter] and [exit] say.
-                            enterTransition = { enter(forward = true, transitions) },
-                            exitTransition = { exit(forward = true, transitions) },
-                            popEnterTransition = { enter(forward = false, transitions) },
-                            popExitTransition = { exit(forward = false, transitions) },
+                            enterTransition = { enter(forward = true, transitions, navController.rootId) },
+                            exitTransition = { exit(forward = true, transitions, navController.rootId) },
+                            popEnterTransition = { enter(forward = false, transitions, navController.rootId) },
+                            popExitTransition = { exit(forward = false, transitions, navController.rootId) },
                         )
                         // Kept while it fades out.
                         var shown by remember { mutableStateOf(viewer) }
@@ -795,19 +765,44 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                     }
                 }
             }
-            // Material 3's navigation: a navigation bar along the bottom, docked and filled, the
-            // tab's floating action button above it at its end; on a phone on its side, a
-            // navigation rail down the leading edge, the button at its top. Read before the
-            // page, as Material 3 has assistive technology reach navigation and the FAB first.
-            val selectedTab = current?.ordinal ?: 0
+            // The tabs: a glass bar floating along the bottom, the tab's button beside it; on a phone
+            // on its side, the same bar on its end down the side, the button under it. Read before
+            // the page, so assistive technology reaches navigation and the button first.
             val pending by container.repository.pending.collectAsStateWithLifecycle()
-            val onTab: (Int) -> Unit = { index -> if (index == selectedTab) tabReselects.tryEmit(Tab.entries[index].route) else selectTab(index) }
-            // A tab's button grows in from its middle, as Material 3 has a FAB enter, and from tab
-            // to tab the one going shrinks away as the other grows in, rather than one becoming the other.
-            val fabTransition: AnimatedContentTransitionScope<(@Composable () -> Unit)?>.() -> ContentTransform = {
-                (scaleIn(motion.fastSpatialSpec()) + fadeIn(motion.fastEffectsSpec())) togetherWith
-                    (scaleOut(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec())) using SizeTransform(clip = false)
+            // The glass tab bar: moments, map and album, and a last slot for the menu's pages, the
+            // modules' that are on and 我 last, showing the one last chosen. 我 carries a dot in the
+            // accent while changes wait to be published, and the last slot while another page is shown.
+            val glassBar = rememberGlassTabBarState()
+            val waiting = if (pending.size == 0) null else pluralStringResource(Res.plurals.count_changes, pending.size, pending.size)
+            val menuPages = buildList {
+                menuTabs.forEach { item ->
+                    if (item.shown(container)) add(item.route to BarSlot(item.type.simpleName.orEmpty().lowercase(), stringResource(item.label), item.icon, item.icon))
+                }
+                add(Tab.ME.route to BarSlot("me", stringResource(Tab.ME.label), Tab.ME.icon, Tab.ME.selectedIcon, waiting))
             }
+            // A module turned off takes its kept page with it.
+            val keptRoutes = remember(menuPages.map { it.first }) { setOf<Any>(Feed, Album, Preferences) + menuPages.map { it.first } }
+            LaunchedEffect(keptRoutes) { keptTabs.retain(keptRoutes) }
+            val currentMenu = menuPages.indexOfFirst { it.first == current }
+            var lastMenu by rememberSaveable { mutableStateOf("me") }
+            LaunchedEffect(currentMenu) { if (currentMenu >= 0) lastMenu = menuPages[currentMenu].second.key }
+            val shownMenu = if (currentMenu >= 0) currentMenu else menuPages.indexOfFirst { it.second.key == lastMenu }.takeIf { it >= 0 } ?: menuPages.lastIndex
+            // Kept as the same lists while they are equal, so the bar skips when the app is composed again.
+            val barSlots = rememberStable(
+                slotTabs.map { BarSlot(it.name.lowercase(), stringResource(it.label), it.icon, it.selectedIcon) } +
+                    menuPages[shownMenu].second.let { BarSlot("menu", it.label, it.icon, it.selectedIcon, waiting.takeIf { current != Preferences }) },
+            )
+            val menuRows = rememberStable(menuPages.map { it.second })
+            val selectedSlot = slotTabs.indexOfFirst { it.route == current }.takeIf { it >= 0 } ?: if (currentMenu >= 0) slotTabs.size else 0
+            // The last slot goes to the menu's page it shows.
+            val onSlot: (Int) -> Unit = { index -> selectRoute(slotTabs.getOrNull(index)?.route ?: menuPages[shownMenu].first) }
+            val onReselect: (Int) -> Unit = { index -> slotTabs.getOrNull(index)?.let { tabReselects.tryEmit(it.route) } }
+            val onPick: (Int) -> Unit = { row ->
+                val (route, slot) = menuPages[row]
+                lastMenu = slot.key
+                if (route == current) tabReselects.tryEmit(route) else selectRoute(route)
+            }
+            glassBar.menuLeft = !railLeft
             val navigation = Modifier.semantics {
                 isTraversalGroup = true
                 traversalIndex = -1f
@@ -829,18 +824,15 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                         .width(RAIL_WIDTH)
                         .onSizeChanged { railWidth = with(density) { it.width.toDp() } },
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(Space.m, Alignment.CenterVertically),
+                    // The bar takes its hit slop round it, so the button stands that much nearer.
+                    verticalArrangement = Arrangement.spacedBy(Space.m - GlassBar.HIT_SLOP.dp, Alignment.CenterVertically),
                 ) {
-                    FloatingBar(Modifier.selectableGroup()) {
-                        Column {
-                            Tab.entries.forEachIndexed { index, tab -> TabItem(tab, index == selectedTab, pending.size, Modifier.size(48.dp)) { onTab(index) } }
-                        }
-                    }
-                    AnimatedContent(accessorySlot.value, transitionSpec = fabTransition, label = "rail button") { button -> button?.invoke() }
+                    GlassTabBar(glassBar, barSlots, selectedSlot, menuRows, vertical = true, pageHaze, onSlot, onReselect)
+                    Box(Modifier.elasticPress()) { tabAccessory() }
                 }
             }
             AnimatedVisibility(
-                current != null && viewer == null && !railed && !tabsHidden.value && !onboarding,
+                current != null && viewer == null && !railed && !tabsHiddenNow && !onboarding,
                 enter = slideInVertically(transitions.defaultSpatialSpec()) { it },
                 exit = slideOutVertically(transitions.defaultSpatialSpec()) { it },
                 modifier = navigation.align(Alignment.BottomCenter).fillMaxWidth(),
@@ -852,23 +844,38 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                     Modifier.fillMaxWidth()
                         .edgeBlur(pageHaze, top = false)
                         .onSizeChanged { barHeight = with(density) { it.height.toDp() } }
-                        .navigationBarsPadding()
-                        .padding(start = Space.gutter, end = Space.gutter, bottom = Space.s, top = Space.s),
+                        // As iOS sets its tab bar, 21 from the screen's foot, the system's navigation
+                        // included, and never into it: a three-button bar is taller. The bar's hit
+                        // slop stands in for the room above and below it.
+                        .padding(
+                            start = Space.gutter - GlassBar.HIT_SLOP.dp,
+                            end = Space.gutter - GlassBar.HIT_SLOP.dp,
+                            bottom = maxOf(GlassBar.FOOT.dp, navBottom) - GlassBar.HIT_SLOP.dp,
+                            top = Space.s - GlassBar.HIT_SLOP.dp,
+                        ),
                 ) {
-                    Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
-                        TabBar(selectedTab, pending.size, onTab)
-                        AnimatedContent(accessorySlot.value, transitionSpec = fabTransition, contentAlignment = Alignment.CenterStart, label = "tab button") { button ->
-                            if (button != null) Box(Modifier.padding(start = Space.m)) { button() }
+                    // The bar takes what room the button leaves it, overlapping its slots more where
+                    // that is little; the same on every tab, so it never moves.
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val barRoom = maxWidth - (56.dp + Space.m - GlassBar.HIT_SLOP.dp)
+                        Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
+                            GlassTabBar(glassBar, barSlots, selectedSlot, menuRows, vertical = false, pageHaze, onSlot, onReselect, maxLength = barRoom)
+                            Box(Modifier.padding(start = Space.m - GlassBar.HIT_SLOP.dp).elasticPress()) { tabAccessory() }
                         }
                     }
                 }
             }
+            // The bar's menu, over everything while it is open, closing with the bar.
+            val barShown = current != null && viewer == null && !onboarding && (railed || !tabsHiddenNow)
+            // Another layer over the tabs takes the menu away at once, rather than folding it into a bar that is going.
+            LaunchedEffect(barShown) { if (!barShown) glassBar.dismissMenu() }
+            GlassTabMenu(glassBar, barSlots, selectedSlot, menuRows, currentMenu, pageHaze, onPick)
             // Above the navigation bar and the button over it on a tab, the system's navigation
             // elsewhere, and the keyboard while it is up.
             // Moving with the bar as it comes and goes, on its spring, rather than ahead of it;
             // read as it is placed, so it moves without the app being composed again.
             val snackbarBottom = animateDpAsState(
-                if (viewer == null && current != null) clearance + tabFab else navBottom + if (viewer == null) snackbarLift.value else 0.dp,
+                if (viewer == null && current != null) clearance + tabFab else navBottom + if (viewer == null) (activeKept?.snackbarLift ?: snackbarLift).value else 0.dp,
                 transitions.defaultSpatialSpec(),
                 label = "snackbar",
             )
@@ -899,18 +906,18 @@ private val CARD_HOLD_IN = fadeIn(tween(CARD_HOLD_MS), initialAlpha = 1f)
 private val CARD_HOLD_OUT = fadeOut(tween(CARD_HOLD_MS), targetAlpha = 1f)
 
 /**
- * A page coming in: across tabs, out of its card or, going back, into it, else sliding;
- * going back plays it as the page came.
+ * A page coming in: out of its card or, going back, into it, else sliding; across tabs at
+ * once, as the iOS tab bar changes them. Going back plays it as the page came.
  */
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.enter(forward: Boolean, motion: MotionScheme): EnterTransition =
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.enter(forward: Boolean, motion: MotionScheme, root: String?): EnterTransition =
     if (holdsForCard(forward)) CARD_HOLD_IN
-    else if (switchesTab(forward)) FADE_THROUGH_IN
+    else if (switchesTab(forward, root)) EnterTransition.None
     else pageIn(forward, motion)
 
 /** The page going out, as [enter] brings the other in. */
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.exit(forward: Boolean, motion: MotionScheme): ExitTransition =
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.exit(forward: Boolean, motion: MotionScheme, root: String?): ExitTransition =
     if (holdsForCard(forward)) CARD_HOLD_OUT
-    else if (switchesTab(forward)) FADE_THROUGH_OUT
+    else if (switchesTab(forward, root)) ExitTransition.None
     else pageOut(forward, motion)
 
 /** Whether both pages hold while a Moment's card grows into its page or the page shrinks back. */
@@ -943,21 +950,16 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.closesCard(): Bool
  * Whether the page changes from one tab to another: from one tab's page to another's, or,
  * [forward], from a page pushed on a tab to another tab, as a place's page to the map.
  */
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.switchesTab(forward: Boolean): Boolean {
-    val from = Tab.entries.indexOfFirst { initialState.destination.hasRoute(it.type) }
-    val to = Tab.entries.indexOfFirst { targetState.destination.hasRoute(it.type) }
-    return to >= 0 && from != to && (from >= 0 || forward)
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.switchesTab(forward: Boolean, root: String?): Boolean {
+    // The page going was the foot of the stack before the tab took its place.
+    val from = tabRouteOf(initialState, initialState.id)?.takeIf { Tab.entries.any { tab -> tab.route == it } || forward }
+    val to = tabRouteOf(targetState, root) ?: return false
+    return from != to && (from != null || forward)
 }
 
-// From tab to tab, Material 3's top level transition, a fade through: the tabs' pages are
-// unrelated, so the one going fades out quickly and only then the other fades in, growing
-// a little into place, rather than sliding as if they lay side by side. Its timings are
-// Material's own, as its transitions still have durations rather than springs.
-private const val FADE_THROUGH_OUT_MS = 90
-private const val FADE_THROUGH_IN_MS = 210
-private val FADE_THROUGH_OUT = fadeOut(tween(FADE_THROUGH_OUT_MS, easing = FastOutLinearInEasing))
-private val FADE_THROUGH_IN = fadeIn(tween(FADE_THROUGH_IN_MS, delayMillis = FADE_THROUGH_OUT_MS, easing = LinearOutSlowInEasing)) +
-    scaleIn(tween(FADE_THROUGH_IN_MS, delayMillis = FADE_THROUGH_OUT_MS, easing = LinearOutSlowInEasing), initialScale = 0.92f)
+// From tab to tab the page changes at once, as the iOS tab bar's do: the lens carries the motion,
+// and a fade would draw both pages offscreen, the page's blur with them, while the new one is
+// still being laid out.
 
 /** What a tab's page keeps clear of, the bar and the button over it, whichever page is shown. */
 data class TabClearance(val bottom: Dp, val fab: Dp)
@@ -1081,11 +1083,107 @@ internal inline fun <reified T : Any> NavGraphBuilder.screen(noinline content: @
 /** A page as [screen] draws it: clear of the tabs when it is a tab's, in its navigation's motion. */
 @Composable
 internal fun ScreenFrame(scope: androidx.compose.animation.AnimatedContentScope, entry: NavBackStackEntry, content: @Composable (NavBackStackEntry) -> Unit) {
-    val tab = Tab.entries.any { entry.destination.hasRoute(it.type) }
+    // The foot of the stack as navigation holds it now: the stack the app collects catches up a
+    // frame later, and a menu page just chosen would be drawn for that frame as a pushed one.
+    val tabRoute = tabRouteOf(entry, LocalNavController.current?.rootId)
+    val kept = LocalKeptTabs.current
+    if (kept != null && tabRoute != null && tabRoute != Atlas) {
+        // A tab's page is drawn by the kept layer behind the NavHost: its place here hands it
+        // what it was opened for, and the motion its cards grow out of while it is in sight.
+        DisposableEffect(kept, tabRoute, entry, scope) {
+            val tab = kept.of(tabRoute)
+            tab.entry = entry
+            tab.content = content
+            tab.scope = scope
+            onDispose { if (tab.scope === scope) tab.scope = null }
+        }
+        return
+    }
+    val tab = tabRoute != null
     val room = LocalTabClearance.current
     CompositionLocalProvider(
         LocalNavAnimatedScope provides scope,
         LocalBottomClearance provides if (tab) room.bottom else 0.dp,
         LocalFabClearance provides if (tab) room.fab else 0.dp,
     ) { content(entry) }
+}
+
+/**
+ * A tab's page kept composed behind navigation: the entry it was last opened for, how it draws,
+ * the motion of its place in the NavHost while that is in sight, and its own tabs-hidden and
+ * snackbar lift, which the app takes only while it is the tab shown.
+ */
+@Stable
+private class KeptTab {
+    var entry by mutableStateOf<NavBackStackEntry?>(null)
+    var content by mutableStateOf<(@Composable (NavBackStackEntry) -> Unit)?>(null)
+    var scope by mutableStateOf<AnimatedVisibilityScope?>(null)
+    val tabsHidden = mutableStateOf(false)
+    val snackbarLift = mutableStateOf(0.dp)
+}
+
+/** The kept tabs' pages, in the order they were first opened. */
+@Stable
+private class KeptTabs {
+    val order = mutableStateListOf<Any>()
+    val byRoute = mutableStateMapOf<Any, KeptTab>()
+
+    fun of(route: Any): KeptTab = byRoute[route] ?: KeptTab().also {
+        byRoute[route] = it
+        order += route
+    }
+
+    fun retain(routes: Set<Any>) {
+        order.retainAll(routes)
+        byRoute.keys.retainAll(routes)
+    }
+}
+
+private val LocalKeptTabs = staticCompositionLocalOf<KeptTabs?> { null }
+
+/**
+ * The kept tabs' pages: each composed, only [shown] measured and placed, so the others draw
+ * nothing, take no touch and are not read out. Only [active], the tab on top, has back.
+ */
+@Composable
+private fun KeptTabsLayer(kept: KeptTabs, shown: Any?, active: Any?, clearance: TabClearance) {
+    val back = LocalOnBackPressedDispatcherOwner.current
+    val lifecycle = LocalLifecycleOwner.current
+    // Back to nowhere, for the pages out of sight: what they would take back for stays theirs.
+    val noBack = remember(lifecycle) {
+        object : OnBackPressedDispatcherOwner {
+            override val onBackPressedDispatcher = OnBackPressedDispatcher()
+            override val lifecycle get() = lifecycle.lifecycle
+        }
+    }
+    val routes = kept.order.toList()
+    val shownIndex = routes.indexOf(shown)
+    Layout(
+        content = {
+            routes.forEach { route ->
+                key(route) {
+                    Box(Modifier.fillMaxSize()) {
+                        val tab = kept.byRoute[route]
+                        val entry = tab?.entry
+                        val content = tab?.content
+                        if (tab != null && entry != null && content != null) {
+                            CompositionLocalProvider(
+                                cc.hyoban.moments.ui.components.LocalTabRoot provides route.takeIf { r -> Tab.entries.none { it.route == r } },
+                                LocalNavAnimatedScope provides tab.scope,
+                                LocalBottomClearance provides clearance.bottom,
+                                LocalFabClearance provides clearance.fab,
+                                LocalTabsHidden provides tab.tabsHidden,
+                                LocalSnackbarLift provides tab.snackbarLift,
+                                LocalOnBackPressedDispatcherOwner provides (if (route == active && back != null) back else noBack),
+                            ) { content(entry) }
+                        }
+                    }
+                }
+            }
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) { measurables, constraints ->
+        val placeable = measurables.getOrNull(shownIndex)?.measure(constraints)
+        layout(constraints.maxWidth, constraints.maxHeight) { placeable?.place(0, 0) }
+    }
 }

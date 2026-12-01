@@ -6,6 +6,7 @@ import android.view.View
 import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import cc.hyoban.moments.ui.Feed
 import cc.hyoban.moments.ui.LedgerSettings
@@ -32,7 +33,10 @@ open class MainActivity : ComponentActivity() {
     val newIntents = Channel<Intent>(Channel.UNLIMITED)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // No scrim behind the three-button navigation either: the glass tab bar floats over the
+        // page there too, its scroll edge keeping the buttons legible.
+        enableEdgeToEdge(navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
+        window.isNavigationBarContrastEnforced = false
         super.onCreate(savedInstanceState)
         if (handOff(savedInstanceState)) return
         addOnNewIntentListener { newIntents.trySend(it) }

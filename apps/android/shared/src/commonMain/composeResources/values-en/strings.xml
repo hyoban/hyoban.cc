@@ -974,6 +974,8 @@
     <string name="payment_capture_not_paid">The AI says this page isn’t a payment made</string>
     <string name="payment_capture_not_set_up">No AI service is set up; fill it in yourself</string>
     <string name="tab_me">Me</string>
+    <string name="tab_menu_open">Open more pages</string>
+    <string name="tab_menu">More pages</string>
     <string name="action_review_publish">Review and publish</string>
     <string name="me_month_expense">Spent this month</string>
     <string name="label_time">Time</string>

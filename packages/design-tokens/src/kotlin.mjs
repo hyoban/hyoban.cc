@@ -116,15 +116,39 @@ export function renderKotlin(tokens, motion) {
   out.push('}', '')
 
   // The one shadow: softShadow draws a level as a blur of 6× and an offset of 1.5× it, at 10% black.
-  const [shadow] = tokens.shadow.tokens
+  const [shadow, ...glassShadows] = tokens.shadow.tokens
   const match = /^0 (\d+)px (\d+)px rgba\(0, 0, 0, 0\.1\)$/.exec(shadow.value)
-  if (tokens.shadow.tokens.length !== 1 || !match || Number(match[1]) * 4 !== Number(match[2])) {
+  if (shadow.name !== 'elevation' || !match || Number(match[1]) * 4 !== Number(match[2])) {
     throw new Error(`softShadow can't draw the shadow tokens`)
   }
   out.push(
     '/** The one shadow, as the level softShadow draws: a blur of 6× it, 1.5× it down, 10% black. */',
   )
   out.push(`val ShadowElevation = ${Number(match[2]) / 6}.dp`, '')
+
+  // The glass's own shadows, black at an opacity for each theme.
+  const plain = (value) => {
+    const parts = /^0 (\d+(?:\.\d+)?)px (\d+(?:\.\d+)?)px rgba\(0, 0, 0, ([\d.]+)\)$/.exec(value)
+    if (!parts) throw new Error(`Not a plain shadow: ${value}`)
+    return parts.slice(1).map(Number)
+  }
+  out.push(
+    "/** One of the glass's shadows: black at [light] or [dark] opacity, [y] down, blurred by [blur]. */",
+    'class GlassShadow(val y: Dp, val blur: Dp, val light: Float, val dark: Float)',
+    '',
+    "/** The glass's shadows, its lens's and its menu's; it casts none at rest. */",
+    'object GlassShadows {',
+  )
+  for (const token of glassShadows) {
+    if (!token.name.startsWith('shadow-glass-'))
+      throw new Error(`An extra shadow that isn't the glass's: ${token.name}`)
+    const [y, blur, light] = plain(token.value)
+    const [, , dark] = plain(token.dark ?? token.value)
+    out.push(
+      `    val ${camel(token.name.replace(/^shadow-glass-/, ''))} = GlassShadow(${y}.dp, ${blur}.dp, ${float(light)}, ${float(dark)})`,
+    )
+  }
+  out.push('}', '')
 
   // The one blur, by its name without the family's prefix.
   out.push('/** How far the page is blurred under what is fixed over it. */', 'object Blur {')
@@ -168,7 +192,7 @@ export function renderKotlin(tokens, motion) {
   out.push(')', '')
 
   out.push(
-    "/** A spring that doesn't overshoot. */",
+    "/** A spring, by its damping ratio and stiffness at a mass of one: only the glass's overshoot. */",
     'class SpringToken(val dampingRatio: Float, val stiffness: Float)',
     '',
   )

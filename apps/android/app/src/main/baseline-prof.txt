@@ -8,3 +8,6 @@ Lorg/maplibre/compose/**;
 HSPLorg/maplibre/compose/**;->**(**)**
 Lorg/maplibre/nativeffi/**;
 HSPLorg/maplibre/nativeffi/**;->**(**)**
+# The glass tab bar's blur, under every page from the first frame on: library code with no profile of its own.
+Ldev/chrisbanes/haze/**;
+HSPLdev/chrisbanes/haze/**;->**(**)**

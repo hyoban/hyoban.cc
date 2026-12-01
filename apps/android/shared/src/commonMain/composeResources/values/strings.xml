@@ -933,6 +933,8 @@
     <string name="payment_capture_not_paid">AI 判断这一页不是已付款的账单</string>
     <string name="payment_capture_not_set_up">还没有设置 AI 接口，请自己填写</string>
     <string name="tab_me">我</string>
+    <string name="tab_menu_open">打开更多页面</string>
+    <string name="tab_menu">更多页面</string>
     <string name="action_review_publish">查看并发布</string>
     <string name="me_month_expense">本月支出</string>
     <string name="label_time">时间</string>

@@ -94,6 +94,3 @@ fun rememberShowMessage(): (String) -> Unit {
 
 /** Whether a tab's page has folded the floating tabs away as it scrolls on; the app brings them back as the page is left. */
 val LocalTabsHidden = staticCompositionLocalOf { mutableStateOf(false) }
-
-/** A tab screen's floating action button, which that screen fills in and clears, and the app places. */
-val LocalNavAccessory = staticCompositionLocalOf<MutableState<(@Composable () -> Unit)?>> { mutableStateOf(null) }

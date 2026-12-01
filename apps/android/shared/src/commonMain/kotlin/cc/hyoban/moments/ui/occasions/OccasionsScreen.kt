@@ -100,16 +100,6 @@ fun lunarDayName(day: LunarDay): String {
     return leap + months.getOrElse(day.month - 1) { day.month.toString() } + days.getOrElse(day.day - 1) { day.day.toString() }
 }
 
-/** The occasion coming soonest, as the row on 我 says it: what it will be and how far off. */
-@Composable
-fun nextOccasionSummary(container: AppContainer, lunar: Lunar = IcuLunar): String? {
-    val entries by container.repository.entries.collectAsStateWithLifecycle()
-    val today = LocalDate.now()
-    val next = remember(entries) { Occasions.of(entries.values, today, lunar).firstOrNull { it.next(today, lunar) != null } } ?: return null
-    val day = next.next(today, lunar) ?: return null
-    return occasionLabel(next, day) + APART + occasionDistance(today, day)
-}
-
 /** 纪念日: the days coming, soonest first, and the days that have passed. */
 @Composable
 fun OccasionsScreen(container: AppContainer, onBack: () -> Unit, open: String? = null, lunar: Lunar = IcuLunar) {

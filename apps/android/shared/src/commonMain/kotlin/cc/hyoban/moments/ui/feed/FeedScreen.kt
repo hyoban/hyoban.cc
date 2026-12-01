@@ -91,7 +91,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -113,7 +112,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.data.spec.PlaceKind
 import cc.hyoban.moments.data.trips.tripOf
-import cc.hyoban.moments.ui.LocalNavAccessory
 import cc.hyoban.moments.ui.LocalRailSpace
 import cc.hyoban.moments.ui.OnTabReselect
 import cc.hyoban.moments.ui.RailSpace
@@ -122,7 +120,6 @@ import cc.hyoban.moments.ui.components.SubPage
 import cc.hyoban.moments.ui.components.PageWidth
 import cc.hyoban.moments.ui.components.Tooltip
 import cc.hyoban.moments.ui.components.isExpandedWidth
-import cc.hyoban.moments.ui.components.isMediumWidth
 import cc.hyoban.moments.ui.format.formatDay
 import cc.hyoban.moments.ui.ledger.LocalLedgerNav
 import cc.hyoban.moments.ui.moment.MomentScreen
@@ -143,7 +140,6 @@ fun FeedScreen(
     container: AppContainer,
     onMoment: (String) -> Unit,
     onDay: (String) -> Unit,
-    onNew: () -> Unit,
     onChanges: () -> Unit,
     onSearch: () -> Unit = {},
     onMedia: (String, Int) -> Unit = { _, _ -> },
@@ -171,17 +167,6 @@ fun FeedScreen(
     val pending by container.repository.pending.collectAsStateWithLifecycle()
     // The changes kept on the phone, to look over and publish, head the Moments while there are any.
     val publishable = container.canPublish && pending.size > 0
-    // Recording is the tab's one main action: a round ink button beside the floating tabs, or at
-    // the top of the rail down the side.
-    val accessory = LocalNavAccessory.current
-    val currentOnNew by rememberUpdatedState(onNew)
-    val newBeside = remember<@Composable () -> Unit> {
-        { NewMomentButton(onClick = { currentOnNew() }, inRail = isMediumWidth()) }
-    }
-    DisposableEffect(accessory) {
-        accessory.value = newBeside
-        onDispose { if (accessory.value === newBeside) accessory.value = null }
-    }
     val moments by container.shownMoments.collectAsStateWithLifecycle()
     // On a computer, the arrows go from one Moment to the next in the pane beside the list, and
     // Return opens the one chosen as its page (D01).

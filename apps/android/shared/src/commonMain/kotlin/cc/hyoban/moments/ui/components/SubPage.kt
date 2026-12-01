@@ -85,7 +85,19 @@ fun SubPage(
     /** What stays under the bar's circles with them, a control over the whole page, the page passing under it too. */
     accessory: (@Composable () -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
-) = BarPage(title, subtitle, onBack, large = false, modifier, actions, content, close = close, small = small, titleMenu = titleMenu, subtitleAction = subtitleAction, centre = centre, accessory = accessory)
+) {
+    // A pushed page's kind opened as a tab, from the tab bar's menu: drawn as a tab's page, which
+    // has no way back; what it shows inside itself is pushed pages' again.
+    val tab = LocalTabRoot.current
+    if (tab != null && !close) {
+        BarPage(title, subtitle, onBack = null, large = true, modifier, actions, { CompositionLocalProvider(LocalTabRoot provides null) { content() } }, tab, titleMenu = titleMenu, subtitleAction = subtitleAction, centre = centre, accessory = accessory)
+    } else {
+        BarPage(title, subtitle, onBack, large = false, modifier, actions, content, close = close, small = small, titleMenu = titleMenu, subtitleAction = subtitleAction, centre = centre, accessory = accessory)
+    }
+}
+
+/** The tab a page is shown as when a page that is otherwise pushed is a tab's own, opened from the tab bar's menu; null for any other page. */
+val LocalTabRoot = staticCompositionLocalOf<Any?> { null }
 
 /**
  * A tab's page: the top bar, its title large, with no back

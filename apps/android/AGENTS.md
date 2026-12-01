@@ -190,7 +190,9 @@ passed on a copy.
   `ui/theme/Tokens.kt`; never edit it, change `tokens.json`, regenerate and publish to the
   artifact. Colours are `tokens.*` by the design's names, with no role layer. Hairlines are
   `cardBorder` and `dividerColor`, the one shadow `ShadowElevation` via `softShadow`, levels
-  `SurfaceLevel`.
+  `SurfaceLevel`. The glass is the one other material, only for the tab bar, its menu and its lens
+  (`GlassTabBar.kt`): `tokens.glass*`, `Blur.glass*`, `GlassShadows` and `Springs.glass*`, the
+  springs after iOS 27's, some bouncing. Nothing else is frosted.
 - Icons are `AppIcons` (24 grid, 2 stroke, round ends, softened corners), generated into
   `ui/design/AppIcons.kt` by `python3 packages/design-tokens/icons/kotlin.py` (from the repo
   root) from `icons/icons.py`. Draw new icons there first, in the same hand; never edit
@@ -276,9 +278,19 @@ passed on a copy.
   (the NAS's original, the site's largest, the camera's original) as soon as it opens, never only
   once zoomed into.
 - The one shared element is a Moment's card growing into its page (`sharedCard`); other pages
-  slide or fade, the photo viewer fades. It must not fight predictive back; check entering,
-  leaving and in-between frames on the phone. Check animations frame by frame
-  (`adb shell screenrecord`, frames extracted with ffmpeg), not from a few screenshots.
+  slide or fade, the photo viewer fades; tabs change at once, with no transition. It must not
+  fight predictive back; check entering, leaving and in-between frames on the phone. Check
+  animations frame by frame (`adb shell screenrecord`, frames extracted with ffmpeg), not from a
+  few screenshots.
+- Tab pages stay composed behind the NavHost once opened (`KeptTabsLayer`), which holds only
+  their places; only the tab shown is measured and placed. A kept page writes its own
+  tabs-hidden and snackbar-lift slots, which the app reads only while it is the tab on top, and
+  gets back only then.
+- 记录 is the app's own button beside the tab bar on every tab, as iOS 27's prominent tab: the
+  bar keeps its length and place whichever tab is shown. Pages don't add buttons beside it.
+- Judge tab-bar and tab-switch smoothness on `-Pfast`, installed with its baseline profile's
+  `.dm` (README, Building), with a fixed `adb shell input tap` sequence and `dumpsys gfxinfo`
+  (reset first, a warm-up run before the measured ones), not by hand.
 
 ## Product rules
 
