@@ -65,6 +65,17 @@ open class MainActivity : ComponentActivity() {
         window.setBackgroundDrawable(null)
     }
 
+    /**
+     * Has the system send the back gesture's progress, so a back swipe previews under the finger.
+     * Added, the window is marked as one that works out the gesture's progress from its own
+     * touches, yet ColorOS takes those touches for its edge gesture and sends no progress at all.
+     * Setting the window's attributes again drops the mark, and the progress then arrives.
+     */
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        window.attributes = window.attributes
+    }
+
     /** Whether the system's splash is still held up, until [showTimeline]. */
     private var splashHeld = false
 

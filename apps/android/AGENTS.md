@@ -285,7 +285,27 @@ passed on a copy.
 - Tab pages stay composed behind the NavHost once opened (`KeptTabsLayer`), which holds only
   their places; only the tab shown is measured and placed. A kept page writes its own
   tabs-hidden and snackbar-lift slots, which the app reads only while it is the tab on top, and
-  gets back only then.
+  gets back only then. Never put pointer input on the NavHost itself: it sits over the kept
+  pages and would take every touch from them; put it on the pages.
+- Back for pushed pages copies Telegram's `ActionBarLayout` (`BackPreview.kt`); keep its numbers.
+  The system's gesture: past 1.5% the page shrinks to 90% toward 82dp from the far side as its
+  slide grows to 56dp (decelerating); let go, it slides off in 380ms or more, called off it
+  returns in 320ms or more, on ease-out quint. A swipe across the page from anywhere (past
+  0.4cm, three times as sideways as not, not taken by what is under the finger): one for one;
+  past a third of the width or flung over 3500px/s it goes back in 200ms a screen (50ms at
+  least), else returns in 320ms a screen (120ms at least), accelerate-decelerate. The page under
+  stays put, dimmed 120/255 of its covered share (at most 80%). A Moment still shrinks into its
+  card.
+- Navigation hears of back only from `BackGesture`: the NavHost has a dispatcher of its own, fed
+  by `BackGesture` after the page has left, as navigation drops a popped page at once. The
+  system's gesture comes to `BackGesture.handler` at the app's dispatcher while a page is pushed.
+  Draw the pages from snapshot state only: a draw that returns before reading state never runs
+  again.
+- Back handlers listen to the navigation event dispatcher (`LocalNavigationEventDispatcherOwner`);
+  overriding `LocalOnBackPressedDispatcherOwner` no longer mutes them. Mute a part with a disabled
+  `rememberNavigationEventDispatcherOwner`.
+- `MainActivity` sets the window's attributes again once attached: without it ColorOS sends no
+  back-gesture progress and predictive back can't follow the finger. Keep it.
 - 记录 is the app's own button beside the tab bar on every tab, as iOS 27's prominent tab: the
   bar keeps its length and place whichever tab is shown. Pages don't add buttons beside it.
 - Judge tab-bar and tab-switch smoothness on `-Pfast`, installed with its baseline profile's

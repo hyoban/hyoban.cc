@@ -26,15 +26,19 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import cc.hyoban.moments.ui.feed.NewMomentButton
-import androidx.activity.OnBackPressedDispatcher
-import androidx.activity.OnBackPressedDispatcherOwner
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.navigationevent.DirectNavigationEventInput
+import androidx.navigationevent.NavigationEventDispatcher
+import androidx.navigationevent.NavigationEventDispatcherOwner
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.layout.Layout
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.AnimatedVisibility
@@ -55,6 +59,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -380,6 +385,56 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     // The theme's springs for what moves on a page; the pages themselves change on the standard ones.
     val motion = AppTheme.motionScheme
     val transitions = TransitionMotion
+    // Back for the pages, the system's gesture or a swipe across the page, as Telegram has it
+    // (BackPreview): navigation hears of back only from it, on a dispatcher of its own.
+    val backScope = rememberCoroutineScope()
+    val windowWidth by rememberUpdatedState(LocalWindowInfo.current.containerSize.width.toFloat())
+    val navEvents = remember {
+        object : NavigationEventDispatcherOwner {
+            override val navigationEventDispatcher = NavigationEventDispatcher()
+        }
+    }
+    val backInput = remember { DirectNavigationEventInput() }
+    DisposableEffect(navEvents) {
+        navEvents.navigationEventDispatcher.addInput(backInput)
+        onDispose {
+            navEvents.navigationEventDispatcher.removeInput(backInput)
+            navEvents.navigationEventDispatcher.dispose()
+        }
+    }
+    val backGesture = remember(density) { BackGesture(backScope, backInput, width = { windowWidth }, density = density.density) }
+    // The system's gesture, while a page is pushed: registered first, so the pages' others above
+    // it (the viewer, the tab menu, a kept tab's own) still come first.
+    val appEvents = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
+    DisposableEffect(appEvents, backGesture) {
+        appEvents?.addHandler(backGesture.handler)
+        onDispose { backGesture.handler.remove() }
+    }
+    val pushed = stack.count { it.destination !is NavGraph } > 1
+    SideEffect { backGesture.handler.isBackEnabled = pushed }
+    // The system's back gesture's edges, which the swipe across the page leaves to it.
+    val gestureEdges = WindowInsets.systemGestures
+    val layoutDirection = LocalLayoutDirection.current
+    // Swiped back from anywhere on a pushed page, the page follows the finger. On the pages
+    // themselves: over the whole NavHost it would take every touch from the tabs' kept pages under it.
+    // Read as the swipe starts, so the remembered modifier keeps up with them.
+    val edgesNow by rememberUpdatedState(gestureEdges)
+    val densityNow by rememberUpdatedState(density)
+    val directionNow by rememberUpdatedState(layoutDirection)
+    val pushedNow by rememberUpdatedState(pushed)
+    val backSwipe = remember(backGesture, navController) {
+        Modifier.swipeBack(
+            backGesture,
+            edges = {
+                // Some systems don't say how wide theirs are: never narrower than 24dp.
+                val least = with(densityNow) { 24.dp.toPx() }
+                maxOf(least, edgesNow.getLeft(densityNow, directionNow).toFloat()) to
+                    maxOf(least, edgesNow.getRight(densityNow, directionNow).toFloat())
+            },
+            // A page pushed over another, never a tab's own page: its back leaves the app.
+            canGoBack = { pushedNow },
+        )
+    }
     LaunchedEffect(container, messages) {
         // Each new one takes the place of the one shown. One with an action stays, with a way to
         // close it, until it is acted on or closed, as Material 3 has an actionable snackbar
@@ -476,6 +531,8 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                         LocalMomentActions provides momentActions,
                         LocalNavController provides navController,
                         LocalKeptTabs provides keptTabs,
+                        LocalBackGesture provides backGesture,
+                        LocalBackSwipe provides backSwipe,
                         LocalLedgerNav provides ledgerNav,
                         cc.hyoban.moments.ui.ledger.LocalLedgerDevice provides cc.hyoban.moments.plugins.PhoneLedgerDevice,
                         cc.hyoban.moments.ui.feed.LocalThingNav provides thingNav,
@@ -728,19 +785,23 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                             navController.graph = graph
                             pages.drop(1).forEach { navController.navigate(opened(it)) }
                         }
-                        NavHost(
-                            navController = navController,
-                            graph = graph,
-                            // A back swipe plays going back as it came, under the finger: a Moment
-                            // shrinks into its card, a pushed page slides back.
-                            predictivePopEnterTransition = { _ -> enter(forward = false, transitions, navController.rootId) },
-                            predictivePopExitTransition = { _ -> exit(forward = false, transitions, navController.rootId) },
-                            // From tab to tab the pages fade through; anything else as [enter] and [exit] say.
-                            enterTransition = { enter(forward = true, transitions, navController.rootId) },
-                            exitTransition = { exit(forward = true, transitions, navController.rootId) },
-                            popEnterTransition = { enter(forward = false, transitions, navController.rootId) },
-                            popExitTransition = { exit(forward = false, transitions, navController.rootId) },
-                        )
+                        // Navigation's back only from BackGesture, on a dispatcher of its own.
+                        CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides navEvents) {
+                            NavHost(
+                                navController = navController,
+                                graph = graph,
+                                // A back gesture previews going back under the finger: a Moment shrinks
+                                // into its card; a pushed page moves as Telegram's (BackPreview), the
+                                // pages' own transitions only holding meanwhile.
+                                predictivePopEnterTransition = { _ -> backEnter(transitions, navController.rootId, backGesture) },
+                                predictivePopExitTransition = { _ -> backExit(transitions, navController.rootId) },
+                                // From tab to tab the pages fade through; anything else as [enter] and [exit] say.
+                                enterTransition = { backGesture.clear(); enter(forward = true, transitions, navController.rootId) },
+                                exitTransition = { exit(forward = true, transitions, navController.rootId) },
+                                popEnterTransition = { backGesture.clear(); enter(forward = false, transitions, navController.rootId) },
+                                popExitTransition = { exit(forward = false, transitions, navController.rootId) },
+                            )
+                        }
                         // Kept while it fades out.
                         var shown by remember { mutableStateOf(viewer) }
                         if (viewer != null) shown = viewer
@@ -920,6 +981,24 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.exit(forward: Bool
     else if (switchesTab(forward, root)) ExitTransition.None
     else pageOut(forward, motion)
 
+/**
+ * A page coming back under a back gesture: as [enter] has it into a Moment's card or across
+ * tabs; else held where it is, dimmed, while the page going leaves it (BackPreview).
+ */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.backEnter(motion: MotionScheme, root: String?, gesture: BackGesture): EnterTransition =
+    if (holdsForCard(false) || switchesTab(false, root)) {
+        gesture.clear()
+        enter(forward = false, motion, root)
+    } else {
+        gesture.leaving = initialState.id
+        gesture.arriving = targetState.id
+        BackGesture.HOLD_IN
+    }
+
+/** The page going under a back gesture, as [backEnter] brings the other back: it draws itself (BackPreview). */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.backExit(motion: MotionScheme, root: String?): ExitTransition =
+    if (holdsForCard(false) || switchesTab(false, root)) exit(forward = false, motion, root) else BackGesture.HOLD_OUT
+
 /** Whether both pages hold while a Moment's card grows into its page or the page shrinks back. */
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.holdsForCard(forward: Boolean): Boolean =
     if (forward) opensCard() else closesCard()
@@ -1097,16 +1176,34 @@ internal fun ScreenFrame(scope: androidx.compose.animation.AnimatedContentScope,
             tab.scope = scope
             onDispose { if (tab.scope === scope) tab.scope = null }
         }
+        // Its place dims the kept page under it while back is previewed over it.
+        val gesture = LocalBackGesture.current
+        if (gesture != null) Box(Modifier.fillMaxSize().backPreview(gesture, entry.id))
         return
     }
     val tab = tabRoute != null
     val room = LocalTabClearance.current
+    val gesture = LocalBackGesture.current
     CompositionLocalProvider(
         LocalNavAnimatedScope provides scope,
         LocalBottomClearance provides if (tab) room.bottom else 0.dp,
         LocalFabClearance provides if (tab) room.fab else 0.dp,
-    ) { content(entry) }
+    ) {
+        if (gesture == null) {
+            content(entry)
+        } else {
+            // A tab's own page has no back of its own to swipe to: back leaves the app.
+            val swipe = if (tab) Modifier else LocalBackSwipe.current
+            Box(Modifier.fillMaxSize().backPreview(gesture, entry.id).then(swipe)) { content(entry) }
+        }
+    }
 }
+
+/** Back by a swipe across a pushed page, from the app. */
+private val LocalBackSwipe = staticCompositionLocalOf<Modifier> { Modifier }
+
+/** The back gesture the pages preview, from the app. */
+private val LocalBackGesture = staticCompositionLocalOf<BackGesture?> { null }
 
 /**
  * A tab's page kept composed behind navigation: the entry it was last opened for, how it draws,
@@ -1147,15 +1244,6 @@ private val LocalKeptTabs = staticCompositionLocalOf<KeptTabs?> { null }
  */
 @Composable
 private fun KeptTabsLayer(kept: KeptTabs, shown: Any?, active: Any?, clearance: TabClearance) {
-    val back = LocalOnBackPressedDispatcherOwner.current
-    val lifecycle = LocalLifecycleOwner.current
-    // Back to nowhere, for the pages out of sight: what they would take back for stays theirs.
-    val noBack = remember(lifecycle) {
-        object : OnBackPressedDispatcherOwner {
-            override val onBackPressedDispatcher = OnBackPressedDispatcher()
-            override val lifecycle get() = lifecycle.lifecycle
-        }
-    }
     val routes = kept.order.toList()
     val shownIndex = routes.indexOf(shown)
     Layout(
@@ -1166,6 +1254,9 @@ private fun KeptTabsLayer(kept: KeptTabs, shown: Any?, active: Any?, clearance: 
                         val tab = kept.byRoute[route]
                         val entry = tab?.entry
                         val content = tab?.content
+                        // Back for the tab on top only: the pages out of sight, or under a pushed
+                        // page, keep what they would take back for, muted by a dispatcher of their own.
+                        val back = rememberNavigationEventDispatcherOwner(enabled = route == active)
                         if (tab != null && entry != null && content != null) {
                             CompositionLocalProvider(
                                 cc.hyoban.moments.ui.components.LocalTabRoot provides route.takeIf { r -> Tab.entries.none { it.route == r } },
@@ -1174,7 +1265,7 @@ private fun KeptTabsLayer(kept: KeptTabs, shown: Any?, active: Any?, clearance: 
                                 LocalFabClearance provides clearance.fab,
                                 LocalTabsHidden provides tab.tabsHidden,
                                 LocalSnackbarLift provides tab.snackbarLift,
-                                LocalOnBackPressedDispatcherOwner provides (if (route == active && back != null) back else noBack),
+                                LocalNavigationEventDispatcherOwner provides back,
                             ) { content(entry) }
                         }
                     }
