@@ -126,6 +126,9 @@ uses view transitions.
   width and height, `controls muted loop playsinline` and no autoplay, captioned below.
 - **Long code folds.** A listing a reader can skip goes in `<details>` with a `summary` naming
   it and its length, framed like code; short snippets stay open.
+- **Plain Markdown for agents.** Every post is also served at `/<slug>.md` with inline SVGs
+  replaced by descriptions and folded code expanded, advertised via `<link rel="alternate"
+  type="text/markdown">` and indexed at `/llms.txt`.
 - **Small, quick motion.** Page changes fade over 200ms, colors change over 140ms, and
   thumbnails scale up 2.5% on hover. Elements carried across a page change move instead of
   fading: a year label grows into its review's huge year

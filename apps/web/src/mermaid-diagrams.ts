@@ -49,7 +49,9 @@ export function mermaidFigure(
     idPrefix: `mermaid-${index}`,
   })
   const title = caption?.trim()
-  return `<figure class="diagram">${svg}${title ? `<figcaption>${escapeHtml(title)}</figcaption>` : ''}</figure>`
+  const label = escapeHtml(title || '示意图')
+  const accessibleSvg = svg.replace(/^<svg\b/, `<svg role="img" aria-label="${label}"`)
+  return `<figure class="diagram">${accessibleSvg}${title ? `<figcaption>${escapeHtml(title)}</figcaption>` : ''}</figure>`
 }
 
 function escapeHtml(text: string): string {

@@ -5,12 +5,14 @@ import { mermaidFigure, remarkMermaid } from './mermaid-diagrams.ts'
 describe('mermaid diagrams', () => {
   it('draws a diagram as a figure captioned by the fence', () => {
     const html = mermaidFigure('flowchart LR\n  A[开始] --> B[结束]', '<流程>', 1)
-    expect(html).toMatch(/^<figure class="diagram"><svg/)
+    expect(html).toMatch(/^<figure class="diagram"><svg role="img" aria-label="&lt;流程&gt;"/)
     expect(html).toContain('<figcaption>&lt;流程&gt;</figcaption>')
   })
 
   it('leaves out the caption when the fence has none', () => {
-    expect(mermaidFigure('flowchart LR\n  A --> B', null, 2)).not.toContain('<figcaption>')
+    const html = mermaidFigure('flowchart LR\n  A --> B', null, 2)
+    expect(html).toContain('role="img" aria-label="示意图"')
+    expect(html).not.toContain('<figcaption>')
   })
 
   it('replaces only mermaid blocks', () => {

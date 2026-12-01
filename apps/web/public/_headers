@@ -5,3 +5,10 @@
 # The trips' routes for the map, named by their content (see src/moments/trip-data.ts).
 /trip/summaries/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Plain Markdown alternates for posts and the agent index.
+/*.md
+  Content-Type: text/markdown; charset=utf-8
+
+/llms.txt
+  Content-Type: text/plain; charset=utf-8

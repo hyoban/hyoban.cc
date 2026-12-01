@@ -49,6 +49,7 @@ const { Content } = await render(entry)
   shareTitle={entry.data.title}
   description={entry.data.description}
   image={getPostCardPath(entry)}
+  markdownHref={`/${entry.data.link}.md`}
   article={article}
 >
   {
@@ -63,7 +64,8 @@ const { Content } = await render(entry)
               <h1>{entry.data.title}</h1>
               <p>
                 <time datetime={post.data.pubDate.toISOString()}>{formatPostFullDate(post.data.pubDate)}</time>{' '}
-                <span>{formatPostWordCount(wordCount)}</span>
+                <span>{formatPostWordCount(wordCount)}</span>{' '}
+                <a href={`/${entry.data.link}.md`} class="post__markdown">Markdown</a>
               </p>
             </header>
             <article class="prose">
@@ -192,6 +194,23 @@ const { Content } = await render(entry)
 
     & p {
       color: var(--color-tx-2);
+    }
+  }
+
+  .post__markdown {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--color-border);
+    text-underline-offset: 0.2em;
+    transition:
+      color 150ms var(--ease),
+      text-decoration-color 150ms var(--ease);
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--color-tx);
+        text-decoration-color: var(--color-tx);
+      }
     }
   }
 </style>
