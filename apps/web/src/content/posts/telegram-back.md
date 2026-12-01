@@ -622,7 +622,9 @@ BackHandler(enabled = !canGoBack && current != null && current != firstTab) {
 
 ## 比 Telegram 多做的：tab 上的预测式返回
 
-Telegram 只给被推入的页面做预测式返回：`ActionBarLayout.onBackStarted` 在[只剩一个页面时直接返回 `false`](https://github.com/DrKLO/Telegram/blob/378037ad3c81fe838d8e16fbf3af0b4b58e9f0df/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java#L1649)，非首页 tab 上的返回由 [`MainTabsActivity.onBackPressed`](https://github.com/DrKLO/Telegram/blob/378037ad3c81fe838d8e16fbf3af0b4b58e9f0df/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java#L819) 在松手后才把 pager 滚回第一页。拖动时页面一动不动，只有系统的小箭头。
+Telegram 只给被推入的页面做预测式返回：`ActionBarLayout.onBackStarted` 在[只剩一个页面时直接返回 `false`](https://github.com/DrKLO/Telegram/blob/378037ad3c81fe838d8e16fbf3af0b4b58e9f0df/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java#L1649)，非首页 tab 上的返回由 [`MainTabsActivity.onBackPressed`](https://github.com/DrKLO/Telegram/blob/378037ad3c81fe838d8e16fbf3af0b4b58e9f0df/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java#L819) 在松手后才把 pager 滚回第一页。拖动时页面一动不动，只有系统的小箭头。首页 tab 上也一样：Telegram 自己接着返回，拖动时不动，松手才关闭 app，没有系统回到桌面的预览。
+
+<figure class="video"><video src="https://image.hyoban.cc/posts/telegram-back/telegram-vs-here-tab-back.mp4" width="1080" height="1096" controls muted loop playsinline preload="metadata"></video><figcaption>左 Telegram，右 Here：先在非首页 tab 上返回，再在首页 tab 上返回离开 app（内容已模糊）</figcaption></figure>
 
 Here 让这一下也跟手，用的是点击 tab 时的那套并排滑动，节奏借用推入页面的系统手势：
 
