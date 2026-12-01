@@ -58,7 +58,9 @@ import kotlin.math.max
  *   screen (120ms at least), accelerating then decelerating.
  *
  * Either way the page takes the screen's corners while it moves, and the page under it stays put,
- * dimmed by 120/255 of how much of it is still covered, at most 80%.
+ * dimmed by 120/255 of how much of it is still covered, at most 80%. Leaving after the system's
+ * gesture, the page slides 56dp further than the dimming and shrinking go, as Telegram plays its
+ * view and its `innerTranslationX` to different ends on one curve.
  *
  * Navigation's back comes only through here, by [input] on a dispatcher of its own: the system's
  * gesture is taken by [handler] at the app's. Navigation holds both pages while the gesture is
@@ -93,6 +95,10 @@ internal class BackGesture(
     /** Telegram's `innerTranslationX`: how far the gesture has taken the page, in px. */
     private var translation by mutableFloatStateOf(0f)
     private val after = Animatable(0f)
+    /** Where the page let go from and is going, and where Telegram's `innerTranslationX` goes. */
+    private var afterFrom = 0f
+    private var afterTo = 0f
+    private var innerTo = 0f
     private var running: Job? = null
     private var startX = 0f
 
@@ -172,6 +178,9 @@ internal class BackGesture(
                 max(320f / w * from, if (predictive) SETTLE_MS else 120f)
             }
             val easing = if (predictive) EASE_OUT_QUINT else ACCELERATE_DECELERATE
+            afterFrom = from
+            afterTo = to
+            innerTo = if (back) w else 0f
             phase = if (back) Phase.Leaving else Phase.Settling
             try {
                 after.snapTo(from)
@@ -204,13 +213,28 @@ internal class BackGesture(
         Phase.Leaving, Phase.Settling -> after.value
     }
 
-    /** How the leaving page is drawn at [t]: its scale, and how far it is moved, in px. */
-    fun drawn(t: Float): Pair<Float, Float> =
+    /**
+     * Telegram's `innerTranslationX`, which the dimming and shrinking follow: the translation
+     * under the finger, and playing out, the same curve to its own end (the screen's width when
+     * leaving), so the dimming lasts as long as the page's slide.
+     */
+    fun inner(): Float = when (phase) {
+        Phase.Idle, Phase.Under -> translation()
+        Phase.Leaving, Phase.Settling ->
+            if (afterTo == afterFrom) {
+                innerTo
+            } else {
+                afterFrom + (after.value - afterFrom) * (innerTo - afterFrom) / (afterTo - afterFrom)
+            }
+    }
+
+    /** How the leaving page is drawn at [t], [inner] being [inner]'s: its scale, and how far it is moved, in px. */
+    fun drawn(t: Float, inner: Float): Pair<Float, Float> =
         if (onPage) {
             1f to t
         } else {
             // Under the gesture the page shrinks in place; only past the slide does it move.
-            (1f - (1f - SCALE) * (t / shift).coerceIn(0f, 1f)) to max(0f, t - shift)
+            (1f - (1f - SCALE) * (inner / shift).coerceIn(0f, 1f)) to max(0f, t - inner.coerceIn(0f, shift))
         }
 
     object PagesInfo : NavigationEventInfo()
@@ -247,14 +271,14 @@ internal fun Modifier.backPreview(gesture: BackGesture, id: String): Modifier {
     return drawWithContent {
         drawContent()
         if (gesture.phase == BackGesture.Phase.Idle || id != gesture.arriving) return@drawWithContent
-        val t = gesture.translation()
+        val t = gesture.inner()
         val dim = 120f / 255f * ((size.width - t) / size.width).coerceIn(0f, 0.8f)
         if (dim > 0f) drawRect(Color.Black.copy(alpha = dim))
     }.graphicsLayer {
         if (gesture.phase == BackGesture.Phase.Idle || id != gesture.leaving) return@graphicsLayer
         val t = gesture.translation()
         if (t <= 0f) return@graphicsLayer
-        val (scale, x) = gesture.drawn(t)
+        val (scale, x) = gesture.drawn(t, gesture.inner())
         val pivot = BackGesture.PIVOT.dp.toPx() / size.width
         val y = gesture.touchY.takeIf { !it.isNaN() }?.let { it / size.height } ?: 0.5f
         transformOrigin = TransformOrigin(if (gesture.fromLeft) 1f - pivot else pivot, y.coerceIn(0f, 1f))

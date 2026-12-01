@@ -293,12 +293,13 @@ passed on a copy.
 - Back for pushed pages copies Telegram's `ActionBarLayout` (`BackPreview.kt`); keep its numbers.
   The system's gesture: past 1.5% the page shrinks to 90% toward 82dp from the far side as its
   slide grows to 56dp (decelerating); let go, it slides off in 380ms or more, called off it
-  returns in 320ms or more, on ease-out quint. A swipe across the page from anywhere (past
-  0.4cm, three times as sideways as not, not taken by what is under the finger): one for one;
-  past a third of the width or flung over 3500px/s it goes back in 200ms a screen (50ms at
-  least), else returns in 320ms a screen (120ms at least), accelerate-decelerate. The page under
-  stays put, dimmed 120/255 of its covered share (at most 80%). A Moment still shrinks into its
-  card.
+  returns in 320ms or more, on ease-out quint; leaving, the dimming and shrinking follow
+  Telegram's `innerTranslationX`, on the same curve but ending at the width, 56dp short of the
+  page. A swipe across the page from anywhere (past 0.4cm, three times as sideways as not, not
+  taken by what is under the finger): one for one; past a third of the width or flung over
+  3500px/s it goes back in 200ms a screen (50ms at least), else returns in 320ms a screen (120ms
+  at least), accelerate-decelerate. The page under stays put, dimmed 120/255 of its covered share
+  (at most 80%). A Moment still shrinks into its card.
 - Navigation hears of back only from `BackGesture`: the NavHost has a dispatcher of its own, fed
   by `BackGesture` after the page has left, as navigation drops a popped page at once. The
   system's gesture comes to `BackGesture.handler` at the app's dispatcher while a page is pushed.
