@@ -16,6 +16,7 @@ pubDate: '2026-12-01T13:00:00.000Z'
 - **系统返回手势**：页面先缩成一张卡片，最多挪 56dp；松手后才整页滑走，固定 380ms（取消为 320ms）。
 - **在页面任意位置横滑**：页面一比一跟着手指；拖过屏宽的三分之一，或者甩得够快，就返回。
 - **点击底部 tab**：新旧两页并排，整屏滑过去，320ms。
+- **比 Telegram 多做的**：非首页 tab 上的系统返回手势也跟手，首页从左边跟着拖进来，松手滑完；首页 tab 上留给系统画回到桌面的预览。
 - **关键做法**：页面按手势状态自己画，Navigation 只负责同时保留两个页面；离开的动画播完，再让 Navigation pop。
 
 最少要做的事：
@@ -611,13 +612,131 @@ Layout(content = { routes.forEach { route -> key(route) { TabPage(route) } } }) 
 }
 ```
 
-非首页 tab 上的返回：
+非首页 tab 上的返回，最简单的做法是松手后播一次点击时的滑动（Telegram 就是这样）；想让它跟手，见[下一节](#比-telegram-多做的tab-上的预测式返回)：
 
 ```kotlin
 BackHandler(enabled = !canGoBack && current != null && current != firstTab) {
     slide.tap(current, firstTab, isForward = false)
 }
 ```
+
+## 比 Telegram 多做的：tab 上的预测式返回
+
+Telegram 只给被推入的页面做预测式返回：`ActionBarLayout.onBackStarted` 在[只剩一个页面时直接返回 `false`](https://github.com/DrKLO/Telegram/blob/378037ad3c81fe838d8e16fbf3af0b4b58e9f0df/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java#L1649)，非首页 tab 上的返回由 [`MainTabsActivity.onBackPressed`](https://github.com/DrKLO/Telegram/blob/378037ad3c81fe838d8e16fbf3af0b4b58e9f0df/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java#L819) 在松手后才把 pager 滚回第一页。拖动时页面一动不动，只有系统的小箭头。
+
+Here 让这一下也跟手，用的是点击 tab 时的那套并排滑动，节奏借用推入页面的系统手势：
+
+| 时机         | 表现                                                         |
+| ------------ | ------------------------------------------------------------ |
+| 拖动         | 首页 tab 从左边跟着进来，当前页同步右移，最多 56dp           |
+| 松手         | 这时才导航到首页 tab，从当前位置滑完，320ms，ease-out quint  |
+| 取消         | 滑回原处，320ms，ease-out quint                              |
+| 没有手势进度 | 返回键、不发进度的系统：松手后播一次点击时的滑动             |
+| 首页 tab 上  | 不接管返回，让系统画回到桌面的预览（整个窗口缩小），离开 app |
+
+```text
+拖动：    p' = max(0, progress − 0.015) / 0.985
+          q  = 56dp × standardDecelerate(p') / 屏宽   // 同推入页面
+          首页   translationX = −屏宽 × (1 − q)
+          当前页 translationX = 屏宽 × q
+松手返回： 导航到首页，q → 1，320ms，ease-out quint
+取消：    q → 0，320ms，ease-out quint
+```
+
+首页 tab 的页面要已经在常驻层里（访问过一次）才有东西可滑；直接打开在别的 tab 上、首页还没加载过时，退回松手后播一次点击时的滑动。
+
+`TabSlide` 加一个跟手的状态，`offset` 在拖动时读它：
+
+<details>
+<summary>TabSlide.kt · 跟随返回手势（37 行）</summary>
+
+```kotlin
+// TabSlide 里新增
+private var dragging by mutableStateOf(false)
+private var dragged by mutableFloatStateOf(0f)
+
+fun offset(route: Any?, width: Float): Float {
+    if (route == null || from == null) return 0f
+    val side = if (forward) 1f else -1f
+    val p = if (dragging) dragged else progress.value
+    return when (route) {
+        from -> -side * width * p
+        to -> side * width * (1f - p)
+        else -> 0f
+    }
+}
+
+fun backStart(current: Any, route: Any) {
+    running?.cancel()
+    from = current; to = route; forward = false
+    dragged = 0f; dragging = true
+}
+
+fun backMove(fraction: Float) { if (dragging) dragged = fraction.coerceIn(0f, 1f) }
+
+fun backEnd(back: Boolean) {
+    if (!dragging) return
+    val route = to ?: return
+    val start = dragged
+    if (back) go(route)               // 松手才导航
+    running = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        try {
+            progress.snapTo(start); dragging = false
+            progress.animateTo(if (back) 1f else 0f, tween(320, easing = EASE_OUT_QUINT))
+        } finally {
+            dragging = false; from = null; to = null
+        }
+    }
+}
+```
+
+</details>
+
+用一个注册在 app 级别 dispatcher 上的 handler 替换上面的 `BackHandler`。它和原来的 `BackHandler` 注册在同一个位置，页面自己的返回（查看器、菜单、后台 tab 的）照样排在它前面：
+
+<details>
+<summary>MomentsApp.kt · tab 上的返回（36 行）</summary>
+
+```kotlin
+val currentTab by rememberUpdatedState(current)
+val tabBack = remember(slide, density) {
+    object : NavigationEventHandler<TabSlide.Info>(TabSlide.Info, false) {
+        var moving = false   // 首页的页面在常驻层里，才有东西可滑
+
+        override fun onBackStarted(event: NavigationEvent) {
+            val from = currentTab ?: return
+            moving = keptTabs.byRoute[firstTab]?.content != null
+            if (moving) slide.backStart(from, firstTab)
+        }
+
+        override fun onBackProgressed(event: NavigationEvent) {
+            if (!moving) return
+            val p = (max(0f, event.progress - 0.015f) / 0.985f).coerceIn(0f, 1f)
+            val shift = 56f * density.density * STANDARD_DECELERATE.transform(p)
+            slide.backMove(shift / windowWidth)
+        }
+
+        override fun onBackCompleted() {
+            if (moving) slide.backEnd(back = true)
+            else currentTab?.let { slide.tap(it, firstTab, isForward = false) }
+            moving = false
+        }
+
+        override fun onBackCancelled() {
+            if (moving) slide.backEnd(back = false)
+            moving = false
+        }
+    }
+}
+DisposableEffect(appEvents, tabBack) {
+    appEvents.addHandler(tabBack)
+    onDispose { tabBack.remove() }
+}
+// 首页 tab 上不启用：让系统画回到桌面的预览
+SideEffect { tabBack.isBackEnabled = !canGoBack && current != null && current != firstTab }
+```
+
+</details>
 
 ## 检查清单
 
@@ -653,7 +772,7 @@ BackHandler(enabled = !canGoBack && current != null && current != firstTab) {
 - **起动时收起键盘。** Telegram 开始横滑时会收起键盘，文中代码没有。
 - **哪些页面能横滑。** Telegram 由每个页面的 `isSwipeBackEnabled`、`canBeginSlide` 决定；文中代码对所有被推入的页面开启，靠「子组件消费了触摸就不处理」避开横向列表和地图。
 - **Android 12 以下。** Telegram 在页面边缘画一条阴影代替圆角裁剪，文中代码假设 Android 12+。
-- **tab。** Telegram 还能横滑切换 tab，tab 栏的选中态跟着页面位置走；文中只实现了点击。
+- **tab。** Telegram 还能横滑切换 tab，tab 栏的选中态跟着页面位置走；文中只实现了点击。反过来，非首页 tab 上的返回手势跟手，是 Telegram 没有的（[见上](#比-telegram-多做的tab-上的预测式返回)）。
 
 ## 验证
 
