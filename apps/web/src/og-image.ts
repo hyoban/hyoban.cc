@@ -481,6 +481,9 @@ function getCardCacheVersion() {
 
 /** The card `render` draws for `inputs`, from an earlier build when one drew the same. */
 export async function cachedCard(name: string, inputs: unknown, render: () => Promise<Buffer>) {
+  // Placeholder builds (tests or tokenless local builds) draw gray tiles and must not
+  // read or poison the shared share-cards cache.
+  if (process.env.SKIP_PAGE_OG_IMAGES === '1') return render()
   const version = await getCardCacheVersion()
   const key = createHash('sha256')
     .update(JSON.stringify([version, name, inputs]))

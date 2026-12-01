@@ -3,6 +3,7 @@ title: 在 Compose 里复刻 Telegram 的返回和切换
 link: telegram-back
 description: 从 Telegram 13.4.0 源码提取系统返回手势、任意位置横滑与 tab 切换的参数和曲线，附 Jetpack Compose 实现、排坑清单与 adb 验证脚本。
 ogImage: https://image.hyoban.cc/posts/telegram-back/cover.jpg
+ogDescription: 参数、算法和可落地的 Compose 代码。
 pubDate: '2026-12-01T13:00:00.000Z'
 ---
 
