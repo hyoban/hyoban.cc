@@ -3,7 +3,8 @@ import { getAssetUrl } from '@/asset-url'
 import { SITE_HOST, site } from '@/site-config'
 
 // The site's mark at the foot of a year review's share card (Review.astro with `cards`): who,
-// where to find the rest, and which of the cards this is.
+// where to find the rest, and which of the cards this is. Sized in pixels, the same on every
+// card however far its text is raised (src/year-share-pictures.ts).
 
 interface Props {
   /** The review's address under the site: a year or `life`. */
@@ -26,19 +27,19 @@ const { path, index, count } = Astro.props
 <style>
   .year-card-mark {
     position: absolute;
-    right: 2rem;
-    bottom: 1.5rem;
-    left: 2rem;
+    right: 40px;
+    bottom: 30px;
+    left: 40px;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 10px;
     color: var(--color-tx-3);
-    font-size: 0.75rem;
+    font-size: 15px;
     font-variant-numeric: tabular-nums;
 
     & img {
-      width: 1.5rem;
-      height: 1.5rem;
+      width: 30px;
+      height: 30px;
       border-radius: 999px;
     }
   }

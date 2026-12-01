@@ -582,8 +582,9 @@ const spendingTiles: Tile[] = [
     margin: 0 auto 0.5rem;
   }
 
-  :global(html[data-ratio='portrait']) .year-driving__still {
-    width: 80%;
+  :global(html[data-ratio='portrait']) .year-driving__pin:not(:has(.year-driving__year)) .year-driving__still {
+    width: 100%;
+    margin-bottom: 1.5rem;
   }
 
   /* A square holding more than a year's days has no room for the car. */

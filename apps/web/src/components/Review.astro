@@ -367,6 +367,18 @@ const Page = cards ? Fragment : SitePage
       year !== undefined && (
         <section class:list={['year-section', 'year-wide', { 'year-card': cards }]} aria-labelledby="year-days">
           <h2 id="year-days">每一天</h2>
+          {cards && (
+            <p class="year-lead">
+              <span>
+                {review.dayCount}<small>天有记录</small>
+              </span>
+              {review.streak.days > 1 && (
+                <span>
+                  {review.streak.days}<small>天最长连续</small>
+                </span>
+              )}
+            </p>
+          )}
           <YearMosaic year={year} moments={review.moments} trips={review.trips} />
           {cards && <YearCardMark {...cardMark('days')} />}
         </section>
@@ -528,7 +540,7 @@ const Page = cards ? Fragment : SitePage
                         <span class="year-menu__dish">
                           <span class="year-menu__name">{meal.name}</span>
                           <span class="year-menu__meta">
-                            {[formatDay(meal.moment.dateKey), cards && meal.city, meal.price].filter(Boolean).join(' ')}
+                            {(cards ? [meal.city, meal.price] : [formatDay(meal.moment.dateKey), meal.price]).filter(Boolean).join(' ')}
                           </span>
                         </span>
                         {!cards && meal.city && (
@@ -1677,12 +1689,31 @@ const Page = cards ? Fragment : SitePage
     width: var(--card-width);
     height: var(--card-height);
     overflow: hidden;
-    padding: 2rem 2rem 4rem;
+    /* In pixels, as the mark and the parts' names are: the same on every card, however far
+       its text is raised to fill it (src/year-share-pictures.ts). */
+    padding: 40px 40px 80px;
     background: var(--color-bg);
+
+    & > h2 {
+      font-size: 17.5px;
+    }
   }
 
+  /* A part's name and figures at the top of its card, the same place on every one, what
+     they're of in the middle of the room left under them. */
   .year-section.year-card {
+    justify-content: flex-start;
     margin: 0;
+
+    &::after {
+      margin-top: auto;
+      content: '';
+    }
+
+    & > :is(h2, .year-lead) + :global(:not(.year-lead, [data-card-named])),
+    & > h2 + :global([data-card-named] + *) {
+      margin-top: auto;
+    }
   }
 
   .year-wide.year-card {
@@ -1698,24 +1729,63 @@ const Page = cards ? Fragment : SitePage
   .year-hero.year-card {
     align-items: center;
 
+    /* The year as wide as the card's words. */
     & h1 {
-      font-size: 10rem;
+      font-size: 11rem;
     }
 
     & .year-stats {
       justify-content: center;
-      gap: 1rem 2.25rem;
-      margin-top: 2rem;
+      gap: 1rem 2.75rem;
+      margin-top: 2.25rem;
     }
+
+    & .year-stats dd {
+      font-size: 2.75rem;
+      line-height: 3.25rem;
+    }
+  }
+
+  /* Tall, the counts two by two and larger under it. */
+  :global(html[data-ratio='portrait']) .year-hero.year-card {
+    & .year-stats {
+      display: grid;
+      grid-template-columns: repeat(2, auto);
+      gap: 2rem 5rem;
+      margin-top: 3.5rem;
+    }
+
+    & .year-stats dd {
+      font-size: 3.75rem;
+      line-height: 4.25rem;
+    }
+
+    & .year-stats dt {
+      font-size: 1rem;
+    }
+  }
+
+  /* Tall, the days' rows further apart. */
+  :global(html[data-ratio='portrait']) .year-card :global(.year-mosaic) {
+    row-gap: 1.25rem;
+  }
+
+  /* A life's years, a row each, roomier on a tall card. */
+  :global(html[data-ratio='portrait']) .year-card .year-years a {
+    padding-block: 1.5rem;
   }
 
   /* The map with the cities beside it on a square, under it on a tall card. */
   .year-card:has(> .year-cities) {
     display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    align-content: center;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     align-items: center;
     column-gap: 1.25rem;
+
+    &::after {
+      content: none;
+    }
 
     & > :is(h2, .year-lead) {
       grid-column: 1 / -1;
@@ -1732,6 +1802,7 @@ const Page = cards ? Fragment : SitePage
   }
 
   :global(html[data-ratio='portrait']) .year-card:has(> .year-cities) {
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
     grid-template-columns: minmax(0, 1fr);
 
     & > :global(.year-footprint) {
@@ -1744,12 +1815,28 @@ const Page = cards ? Fragment : SitePage
     }
   }
 
-  /* On a tall card, the moments two a row, their photos larger. */
-  :global(html[data-ratio='portrait']) .year-card .year-highlights {
+  /* The moments two a row, their photos wide on a square, larger on a tall card. */
+  .year-card .year-highlights {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
 
     & .year-highlights__art {
+      aspect-ratio: 2;
+      margin-bottom: 0.375rem;
+    }
+
+    & .year-highlights__title {
+      -webkit-line-clamp: 1;
+    }
+  }
+
+  :global(html[data-ratio='portrait']) .year-card .year-highlights {
+    & .year-highlights__art {
       aspect-ratio: 4 / 3;
+    }
+
+    & .year-highlights__title {
+      -webkit-line-clamp: 2;
     }
   }
 
@@ -1830,6 +1917,15 @@ const Page = cards ? Fragment : SitePage
     margin-bottom: 1.25rem;
   }
 
+  /* Charging on a card of its own (a life's), the clock larger. */
+  .year-card:not(:has(:global(.year-driving__bar))) :global(.year-clock) {
+    grid-template-columns: 14rem minmax(0, 1fr);
+
+    & svg {
+      width: 14rem;
+    }
+  }
+
   /* Smaller still on a square that has the spending under it. */
   :global(html[data-ratio='square']) .year-card:has(:global(.year-driving__bar)) :global(.year-clock) {
     grid-template-columns: 9.5rem minmax(0, 1fr);
@@ -1842,6 +1938,56 @@ const Page = cards ? Fragment : SitePage
   .year-card :global(.year-clock .year-driving__tiles) {
     gap: 0.75rem 2rem;
     margin-bottom: 0.75rem;
+  }
+
+  /* Tall, the clock large over its figures, side by side. */
+  :global(html[data-ratio='portrait']) .year-card :global(.year-clock) {
+    grid-template-columns: minmax(0, 1fr);
+
+    & svg {
+      width: 15rem;
+    }
+  }
+
+  :global(html[data-ratio='portrait']) .year-card :global(.year-clock figcaption) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  :global(html[data-ratio='portrait']) .year-card :global(.year-clock .year-driving__tiles) {
+    justify-content: space-between;
+  }
+
+  /* Its key under the clock it's the key to, over the figures. */
+  :global(html[data-ratio='portrait']) .year-card :global(.year-clock .year-driving__key) {
+    order: -1;
+    align-self: center;
+    margin-bottom: 1.25rem;
+  }
+
+  /* Tall, the devices a row each, their pictures larger. */
+  :global(html[data-ratio='portrait']) .year-card .year-devices {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+
+    & a {
+      padding: 1.25rem 1.5rem;
+    }
+
+    & .has-image {
+      padding-right: 8rem;
+    }
+
+    & .year-devices__image {
+      right: 1rem;
+      bottom: -1.75rem;
+      width: 6rem;
+      height: 7.5rem;
+    }
+
+    & .year-devices__name {
+      font-size: 1.125rem;
+    }
   }
 
   .year-menu__rest {
