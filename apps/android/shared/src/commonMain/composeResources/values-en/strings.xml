@@ -1155,6 +1155,10 @@
     <string name="me_group_device">This phone</string>
     <string name="me_group_storage">Storage</string>
     <string name="me_group_about">About</string>
+    <string name="me_group_thanks">Thanks</string>
+    <string name="thanks_comma">The tab bar\'s glass, lens and menu</string>
+    <string name="thanks_flclash">The tab bar\'s feel and its liquid glass</string>
+    <string name="thanks_telegram">How going back and switching tabs move</string>
     <string name="services_title">Services</string>
     <string name="me_update_version">Here %1$s</string>
     <string name="me_update_available">Update to %1$s</string>

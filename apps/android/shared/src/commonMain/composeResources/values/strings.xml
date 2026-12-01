@@ -1108,6 +1108,10 @@
     <string name="me_group_device">本机</string>
     <string name="me_group_storage">存储</string>
     <string name="me_group_about">关于</string>
+    <string name="me_group_thanks">致谢</string>
+    <string name="thanks_comma">标签栏的玻璃、透镜和菜单</string>
+    <string name="thanks_flclash">标签栏的手感与液态玻璃</string>
+    <string name="thanks_telegram">返回和切换标签时的动效</string>
     <string name="services_title">服务</string>
     <string name="me_update_version">Here %1$s</string>
     <string name="me_update_available">可以更新到 %1$s</string>
