@@ -728,6 +728,15 @@ html[data-calendar-mode-transition] .calendar-mode-switch a[data-mode='map'] {
       opacity: 0;
     }
   }
+  /* Drawn as a picture to share (src/year-share-pictures.ts), the still in its place: a
+     WebGL canvas comes out blank. */
+  :root.is-sharing & canvas {
+    opacity: 0;
+  }
+
+  :root.is-sharing & .car-model__still {
+    opacity: 1;
+  }
 }
 
 /* The car's sound switch (src/car-model-client.ts), at the frame's corner over the car. */

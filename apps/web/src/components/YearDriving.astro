@@ -499,12 +499,14 @@ const spendingTiles: Tile[] = [
         }),
       )
       const room = Number.parseFloat(getComputedStyle(car).marginTop) / 2
+      // Drawn as a picture to share (src/year-share-pictures.ts), the year as it ended.
+      const still = reduced.matches || document.documentElement.classList.contains('is-sharing')
       shown = undefined
       stage.style.setProperty('--pin', `${height}px`)
-      stage.classList.toggle('is-playing', !reduced.matches)
+      stage.classList.toggle('is-playing', !still)
       top = Number.parseFloat(getComputedStyle(pin).top)
       run = stage.offsetHeight - height
-      if (reduced.matches || !(top >= -room)) {
+      if (still || !(top >= -room)) {
         stage.classList.remove('is-playing')
         delete car.dataset.played
         line.hidden = true
@@ -528,11 +530,14 @@ const spendingTiles: Tile[] = [
       if (!controller.signal.aborted) measure()
     })
     reduced.addEventListener('change', measure, { signal: controller.signal })
+    const sharing = new MutationObserver(measure)
+    sharing.observe(document.documentElement, { attributeFilter: ['class'] })
     document.addEventListener(
       'astro:before-swap',
       () => {
         controller.abort()
         resized.disconnect()
+        sharing.disconnect()
       },
       { once: true, signal: controller.signal },
     )
