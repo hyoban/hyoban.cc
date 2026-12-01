@@ -8,9 +8,9 @@ import { getSeed, SEED_PARAMETER } from './year-random.ts'
 // Xiaohongshu: the review's own share cards (/<year>/share/, Review.astro with `cards`),
 // loaded out of sight. The photos come from the image origin, which answers with
 // Access-Control-Allow-Origin so the drawing can be read back. A phone hands the pictures
-// to the share sheet; anything else saves them, cards as one ZIP. Loaded only once a picture
-// is asked for (./year-share.ts), so none of it, nor modern-screenshot or fflate, weighs on
-// the page's load.
+// to the share sheet; anything else saves them, one download each. Loaded only once a
+// picture is asked for (./year-share.ts), so none of it, nor modern-screenshot, weighs on the
+// page's load.
 
 // The most pixels one canvas may hold on iOS Safari; past it the drawing comes out blank.
 const MAX_PIXELS = 16_000_000
@@ -174,23 +174,20 @@ function toJpeg(canvas: HTMLCanvasElement) {
   )
 }
 
+/** The pause between one picture's download and the next, which browsers take one at a time. */
+const DOWNLOAD_GAP = 250
+
 /**
- * Saves `files` through a link, for a browser without a share sheet to hand them to:
- * several as one ZIP named `name`, stored as they are, JPEGs not shrinking any further.
+ * Saves `files` through a link each, for a browser without a share sheet to hand them to.
+ * The browser may ask once to let the site download several.
  */
-export async function download(files: File[], name: string) {
-  let file = files[0]!
-  if (files.length > 1) {
-    const { zipSync } = await import('fflate')
-    const entries = await Promise.all(
-      files.map(async (entry) => [entry.name, new Uint8Array(await entry.arrayBuffer())] as const),
-    )
-    const zip = zipSync(Object.fromEntries(entries), { level: 0 })
-    file = new File([zip], name, { type: 'application/zip' })
+export async function download(files: File[]) {
+  for (const [index, file] of files.entries()) {
+    if (index > 0) await new Promise((resolve) => setTimeout(resolve, DOWNLOAD_GAP))
+    const url = URL.createObjectURL(file)
+    Object.assign(document.createElement('a'), { href: url, download: file.name }).click()
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
   }
-  const url = URL.createObjectURL(file)
-  Object.assign(document.createElement('a'), { href: url, download: file.name }).click()
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
 /** The pictures of the year review in `content`, as JPEG files named for `year`. */

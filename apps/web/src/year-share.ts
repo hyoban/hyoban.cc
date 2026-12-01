@@ -82,7 +82,7 @@ export function initializeYearShare() {
         }
         status.textContent = ''
       } else {
-        await download(files, `hyoban-${year}.zip`)
+        await download(files)
         status.textContent = '图片已下载'
       }
       toggle.textContent = label
