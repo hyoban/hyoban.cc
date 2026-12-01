@@ -183,9 +183,6 @@ sealed interface MapFocus {
     data class Place(val id: String) : MapFocus
 
     data class Trip(val id: String) : MapFocus
-
-    /** What a module draws over it (the footprints), its panel opened. */
-    data object Overlay : MapFocus
 }
 
 /**
@@ -360,12 +357,6 @@ private fun MapContent(
                     times.setShared(MapTime.All)
                     times.setOwn(TimedLayer.ROUTES, null)
                 }
-            }
-            MapFocus.Overlay -> {
-                selected = null
-                highlighted = null
-                if (footprintsOn) footprints?.open?.invoke()
-                onFocused()
             }
             null -> Unit
         }

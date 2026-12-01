@@ -1163,7 +1163,6 @@
     <string name="services_title">Services</string>
     <string name="me_update_version">Here %1$s</string>
     <string name="me_update_available">Update to %1$s</string>
-    <string name="me_footprints_recording">Recording</string>
     <string name="me_footer">%1$s %2$s The cat on the icon is Mantou</string>
     <string name="sync_title">Site and sync</string>
     <string name="me_sync_token_set">Token set</string>

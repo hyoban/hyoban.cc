@@ -3,9 +3,6 @@ package cc.hyoban.moments.plugins
 import android.content.Context
 import android.util.Log
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.hyoban.moments.PhoneContainer
 import cc.hyoban.moments.ui.settings.ICostGroup
 import cc.hyoban.moments.ui.settings.TrackGroup
@@ -15,16 +12,12 @@ import cc.hyoban.moments.footprints.ConnectionReminderService
 import cc.hyoban.moments.footprints.RecordingService
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.LedgerHome
-import cc.hyoban.moments.ui.LocalSettings
 import cc.hyoban.moments.ui.screen
 import androidx.navigation.toRoute
 import cc.hyoban.moments.ui.Occasions
 import cc.hyoban.moments.ui.Things
 import cc.hyoban.moments.ui.settings.SettingsRow
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import org.jetbrains.compose.resources.stringResource
 
 /** The phone's own ledger, which it writes, as its ledger plugin gives it, on or off. */
 val PhoneContainer.ledger: cc.hyoban.moments.ledger.LedgerStore
@@ -35,7 +28,7 @@ val PhoneContainer.footprints: cc.hyoban.moments.footprints.FootprintStore
     get() = Plugins.registry.own(Services.footprints, this) as cc.hyoban.moments.footprints.FootprintStore
 
 /** Where a module's row on 我 goes: a page, a page gone back to if it is the one under, or the map's footprints. */
-class MeNav(val navigate: (Any) -> Unit, val goTo: (Any) -> Unit, val showOverlay: () -> Unit)
+class MeNav(val navigate: (Any) -> Unit, val goTo: (Any) -> Unit)
 
 /** What a module's own pages on the phone are opened with: going back, the ledger's ways and a day's page. */
 class PhonePages(
@@ -235,7 +228,7 @@ object PhoneLedgerDevice : cc.hyoban.moments.ui.ledger.LedgerDevice {
     override fun billSpot(txn: cc.hyoban.moments.ledger.Txn) = cc.hyoban.moments.footprints.billSpot(txn)
 }
 
-internal object FootprintsPhone : Plugin, MeRowItem, ImportGroup, BackgroundWork, PhonePageSet, OnboardingStep {
+internal object FootprintsPhone : Plugin, ImportGroup, BackgroundWork, PhonePageSet, OnboardingStep {
     override val module = Module.FOOTPRINTS
 
     override fun Contributions.contribute() {
@@ -243,7 +236,6 @@ internal object FootprintsPhone : Plugin, MeRowItem, ImportGroup, BackgroundWork
         provide(Services.footprints) { cc.hyoban.moments.footprints.FootprintStore((it as PhoneContainer).appContext) }
         // Recording them, and exporting or deleting what the store keeps, from their panel on the map.
         provide(Services.footprintRecording) { cc.hyoban.moments.footprints.PhoneFootprintRecording((it as PhoneContainer).appContext, it.footprints) }
-        add(PhonePoints.meRows, this@FootprintsPhone)
         // Its diagnostics stay on the phone, out of the backup.
         add(Points.kept, KeptFiles(left = listOf("footprint-diagnostics")))
         add(Points.imports, this@FootprintsPhone)
@@ -253,20 +245,6 @@ internal object FootprintsPhone : Plugin, MeRowItem, ImportGroup, BackgroundWork
         add(PhonePoints.background, this@FootprintsPhone)
         add(PhonePoints.needs, *FootprintNeeds.all.toTypedArray())
         add(PhonePoints.channels, *FootprintChannels.all.toTypedArray())
-    }
-
-    @Composable override fun row(container: PhoneContainer, nav: MeNav): SettingsRow? {
-        if (!LocalSettings.current.isOn(module)) return null
-        val revision by container.footprints.revision.collectAsStateWithLifecycle()
-        // Whether the footprints are being recorded now.
-        val recording by produceState(false, revision) {
-            value = withContext(Dispatchers.IO) { container.footprints.state().recording }
-        }
-        return SettingsRow.Page(
-            FootprintsPlugin.icon, stringResource(Res.string.footprints_title), "me_footprints",
-            supporting = stringResource(Res.string.me_footprints_recording).takeIf { recording },
-            onClick = nav.showOverlay,
-        )
     }
 
     override val sources = listOf(Res.string.import_source_gpx, Res.string.import_source_footprint_csv)

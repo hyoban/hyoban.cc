@@ -1116,7 +1116,6 @@
     <string name="services_title">服务</string>
     <string name="me_update_version">Here %1$s</string>
     <string name="me_update_available">可以更新到 %1$s</string>
-    <string name="me_footprints_recording">记录中</string>
     <string name="me_footer">%1$s %2$s 图标里的猫是馒头</string>
     <string name="sync_title">站点与同步</string>
     <string name="me_sync_token_set">令牌已设置</string>

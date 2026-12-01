@@ -755,7 +755,6 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                             modules = cc.hyoban.moments.plugins.MeNav(
                                                 navigate = { navController.navigate(it) },
                                                 goTo = { navController.goTo(it) },
-                                                showOverlay = { showOnMap(MapFocus.Overlay) },
                                             ),
                                             items = { navController.navigate(Items) },
                                             homes = { navController.navigate(Homes) },
