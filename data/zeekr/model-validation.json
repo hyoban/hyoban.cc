@@ -24,17 +24,22 @@
       "id": "3a0e2cbf0cb27d8a1532fdcfcc1a21542f1d27063284bae2f943b5f8e3ce9f8c",
       "file": "sources/current-2026-11-20261116-104252.json",
       "sha256": "3a0e2cbf0cb27d8a1532fdcfcc1a21542f1d27063284bae2f943b5f8e3ce9f8c"
+    },
+    {
+      "id": "7289df3741d37f38830bc09f6fbfa210436fe2879dd821070d929c940bb064f1",
+      "file": "sources/zeekr-2026-12-01-213755.json",
+      "sha256": "7289df3741d37f38830bc09f6fbfa210436fe2879dd821070d929c940bb064f1"
     }
   ],
   "counts": {
-    "captures": 5,
+    "captures": 6,
     "months": 16,
-    "days": 276,
-    "chargingSessions": 102,
-    "monthlyAssistance": 4,
-    "cumulativeAssistance": 3
+    "days": 282,
+    "chargingSessions": 105,
+    "monthlyAssistance": 5,
+    "cumulativeAssistance": 4
   },
-  "checksPassed": 3623,
+  "checksPassed": 3727,
   "warnings": [
     {
       "scope": "zeekr-007gt/2025-08",
@@ -129,8 +134,7 @@
       "zeekr-007gt/2026-03",
       "zeekr-007gt/2026-04",
       "zeekr-007gt/2026-05",
-      "zeekr-007gt/2026-06",
-      "zeekr-007gt/2026-11"
+      "zeekr-007gt/2026-06"
     ]
   }
 }

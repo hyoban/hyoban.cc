@@ -685,7 +685,10 @@ def load_trip_cache(directory, links):
                 snapshot = json.load(f)
         except (OSError, ValueError):
             continue
-        for entry in snapshot.get("trips", {}).get("months", []):
+        trips = snapshot.get("trips") if isinstance(snapshot, dict) else None
+        if not isinstance(trips, dict):
+            continue
+        for entry in trips.get("months") or []:
             month = entry.get("month")
             if not month or not entry.get("report") or not entry.get("summary"):
                 continue
