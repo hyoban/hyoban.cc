@@ -2,7 +2,7 @@
 import { getTripPath } from '@/trip-path'
 import MomentGallery from '@/components/MomentGallery.astro'
 import MomentText from '@/components/MomentText.astro'
-import { getMomentPagePath, getMomentPath, type Moment } from '@/moments'
+import { getMomentPagePath, getMomentPath, isLived, type Moment } from '@/moments'
 import { getMomentTrips } from '@/moments/trip-data'
 import { formatBillAmount } from '@/moments/bills'
 import type { FoodVerdict } from '@hyoban/data-spec'
@@ -29,6 +29,8 @@ interface Props {
 
 const { date, exceptLocation, moment, priorityMedia, shared = false, showLocation = true, showTrip = true, tripLink = 'pick' } = Astro.props
 const trip = showTrip ? (await getMomentTrips()).get(moment.id) : undefined
+// A plan, shown on the map alone, has no day in the calendar nor a page to share.
+const lived = isLived(moment)
 // A place opens on the map narrowed to the Moment's month, with its Moments beside it.
 const mapMonthPath = `/map/${moment.dateKey.slice(0, 4)}/${moment.dateKey.slice(5, 7)}/place/`
 // In the trip's own sidebar, the stop the Moment is: reading the sidebar plays the trip
@@ -68,11 +70,13 @@ function formatDay(dateKey: string) {
        when the column is too narrow for them. -->
   <header class="moment-entry__header">
     {
-      date && (
-        <a class="moment-entry__date" href={getMomentPath(moment.dateKey)}>
-          <time datetime={moment.dateKey}>{formatDay(moment.dateKey)}</time>
-        </a>
-      )
+      date && (lived
+        ? (
+            <a class="moment-entry__date" href={getMomentPath(moment.dateKey)}>
+              <time datetime={moment.dateKey}>{formatDay(moment.dateKey)}</time>
+            </a>
+          )
+        : <time class="moment-entry__date" datetime={moment.dateKey}>{formatDay(moment.dateKey)}</time>)
     }
     {moment.occurredLabel && <time datetime={moment.occurredAt}>{moment.occurredLabel}</time>}
     {
@@ -83,9 +87,13 @@ function formatDay(dateKey: string) {
         </a>
       ))
     }
-    <a class="moment-entry__share" href={getMomentPagePath(moment)} aria-label="分享这条 Moment" title="分享" data-moment-share>
-      <span class="i-lucide-share" aria-hidden="true" data-moment-share-icon />
-    </a>
+    {
+      lived && (
+        <a class="moment-entry__share" href={getMomentPagePath(moment)} aria-label="分享这条 Moment" title="分享" data-moment-share>
+          <span class="i-lucide-share" aria-hidden="true" data-moment-share-icon />
+        </a>
+      )
+    }
   </header>
   <MomentText text={moment.text} />
   {moment.media.length > 0 && <MomentGallery media={moment.media} priorityMedia={priorityMedia} />}

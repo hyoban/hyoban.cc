@@ -5,7 +5,7 @@ import ChatChargeRow from '@/components/ChatChargeRow.astro'
 import ChatTail from '@/components/ChatTail.astro'
 import MomentGallery from '@/components/MomentGallery.astro'
 import MomentText from '@/components/MomentText.astro'
-import { getMomentPagePath, type Moment, type PublicBill } from '@/moments'
+import { getMomentPagePath, isLived, type Moment, type PublicBill } from '@/moments'
 import { formatBillAmount } from '@/moments/bills'
 import { getMomentTrips } from '@/moments/trip-data'
 import type { ChatCharge } from '@/moments/trip-chat'
@@ -72,9 +72,14 @@ const footSpace = `"${footText.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"
         </a>
       )
     }
-    <a class="chat-action" href={getMomentPagePath(moment)} aria-label="分享这条 Moment" title="分享" data-moment-share>
-      <span class="i-lucide-share" aria-hidden="true" data-moment-share-icon />
-    </a>
+    {
+      // A plan has no page of its own to share: the calendar keeps only what happened.
+      isLived(moment) && (
+        <a class="chat-action" href={getMomentPagePath(moment)} aria-label="分享这条 Moment" title="分享" data-moment-share>
+          <span class="i-lucide-share" aria-hidden="true" data-moment-share-icon />
+        </a>
+      )
+    }
   </div>
   <div
     class:list={['chat-bubble', 'chat-bubble--sent', { 'chat-bubble--planned': planned, 'chat-bubble--locked': locked, 'chat-bubble--fill': hasMedia || hasFoot, 'chat-bubble--joined-above': joinedAbove, 'chat-bubble--joined-below': joinedBelow }]}

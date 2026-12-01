@@ -33,6 +33,8 @@ import {
   getMomentPagePath,
   getMomentsSummary,
   getMoments,
+  getLivedTrips,
+  getMapMoments,
   getTrips,
   MOMENT_OG_IMAGES,
   type Moment,
@@ -166,18 +168,20 @@ async function loadPageCards(): Promise<Array<{ path: string; card: PageCard }>>
     month: Number.parseInt(key.slice(5, 7), 10),
   })
   const cards: Array<{ path: string; card: PageCard }> = []
-  const trips = getTrips(moments).toSorted((a, b) => b.start.localeCompare(a.start))
+  // The map and trip list show plans too; the calendar and reviews only what happened.
+  const mapMoments = await getMapMoments()
+  const trips = getTrips(mapMoments).toSorted((a, b) => b.start.localeCompare(a.start))
   type Period = { year: number; month?: number | undefined }
-  const getPeriodRecords = (period?: Period) =>
+  const getPeriodRecords = (period?: Period, records = moments) =>
     period
-      ? moments.filter((moment) =>
+      ? records.filter((moment) =>
           moment.dateKey.startsWith(
             period.month === undefined
               ? `${period.year}-`
               : `${period.year}-${String(period.month).padStart(2, '0')}-`,
           ),
         )
-      : moments
+      : records
   // A period with no places or no trips has a page all the same, the map's and the trip
   // list's narrowed to it: its card says so and shows the period's photos instead.
   const getPeriodPhotos = (records: Moment[]) => {
@@ -199,10 +203,10 @@ async function loadPageCards(): Promise<Array<{ path: string; card: PageCard }>>
   }
   const mapCard = (period?: Period): PageCard => {
     const key = getMapPlaceholderKey(period)
-    const places = getMapCardPlaces(key, moments)
+    const places = getMapCardPlaces(key, mapMoments)
     const title = getMapText(period).heading
     if (places.length) return { title, map: key, detail: `${places.length} 个地点` }
-    const records = getPeriodRecords(period)
+    const records = getPeriodRecords(period, mapMoments)
     return {
       title,
       detail: `${records.length} 条记录 都没有地点`,
@@ -213,7 +217,7 @@ async function loadPageCards(): Promise<Array<{ path: string; card: PageCard }>>
     const selected = trips.filter((trip) => isTripInPeriod(trip, period))
     const title = getMapText(period, true).heading.replace(/ (?=\S+$)/, '\n')
     if (!selected.length) {
-      const records = getPeriodRecords(period)
+      const records = getPeriodRecords(period, mapMoments)
       return {
         title,
         detail: `没有出门 ${records.length} 条记录`,
@@ -259,14 +263,14 @@ async function loadPageCards(): Promise<Array<{ path: string; card: PageCard }>>
 
   cards.push({ path: '/map/', card: mapCard() })
   cards.push({ path: '/trip/', card: tripCard() })
-  for (const year of getMapYears(moments)) {
+  for (const year of getMapYears(mapMoments)) {
     cards.push({
       path: `/map/${year}/`,
       card: mapCard({ year }),
     })
     cards.push({ path: `/trip/${year}/`, card: tripCard({ year }) })
   }
-  for (const key of getMapMonthKeys(moments)) {
+  for (const key of getMapMonthKeys(mapMoments)) {
     const period = parseMonth(key)
     cards.push({
       path: `/map/${key.replace('-', '/')}/`,
@@ -276,7 +280,7 @@ async function loadPageCards(): Promise<Array<{ path: string; card: PageCard }>>
   }
 
   // A year's review shows its twelve months, a photo each.
-  const allTrips = getTrips(moments)
+  const allTrips = getLivedTrips(moments)
   for (const year of getReviewYears(moments)) {
     const review = buildYearReview(year, moments, allTrips, cities as FogRegions)
     cards.push({

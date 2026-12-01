@@ -3,6 +3,7 @@ package cc.hyoban.moments
 import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.data.spec.TripRecord
 import cc.hyoban.moments.data.store.shown
+import cc.hyoban.moments.data.trips.isLived
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -32,6 +33,21 @@ class ShownTest {
         assertEquals(listOf("open"), demo.trips.map { it.id })
     }
 
-    private fun moment(uid: String, occurredAt: String, hidden: Boolean = false) =
-        MomentRecord(uid, occurredAt, text = "", hidden = hidden, createdAt = occurredAt, updatedAt = occurredAt)
+    @Test
+    fun `what happened leaves out plans and planned trips`() {
+        val plan = TripRecord("plan", "plan", "2026-12-20", "2026-12-24", planned = true, createdAt = "2026-12-01", updatedAt = "2026-12-01")
+        val records = moments + listOf(
+            moment("PLANNED", "2025-09-02T18:00:00+08:00", planned = true),
+            moment("IN_PLAN", "2026-12-21T10:00:00+08:00"),
+        )
+        val all = shown(records, listOf(secret, open, plan), demo = false, isTripPrivate)
+        assertEquals(records, all.moments)
+        assertEquals(listOf("HIDDEN", "IN_SECRET", "IN_OPEN", "SHOWN"), all.lived.map { it.uid })
+        assertEquals(false, isLived("2026-12-22T09:00:00+08:00", planned = false, listOf(plan)))
+        assertEquals(false, isLived("2025-09-02T09:00:00+08:00", planned = true, listOf(open)))
+        assertEquals(true, isLived("2025-09-02T09:00:00+08:00", planned = false, listOf(open, plan)))
+    }
+
+    private fun moment(uid: String, occurredAt: String, hidden: Boolean = false, planned: Boolean = false) =
+        MomentRecord(uid, occurredAt, text = "", hidden = hidden, planned = true.takeIf { planned }, createdAt = occurredAt, updatedAt = occurredAt)
 }

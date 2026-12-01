@@ -17,7 +17,7 @@ import cc.hyoban.moments.ui.moment.MomentSection
 internal object LedgerSection : MomentSection {
     @Composable override fun rows(scope: MomentPageScope): List<@Composable (ListItemShapes) -> Unit> {
         val ledger by scope.container.ledger.ledger.collectAsStateWithLifecycle()
-        val moments by scope.container.shownMoments.collectAsStateWithLifecycle()
+        val moments by scope.container.livedMoments.collectAsStateWithLifecycle()
         val checkins by scope.container.shownCheckins.collectAsStateWithLifecycle()
         val links = remember(moments, checkins) { AutoLinks(moments, checkins.all) }
         return momentBillRows(ledger, scope.moment, links, scope.onBill, scope.onNewBill)

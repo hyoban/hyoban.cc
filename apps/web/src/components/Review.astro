@@ -11,7 +11,7 @@ import {
   getMomentPagePath,
   getMomentPath,
   getMoments,
-  getTrips,
+  getLivedTrips,
   type Moment,
 } from '@/moments'
 import { getLifeCollage, getYearCollage } from '@/card-data'
@@ -66,7 +66,7 @@ const formatDay = (dateKey: string) => {
   const [dayYear, month, day] = dateKey.split('-').map(Number)
   return `${life ? `${dayYear} 年 ` : ''}${month} 月 ${day} 日`
 }
-const allTrips = getTrips(moments)
+const allTrips = getLivedTrips(moments)
 const review = buildYearReview(year, moments, allTrips, regions)
 const lastDateKey = moments.at(-1)?.dateKey ?? ''
 const ongoing =

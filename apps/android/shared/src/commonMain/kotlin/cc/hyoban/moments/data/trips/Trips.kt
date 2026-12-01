@@ -13,6 +13,17 @@ import java.time.ZoneOffset
 // trip whose days include it; the trip's stops are its Moments' places and its
 // waypoints, in the order they happened.
 
+/**
+ * Whether a Moment happened: not written into a plan, nor in a planned trip. The map and trips'
+ * own pages show plans too; the timeline, days, search and widgets only what happened.
+ */
+fun isLived(moment: MomentRecord, trips: List<TripRecord>): Boolean =
+    moment.planned != true && trips.none { it.planned == true && (if (moment.trip != null) it.id == moment.trip else isInTrip(it, moment.occurredAt)) }
+
+/** Whether a check-in at [at], [planned] or not, happened, as [isLived] says of a Moment. */
+fun isLived(at: String, planned: Boolean, trips: List<TripRecord>): Boolean =
+    !planned && trips.none { it.planned == true && isInTrip(it, at) }
+
 /** The trip a Moment belongs to, if any. */
 fun tripOf(moment: MomentRecord, trips: List<TripRecord>): TripRecord? =
     if (moment.trip != null) {

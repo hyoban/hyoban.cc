@@ -180,11 +180,13 @@ in `apps/android`, also read [its guide](apps/android/AGENTS.md).
 ### Planned trips
 
 - A planned trip is an ordinary trip with its own dates, places and records, public by
-  default and shown on the site. Only a hand-set `planned` flag distinguishes it, never
-  the date.
-- Records can also be `planned` (by hand or from a plan). They appear wherever records do
-  and are only drawn differently. When the plan becomes the trip, its planned records stay
-  planned until each is deleted or made real.
+  default. Only a hand-set `planned` flag distinguishes it, never the date.
+- Records can also be `planned` (by hand or from a plan). When the plan becomes the trip,
+  its planned records stay planned until each is deleted or made real.
+- Plans show only on maps, trip pages and trip lists (drawn differently). Planned records and
+  everything in a planned trip's time stay out of everything else, on Web and App: timeline,
+  days and calendar, reviews and stats, search, widgets, share pages and bill links
+  (`isLived` on both).
 - The owner can mark a planned record or check-in `locked` on its page or in its editor.
   AI planning never changes a locked record; the owner still can. Making it a real record
   clears the lock.

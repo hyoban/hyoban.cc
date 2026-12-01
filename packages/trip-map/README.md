@@ -129,7 +129,7 @@ is open.
    ```ts
    const data = shapeTripData(trip, {
      covers: [{ src, width, height }], // the intro's photos; srcset and thumbnail are optional
-     describeStop: (stop) => ({ anchor, href, images, text, time, video }),
+     describeStop: (stop) => ({ anchor, href, images, text, time, video }), // href optional: no day link
      music: '/music/apple-cider.mp3',
      weather: (dateKey, place) => cache[getWeatherKey(dateKey, place)],
      driving: (dateKey) => odometer[dateKey], // { distanceKm, hours? }, for the day cards

@@ -87,8 +87,8 @@ export type TripDataStop = {
   anchor: string
   dateKey: string
   day: number
-  /** Where the Moment itself can be read. */
-  href: string
+  /** Where the Moment itself can be read; none for a planned one, which has no day of its own. */
+  href?: string | undefined
   images: TripImage[]
   places: TripPlace[]
   text: string

@@ -12,10 +12,11 @@ import tripWeather from '@/data/trip-weather.json'
 import {
   getMapYears,
   getMomentPath,
-  getMoments,
+  getMapMoments,
   getMomentTripOdometer,
   getTripCheckinPlaces,
   getTrips,
+  isLived,
   type MomentTrip,
 } from '@/moments'
 import { takeBilibiliVideo } from '@/moments/bilibili'
@@ -34,7 +35,7 @@ let tripSummaries: Promise<{ json: string; path: string }> | undefined
  * and trip pages share, named by its content so it's cached for good (public/_headers).
  */
 export function getTripSummaries() {
-  tripSummaries ??= getMoments().then((moments) => {
+  tripSummaries ??= getMapMoments().then((moments) => {
     const trips = getTrips(moments).toSorted((first, second) =>
       second.start.localeCompare(first.start),
     )
@@ -68,7 +69,8 @@ export function getTripData(trip: MomentTrip): TripData {
     describeStop: (stop) => ({
       ...getStopWords(stop.text),
       anchor: getStopAnchor(stop.id),
-      href: getMomentPath(stop.dateKey),
+      // Its day in the calendar; a planned one has none there.
+      href: isLived(stop) ? getMomentPath(stop.dateKey) : undefined,
       images: getTripImages(stop.media),
       time: stop.occurredLabel,
     }),
@@ -109,7 +111,7 @@ let momentTrips: Promise<Map<string, MomentTripLink>> | undefined
 
 /** Each Moment that's a stop of a trip, by its id: the trip's id and title, and its card's anchor. */
 export function getMomentTrips() {
-  momentTrips ??= getMoments().then(
+  momentTrips ??= getMapMoments().then(
     (moments) =>
       new Map(
         getTrips(moments).flatMap((trip) =>

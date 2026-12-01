@@ -72,7 +72,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun BillScreen(container: AppContainer, id: String, nav: LedgerNav) {
     val ledger by container.ledger.ledger.collectAsStateWithLifecycle()
-    val moments by container.shownMoments.collectAsStateWithLifecycle()
+    val moments by container.livedMoments.collectAsStateWithLifecycle()
     val places by container.repository.places.collectAsStateWithLifecycle()
     val trips by container.shownTrips.collectAsStateWithLifecycle()
     val txn = ledger.txnsById[id] ?: return

@@ -65,7 +65,8 @@ Pages each have a `moments://` link; see `routeOf` in `ui/MomentsApp.kt`.
   or gain map; the gallery's original is untouched.
 - **Trips and plans.** 编辑旅程 edits a trip's name, ends, visibility, records and covers.
   可能的旅程 (`data/trips/TripDiscovery.kt`) suggests trips from leaving and returning home
-  (我 → 家). A `planned` trip is a plan; 和 AI 规划 (`ui/trips/PlanChatScreen.kt`,
+  (我 → 家). A `planned` trip is a plan, shown on the map and its trip pages only, never on the
+  timeline, a day, search or widgets; 和 AI 规划 (`ui/trips/PlanChatScreen.kt`,
   `data/ai/PlanAssistant.kt`) talks it over with any OpenAI-compatible service configured in
   服务, with tools `find_place`, `route_time`, `suggest_plan` and, after signing in to
   Xiaohongshu on the phone, `search_notes` (read-only, in a hidden WebView). Conversations are

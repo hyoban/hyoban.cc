@@ -310,7 +310,8 @@ export function createSideCard({
 
       eyebrow.textContent = getStopEyebrow(stop, messages)
       title.textContent = getStopName(stop, messages)
-      link.href = stop.href
+      // A planned stop has no day to open: its photo is no link, and it has no text link.
+      if (stop.href) link.href = stop.href
 
       photo = undefined
       thumbnails = []
@@ -319,7 +320,7 @@ export function createSideCard({
       if (stop.images.length > 0) {
         photo = document.createElement('img')
         link.className = 'trip-map-card__photo-link'
-        link.setAttribute('aria-label', t(messages, 'viewDayMoments', { date }))
+        if (stop.href) link.setAttribute('aria-label', t(messages, 'viewDayMoments', { date }))
         photo.className = 'trip-map-card__photo'
         photo.sizes = IMAGE_SIZES
         photo.decoding = 'async'
@@ -339,7 +340,7 @@ export function createSideCard({
         ...(stop.video && stop.images.length === 0 && !isStageLayout()
           ? [createVideoPlayer(stop.video, 'trip-map-card__video', messages.videoTitle)]
           : []),
-        link,
+        ...(stop.href || stop.images.length > 0 ? [link] : []),
         ...(stop.images.length > 1 ? [createThumbnails(stop)] : []),
         ...(stop.text ? [text] : []),
       )

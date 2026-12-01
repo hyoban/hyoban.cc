@@ -6,7 +6,7 @@ import {
 } from '@hyoban/trip-map'
 import sharp from 'sharp'
 import { canDrawMapPlaceholders, MAP_PLACEHOLDER_TOKEN } from '@/map-placeholder'
-import { getMappedLocationGroups, getMapYears, getMoments, type Moment } from '@/moments'
+import { getMappedLocationGroups, getMapYears, getMapMoments, type Moment } from '@/moments'
 import { OG_IMAGE_HEIGHT, OG_IMAGE_WIDTH } from '@/og-layout'
 import { cachedOgAsset } from '@/og-cache'
 
@@ -30,7 +30,7 @@ const toY = (latitude: number) => {
 export async function getMapCardBackground(key: string) {
   if (!(await canDrawMapPlaceholders())) return undefined
 
-  const moments = await getMoments()
+  const moments = await getMapMoments()
   const yearColor = createYearPalette(getMapYears(moments))
   const shown = getMapCardPlaces(key, moments)
   if (shown.length === 0) return undefined

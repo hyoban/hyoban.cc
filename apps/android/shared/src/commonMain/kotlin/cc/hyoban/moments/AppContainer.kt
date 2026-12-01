@@ -146,6 +146,8 @@ abstract class AppContainer(
             shown(moments, trips, demo, repository::isTripPrivate)
         }.stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, shown(repository.moments.value, repository.trips.value, settings.demo, repository::isTripPrivate))
     val shownMoments: StateFlow<List<MomentRecord>> = shown.map { it.moments }.stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, shown.value.moments)
+    /** Of [shownMoments], those that happened (`Shown.lived`): the map and trips' pages show plans too, nothing else does. */
+    val livedMoments: StateFlow<List<MomentRecord>> = shown.map { it.lived }.stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, shown.value.lived)
     val shownTrips: StateFlow<List<cc.hyoban.moments.data.spec.TripRecord>> = shown.map { it.trips }.stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, shown.value.trips)
 
     /**

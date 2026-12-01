@@ -98,7 +98,8 @@ import cc.hyoban.moments.ui.theme.fill
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(container: AppContainer, onMoment: (String) -> Unit, onBack: () -> Unit) {
-    val moments by container.shownMoments.collectAsStateWithLifecycle()
+    // What happened: a plan is found on the map and in its trip.
+    val moments by container.livedMoments.collectAsStateWithLifecycle()
     val places by container.repository.places.collectAsStateWithLifecycle()
     val trips by container.shownTrips.collectAsStateWithLifecycle()
     val query = rememberTextFieldState()

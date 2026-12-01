@@ -7,6 +7,7 @@ import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.data.store.Records
 import cc.hyoban.moments.data.things.Checkins
 import cc.hyoban.moments.data.trips.isInTrip
+import cc.hyoban.moments.data.trips.isLived
 import cc.hyoban.moments.ledger.AutoLinks
 import cc.hyoban.moments.ledger.Ledger
 import cc.hyoban.moments.ledger.spendingOf
@@ -43,13 +44,17 @@ internal object CheckinJoin : TimelineJoin {
     @Composable override fun input(container: AppContainer): Any? {
         val all by container.repository.checkins.collectAsStateWithLifecycle()
         val shown by container.shownCheckins.collectAsStateWithLifecycle()
-        return all to shown
+        val trips by container.shownTrips.collectAsStateWithLifecycle()
+        return Triple(all, shown, trips)
     }
 
     override fun join(scope: JoinScope, input: Any?, into: JoinBuilder) {
-        @Suppress("UNCHECKED_CAST") val (all, shown) = input as Pair<Checkins, Checkins>
+        @Suppress("UNCHECKED_CAST") val (all, shown, trips) = input as Triple<Checkins, Checkins, List<cc.hyoban.moments.data.spec.TripRecord>>
         val checkins = when (val span = scope.span) {
+            // Days show only what happened; a plan's are its trip's and the map's.
             is JoinSpan.Days -> all.byDay.filterKeys(span::keep)
+                .mapValues { (_, day) -> day.filter { isLived(it.at, it.planned, trips) } }
+                .filterValues { it.isNotEmpty() }
             is JoinSpan.Trip -> all.byDay.filterKeys { it in span.trip.start..span.trip.end }
                 .mapValues { (_, day) -> day.filter { isInTrip(span.trip, it.at) && !(scope.demo && it.private) } }
                 .filterValues { it.isNotEmpty() }

@@ -107,6 +107,8 @@ export type MapCheckin = {
   order?: number
   /** Settled by its owner: a lock before its time. */
   locked?: true
+  /** Written into a plan rather than lived: shown on the map and in its trip alone. */
+  planned?: true
   uid: string
   venue: string
 }
@@ -122,11 +124,30 @@ export type ResolvedMomentLocation = MapLocation & {
   id: LocationId
 }
 
+let mapMomentsPromise: Promise<Moment[]> | undefined
 let momentsPromise: Promise<Moment[]> | undefined
 
+/**
+ * Every Moment the public sees, planned ones too, oldest first: only the map and trips'
+ * own pages (their player, sidebar and list) use these, as a plan shows only there.
+ */
+export function getMapMoments() {
+  mapMomentsPromise ??= loadMoments()
+  return mapMomentsPromise
+}
+
+/**
+ * The Moments that happened, oldest first: none planned, and none in a planned trip's time.
+ * The calendar, reviews, search, stats and share cards count these alone.
+ */
 export function getMoments() {
-  momentsPromise ??= loadMoments()
+  momentsPromise ??= getMapMoments().then((moments) => moments.filter(isLived))
   return momentsPromise
+}
+
+/** Not written into a plan, nor in the time of a trip not yet taken. */
+export function isLived(record: Pick<Moment, 'occurredAt' | 'planned'>) {
+  return !record.planned && !trips.some((trip) => trip.planned && isInTrip(trip, record.occurredAt))
 }
 
 export function getActiveDateKeys(moments: readonly Pick<MapRecord, 'dateKey'>[]) {
@@ -177,6 +198,7 @@ export function getCheckins() {
         ...(checkin.at.length > 10 ? { occurredLabel: checkin.at.slice(11, 16) } : {}),
         ...(checkin.order === undefined ? {} : { order: checkin.order }),
         ...(checkin.locked ? { locked: true as const } : {}),
+        ...(checkin.planned ? { planned: true as const } : {}),
         uid: checkin.uid,
         venue: checkin.venue,
       }
@@ -272,7 +294,10 @@ export function getMapYears(moments: Moment[]) {
 
 /** One static path per trip, for the /trip/<id>/ page and the files beside it. */
 export async function getTripPaths() {
-  return getTrips(await getMoments()).map((trip) => ({ params: { id: trip.id }, props: { trip } }))
+  return getTrips(await getMapMoments()).map((trip) => ({
+    params: { id: trip.id },
+    props: { trip },
+  }))
 }
 
 export type TripPathProps = Awaited<ReturnType<typeof getTripPaths>>[number]['props']
@@ -380,6 +405,11 @@ export function getTrips(moments: Moment[]) {
         : built
     })
     .filter((trip) => trip.stops.length > 0)
+}
+
+/** The trips taken, none planned: what reviews and the calendar count. */
+export function getLivedTrips(moments: Moment[]) {
+  return getTrips(moments).filter((trip) => !trip.planned)
 }
 
 export function getCalendarDateKey(date: Date) {

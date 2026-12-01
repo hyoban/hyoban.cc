@@ -144,7 +144,7 @@ class HeatmapWidgetReceiver : GlanceAppWidgetReceiver() {
 /** What each day from [from] through [to] had of [source]. */
 private suspend fun heatDays(context: Context, source: HeatSource, from: LocalDate, to: LocalDate): Map<LocalDate, Double> = source.days(context, from, to)
 
-/** The Moments the public sees, each day's count. */
+/** The Moments the public sees that happened, plans aside, each day's count. */
 object MomentsHeat : HeatSource {
     override val key = "moments"
     override val link = "moments"
@@ -157,7 +157,7 @@ object MomentsHeat : HeatSource {
     @androidx.compose.runtime.Composable override fun note(): String = stringResource(Res.string.widget_heatmap_moments_note)
 
     override suspend fun days(context: Context, from: LocalDate, to: LocalDate): Map<LocalDate, Double> =
-        shown(container(context)).moments
+        shown(container(context)).lived
             .mapNotNull { runCatching { LocalDate.parse(it.dateKey) }.getOrNull() }
             .filter { it in from..to }
             .groupingBy { it }.eachCount()

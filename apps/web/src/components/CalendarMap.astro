@@ -11,7 +11,7 @@ import TripCoverCollage from '@/components/TripCoverCollage.astro'
 import TripDetails from '@/components/TripDetails.astro'
 import MomentLightboxMedia from '@/components/MomentLightboxMedia.astro'
 import Layout from '@/layouts/Layout.astro'
-import { getActiveDateKeys, getMapRecords, getMapYears, getMappedLocationGroups, getMomentPath, getMoments, getMonthPath, getTrips } from '@/moments'
+import { getActiveDateKeys, getMapRecords, getMapYears, getMappedLocationGroups, getMomentPath, getMapMoments, getMonthPath, getTrips, isLived } from '@/moments'
 import { formatKilometers, getCarSummary } from '@/car'
 import { getTripData, getTripSummaries, getTripSummary } from '@/moments/trip-data'
 import { getTripCollage } from '@/moments/trip-images'
@@ -79,7 +79,7 @@ interface Props {
 const { period, pickedTripId, tripId } = Astro.props
 const tripList = Astro.props.tripList ?? false
 const pickedYear = period?.year
-const moments = await getMoments()
+const moments = await getMapMoments()
 const locationGroups = getMappedLocationGroups(moments)
 // Every year with Moments at a place, which the legend narrows the map to.
 const years = getMapYears(moments)
@@ -89,13 +89,16 @@ const periodMoments = period
   ? getMapRecords(moments).filter(record => record.dateKey.startsWith(`${period.year}-`))
   : []
 // Each year's latest month with Moments: where the calendar link goes for a whole year.
-const latestMonths = Object.fromEntries(getActiveDateKeys(moments).map(dateKey => [dateKey.slice(0, 4), dateKey.slice(0, 7)]))
+const livedDates = getActiveDateKeys(moments.filter(isLived))
+const latestMonths = Object.fromEntries(livedDates.map(dateKey => [dateKey.slice(0, 4), dateKey.slice(0, 7)]))
+// The calendar's months run from its first Moment's to its latest's; a plan's month past them has none.
+const calendarSpan: [string, string] = [livedDates[0]?.slice(0, 7) ?? '', livedDates.at(-1)?.slice(0, 7) ?? '']
 const getCalendarHref = (picked: typeof period) => {
   const monthKey = picked?.month === undefined
     ? picked && latestMonths[picked.year]
     : `${picked.year}-${String(picked.month).padStart(2, '0')}`
 
-  return monthKey ? getMonthPath(monthKey) : '/calendar/'
+  return monthKey && calendarSpan[0] <= monthKey && monthKey <= calendarSpan[1] ? getMonthPath(monthKey) : '/calendar/'
 }
 // The Moments beside the map are the map's own pages' alone: the trip list takes that side.
 const momentsPeriod = tripList ? undefined : period
@@ -169,7 +172,7 @@ const tripTotals = [
 const tripsByYear = [...Map.groupBy(trips, trip => trip.start.slice(0, 4))]
 // The outings the car drove that aren't written up as a trip, newest first, under their
 // year's trips: where its Moments were then, if any, and how far it went.
-const activeDates = new Set(getActiveDateKeys(moments))
+const activeDates = new Set(getActiveDateKeys(moments.filter(isLived)))
 const outingsByYear = Map.groupBy(
   (await getCarSummary()).outings.filter(outing => !outing.trip),
   outing => outing.start.slice(0, 4),
@@ -194,7 +197,7 @@ const image = pageTrip ? `/trip/${pageTrip.id}/og.jpg` : await getPageCardPath(A
     <!-- The map script is large; open the connection for the style and tiles while it loads. -->
     <link rel="preconnect" href="https://api.mapbox.com" crossorigin />
   </Fragment>
-  <main class="trip-map-page" data-trip-map data-trip-map-token={mapboxToken} data-calendar-latest-months={JSON.stringify(latestMonths)} data-trip-map-active={activeTrip ? '' : undefined} data-trip-map-trips-url={tripSummariesPath} transition:persist="trip-map">
+  <main class="trip-map-page" data-trip-map data-trip-map-token={mapboxToken} data-calendar-latest-months={JSON.stringify(latestMonths)} data-calendar-span={calendarSpan.join('/')} data-trip-map-active={activeTrip ? '' : undefined} data-trip-map-trips-url={tripSummariesPath} transition:persist="trip-map">
     <h1 class="sr-only">地图</h1>
     <div class="trip-map-canvas" data-trip-map-canvas role="region" aria-label="地点地图" />
     {
@@ -728,7 +731,10 @@ const image = pageTrip ? `/trip/${pageTrip.id}/og.jpg` : await getPageCardPath(A
                 ? period && months[period.year]
                 : `${period.year}-${String(period.month).padStart(2, '0')}`
 
-              link?.setAttribute('href', monthKey ? `/calendar/${monthKey.replace('-', '/')}/` : '/calendar/')
+              const [first = '', last = ''] = (page.dataset.calendarSpan ?? '').split('/')
+              const shown = monthKey && first <= monthKey && monthKey <= last
+
+              link?.setAttribute('href', shown ? `/calendar/${monthKey.replace('-', '/')}/` : '/calendar/')
             },
             page,
             screenshotTitle: `${SITE_TITLE} 的足迹`,

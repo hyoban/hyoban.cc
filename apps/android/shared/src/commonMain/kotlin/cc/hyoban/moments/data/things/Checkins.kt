@@ -24,6 +24,8 @@ data class Checkin(
     val locked: Boolean = false,
     /** How it is reached from the place before it, as a planned one says; driving unless it says. */
     val reachedBy: String? = null,
+    /** Written into a plan rather than lived: shown on the map and in its trip alone. */
+    val planned: Boolean = false,
 ) {
     /** The time it covers, in epoch milliseconds: from its start to its end, or [AROUND_MS] either side of a moment without one; null for a day alone. */
     val span: LongRange? by lazy {
@@ -74,7 +76,7 @@ fun checkinOf(entry: JsonObject): Checkin? {
     if (Entries.isMoment(entry)) return null
     val checkin = (entry["parts"] as? JsonObject)?.get("checkin") as? JsonObject ?: return null
     val text = { key: String -> (entry[key] as? JsonPrimitive)?.content }
-    return Checkin(entry.entryUid, text("at") ?: return null, Entries.checkinName(checkin) ?: return null, text("place"), text("end"), Entries.isPrivate(entry), locked = text("locked") == "true", reachedBy = text("reachedBy"))
+    return Checkin(entry.entryUid, text("at") ?: return null, Entries.checkinName(checkin) ?: return null, text("place"), text("end"), Entries.isPrivate(entry), locked = text("locked") == "true", reachedBy = text("reachedBy"), planned = text("planned") == "true")
 }
 
 /**

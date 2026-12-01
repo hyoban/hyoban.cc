@@ -1,11 +1,11 @@
 ---
 import CalendarMap from '@/components/CalendarMap.astro'
-import { getMapYears, getMoments, getTripPaths } from '@/moments'
+import { getMapYears, getMapMoments, getTripPaths } from '@/moments'
 
 // A trip's sidebar beside the map, /trip/<id>/; and the same path shape, /trip/<year>/, is
 // the trip list narrowed to a year.
 export async function getStaticPaths() {
-  const years = getMapYears(await getMoments())
+  const years = getMapYears(await getMapMoments())
 
   return [
     ...(await getTripPaths()).map(({ params, props }) => ({ params, props: { trip: props.trip } })),

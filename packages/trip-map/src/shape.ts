@@ -45,8 +45,8 @@ export type DayDriving = {
 export type StopDetails = {
   /** The URL hash that opens the trip on this card, like `01-02-ferry-sunset`. */
   anchor: string
-  /** Where the Moment itself can be read. */
-  href: string
+  /** Where the Moment itself can be read; none for a planned one, which has no day of its own. */
+  href?: string | undefined
   images: TripImageInput[]
   text: string
   /** `HH:mm`, when the Moment has a time. */

@@ -167,7 +167,8 @@ fun FeedScreen(
     val pending by container.repository.pending.collectAsStateWithLifecycle()
     // The changes kept on the phone, to look over and publish, head the Moments while there are any.
     val publishable = container.canPublish && pending.size > 0
-    val moments by container.shownMoments.collectAsStateWithLifecycle()
+    // What happened: a plan shows on the map and in its trip alone.
+    val moments by container.livedMoments.collectAsStateWithLifecycle()
     // On a computer, the arrows go from one Moment to the next in the pane beside the list, and
     // Return opens the one chosen as its page (D01).
     cc.hyoban.moments.ui.components.OnDesktopKey(enabled = twoPane && cc.hyoban.moments.ui.design.LocalDesktop.current) { event ->
@@ -506,9 +507,11 @@ fun DayScreen(
     onBack: () -> Unit,
     onTrip: (String) -> Unit = {},
 ) {
-    val all by container.shownMoments.collectAsStateWithLifecycle()
+    // A day as it happened, as the timeline has it: its trip one taken, not planned.
+    val all by container.livedMoments.collectAsStateWithLifecycle()
     val places by container.repository.places.collectAsStateWithLifecycle()
-    val trips by container.shownTrips.collectAsStateWithLifecycle()
+    val shownTrips by container.shownTrips.collectAsStateWithLifecycle()
+    val trips = remember(shownTrips) { shownTrips.filter { it.planned != true } }
     val moments = remember(all, date) { all.filter { it.occurredAt.startsWith(date) } }
     val trip = remember(moments, trips, date) { moments.firstNotNullOfOrNull { tripOf(it, trips) } ?: trips.firstOrNull { date >= it.start && date <= it.end } }
     val ledgerNav = LocalLedgerNav.current

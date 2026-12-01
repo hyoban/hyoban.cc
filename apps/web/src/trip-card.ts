@@ -1,7 +1,7 @@
 import { createYearPalette, getStaticMapUrl, TRIP_FRAME_MAX_ZOOM } from '@hyoban/trip-map'
 import { renderTripPreview } from '@hyoban/trip-map/preview'
 import sharp from 'sharp'
-import { getMapYears, getMoments, type MomentTrip } from '@/moments'
+import { getMapYears, getMapMoments, type MomentTrip } from '@/moments'
 import { getTripCovers } from '@/moments/trip-images'
 import { getCardPhotos } from '@/card-data'
 import { canDrawMapPlaceholders, MAP_PLACEHOLDER_TOKEN } from '@/map-placeholder'
@@ -157,7 +157,9 @@ async function getTripCardMap(trip: MomentTrip) {
     width: OG_IMAGE_WIDTH,
   })
 
-  const color = createYearPalette(getMapYears(await getMoments()))(Number(trip.start.slice(0, 4)))
+  const color = createYearPalette(getMapYears(await getMapMoments()))(
+    Number(trip.start.slice(0, 4)),
+  )
   const path = (line: readonly (readonly [number, number])[]) =>
     line
       .map(

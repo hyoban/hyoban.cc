@@ -4,7 +4,7 @@ import {
   getPlacesExtent,
   getStaticMapUrl,
 } from '@hyoban/trip-map'
-import { getMapMonthKeys, getMapYears, getMappedLocationGroups, getMoments } from '@/moments'
+import { getMapMonthKeys, getMapYears, getMappedLocationGroups, getMapMoments } from '@/moments'
 
 // The pictures the map pages show while their map loads, in each theme: the map around
 // the places it opens framed on, from the Mapbox Static Images API, drawn at build time
@@ -75,7 +75,7 @@ export function getMapPlaceholderKey(period?: { month?: number | undefined; year
 
 /** Every period the map can open on, every place first, then each year, then each month. */
 async function getPeriodKeys() {
-  const moments = await getMoments()
+  const moments = await getMapMoments()
   return ['all', ...getMapYears(moments).map(String), ...getMapMonthKeys(moments).toSorted()]
 }
 
@@ -87,7 +87,7 @@ export async function getMapPlaceholderKeys() {
 
 /** The places a period leaves on the map, as the map frames them: every one if none. */
 async function getFramedPlaces(key: string) {
-  const groups = getMappedLocationGroups(await getMoments())
+  const groups = getMappedLocationGroups(await getMapMoments())
   const shown =
     key === 'all'
       ? []

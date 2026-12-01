@@ -99,7 +99,7 @@ class MemoryWidget : GlanceAppWidget() {
     private suspend fun memoryCard(context: Context): Card {
         val container = container(context)
         val history = history(context, "memory")
-        val (memory, next) = memoryFor(public(container).moments, LocalDate.now(), history) { container.mediaUrls.still(it, PHOTO_WIDTH) != null }
+        val (memory, next) = memoryFor(public(container).lived, LocalDate.now(), history) { container.mediaUrls.still(it, PHOTO_WIDTH) != null }
             ?: return Card.Empty(textOf(Res.string.widget_memory_empty))
         keep(context, "memory", history, next)
         val moment = memory.moment

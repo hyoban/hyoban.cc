@@ -1,11 +1,11 @@
 ---
 import CalendarMap from '@/components/CalendarMap.astro'
-import { getMapMonthKeys, getMoments, getNestedTripPaths } from '@/moments'
+import { getMapMonthKeys, getMapMoments, getNestedTripPaths } from '@/moments'
 
 // /trip/<id>/ by its year and the rest of its id: /trip/2026/yunnan/ is /trip/2026-yunnan/.
 // The same path shape, /trip/<year>/<month>/, is the trip list narrowed to a month.
 export async function getStaticPaths() {
-  const monthKeys = getMapMonthKeys(await getMoments())
+  const monthKeys = getMapMonthKeys(await getMapMoments())
 
   return [
     ...(await getNestedTripPaths()).map(({ params, props }) => ({ params, props: { trip: props.trip } })),

@@ -45,12 +45,15 @@ async function loadCarSummary(): Promise<CarSummary> {
   const days = getVehicleDays(months)
   const charges = getVehicleCharges(months)
   const ids = readTripIds()
-  const trips = readTripRecords().map(({ end, id, start, title }) => ({
-    end,
-    id: ids.get(id) ?? id,
-    start,
-    title,
-  }))
+  // A planned trip isn't one taken: the days it spans may still be outings.
+  const trips = readTripRecords()
+    .filter((record) => !record.planned)
+    .map(({ end, id, start, title }) => ({
+      end,
+      id: ids.get(id) ?? id,
+      start,
+      title,
+    }))
   const places = readPlaces()
   const moments = (await getMoments()).map((moment) => ({
     dateKey: moment.dateKey,
