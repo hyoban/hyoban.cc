@@ -122,6 +122,8 @@ uses view transitions.
   [Pele](https://pele.run)); nothing runs in the browser. Its colours are the site's grays through
   Pele's CSS variables, so it follows dark mode, framed like code. Hand-drawn SVG, for what
   Mermaid can't draw (a phone's screen), goes in the same `figure.diagram` with the same colours.
+- **Clips in posts.** A short screen recording goes in `figure.video` as a `<video>` with its
+  width and height, `controls muted loop playsinline` and no autoplay, captioned below.
 - **Long code folds.** A listing a reader can skip goes in `<details>` with a `summary` naming
   it and its length, framed like code; short snippets stay open.
 - **Small, quick motion.** Page changes fade over 200ms, colors change over 140ms, and

@@ -7,7 +7,7 @@ import { test } from 'vite-plus/test'
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const postsRoot = join(root, 'apps/web/src/content/posts')
 const assetPattern = /https:\/\/image\.hyoban\.cc\/posts\/([^)"'\s]+)/g
-const semanticFilenamePattern = /^[a-z0-9]+(?:-[a-z0-9]+)*\.(?:avif|gif|jpe?g|png|webp)$/
+const semanticFilenamePattern = /^[a-z0-9]+(?:-[a-z0-9]+)*\.(?:avif|gif|jpe?g|mp4|png|webp)$/
 
 test('uses semantic, post-scoped names for article assets', async () => {
   const files = (await readdir(postsRoot)).filter((file) => file.endsWith('.md'))

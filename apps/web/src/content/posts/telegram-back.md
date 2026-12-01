@@ -43,35 +43,37 @@ Navigation Compose 自带的过渡（`DefaultNavTransitions`）是：进入和�
 
 ## 三段动画
 
-ease-out quint 在 Telegram 里是 `CubicBezierInterpolator.EASE_OUT_QUINT`，即 `cubic-bezier(0.23, 1, 0.32, 1)`；accelerate-decelerate 是 Android 的默认插值，即 `cos((t + 1)π) / 2 + 0.5`。下面的「位移 T」是 Telegram 的 `innerTranslationX`。
+ease-out quint 在 Telegram 里是 `CubicBezierInterpolator.EASE_OUT_QUINT`，即 `cubic-bezier(0.23, 1, 0.32, 1)`；accelerate-decelerate 是 Android 的默认插值，即 `cos((t + 1)π) / 2 + 0.5`。下面的「位移 T」是页面本身的位移（Telegram 里 `containerView` 的 `translationX`），「I」是 Telegram 的 `innerTranslationX`，遮罩和缩放跟着它走。手势中两者相等，只有系统手势松手返回时不同。
 
 ### 系统返回手势
 
 <figure class="diagram"><svg viewBox="0 0 640 330" role="img" aria-label="系统返回手势的三个阶段：静止；手势中页面缩到 90%，缩放中心离对侧 82dp、在手指高度，上一页变暗；松手后页面滑出" style="font-family:inherit"><defs><clipPath id="c20"><rect x="40" y="16" width="150" height="260" rx="16"/></clipPath></defs><defs><clipPath id="c21"><rect x="245" y="16" width="150" height="260" rx="16"/></clipPath></defs><defs><clipPath id="c22"><rect x="450" y="16" width="150" height="260" rx="16"/></clipPath></defs><g clip-path="url(#c20)"><rect x="40" y="16" width="150" height="260" rx="14" style="fill:var(--color-bg);stroke:var(--color-border)"/><rect x="54" y="32" width="67.5" height="9" rx="4" style="fill:var(--color-tx-3);opacity:.55"/><rect x="54" y="58" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="54" y="84" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="54" y="110" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="54" y="136" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="54" y="162" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><text x="176" y="40" text-anchor="end" style="fill:var(--color-tx-3);font-size:11px">当前页</text></g><rect x="40" y="16" width="150" height="260" rx="16" style="fill:none;stroke:var(--color-tx-3)"/><g clip-path="url(#c21)"><rect x="245" y="16" width="150" height="260" rx="14" style="fill:var(--color-bg);stroke:var(--color-border)"/><rect x="259" y="32" width="67.5" height="9" rx="4" style="fill:var(--color-tx-3);opacity:.55"/><rect x="259" y="58" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="259" y="84" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="259" y="110" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="259" y="136" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="259" y="162" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><text x="381" y="40" text-anchor="end" style="fill:var(--color-tx-3);font-size:11px">上一页</text><rect x="245" y="16" width="150" height="260" style="fill:#000;opacity:.3"/><g transform="translate(365 126) scale(0.9) translate(-365 -126)"><rect x="245" y="16" width="150" height="260" rx="14" style="fill:var(--color-bg);stroke:var(--color-border)"/><rect x="259" y="32" width="67.5" height="9" rx="4" style="fill:var(--color-tx-3);opacity:.55"/><rect x="259" y="58" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="259" y="84" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="259" y="110" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="259" y="136" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="259" y="162" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><text x="381" y="40" text-anchor="end" style="fill:var(--color-tx-3);font-size:11px">当前页</text></g></g><rect x="245" y="16" width="150" height="260" rx="16" style="fill:none;stroke:var(--color-tx-3)"/><circle cx="365" cy="126" r="4" style="fill:var(--color-tx)"/><line x1="365" y1="126" x2="365" y2="178" style="stroke:var(--color-tx-3);stroke-width:1;stroke-dasharray:3 3"/><text x="361" y="192" text-anchor="end" style="fill:var(--color-tx-2);font-size:11px">缩放中心</text><circle cx="257" cy="126" r="9" style="fill:none;stroke:var(--color-tx);stroke-width:1.5"/><g clip-path="url(#c22)"><rect x="450" y="16" width="150" height="260" rx="14" style="fill:var(--color-bg);stroke:var(--color-border)"/><rect x="464" y="32" width="67.5" height="9" rx="4" style="fill:var(--color-tx-3);opacity:.55"/><rect x="464" y="58" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="464" y="84" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="464" y="110" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="464" y="136" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="464" y="162" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><text x="586" y="40" text-anchor="end" style="fill:var(--color-tx-3);font-size:11px">上一页</text><rect x="450" y="16" width="150" height="260" style="fill:#000;opacity:.12"/><g transform="translate(70 0) translate(570 126) scale(0.9) translate(-570 -126)"><rect x="450" y="16" width="150" height="260" rx="14" style="fill:var(--color-bg);stroke:var(--color-border)"/><rect x="464" y="32" width="67.5" height="9" rx="4" style="fill:var(--color-tx-3);opacity:.55"/><rect x="464" y="58" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="464" y="84" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="464" y="110" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="464" y="136" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="464" y="162" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><text x="586" y="40" text-anchor="end" style="fill:var(--color-tx-3);font-size:11px">当前页</text></g></g><rect x="450" y="16" width="150" height="260" rx="16" style="fill:none;stroke:var(--color-tx-3)"/><defs><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--color-tx)"/></marker></defs><line x1="490" y1="146.0" x2="550" y2="146.0" style="stroke:var(--color-tx);stroke-width:2" marker-end="url(#m2)"/><text x="115.0" y="300" text-anchor="middle" style="fill:var(--color-tx);font-size:13px">静止</text><text x="320.0" y="300" text-anchor="middle" style="fill:var(--color-tx);font-size:13px">手势中</text><text x="320.0" y="318" text-anchor="middle" style="fill:var(--color-tx-3);font-size:11.5px">缩到 90%，不平移</text><text x="525.0" y="300" text-anchor="middle" style="fill:var(--color-tx);font-size:13px">松手返回</text><text x="525.0" y="318" text-anchor="middle" style="fill:var(--color-tx-3);font-size:11.5px">滑出，至少 380ms</text></svg><figcaption>系统返回手势：缩放中心离对侧 82dp、在手指的高度，下层页面加遮罩</figcaption></figure>
 
-| 参数     | 值                                                                      |
-| -------- | ----------------------------------------------------------------------- |
-| 起动阈值 | 进度 1.5%，之后从 0 重新计算                                            |
-| 位移 T   | 最多 56dp，按 standard decelerate `(0, 0, 0, 1)` 增长                   |
-| 缩放     | 随 T 从 1 降到 0.9；手势中只缩小，不平移                                |
-| 缩放中心 | 横向离对侧 82dp，纵向在手指高度                                         |
-| 圆角     | 屏幕自身的圆角                                                          |
-| 下层遮罩 | 黑色，`120/255 × min((屏宽 − T) ÷ 屏宽, 0.8)`                           |
-| 松手返回 | 滑到 屏宽 + 56dp，`max(200ms × 剩余距离 ÷ 屏宽, 380ms)`，ease-out quint |
-| 松手取消 | 回到 0，`max(320ms × 距离 ÷ 屏宽, 320ms)`，ease-out quint               |
+<figure class="video"><video src="https://image.hyoban.cc/posts/telegram-back/telegram-vs-here-edge.mp4" width="1080" height="1096" controls muted loop playsinline preload="metadata"></video><figcaption>左 Telegram 13.3.1，右 Here：从屏幕边缘拖到一半后松手</figcaption></figure>
+
+| 参数     | 值                                                                                             |
+| -------- | ---------------------------------------------------------------------------------------------- |
+| 起动阈值 | 进度 1.5%，之后从 0 重新计算                                                                   |
+| 位移 T   | 最多 56dp，按 standard decelerate `(0, 0, 0, 1)` 增长                                          |
+| 缩放     | 随 I 从 1 降到 0.9；手势中只缩小，不平移                                                       |
+| 缩放中心 | 横向离对侧 82dp，纵向在手指高度                                                                |
+| 圆角     | 屏幕自身的圆角                                                                                 |
+| 下层遮罩 | 黑色，`120/255 × min((屏宽 − I) ÷ 屏宽, 0.8)`                                                  |
+| 松手返回 | T 到 屏宽 + 56dp、I 到 屏宽，同一条曲线：`max(200ms × 剩余距离 ÷ 屏宽, 380ms)`，ease-out quint |
+| 松手取消 | 回到 0，`max(320ms × 距离 ÷ 屏宽, 320ms)`，ease-out quint                                      |
 
 来源：[`LaunchActivity` 的 `LAZY_START`](https://github.com/DrKLO/Telegram/blob/378037ad3c81fe838d8e16fbf3af0b4b58e9f0df/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java#L786)；`ActionBarLayout` 的 [`onBackProgress`](https://github.com/DrKLO/Telegram/blob/378037ad3c81fe838d8e16fbf3af0b4b58e9f0df/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java#L1681)、[`drawChild`](https://github.com/DrKLO/Telegram/blob/378037ad3c81fe838d8e16fbf3af0b4b58e9f0df/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java#L1194)、[`animateBackEndAnimation`](https://github.com/DrKLO/Telegram/blob/378037ad3c81fe838d8e16fbf3af0b4b58e9f0df/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java#L1710)。
 
 ```text
 手势中：  p' = max(0, progress − 0.015) / 0.985
-          T  = 56dp × standardDecelerate(p')
-绘制：    scale = 1 − 0.1 × clamp(T / 56dp, 0, 1)
-          translationX = max(0, T − 56dp)      // 手势中不平移，只缩小
+          T  = I = 56dp × standardDecelerate(p')
+绘制：    scale = 1 − 0.1 × clamp(I / 56dp, 0, 1)
+          translationX = T − clamp(I, 0, 56dp)  // 手势中 T = I，不平移，只缩小
           pivot = (屏宽 − 82dp, 手指 y)          // 从右缘滑入时取 (82dp, 手指 y)
           clip  = 屏幕圆角
-松手返回： T 从当前值动画到 屏宽 + 56dp，然后真正 pop
-松手取消： T 回到 0
-下层遮罩： alpha = 120/255 × clamp((屏宽 − T) / 屏宽, 0, 0.8)
+松手返回： T 动画到 屏宽 + 56dp，I 用同样的时长和曲线动画到 屏宽；播完才真正 pop
+松手取消： T 和 I 都回到 0
+下层遮罩： alpha = 120/255 × clamp((屏宽 − I) / 屏宽, 0, 0.8)   // 遮罩一直留到动画结束
 ```
 
 ```mermaid 进度到位移：先过 1.5% 的阈值，再按 standard decelerate 长到 56dp；缩放 = 1 − 0.1 × T / 56dp
@@ -87,6 +89,8 @@ xychart
 ```
 
 ### 页面横滑
+
+<figure class="video"><video src="https://image.hyoban.cc/posts/telegram-back/telegram-vs-here-swipe.mp4" width="1080" height="1096" controls muted loop playsinline preload="metadata"></video><figcaption>左 Telegram，右 Here：在页面中间横滑到屏宽的三分之二后松手</figcaption></figure>
 
 | 参数       | 值                                                                   |
 | ---------- | -------------------------------------------------------------------- |
@@ -121,6 +125,8 @@ flowchart TB
 
 <figure class="diagram"><svg viewBox="0 0 640 330" role="img" aria-label="点击右侧的 tab：旧页向左移出，新页从右侧移入，两页相隔一个屏幕宽度" style="font-family:inherit"><defs><clipPath id="c6"><rect x="245" y="30" width="150" height="250" rx="16"/></clipPath></defs><g style="opacity:.35"><rect x="185.0" y="30" width="150" height="250" rx="14" style="fill:var(--color-bg);stroke:var(--color-border)"/><rect x="199.0" y="46" width="67.5" height="9" rx="4" style="fill:var(--color-tx-3);opacity:.55"/><rect x="199.0" y="72" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="199.0" y="98" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="199.0" y="124" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="199.0" y="150" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="199.0" y="176" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><text x="321.0" y="54" text-anchor="end" style="fill:var(--color-tx-3);font-size:11px">旧页</text><rect x="335.0" y="30" width="150" height="250" rx="14" style="fill:var(--color-bg);stroke:var(--color-border)"/><rect x="349.0" y="46" width="67.5" height="9" rx="4" style="fill:var(--color-tx-3);opacity:.55"/><rect x="349.0" y="72" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="349.0" y="98" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="349.0" y="124" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="349.0" y="150" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="349.0" y="176" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><text x="471.0" y="54" text-anchor="end" style="fill:var(--color-tx-3);font-size:11px">新页</text></g><g clip-path="url(#c6)"><rect x="185.0" y="30" width="150" height="250" rx="14" style="fill:var(--color-bg);stroke:var(--color-border)"/><rect x="199.0" y="46" width="67.5" height="9" rx="4" style="fill:var(--color-tx-3);opacity:.55"/><rect x="199.0" y="72" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="199.0" y="98" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="199.0" y="124" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="199.0" y="150" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="199.0" y="176" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><text x="321.0" y="54" text-anchor="end" style="fill:var(--color-tx-3);font-size:11px">旧页</text><rect x="335.0" y="30" width="150" height="250" rx="14" style="fill:var(--color-bg);stroke:var(--color-border)"/><rect x="349.0" y="46" width="67.5" height="9" rx="4" style="fill:var(--color-tx-3);opacity:.55"/><rect x="349.0" y="72" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="349.0" y="98" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="349.0" y="124" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="349.0" y="150" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="349.0" y="176" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><text x="471.0" y="54" text-anchor="end" style="fill:var(--color-tx-3);font-size:11px">新页</text></g><rect x="245" y="30" width="150" height="250" rx="16" style="fill:none;stroke:var(--color-tx)"/><defs><marker id="m6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--color-tx)"/></marker></defs><line x1="350.0" y1="300" x2="290.0" y2="300" style="stroke:var(--color-tx);stroke-width:2" marker-end="url(#m6)"/><text x="320.0" y="322" text-anchor="middle" style="fill:var(--color-tx-2);font-size:12px">两页一起左移，相隔一个屏宽</text><text x="260.0" y="24" text-anchor="middle" style="fill:var(--color-tx-3);font-size:11.5px">旧页：−屏宽 × p</text><text x="410.0" y="24" text-anchor="middle" style="fill:var(--color-tx-3);font-size:11.5px">新页：屏宽 × (1 − p)</text></svg><figcaption>点击右边的 tab：新页从右侧进来，p 在 320ms 里按 ease-out quint 从 0 到 1</figcaption></figure>
 
+<figure class="video"><video src="https://image.hyoban.cc/posts/telegram-back/telegram-vs-here-tab.mp4" width="1080" height="1096" controls muted loop playsinline preload="metadata"></video><figcaption>左 Telegram，右 Here：点到另一个 tab 再点回来（内容已模糊）</figcaption></figure>
+
 | 参数                | 值                                                  |
 | ------------------- | --------------------------------------------------- |
 | 移动                | 两页并排、相隔一个屏宽，新页从它的 tab 所在一侧滑入 |
@@ -138,7 +144,7 @@ forward = 新 tab 的序号 > 旧 tab 的序号
 
 ## 在 Compose 中实现
 
-下面的代码是节选，省略了 import 和项目里的其他部分。完整的文件在 Here 的仓库里：[BackPreview.kt](https://github.com/hyoban/hyoban.cc/blob/27b21ad05771d151dc40b4598e6b8482649a2071/apps/android/app/src/main/kotlin/cc/hyoban/moments/ui/BackPreview.kt)（返回控制器、页面绘制、页面横滑）、[TabSlide.kt](https://github.com/hyoban/hyoban.cc/blob/27b21ad05771d151dc40b4598e6b8482649a2071/apps/android/app/src/main/kotlin/cc/hyoban/moments/ui/TabSlide.kt)、[MomentsApp.kt](https://github.com/hyoban/hyoban.cc/blob/27b21ad05771d151dc40b4598e6b8482649a2071/apps/android/app/src/main/kotlin/cc/hyoban/moments/ui/MomentsApp.kt)（接入 NavHost 和 tab）、[MainActivity.kt](https://github.com/hyoban/hyoban.cc/blob/27b21ad05771d151dc40b4598e6b8482649a2071/apps/android/app/src/main/kotlin/cc/hyoban/moments/MainActivity.kt)。
+下面的代码是节选，省略了 import 和项目里的其他部分。完整的文件在 Here 的仓库里：[BackPreview.kt](https://github.com/hyoban/hyoban.cc/blob/main/apps/android/app/src/main/kotlin/cc/hyoban/moments/ui/BackPreview.kt)（返回控制器、页面绘制、页面横滑）、[TabSlide.kt](https://github.com/hyoban/hyoban.cc/blob/main/apps/android/app/src/main/kotlin/cc/hyoban/moments/ui/TabSlide.kt)、[MomentsApp.kt](https://github.com/hyoban/hyoban.cc/blob/main/apps/android/app/src/main/kotlin/cc/hyoban/moments/ui/MomentsApp.kt)（接入 NavHost 和 tab）、[MainActivity.kt](https://github.com/hyoban/hyoban.cc/blob/main/apps/android/app/src/main/kotlin/cc/hyoban/moments/MainActivity.kt)。
 
 ### 结构
 
@@ -179,7 +185,7 @@ sequenceDiagram
 `BackGesture` 收下两种手势，算出位移 T，松手后播完离开动画再通知 Navigation。注册它的 `handler` 到 app 级别的 dispatcher，把 `input` 加到 NavHost 自己的 dispatcher 上。
 
 <details>
-<summary>代码：BackGesture（124 行）</summary>
+<summary>代码：BackGesture（141 行）</summary>
 
 ```kotlin
 @Stable
@@ -201,6 +207,10 @@ class BackGesture(
 
     private var translation by mutableFloatStateOf(0f)
     private val after = Animatable(0f)
+    // 松手时 T 的起点和终点，以及 innerTranslationX 的终点
+    private var afterFrom = 0f
+    private var afterTo = 0f
+    private var innerTo = 0f
     private var running: Job? = null
     private var startX = 0f
     private val shift get() = 56f * density
@@ -260,6 +270,9 @@ class BackGesture(
             val to = if (back) w + if (predictive) shift else 0f else 0f
             val ms = if (back) max(200f / w * abs(w - from), if (predictive) 380f else 50f)
                      else max(320f / w * from, if (predictive) 320f else 120f)
+            afterFrom = from
+            afterTo = to
+            innerTo = if (back) w else 0f
             phase = if (back) Phase.Leaving else Phase.Settling
             try {
                 after.snapTo(from)
@@ -289,10 +302,20 @@ class BackGesture(
         else -> after.value
     }
 
-    /** 离开的页面在位移 t 时的缩放和横移 */
-    fun drawn(t: Float) =
+    /**
+     * Telegram 的 innerTranslationX：手势中等于 T；松手后和 T 同一条曲线，但终点是屏宽，
+     * 所以离开时遮罩一直留到动画结束
+     */
+    fun inner() = when (phase) {
+        Phase.Idle, Phase.Under -> translation()
+        else -> if (afterTo == afterFrom) innerTo
+                else afterFrom + (after.value - afterFrom) * (innerTo - afterFrom) / (afterTo - afterFrom)
+    }
+
+    /** 离开的页面在位移 t、innerTranslationX 为 inner 时的缩放和横移 */
+    fun drawn(t: Float, inner: Float) =
         if (onPage) 1f to t
-        else (1f - 0.1f * (t / shift).coerceIn(0f, 1f)) to max(0f, t - shift)
+        else (1f - 0.1f * (inner / shift).coerceIn(0f, 1f)) to max(0f, t - inner.coerceIn(0f, shift))
 
     object Info : NavigationEventInfo()
 
@@ -326,14 +349,14 @@ fun Modifier.backPreview(gesture: BackGesture, id: String): Modifier {
         drawContent()
         // 先读 phase，再比较 id：在读到任何 State 之前 return，这一层就永远不会重画
         if (gesture.phase == BackGesture.Phase.Idle || id != gesture.arriving) return@drawWithContent
-        val t = gesture.translation()
+        val t = gesture.inner()
         val dim = 120f / 255f * ((size.width - t) / size.width).coerceIn(0f, 0.8f)
         if (dim > 0f) drawRect(Color.Black.copy(alpha = dim))
     }.graphicsLayer {
         if (gesture.phase == BackGesture.Phase.Idle || id != gesture.leaving) return@graphicsLayer
         val t = gesture.translation()
         if (t <= 0f) return@graphicsLayer
-        val (scale, x) = gesture.drawn(t)
+        val (scale, x) = gesture.drawn(t, gesture.inner())
         val pivot = 82.dp.toPx() / size.width
         val y = gesture.touchY.takeIf { !it.isNaN() }?.let { it / size.height } ?: 0.5f
         transformOrigin = TransformOrigin(if (gesture.fromLeft) 1f - pivot else pivot, y.coerceIn(0f, 1f))
@@ -565,7 +588,7 @@ BackHandler(enabled = !canGoBack && current != null && current != firstTab) {
 
 ## 检查清单
 
-每条先写看到的现象，再写原因和做法。前八条都在 Here 上遇到并确认过，括号里是依据；后两条是按代码推出来的预防。
+每条先写看到的现象，再写原因和做法。前九条都在 Here 上遇到并确认过，括号里是依据；后两条是按代码推出来的预防。
 
 - **后台的 tab 页面还会吃掉返回。** activity 1.13 的 `BackHandler` 优先使用 `LocalNavigationEventDispatcherOwner`，找不到才用 `LocalOnBackPressedDispatcherOwner`（反编译 `BackHandlerKt`），所以替换后者已经屏蔽不了。给后台页面一个 `rememberNavigationEventDispatcherOwner(enabled = false)`。
 - **系统返回手势时页面完全不动。** ColorOS 不发返回进度：系统日志里只有 `dispatchOnBackStarted` 和之后的取消或完成（在另一个 Compose 应用里确认）。在 `onAttachedToWindow` 里执行 `window.attributes = window.attributes` 后才收到。
@@ -573,6 +596,7 @@ BackHandler(enabled = !canGoBack && current != null && current != firstTab) {
 - **tab 页面上什么都点不了。** `pointerInput` 放在了 NavHost 上，而 tab 页面画在 NavHost 下面，NavHost 拿走了整个屏幕的触摸（实测）。手势要加在页面自己身上。
 - **长滑被判成取消。** 手势挂在会移动的页面上，用页面坐标量手指，读数会前后跳动（日志里是 415、442、441、482、454……）。用 `localToRoot` 换算成屏幕坐标。
 - **松手后页面滑到一半就消失。** 把「完成」交给 Navigation 后约 60ms，离开的页面就停止绘制，与过渡还剩多少时长无关（应用日志）。离开动画要在 pop 之前播完。
+- **系统手势松手后，遮罩比 Telegram 先消失。** 遮罩用的是页面位移 T，而 T 的终点是 屏宽 + 56dp，越过屏宽时遮罩就没了（并排录屏：约 100ms，Telegram 约 250ms）。Telegram 的遮罩和缩放跟着 `innerTranslationX`，它和页面用同一条曲线，终点却是屏宽，遮罩一直留到动画结束。单独算出这个值来画遮罩。
 - **页面不动，加了调试日志反而正常。** `graphicsLayer` / `drawWithContent` 里在读到任何 State 之前就 return 了，这一层之后不会再重画。页面 id 这类晚一帧才有的值要放进 State，并先读 phase。
 - **点 tab 时新页面直接出现，没有滑动。** 隐藏后再显示的页面，头几帧的 UI 线程耗时 40–200ms（`gfxinfo framestats`），320ms 的动画在一两帧里就放完了。等这几帧过去再开始滑。
 - **没起动就甩出去时没有离开动画。** 页面横滑在松手的同一个事件里起动，Navigation 还没来得及标出两个页面，返回会被当成「不是我们画的页面」原样转发。松手后先等最多两帧再判断。

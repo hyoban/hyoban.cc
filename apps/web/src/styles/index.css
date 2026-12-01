@@ -475,6 +475,27 @@ html[data-calendar-mode-transition] .calendar-mode-switch a[data-mode='map'] {
     }
   }
 
+  /* Clips: framed like code, sized by their own width and height */
+  & figure.video {
+    margin: 1.6em 0;
+
+    & video {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: var(--color-inline);
+      border: 1px solid var(--color-border);
+      border-radius: 0.625rem;
+    }
+
+    & figcaption {
+      color: var(--color-tx-3);
+      font-size: 0.875em;
+      text-align: center;
+      margin-top: 0.6em;
+    }
+  }
+
   & .pele {
     --pele-bg: var(--color-inline);
     --pele-fg: var(--color-tx);
