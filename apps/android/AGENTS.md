@@ -278,7 +278,10 @@ passed on a copy.
   (the NAS's original, the site's largest, the camera's original) as soon as it opens, never only
   once zoomed into.
 - The one shared element is a Moment's card growing into its page (`sharedCard`); other pages
-  slide or fade, the photo viewer fades; tabs change at once, with no transition. It must not
+  slide or fade, the photo viewer fades. A tapped tab's page slides in as Telegram's do
+  (`TabSlide`: side by side a screen apart, from its tab's side, 320ms ease-out quint, started
+  once the page coming has been drawn); tabs are not swiped between. Back on a tab other than
+  时间线 slides to 时间线; on 时间线 it leaves the app. It must not
   fight predictive back; check entering, leaving and in-between frames on the phone. Check
   animations frame by frame (`adb shell screenrecord`, frames extracted with ffmpeg), not from a
   few screenshots.

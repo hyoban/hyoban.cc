@@ -27,6 +27,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import cc.hyoban.moments.ui.feed.NewMomentButton
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.navigationevent.DirectNavigationEventInput
@@ -314,8 +315,8 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     val selectRoute: (Any) -> Unit = { route ->
         if (route == Atlas) atlasMounted = true
         navController.navigate(route) {
-            // The tab takes the place of the one before rather than going on top of it, so
-            // back on any tab leaves the app, as the system's back to home; each keeps its state.
+            // The tab takes the place of the one before rather than going on top of it; each
+            // keeps its state.
             val bottom = navController.backStack.value.firstOrNull { it.destination !is NavGraph }?.destination
             popUpTo((bottom ?: navController.graph.findStartDestination()).id) {
                 inclusive = true
@@ -326,6 +327,15 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
         }
     }
     val selectTab: (Int) -> Unit = { index -> selectRoute(Tab.entries[index].route) }
+    // A tapped tab's page slides in from its side as Telegram's do (TabSlide).
+    val slideScope = rememberCoroutineScope()
+    val tabSlide = remember { TabSlide(slideScope, go = selectRoute) }
+    val tabIndex: (Any) -> Int = { route -> slotTabs.indexOfFirst { it.route == route }.takeIf { it >= 0 } ?: slotTabs.size }
+    val slideTo: (Any) -> Unit = { route ->
+        val from = current
+        if (from == null || tabIndex(from) == tabIndex(route)) selectRoute(route)
+        else tabSlide.tap(from, route, tabIndex(route) > tabIndex(from))
+    }
     val showOnMap: (MapFocus) -> Unit = { focus ->
         mapFocus = focus
         // From a page pushed on the map tab itself, back down to the map: switching to the tab
@@ -412,6 +422,8 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     }
     val pushed = stack.count { it.destination !is NavGraph } > 1
     SideEffect { backGesture.handler.isBackEnabled = pushed }
+    // Back on a tab other than the first goes to the first, as Telegram's tabs do; on the first it leaves the app.
+    BackHandler(enabled = !pushed && current != null && current != Feed) { current?.let { tabSlide.tap(it, Feed, isForward = false) } }
     // The system's back gesture's edges, which the swipe across the page leaves to it.
     val gestureEdges = WindowInsets.systemGestures
     val layoutDirection = LocalLayoutDirection.current
@@ -556,7 +568,10 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                 LocalFabClearance provides tabFab,
                             ) {
                                 // Hidden from assistive technology from outside, as the map is given the same either way.
-                                Box(if (atlasShown) Modifier.fillMaxSize() else atlasHidden) {
+                                Box(
+                                    (if (atlasShown) Modifier.fillMaxSize() else atlasHidden)
+                                        .graphicsLayer { translationX = tabSlide.offset(Atlas, size.width) },
+                                ) {
                                     MapScreen(
                                         container,
                                         onMoment = openMoment,
@@ -583,13 +598,14 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                         // the map never shows through while such a page slides in or out. Pages
                         // pushed on the atlas do not: they need it underneath their shared-card transition.
                         val owner = stack.asReversed().firstNotNullOfOrNull { e -> tabRouteOf(e, rootId) }
-                        // Tabs change at once, so the cover comes and goes with them.
-                        if (atlasMounted && owner != null && owner != Atlas) {
-                            Box(Modifier.fillMaxSize().background(AppColors.page))
+                        // While the map slides in or out beside another tab's page, the cover goes with that page.
+                        val besideMap = tabSlide.from.takeIf { tabSlide.to == Atlas } ?: tabSlide.to.takeIf { tabSlide.from == Atlas }
+                        if (atlasMounted && owner != null && (owner != Atlas || besideMap != null)) {
+                            Box(Modifier.fillMaxSize().graphicsLayer { translationX = tabSlide.offset(besideMap, size.width) }.background(AppColors.page))
                         }
                         // The other tabs' pages, kept composed once opened: a tab change shows one
                         // rather than building it again. The NavHost holds only their places.
-                        KeptTabsLayer(keptTabs, shown = owner.takeIf { it != Atlas }, active = current, clearance = TabClearance(tabClearance, tabFab))
+                        KeptTabsLayer(keptTabs, shown = owner.takeIf { it != Atlas }, active = current, clearance = TabClearance(tabClearance, tabFab), tabSlide)
                         // The pages, made once, and a link's page put over its tab before the first
                         // frame, as the NavHost below would set them up: the app opens on it
                         // rather than sliding it in, and back, the top bar's and the system's, and
@@ -856,12 +872,12 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
             val menuRows = rememberStable(menuPages.map { it.second })
             val selectedSlot = slotTabs.indexOfFirst { it.route == current }.takeIf { it >= 0 } ?: if (currentMenu >= 0) slotTabs.size else 0
             // The last slot goes to the menu's page it shows.
-            val onSlot: (Int) -> Unit = { index -> selectRoute(slotTabs.getOrNull(index)?.route ?: menuPages[shownMenu].first) }
+            val onSlot: (Int) -> Unit = { index -> slideTo(slotTabs.getOrNull(index)?.route ?: menuPages[shownMenu].first) }
             val onReselect: (Int) -> Unit = { index -> slotTabs.getOrNull(index)?.let { tabReselects.tryEmit(it.route) } }
             val onPick: (Int) -> Unit = { row ->
                 val (route, slot) = menuPages[row]
                 lastMenu = slot.key
-                if (route == current) tabReselects.tryEmit(route) else selectRoute(route)
+                if (route == current) tabReselects.tryEmit(route) else slideTo(route)
             }
             glassBar.menuLeft = !railLeft
             val navigation = Modifier.semantics {
@@ -1239,13 +1255,13 @@ private class KeptTabs {
 private val LocalKeptTabs = staticCompositionLocalOf<KeptTabs?> { null }
 
 /**
- * The kept tabs' pages: each composed, only [shown] measured and placed, so the others draw
- * nothing, take no touch and are not read out. Only [active], the tab on top, has back.
+ * The kept tabs' pages: each composed, only [shown] measured and placed, and while a tapped tab
+ * slides in ([slide]) the two moving, so the others draw nothing, take no touch and are not read
+ * out. Only [active], the tab on top, has back.
  */
 @Composable
-private fun KeptTabsLayer(kept: KeptTabs, shown: Any?, active: Any?, clearance: TabClearance) {
+private fun KeptTabsLayer(kept: KeptTabs, shown: Any?, active: Any?, clearance: TabClearance, slide: TabSlide) {
     val routes = kept.order.toList()
-    val shownIndex = routes.indexOf(shown)
     Layout(
         content = {
             routes.forEach { route ->
@@ -1274,7 +1290,14 @@ private fun KeptTabsLayer(kept: KeptTabs, shown: Any?, active: Any?, clearance: 
         },
         modifier = Modifier.fillMaxSize(),
     ) { measurables, constraints ->
-        val placeable = measurables.getOrNull(shownIndex)?.measure(constraints)
-        layout(constraints.maxWidth, constraints.maxHeight) { placeable?.place(0, 0) }
+        // The tab shown, and while the tabs slide, the pages moving, each where the slide has it.
+        val placed = routes.indices.filter { routes[it] == shown || routes[it] == slide.from || routes[it] == slide.to }
+            .map { it to measurables[it].measure(constraints) }
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            placed.forEach { (index, placeable) ->
+                // Moved as it is drawn, frame by frame, with nothing laid out again.
+                placeable.placeWithLayer(0, 0) { translationX = slide.offset(routes[index], size.width) }
+            }
+        }
     }
 }

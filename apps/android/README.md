@@ -37,8 +37,8 @@ Pages each have a `moments://` link; see `routeOf` in `ui/MomentsApp.kt`.
 - **时间线, 地图, 相册** have slots of their own on the glass tab bar (`ui/GlassTabBar.kt`), with
   记录 beside it on every tab. Its last slot shows the menu page last chosen (账本, 东西, 纪念日 while their
   modules are on, and **我**) and goes to it; tapped again there, held, or slid up, it opens
-  the menu of those pages. Wide windows and landscape phones move the
-  tabs to the side, away from the camera cutout.
+  the menu of those pages. A tab's page slides in from its side; back on another tab returns to
+  时间线. Wide windows and landscape phones move the tabs to the side, away from the camera cutout.
 - **我** (`ui/settings/MeScreen.kt`) lists what is kept on the phone, then its settings in groups:
   记录, 连接 (站点与同步, 备份, 服务), 本机, 存储 and 关于. Rows come from plugins
   (`PhonePoints.meRows`, by `MeGroup`); 备份, 服务 and 更新 are pages of the plugins' groups
