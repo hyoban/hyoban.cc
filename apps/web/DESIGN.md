@@ -117,6 +117,13 @@ uses view transitions.
   [icons.css](src/styles/icons.css), at `0.85em` before link text.
 - **Light framing on code, tables and images.** A 1px border, a `0.625rem` radius and the
   `inline` background. A horizontal rule is drawn as `· · ·`.
+- **Diagrams drawn at build time.** A post's ` ```mermaid ` block, captioned by the rest of its
+  fence, becomes SVG when the site is built ([mermaid-diagrams.ts](src/mermaid-diagrams.ts),
+  [Pele](https://pele.run)); nothing runs in the browser. Its colours are the site's grays through
+  Pele's CSS variables, so it follows dark mode, framed like code. Hand-drawn SVG, for what
+  Mermaid can't draw (a phone's screen), goes in the same `figure.diagram` with the same colours.
+- **Long code folds.** A listing a reader can skip goes in `<details>` with a `summary` naming
+  it and its length, framed like code; short snippets stay open.
 - **Small, quick motion.** Page changes fade over 200ms, colors change over 140ms, and
   thumbnails scale up 2.5% on hover. Elements carried across a page change move instead of
   fading: a year label grows into its review's huge year

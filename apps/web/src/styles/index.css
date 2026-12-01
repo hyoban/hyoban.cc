@@ -452,6 +452,44 @@ html[data-calendar-mode-transition] .calendar-mode-switch a[data-mode='map'] {
     border-radius: 0.3em;
   }
 
+  /* Diagrams: Mermaid drawn by Pele at build time, and hand-drawn SVG, framed like code */
+  & figure.diagram {
+    background: var(--color-inline);
+    border: 1px solid var(--color-border);
+    border-radius: 0.625rem;
+    padding: 1em;
+    margin: 1.6em 0;
+
+    & svg {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 0 auto;
+    }
+
+    & figcaption {
+      color: var(--color-tx-3);
+      font-size: 0.875em;
+      text-align: center;
+      margin-top: 0.6em;
+    }
+  }
+
+  & .pele {
+    --pele-bg: var(--color-inline);
+    --pele-fg: var(--color-tx);
+    --pele-muted: var(--color-tx-2);
+    --pele-line: var(--color-tx-3);
+    --pele-surface: var(--color-bg);
+    --pele-surface-alt: var(--color-hover);
+    --pele-border: var(--color-border);
+    --pele-accent: var(--color-tx);
+    --pele-font: var(--font-sans);
+    --pele-radius: 0.5rem;
+    --pele-series-1: var(--color-tx);
+    --pele-series-2: var(--color-tx-3);
+  }
+
   /* Pre */
   & pre {
     background: var(--color-inline);
@@ -468,6 +506,37 @@ html[data-calendar-mode-transition] .calendar-mode-switch a[data-mode='map'] {
       padding: 0;
       color: inherit;
       overflow-wrap: normal;
+    }
+  }
+
+  /* Folded code: a long listing behind its one-line summary */
+  & details {
+    border: 1px solid var(--color-border);
+    border-radius: 0.625rem;
+    margin: 1.6em 0;
+
+    & > summary {
+      cursor: pointer;
+      padding: 0.6em 1.15em;
+      color: var(--color-tx-2);
+      font-size: 0.875em;
+      border-radius: 0.625rem;
+      transition: background-color 140ms;
+
+      &:hover {
+        background: var(--color-hover);
+      }
+    }
+
+    &[open] > summary {
+      border-bottom: 1px solid var(--color-border);
+      border-radius: 0.625rem 0.625rem 0 0;
+    }
+
+    & > pre {
+      margin: 0;
+      border: 0;
+      border-radius: 0 0 0.625rem 0.625rem;
     }
   }
 

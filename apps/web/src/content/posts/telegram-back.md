@@ -1,0 +1,598 @@
+---
+title: 复刻 Telegram 的返回和切换
+link: telegram-back
+description: 由 AI 撰写：参数、算法和可直接改用的 Compose 代码。
+ogImage: https://image.hyoban.cc/posts/telegram-back/cover.jpg
+pubDate: '2026-12-01T13:00:00.000Z'
+---
+
+> 本文由 AI 撰写，内容整理自 [Here](/here/) 的实现。
+
+本文说明如何在 Jetpack Compose + Navigation Compose 中复刻 Telegram Android 的三种交互。参数取自 Telegram 13.4.0 的源码，代码可以直接复制后按自己的项目改名。
+
+## 先看结论
+
+- **系统返回手势**：页面先缩成一张卡片，最多挪 56dp；松手后才整页滑走，至少 380ms。
+- **在页面任意位置横滑**：页面一比一跟着手指；拖过屏宽的三分之一，或者甩得够快，就返回。
+- **点击底部 tab**：新旧两页并排，整屏滑过去，320ms。
+- **关键做法**：页面按手势状态自己画，Navigation 只负责同时保留两个页面；离开的动画播完，再让 Navigation pop。
+
+最少要做的事：
+
+1. 照着[参数](#系统返回手势)实现三段动画。
+2. 用[返回控制器](#返回控制器)接管 Navigation 的返回，并给 NavHost 一个独立的 dispatcher。
+3. 每个页面套上[页面绘制](#页面绘制)，被推入的页面再加上[页面横滑](#页面横滑-1)。
+4. 在 `MainActivity` 里加上[一行窗口设置](#接入-navhost)，否则部分系统不发返回进度。
+5. 对照[检查清单](#检查清单)逐条确认。
+
+## 适用范围
+
+- **依赖**：androidx.activity 1.13、navigation-compose 2.10、navigationevent 1.1、Compose BOM 2026.09。
+- **系统**：预测式返回需要 Android 14+，并在 manifest 中开启 `android:enableOnBackInvokedCallback="true"`；读屏幕圆角需要 Android 12+。
+- **Telegram 源码**：`ActionBarLayout.java`（返回）、`LaunchActivity.java`（系统手势入口）、`MainTabsActivity.java`、`ViewPagerActivity.java`、`ViewPagerFixed.java`（tab），都在 `TMessagesProj/src/main/java/org/telegram/ui/` 下。
+
+## 三段动画
+
+ease-out quint 在 Telegram 里是 `CubicBezierInterpolator.EASE_OUT_QUINT`，即 `cubic-bezier(0.23, 1, 0.32, 1)`；accelerate-decelerate 是 Android 的默认插值，即 `cos((t + 1)π) / 2 + 0.5`。下面的「位移 T」是 Telegram 的 `innerTranslationX`。
+
+### 系统返回手势
+
+<figure class="diagram"><svg viewBox="0 0 640 330" role="img" aria-label="系统返回手势的三个阶段：静止；手势中页面缩到 90%，缩放中心离对侧 82dp、在手指高度，上一页变暗；松手后页面滑出" style="font-family:inherit"><defs><clipPath id="c20"><rect x="40" y="16" width="150" height="260" rx="16"/></clipPath></defs><defs><clipPath id="c21"><rect x="245" y="16" width="150" height="260" rx="16"/></clipPath></defs><defs><clipPath id="c22"><rect x="450" y="16" width="150" height="260" rx="16"/></clipPath></defs><g clip-path="url(#c20)"><rect x="40" y="16" width="150" height="260" rx="14" style="fill:var(--color-bg);stroke:var(--color-border)"/><rect x="54" y="32" width="67.5" height="9" rx="4" style="fill:var(--color-tx-3);opacity:.55"/><rect x="54" y="58" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="54" y="84" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="54" y="110" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="54" y="136" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="54" y="162" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><text x="176" y="40" text-anchor="end" style="fill:var(--color-tx-3);font-size:11px">当前页</text></g><rect x="40" y="16" width="150" height="260" rx="16" style="fill:none;stroke:var(--color-tx-3)"/><g clip-path="url(#c21)"><rect x="245" y="16" width="150" height="260" rx="14" style="fill:var(--color-bg);stroke:var(--color-border)"/><rect x="259" y="32" width="67.5" height="9" rx="4" style="fill:var(--color-tx-3);opacity:.55"/><rect x="259" y="58" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="259" y="84" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="259" y="110" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="259" y="136" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="259" y="162" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><text x="381" y="40" text-anchor="end" style="fill:var(--color-tx-3);font-size:11px">上一页</text><rect x="245" y="16" width="150" height="260" style="fill:#000;opacity:.3"/><g transform="translate(365 126) scale(0.9) translate(-365 -126)"><rect x="245" y="16" width="150" height="260" rx="14" style="fill:var(--color-bg);stroke:var(--color-border)"/><rect x="259" y="32" width="67.5" height="9" rx="4" style="fill:var(--color-tx-3);opacity:.55"/><rect x="259" y="58" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="259" y="84" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="259" y="110" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="259" y="136" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="259" y="162" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><text x="381" y="40" text-anchor="end" style="fill:var(--color-tx-3);font-size:11px">当前页</text></g></g><rect x="245" y="16" width="150" height="260" rx="16" style="fill:none;stroke:var(--color-tx-3)"/><circle cx="365" cy="126" r="4" style="fill:var(--color-tx)"/><line x1="365" y1="126" x2="365" y2="178" style="stroke:var(--color-tx-3);stroke-width:1;stroke-dasharray:3 3"/><text x="361" y="192" text-anchor="end" style="fill:var(--color-tx-2);font-size:11px">缩放中心</text><circle cx="257" cy="126" r="9" style="fill:none;stroke:var(--color-tx);stroke-width:1.5"/><g clip-path="url(#c22)"><rect x="450" y="16" width="150" height="260" rx="14" style="fill:var(--color-bg);stroke:var(--color-border)"/><rect x="464" y="32" width="67.5" height="9" rx="4" style="fill:var(--color-tx-3);opacity:.55"/><rect x="464" y="58" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="464" y="84" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="464" y="110" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="464" y="136" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="464" y="162" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><text x="586" y="40" text-anchor="end" style="fill:var(--color-tx-3);font-size:11px">上一页</text><rect x="450" y="16" width="150" height="260" style="fill:#000;opacity:.12"/><g transform="translate(70 0) translate(570 126) scale(0.9) translate(-570 -126)"><rect x="450" y="16" width="150" height="260" rx="14" style="fill:var(--color-bg);stroke:var(--color-border)"/><rect x="464" y="32" width="67.5" height="9" rx="4" style="fill:var(--color-tx-3);opacity:.55"/><rect x="464" y="58" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="464" y="84" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="464" y="110" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="464" y="136" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="464" y="162" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><text x="586" y="40" text-anchor="end" style="fill:var(--color-tx-3);font-size:11px">当前页</text></g></g><rect x="450" y="16" width="150" height="260" rx="16" style="fill:none;stroke:var(--color-tx-3)"/><defs><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--color-tx)"/></marker></defs><line x1="490" y1="146.0" x2="550" y2="146.0" style="stroke:var(--color-tx);stroke-width:2" marker-end="url(#m2)"/><text x="115.0" y="300" text-anchor="middle" style="fill:var(--color-tx);font-size:13px">静止</text><text x="320.0" y="300" text-anchor="middle" style="fill:var(--color-tx);font-size:13px">手势中</text><text x="320.0" y="318" text-anchor="middle" style="fill:var(--color-tx-3);font-size:11.5px">缩到 90%，不平移</text><text x="525.0" y="300" text-anchor="middle" style="fill:var(--color-tx);font-size:13px">松手返回</text><text x="525.0" y="318" text-anchor="middle" style="fill:var(--color-tx-3);font-size:11.5px">滑出，至少 380ms</text></svg><figcaption>系统返回手势：缩放中心离对侧 82dp、在手指的高度，下层页面加遮罩</figcaption></figure>
+
+| 参数     | 值                                                                      |
+| -------- | ----------------------------------------------------------------------- |
+| 起动阈值 | 进度 1.5%，之后从 0 重新计算                                            |
+| 位移 T   | 最多 56dp，按 standard decelerate `(0, 0, 0, 1)` 增长                   |
+| 缩放     | 随 T 从 1 降到 0.9；手势中只缩小，不平移                                |
+| 缩放中心 | 横向离对侧 82dp，纵向在手指高度                                         |
+| 圆角     | 屏幕自身的圆角                                                          |
+| 下层遮罩 | 黑色，`120/255 × min((屏宽 − T) ÷ 屏宽, 0.8)`                           |
+| 松手返回 | 滑到 屏宽 + 56dp，`max(200ms × 剩余距离 ÷ 屏宽, 380ms)`，ease-out quint |
+| 松手取消 | 回到 0，`max(320ms × 距离 ÷ 屏宽, 320ms)`，ease-out quint               |
+
+来源：`LaunchActivity` 的 `LAZY_START`；`ActionBarLayout` 的 `onBackProgress`、`drawChild`、`animateBackEndAnimation`。
+
+```text
+手势中：  p' = max(0, progress − 0.015) / 0.985
+          T  = 56dp × standardDecelerate(p')
+绘制：    scale = 1 − 0.1 × clamp(T / 56dp, 0, 1)
+          translationX = max(0, T − 56dp)      // 手势中不平移，只缩小
+          pivot = (屏宽 − 82dp, 手指 y)          // 从右缘滑入时取 (82dp, 手指 y)
+          clip  = 屏幕圆角
+松手返回： T 从当前值动画到 屏宽 + 56dp，然后真正 pop
+松手取消： T 回到 0
+下层遮罩： alpha = 120/255 × clamp((屏宽 − T) / 屏宽, 0, 0.8)
+```
+
+```mermaid 进度到位移：先过 1.5% 的阈值，再按 standard decelerate 长到 56dp；缩放 = 1 − 0.1 × T / 56dp
+---
+config:
+  xyChart:
+    height: 280
+---
+xychart
+  x-axis "系统给的进度" ["0", "0.05", "0.1", "0.15", "0.2", "0.25", "0.3", "0.35", "0.4", "0.45", "0.5", "0.55", "0.6", "0.65", "0.7", "0.75", "0.8", "0.85", "0.9", "0.95", "1"]
+  y-axis "位移 T（dp）" 0 --> 56
+  line [0.0, 14.2, 23.1, 29.3, 34.1, 37.9, 41.1, 43.8, 46.0, 48.0, 49.6, 51.0, 52.2, 53.2, 54.0, 54.6, 55.2, 55.5, 55.8, 56.0, 56.0]
+```
+
+### 页面横滑
+
+| 参数       | 值                                                                   |
+| ---------- | -------------------------------------------------------------------- |
+| 起动       | 横向 ≥ 0.4cm，且 横向 ÷ 3 > 纵向                                     |
+| 手势中     | 一比一跟手，不缩放                                                   |
+| 判定返回   | 不满足「距离 < 屏宽/3 且（速度 < 3500px/s 或 横向速度 < 纵向速度）」 |
+| 没起动就甩 | 横向速度 ≥ 3500px/s 且大于纵向，也算返回                             |
+| 松手返回   | `max(200ms × 剩余距离 ÷ 屏宽, 50ms)`，accelerate-decelerate          |
+| 松手取消   | `max(320ms × 距离 ÷ 屏宽, 120ms)`，accelerate-decelerate             |
+
+来源：`ActionBarLayout` 的 `onTouchEvent`、`animateBackEndAnimation`。圆角和遮罩与系统手势相同。
+
+```text
+起动：    dx ≥ 0.4cm 且 dx / 3 > |dy|，且触摸没有被子组件消费；起点重置为起动时的手指位置
+手势中：  T = max(0, 手指 x − 起点 x)，scale = 1，translationX = T
+松手：    back = !(T < 屏宽/3 && (vx < 3500 || |vx| < |vy|))
+          返回：T → 屏宽，max(200 × (屏宽 − T) / 屏宽, 50) ms，accelerate-decelerate
+          取消：T → 0，    max(320 × T / 屏宽, 120) ms，accelerate-decelerate
+```
+
+```mermaid 页面横滑松手：只有又近又慢才回弹
+flowchart TB
+  A[松手] --> B{拖动 ≥ 屏宽 / 3？}
+  B -- 是 --> R[返回]
+  B -- 否 --> C{横向速度 ≥ 3500px/s<br/>且大于纵向速度？}
+  C -- 是 --> R
+  C -- 否 --> S[回弹]
+```
+
+### 点击 tab 切换
+
+<figure class="diagram"><svg viewBox="0 0 640 330" role="img" aria-label="点击右侧的 tab：旧页向左移出，新页从右侧移入，两页相隔一个屏幕宽度" style="font-family:inherit"><defs><clipPath id="c6"><rect x="245" y="30" width="150" height="250" rx="16"/></clipPath></defs><g style="opacity:.35"><rect x="185.0" y="30" width="150" height="250" rx="14" style="fill:var(--color-bg);stroke:var(--color-border)"/><rect x="199.0" y="46" width="67.5" height="9" rx="4" style="fill:var(--color-tx-3);opacity:.55"/><rect x="199.0" y="72" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="199.0" y="98" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="199.0" y="124" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="199.0" y="150" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="199.0" y="176" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><text x="321.0" y="54" text-anchor="end" style="fill:var(--color-tx-3);font-size:11px">旧页</text><rect x="335.0" y="30" width="150" height="250" rx="14" style="fill:var(--color-bg);stroke:var(--color-border)"/><rect x="349.0" y="46" width="67.5" height="9" rx="4" style="fill:var(--color-tx-3);opacity:.55"/><rect x="349.0" y="72" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="349.0" y="98" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="349.0" y="124" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="349.0" y="150" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="349.0" y="176" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><text x="471.0" y="54" text-anchor="end" style="fill:var(--color-tx-3);font-size:11px">新页</text></g><g clip-path="url(#c6)"><rect x="185.0" y="30" width="150" height="250" rx="14" style="fill:var(--color-bg);stroke:var(--color-border)"/><rect x="199.0" y="46" width="67.5" height="9" rx="4" style="fill:var(--color-tx-3);opacity:.55"/><rect x="199.0" y="72" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="199.0" y="98" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="199.0" y="124" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="199.0" y="150" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="199.0" y="176" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><text x="321.0" y="54" text-anchor="end" style="fill:var(--color-tx-3);font-size:11px">旧页</text><rect x="335.0" y="30" width="150" height="250" rx="14" style="fill:var(--color-bg);stroke:var(--color-border)"/><rect x="349.0" y="46" width="67.5" height="9" rx="4" style="fill:var(--color-tx-3);opacity:.55"/><rect x="349.0" y="72" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="349.0" y="98" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="349.0" y="124" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="349.0" y="150" width="79.3" height="7" rx="3.5" style="fill:var(--color-border)"/><rect x="349.0" y="176" width="109.8" height="7" rx="3.5" style="fill:var(--color-border)"/><text x="471.0" y="54" text-anchor="end" style="fill:var(--color-tx-3);font-size:11px">新页</text></g><rect x="245" y="30" width="150" height="250" rx="16" style="fill:none;stroke:var(--color-tx)"/><defs><marker id="m6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--color-tx)"/></marker></defs><line x1="350.0" y1="300" x2="290.0" y2="300" style="stroke:var(--color-tx);stroke-width:2" marker-end="url(#m6)"/><text x="320.0" y="322" text-anchor="middle" style="fill:var(--color-tx-2);font-size:12px">两页一起左移，相隔一个屏宽</text><text x="260.0" y="24" text-anchor="middle" style="fill:var(--color-tx-3);font-size:11.5px">旧页：−屏宽 × p</text><text x="410.0" y="24" text-anchor="middle" style="fill:var(--color-tx-3);font-size:11.5px">新页：屏宽 × (1 − p)</text></svg><figcaption>点击右边的 tab：新页从右侧进来，p 在 320ms 里按 ease-out quint 从 0 到 1</figcaption></figure>
+
+| 参数                | 值                                                  |
+| ------------------- | --------------------------------------------------- |
+| 移动                | 两页并排、相隔一个屏宽，新页从它的 tab 所在一侧滑入 |
+| 时长                | 320ms，ease-out quint                               |
+| 非首页 tab 上按返回 | 滑回首页，不退出                                    |
+
+来源：`ViewPagerActivity.getManualScrollDuration`、`ViewPagerFixed.scrollToPosition`、`MainTabsActivity.onBackPressed`。
+
+```text
+forward = 新 tab 的序号 > 旧 tab 的序号
+进度 p：0 → 1，320ms，ease-out quint
+旧页 translationX = −(forward ? 1 : −1) × 屏宽 × p
+新页 translationX =  (forward ? 1 : −1) × 屏宽 × (1 − p)
+```
+
+## 在 Compose 中实现
+
+### 结构
+
+页面要在被 pop 之前播完自己的离开动画，所以由自己的控制器接管返回：
+
+1. 给 NavHost 一个独立的 `NavigationEventDispatcher`，只由自己的代码通过 `DirectNavigationEventInput` 喂事件。系统手势先到 app 级别的 handler。
+2. NavHost 的预测式过渡只用来同时保留两个页面（`fadeIn(initialAlpha = 1f)` 和 `fadeOut(targetAlpha = 1f)`，时长要长于任何一次返回）。页面的位置、缩放和遮罩，由每个页面读控制器的状态自己画。
+3. 返回的动画播放完，页面已经在屏幕外，再告诉 Navigation「完成」。
+
+```mermaid 返回事件的流向：Navigation 只从 BackGesture 听到返回
+flowchart TB
+  A[系统返回手势] --> B[App 级 dispatcher<br/>BackGesture.handler]
+  C[在页面上横滑<br/>swipeBack] --> D
+  B --> D[BackGesture<br/>算出位移 T，页面按 T 自己画]
+  D --> E[NavHost 自己的 dispatcher<br/>DirectNavigationEventInput]
+  E --> F[NavHost：两页同时保留]
+  E --> G[页面自己的 BackHandler]
+```
+
+```mermaid 先播完再 pop：被 pop 的页面很快就不再绘制，自己画的动画要在这之前播完
+sequenceDiagram
+  participant F as 手指
+  participant B as BackGesture
+  participant N as NavHost
+  alt 松手就把「完成」交给 Navigation
+    F->>N: 松手，立即「完成」
+    Note over N: pop，页面约 60ms 后停止绘制，自己画的滑出被截断
+  else 接管后
+    F->>B: 松手
+    Note over B: 页面滑出，至少 380ms
+    B->>N: 进度 1，然后「完成」
+    Note over N: pop，页面已在屏幕外
+  end
+```
+
+### 返回控制器
+
+`BackGesture` 收下两种手势，算出位移 T，松手后播完离开动画再通知 Navigation。注册它的 `handler` 到 app 级别的 dispatcher，把 `input` 加到 NavHost 自己的 dispatcher 上。
+
+<details>
+<summary>代码：BackGesture（124 行）</summary>
+
+```kotlin
+@Stable
+class BackGesture(
+    private val scope: CoroutineScope,
+    private val input: DirectNavigationEventInput,   // 加在 NavHost 自己的 dispatcher 上
+    private val width: () -> Float,                  // 屏宽，px
+    private val density: Float,
+) {
+    enum class Phase { Idle, Under, Leaving, Settling }
+
+    var phase by mutableStateOf(Phase.Idle); private set
+    var onPage = false; private set                  // 页面横滑，而不是系统手势
+    var fromLeft = true; private set
+    var touchY = Float.NaN; private set
+    // 必须是 State：Navigation 晚一帧才设置，绘制要能被它触发重画
+    var leaving by mutableStateOf<String?>(null)
+    var arriving by mutableStateOf<String?>(null)
+
+    private var translation by mutableFloatStateOf(0f)
+    private val after = Animatable(0f)
+    private var running: Job? = null
+    private var startX = 0f
+    private val shift get() = 56f * density
+
+    val active get() = phase == Phase.Under || running?.isActive == true
+
+    /** 注册在 app 级别的 dispatcher 上，有页面可返回时启用 */
+    val handler = object : NavigationEventHandler<Info>(Info, false) {
+        override fun onBackStarted(event: NavigationEvent) = start(page = false, event)
+        override fun onBackProgressed(event: NavigationEvent) = move(event)
+        override fun onBackCompleted() =
+            if (phase == Phase.Under && !onPage) release(back = true) else input.backCompleted()
+        override fun onBackCancelled() = release(back = false)
+    }
+
+    fun start(page: Boolean, event: NavigationEvent) {
+        if (active) running?.cancel()
+        onPage = page
+        fromLeft = page || event.swipeEdge != NavigationEvent.EDGE_RIGHT
+        touchY = event.touchY
+        startX = event.touchX
+        translation = 0f
+        phase = Phase.Under
+        input.backStarted(event)
+    }
+
+    fun move(event: NavigationEvent) {
+        if (phase != Phase.Under) return
+        translation = if (onPage) {
+            max(0f, event.touchX - startX)
+        } else {
+            val p = max(0f, event.progress - 0.015f) / 0.985f
+            shift * STANDARD_DECELERATE.transform(p.coerceIn(0f, 1f))
+        }
+        input.backProgressed(event)
+    }
+
+    fun release(back: Boolean) {
+        if (phase != Phase.Under) return
+        // UNDISPATCHED：在当前帧就设好起点
+        running = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            // 甩动可能在 Navigation 标出页面之前就松手
+            repeat(2) { if (leaving == null) withFrameNanos {} }
+            if (leaving == null) {
+                // 不是由我们画的页面（页面自己的返回处理、共享元素过渡等），原样转发
+                if (back) input.backCompleted() else input.backCancelled()
+                phase = Phase.Idle
+                return@launch
+            }
+            if (!back) {
+                input.backProgressed(NavigationEvent(progress = 0f))
+                input.backCancelled()
+            }
+            val from = translation
+            val w = width()
+            val predictive = !onPage
+            val to = if (back) w + if (predictive) shift else 0f else 0f
+            val ms = if (back) max(200f / w * abs(w - from), if (predictive) 380f else 50f)
+                     else max(320f / w * from, if (predictive) 320f else 120f)
+            phase = if (back) Phase.Leaving else Phase.Settling
+            try {
+                after.snapTo(from)
+                after.animateTo(to, tween(ms.toInt(), easing = if (predictive) EASE_OUT_QUINT else ACCELERATE_DECELERATE))
+            } finally {
+                translation = after.value
+                if (back) {
+                    // 页面已经在屏幕外，此时才让 Navigation pop
+                    input.backProgressed(NavigationEvent(progress = 1f))
+                    input.backCompleted()
+                } else {
+                    phase = Phase.Idle
+                }
+            }
+        }
+    }
+
+    /** 普通的前进、点击返回时调用 */
+    fun clear() {
+        if (active) return
+        leaving = null; arriving = null; phase = Phase.Idle
+    }
+
+    fun translation() = when (phase) {
+        Phase.Idle -> 0f
+        Phase.Under -> translation
+        else -> after.value
+    }
+
+    /** 离开的页面在位移 t 时的缩放和横移 */
+    fun drawn(t: Float) =
+        if (onPage) 1f to t
+        else (1f - 0.1f * (t / shift).coerceIn(0f, 1f)) to max(0f, t - shift)
+
+    object Info : NavigationEventInfo()
+
+    companion object {
+        val STANDARD_DECELERATE = CubicBezierEasing(0f, 0f, 0f, 1f)
+        val EASE_OUT_QUINT = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
+        val ACCELERATE_DECELERATE = Easing { (cos((it + 1) * PI) / 2.0 + 0.5).toFloat() }
+
+        const val HOLD_MS = 1500
+        val HOLD_IN = fadeIn(tween(HOLD_MS, easing = LinearEasing), initialAlpha = 1f)
+        val HOLD_OUT = fadeOut(tween(HOLD_MS, easing = LinearEasing), targetAlpha = 1f)
+    }
+}
+```
+
+</details>
+
+### 页面绘制
+
+套在每个 NavHost 页面的最外层，`id` 是这个页面的 `NavBackStackEntry.id`。离开的页面按 T 缩放、平移和裁圆角；回来的页面盖遮罩。
+
+<details>
+<summary>代码：Modifier.backPreview（25 行）</summary>
+
+```kotlin
+@Composable
+fun Modifier.backPreview(gesture: BackGesture, id: String): Modifier {
+    val corner = LocalView.current.rootWindowInsets
+        ?.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)?.radius?.toFloat()
+    return drawWithContent {
+        drawContent()
+        // 先读 phase，再比较 id：在读到任何 State 之前 return，这一层就永远不会重画
+        if (gesture.phase == BackGesture.Phase.Idle || id != gesture.arriving) return@drawWithContent
+        val t = gesture.translation()
+        val dim = 120f / 255f * ((size.width - t) / size.width).coerceIn(0f, 0.8f)
+        if (dim > 0f) drawRect(Color.Black.copy(alpha = dim))
+    }.graphicsLayer {
+        if (gesture.phase == BackGesture.Phase.Idle || id != gesture.leaving) return@graphicsLayer
+        val t = gesture.translation()
+        if (t <= 0f) return@graphicsLayer
+        val (scale, x) = gesture.drawn(t)
+        val pivot = 82.dp.toPx() / size.width
+        val y = gesture.touchY.takeIf { !it.isNaN() }?.let { it / size.height } ?: 0.5f
+        transformOrigin = TransformOrigin(if (gesture.fromLeft) 1f - pivot else pivot, y.coerceIn(0f, 1f))
+        scaleX = scale; scaleY = scale
+        translationX = x
+        shape = RoundedCornerShape(corner ?: 28.dp.toPx())
+        clip = true
+    }
+}
+```
+
+</details>
+
+### 页面横滑
+
+只加在被推入的页面上，不要加在 NavHost 上。`edges` 返回系统手势区的左右宽度，屏幕边缘留给系统手势。
+
+<details>
+<summary>代码：Modifier.swipeBack（54 行）</summary>
+
+```kotlin
+fun Modifier.swipeBack(gesture: BackGesture, edges: () -> Pair<Float, Float>, canGoBack: () -> Boolean) = composed {
+    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    // 页面在手指下面移动，必须换算成屏幕坐标
+    fun screenX(local: Offset) = coordinates?.takeIf { it.isAttached }?.localToRoot(local)?.x ?: local.x
+    onPlaced { coordinates = it }.pointerInput(gesture) {
+        val slop = 0.4f / 2.54f * density * 160f      // 0.4cm
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            if (!canGoBack() || gesture.active) return@awaitEachGesture
+            val downX = screenX(down.position)
+            val (left, right) = edges()
+            // 屏幕边缘留给系统手势
+            if (downX < left || downX > size.width - right) return@awaitEachGesture
+            val velocity = VelocityTracker().apply { addPosition(down.uptimeMillis, Offset(downX, down.position.y)) }
+            var tracking = false
+            var finished = false
+            var from = downX
+            fun event(x: Float, y: Float) = NavigationEvent(
+                swipeEdge = NavigationEvent.EDGE_LEFT,
+                progress = ((x - from) / size.width).coerceIn(0f, 1f), touchX = x, touchY = y,
+            )
+            fun begin(x: Float, y: Float) { tracking = true; from = x; gesture.start(page = true, event(x, y)) }
+            try {
+                while (true) {
+                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    val x = screenX(change.position)
+                    velocity.addPosition(change.uptimeMillis, Offset(x, change.position.y))
+                    if (!change.pressed) {
+                        val v = velocity.calculateVelocity()
+                        if (!tracking && v.x >= 3500f && v.x > abs(v.y) && !change.isConsumed && !gesture.active) {
+                            begin(x, change.position.y)
+                        }
+                        if (tracking) {
+                            finished = true
+                            gesture.release(back = !((x - from) < size.width / 3f && (v.x < 3500f || abs(v.x) < abs(v.y))))
+                        }
+                        break
+                    }
+                    if (!tracking) {
+                        // 子组件（横向列表、地图、滑块）已经消费了，就不是返回
+                        if (change.isConsumed || gesture.active) break
+                        val dx = x - downX
+                        val dy = change.position.y - down.position.y
+                        if (dx >= slop && dx / 3f > abs(dy)) begin(x, change.position.y) else continue
+                    }
+                    change.consume()
+                    gesture.move(event(x, change.position.y))
+                }
+            } finally {
+                if (tracking && !finished) gesture.release(back = false)
+            }
+        }
+    }
+}
+```
+
+</details>
+
+### 接入 NavHost
+
+给 NavHost 一个独立的 dispatcher，把系统手势的 handler 注册到 app 级别，再把过渡换成「只保留两页」。
+
+<details>
+<summary>代码：接入 NavHost（43 行）</summary>
+
+```kotlin
+val scope = rememberCoroutineScope()
+val width by rememberUpdatedState(LocalWindowInfo.current.containerSize.width.toFloat())
+val density = LocalDensity.current
+
+// NavHost 自己的 dispatcher，只接受我们的输入
+val navEvents = remember {
+    object : NavigationEventDispatcherOwner {
+        override val navigationEventDispatcher = NavigationEventDispatcher()
+    }
+}
+val input = remember { DirectNavigationEventInput() }
+DisposableEffect(navEvents) {
+    navEvents.navigationEventDispatcher.addInput(input)
+    onDispose {
+        navEvents.navigationEventDispatcher.removeInput(input)
+        navEvents.navigationEventDispatcher.dispose()
+    }
+}
+val gesture = remember(density) { BackGesture(scope, input, { width }, density.density) }
+
+// 系统手势在 app 级别的 dispatcher 上接住
+val appEvents = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
+DisposableEffect(appEvents, gesture) {
+    appEvents?.addHandler(gesture.handler)
+    onDispose { gesture.handler.remove() }
+}
+val canGoBack = backStack.count { it.destination !is NavGraph } > 1
+SideEffect { gesture.handler.isBackEnabled = canGoBack }
+
+CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides navEvents) {
+    NavHost(
+        navController, graph,
+        predictivePopEnterTransition = {
+            gesture.leaving = initialState.id
+            gesture.arriving = targetState.id
+            BackGesture.HOLD_IN
+        },
+        predictivePopExitTransition = { BackGesture.HOLD_OUT },
+        enterTransition = { gesture.clear(); slideInHorizontally { it } },      // 换成你原来的进入动画
+        popEnterTransition = { gesture.clear(); slideInHorizontally { -it / 4 } }, // 换成你原来的返回动画
+        // exitTransition、popExitTransition 保持原样
+    )
+}
+```
+
+</details>
+
+每个页面最外层：
+
+```kotlin
+Box(Modifier.fillMaxSize().backPreview(gesture, entry.id).then(if (isTabRoot) Modifier else swipeBack)) {
+    content(entry)
+}
+```
+
+有共享元素过渡的页面（比如卡片展开成详情页），在 `predictivePopEnterTransition` 里调用 `gesture.clear()` 并返回原来的过渡，控制器会把事件原样转发给 Navigation。
+
+在 `MainActivity` 里加上：
+
+```kotlin
+override fun onAttachedToWindow() {
+    super.onAttachedToWindow()
+    // 部分系统（ColorOS）不重设一次就不发返回进度
+    window.attributes = window.attributes
+}
+```
+
+### 点击 tab 切换
+
+先导航，再让新旧两页一起滑；新页面显示后的头几帧可能很慢，要等它们过去再开始滑。
+
+```mermaid 不等的话，320ms 的动画会在一两帧里放完
+gantt
+  dateFormat x
+  axisFormat %Lms
+  section 点击 tab
+  等新页面的头几帧（最多 200ms） : a, 0, 200ms
+  滑动 320ms，ease-out quint : b, after a, 320ms
+```
+
+<details>
+<summary>代码：TabSlide（40 行）</summary>
+
+```kotlin
+@Stable
+class TabSlide(private val scope: CoroutineScope, private val go: (Any) -> Unit) {
+    var from by mutableStateOf<Any?>(null); private set
+    var to by mutableStateOf<Any?>(null); private set
+    private var forward = true
+    private val progress = Animatable(0f)
+    private var running: Job? = null
+
+    fun offset(route: Any?, width: Float): Float {
+        if (route == null || from == null) return 0f
+        val side = if (forward) 1f else -1f
+        return when (route) {
+            from -> -side * width * progress.value
+            to -> side * width * (1f - progress.value)
+            else -> 0f
+        }
+    }
+
+    fun tap(current: Any, route: Any, isForward: Boolean) {
+        running?.cancel()
+        go(route)                       // 立即导航，新页面才会存在
+        from = current; to = route; forward = isForward
+        running = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                progress.snapTo(0f)
+                // 新页面显示后的头几帧要重新布局，可能比整个动画还长：等帧间隔恢复（最多 200ms）再开始
+                val start = withFrameNanos { it }
+                var last = start
+                while (true) {
+                    val now = withFrameNanos { it }
+                    if (now - last < 20_000_000L || now - start > 200_000_000L) break
+                    last = now
+                }
+                progress.animateTo(1f, tween(320, easing = EASE_OUT_QUINT))
+            } finally {
+                from = null; to = null
+            }
+        }
+    }
+}
+```
+
+</details>
+
+放置 tab 页面的 `Layout` 里，同时放置当前页和正在移动的两页，位移在绘制阶段设置，不每帧重新布局：
+
+```kotlin
+Layout(content = { routes.forEach { route -> key(route) { TabPage(route) } } }) { measurables, constraints ->
+    val placed = routes.indices
+        .filter { routes[it] == shown || routes[it] == slide.from || routes[it] == slide.to }
+        .map { it to measurables[it].measure(constraints) }
+    layout(constraints.maxWidth, constraints.maxHeight) {
+        placed.forEach { (i, placeable) ->
+            placeable.placeWithLayer(0, 0) { translationX = slide.offset(routes[i], size.width) }
+        }
+    }
+}
+```
+
+非首页 tab 上的返回：
+
+```kotlin
+BackHandler(enabled = !canGoBack && current != null && current != firstTab) {
+    slide.tap(current, firstTab, isForward = false)
+}
+```
+
+## 检查清单
+
+每条先写看到的现象，再写原因和做法。前七条都在 Here 上遇到并确认过，括号里是依据；后两条是按代码推出来的预防。
+
+- **后台的 tab 页面还会吃掉返回。** activity 1.13 的 `BackHandler` 优先使用 `LocalNavigationEventDispatcherOwner`，找不到才用 `LocalOnBackPressedDispatcherOwner`（反编译 `BackHandlerKt`），所以替换后者已经屏蔽不了。给后台页面一个 `rememberNavigationEventDispatcherOwner(enabled = false)`。
+- **系统返回手势时页面完全不动。** ColorOS 不发返回进度：系统日志里只有 `dispatchOnBackStarted` 和之后的取消或完成（在另一个 Compose 应用里确认）。在 `onAttachedToWindow` 里执行 `window.attributes = window.attributes` 后才收到。
+- **卡片起步时几乎不动。** 即使发了进度，起步阶段也很小：手指到屏幕边缘 88px 处时约 0.04（应用日志）。这是系统的行为，Telegram 的 1.5% 阈值和 56dp 上限照样用。
+- **tab 页面上什么都点不了。** `pointerInput` 放在了 NavHost 上，而 tab 页面画在 NavHost 下面，NavHost 拿走了整个屏幕的触摸（实测）。手势要加在页面自己身上。
+- **长滑被判成取消。** 手势挂在会移动的页面上，用页面坐标量手指，读数会前后跳动（日志里是 415、442、441、482、454……）。用 `localToRoot` 换算成屏幕坐标。
+- **松手后页面滑到一半就消失。** 把「完成」交给 Navigation 后约 60ms，离开的页面就停止绘制，与过渡还剩多少时长无关（应用日志）。离开动画要在 pop 之前播完。
+- **页面不动，加了调试日志反而正常。** `graphicsLayer` / `drawWithContent` 里在读到任何 State 之前就 return 了，这一层之后不会再重画。页面 id 这类晚一帧才有的值要放进 State，并先读 phase。
+- **点 tab 时新页面直接出现，没有滑动。** 隐藏后再显示的页面，头几帧的 UI 线程耗时 40–200ms（`gfxinfo framestats`），320ms 的动画在一两帧里就放完了。等这几帧过去再开始滑。
+- **没起动就甩出去时没有离开动画。** 页面横滑在松手的同一个事件里起动，Navigation 还没来得及标出两个页面，返回会被当成「不是我们画的页面」原样转发。松手后先等最多两帧再判断。
+- **边缘滑动时两个手势打架。** 屏幕边缘属于系统手势。页面横滑不处理系统手势区（`WindowInsets.systemGestures`，有的系统报告为 0，至少留 24dp），也不在系统手势进行中开始。
+
+## 与 Telegram 的差异
+
+文中的代码和 Telegram 有这些不同，需要完全一致时按需补上：
+
+- **0.4cm 的换算。** Telegram 用屏幕的实际 `xdpi`，文中代码用 `density × 160`。
+- **缩放中心在哪一侧。** Telegram 按手指在屏幕左半还是右半判断，文中代码按系统给的 `swipeEdge` 判断。
+- **系统不发进度时。** Telegram 只有收到过进度才用 380ms、320ms 和 ease-out quint，否则退回横滑的 50ms、120ms 下限和 accelerate-decelerate；文中代码的系统手势总用前者。
+- **起动时收起键盘。** Telegram 开始横滑时会收起键盘，文中代码没有。
+- **哪些页面能横滑。** Telegram 由每个页面的 `isSwipeBackEnabled`、`canBeginSlide` 决定；文中代码对所有被推入的页面开启，靠「子组件消费了触摸就不处理」避开横向列表和地图。
+- **Android 12 以下。** Telegram 在页面边缘画一条阴影代替圆角裁剪，文中代码假设 Android 12+。
+- **tab。** Telegram 还能横滑切换 tab，tab 栏的选中态跟着页面位置走；文中只实现了点击。
+
+## 验证
+
+- 拖到一半的样子：`adb shell "input motionevent DOWN …; input motionevent MOVE …; sleep 0.3; screencap -p /sdcard/a.png"`，截图在手机上直接完成，不受传输延迟影响。
+- 动画曲线：`adb shell screenrecord` 录屏后，用 ffmpeg 抽出某一行像素（`crop=W:1:0:Y,format=gray`），逐帧计算页面边缘的位置。
+- 帧耗时：`adb shell dumpsys gfxinfo <package> framestats`，看每帧 `SyncQueued − HandleInputStart`（UI 线程）和总时长。
+- adb 注入的快速甩动，速度估算不可靠，甩动阈值要用真手指测。
+
+## 致谢
+
+[Telegram](https://github.com/DrKLO/Telegram)，以及底栏参考的 [Comma](https://github.com/afk-surf/comma) 和 [FlClash](https://github.com/concord-net/FlClash)。
