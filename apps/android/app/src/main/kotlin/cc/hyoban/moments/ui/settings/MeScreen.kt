@@ -26,7 +26,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -160,7 +159,6 @@ fun MeScreen(container: PhoneContainer, routes: MeRoutes) {
         section(MeGroup.DEVICE)
         section(MeGroup.STORAGE)
         section(MeGroup.ABOUT)
-        Thanks()
         Credits()
     }
     // Demo mode at the top, where it is there with or without a ledger.
@@ -225,25 +223,6 @@ private fun homesSummary(container: PhoneContainer): String {
     val names = homes.mapNotNull { places[it]?.name }.sorted()
     return if (names.isEmpty()) stringResource(Res.string.setting_unset) else names.joinToString(stringResource(Res.string.separator_list))
 }
-
-/** The open-source projects Here learnt from, each opening its page when tapped. */
-@Composable
-private fun Thanks() {
-    val uri = LocalUriHandler.current
-    PageCaption(stringResource(Res.string.me_group_thanks))
-    SettingsRowsOnPage(
-        THANKS.map { (name, why, link) ->
-            SettingsRow.External(AppIcons.Github, name, "thanks_${name.lowercase()}", supporting = stringResource(why)) { uri.openUri(link) }
-        },
-    )
-}
-
-/** The open-source projects Here learnt from, what it took from each, and where each is. */
-private val THANKS = listOf(
-    Triple("Comma", Res.string.thanks_comma, "https://github.com/afk-surf/comma"),
-    Triple("FlClash", Res.string.thanks_flclash, "https://github.com/concord-net/FlClash"),
-    Triple("Telegram", Res.string.thanks_telegram, "https://github.com/DrKLO/Telegram"),
-)
 
 /** The app and its version at the foot of the page, and 馒头, the cat the icon is drawn from. */
 @Composable

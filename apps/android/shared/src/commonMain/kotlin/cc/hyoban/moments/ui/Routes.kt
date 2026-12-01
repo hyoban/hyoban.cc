@@ -74,6 +74,10 @@ object ServiceSettings
 @Serializable
 object UpdateSettings
 
+/** 致谢: the open-source projects the app learnt from. */
+@Serializable
+object Thanks
+
 /** Signing in to Xiaohongshu's website, for planning with AI to search its notes; the phone's alone. */
 @Serializable
 object NoteSignIn

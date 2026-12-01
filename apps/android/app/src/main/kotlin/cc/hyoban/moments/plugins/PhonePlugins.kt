@@ -135,7 +135,7 @@ interface PhonePageSet {
 object PhonePlugins {
     val all: List<Plugin> = listOf(
         LedgerPhone, AutoBillPlugin, FootprintsPhone, ThingsPhone, OccasionsPhone, NasPhone,
-        BackupPlugin, UpdatePlugin, GalleryPlugin, SideKeyPlugin, CameraPlugin, SharePlugin, CachePlugin, XiaohongshuPlugin,
+        BackupPlugin, UpdatePlugin, ThanksPlugin, GalleryPlugin, SideKeyPlugin, CameraPlugin, SharePlugin, CachePlugin, XiaohongshuPlugin,
     )
 
     private val registry get() = Plugins.registry
