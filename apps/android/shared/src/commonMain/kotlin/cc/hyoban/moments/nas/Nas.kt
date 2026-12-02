@@ -108,11 +108,35 @@ class Nas(
 
     private class Session(val base: String, val uid: String, val token: String, val static: String, val key: PublicKey)
 
+    /**
+     * The session, read and written only under its own monitor, so [forgetSession] (not suspending)
+     * and the calls under [lock] see the same one. A sign-in begun before it was forgotten doesn't
+     * keep what it made: the account may have changed meanwhile.
+     */
+    private class SessionHolder {
+        private var session: Session? = null
+        private var generation = 0
+
+        @Synchronized fun get(): Session? = session
+
+        @Synchronized fun generation(): Int = generation
+
+        @Synchronized fun clear() {
+            session = null
+            generation++
+        }
+
+        @Synchronized fun keep(s: Session, since: Int) {
+            if (generation == since) session = s
+        }
+    }
+
+    /** Lets one call sign in at a time. */
     private val lock = Mutex()
-    private var session: Session? = null
+    private val session = SessionHolder()
 
     private fun forgetSession() {
-        session = null
+        session.clear()
         synchronized(thumbs) { thumbs.clear() }
     }
 
@@ -209,11 +233,11 @@ class Nas(
      * background, no more than every [NEAR_RETRY_MS], so away from home no call waits on it.
      */
     private suspend fun signedIn(): Session {
-        val s = session ?: return signIn()
+        val s = session.get() ?: return signIn()
         val home = near
         if (home.isEmpty() || s.base in home) return s
         if (homeAnswered) {
-            session = null
+            session.clear()
             return signIn()
         }
         val now = System.currentTimeMillis()
@@ -227,6 +251,7 @@ class Nas(
     /** Signs in as the web app does: the password under the key /verify/check gives, then /verify/login. */
     private suspend fun signIn(): Session = withContext(Dispatchers.IO) {
         homeAnswered = false
+        val since = session.generation()
         val base = reach()
         val check = Request.Builder().url("$base/ugreen/v1/verify/check")
             .post(buildJsonObject { put("username", user.value) }.toString().toRequestBody(jsonType)).build()
@@ -248,7 +273,7 @@ class Nas(
             logWarning(TAG, "nas: sign-in refused (${answer.code()}) ${answer.text("msg")}")
             throw NasException(NasFailure.SIGN_IN, answer.text("msg") ?: "sign-in refused")
         }
-        Session(base, data.text("uid").orEmpty(), token, data.text("static_token") ?: token, NasProtocol.publicKey(key)).also { session = it }
+        Session(base, data.text("uid").orEmpty(), token, data.text("static_token") ?: token, NasProtocol.publicKey(key)).also { session.keep(it, since) }
     }
 
     private fun parse(text: String?): JsonObject =
@@ -283,20 +308,20 @@ class Nas(
                     }
                 } catch (e: HttpException) {
                     // Reached, but refused: a session gone is signed in again; anything else is said as it is.
-                    session = null
+                    session.clear()
                     if (e.code != 401 && e.code != 403) throw NasException(NasFailure.OTHER, e.message ?: "$path refused", e)
                     if (attempt == 1) throw NasException(NasFailure.SIGN_IN, "$path refused the session", e)
                     return@repeat
                 } catch (e: IOException) {
                     // The address may have changed (left home): look again next time.
-                    session = null
+                    session.clear()
                     lastBase = null
                     if (attempt == 1) throw NasException(NasFailure.UNREACHABLE, "$path not reached", e)
                     return@repeat
                 }
                 if (answer.code() == 200) return@withContext answer.obj("data")
                 logWarning(TAG, "nas: $path answered ${answer.code()} ${answer.text("msg")}")
-                session = null
+                session.clear()
                 if (attempt == 1) throw NasException(NasFailure.OTHER, answer.text("msg") ?: "$path refused")
             }
             null
