@@ -17,19 +17,21 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.node.DelegatingNode
+import androidx.compose.ui.node.LayoutAwareModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.DirectNavigationEventInput
@@ -342,9 +344,62 @@ internal fun Modifier.swipeBack(
     gesture: BackGesture,
     edges: () -> Pair<Float, Float>,
     canGoBack: () -> Boolean,
-): Modifier = composed {
-    val screen = remember { OnScreen() }
-    onPlaced { screen.coordinates = it }.pointerInput(gesture) {
+): Modifier = this then SwipeBackElement(gesture, edges, canGoBack)
+
+private class SwipeBackElement(
+    val gesture: BackGesture,
+    val edges: () -> Pair<Float, Float>,
+    val canGoBack: () -> Boolean,
+) : ModifierNodeElement<SwipeBackNode>() {
+    override fun create() = SwipeBackNode(gesture, edges, canGoBack)
+
+    override fun update(node: SwipeBackNode) = node.update(gesture, edges, canGoBack)
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "swipeBack"
+        properties["gesture"] = gesture
+        properties["edges"] = edges
+        properties["canGoBack"] = canGoBack
+    }
+
+    override fun equals(other: Any?): Boolean =
+        other is SwipeBackElement && gesture == other.gesture && edges === other.edges && canGoBack === other.canGoBack
+
+    override fun hashCode(): Int {
+        var result = gesture.hashCode()
+        result = 31 * result + edges.hashCode()
+        result = 31 * result + canGoBack.hashCode()
+        return result
+    }
+}
+
+/**
+ * Follows the swipe as a pointer input that knows where its page is placed, as `onPlaced` then
+ * `pointerInput(gesture)` would: a new [BackGesture] starts its handler again.
+ */
+private class SwipeBackNode(
+    private var gesture: BackGesture,
+    private var edges: () -> Pair<Float, Float>,
+    private var canGoBack: () -> Boolean,
+) : DelegatingNode(), LayoutAwareModifierNode {
+    private val screen = OnScreen()
+    private val pointer = delegate(SuspendingPointerInputModifierNode { swipe() })
+
+    fun update(gesture: BackGesture, edges: () -> Pair<Float, Float>, canGoBack: () -> Boolean) {
+        this.edges = edges
+        this.canGoBack = canGoBack
+        if (this.gesture != gesture) {
+            this.gesture = gesture
+            pointer.resetPointerInputHandler()
+        }
+    }
+
+    override fun onPlaced(coordinates: LayoutCoordinates) {
+        screen.coordinates = coordinates
+    }
+
+    private suspend fun PointerInputScope.swipe() {
+        val gesture = gesture
         val start = 0.4f / 2.54f * density * 160f
         val fling = 3500f
         awaitEachGesture {
