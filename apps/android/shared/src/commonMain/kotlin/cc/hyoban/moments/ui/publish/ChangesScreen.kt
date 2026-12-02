@@ -152,7 +152,7 @@ fun ChangesScreen(container: AppContainer, onMoment: (String) -> Unit, onBack: (
 
     // What each module's section keeps while the page is open, and what they are drawn from.
     val sectionStates = changeSections.map { it.state() }
-    val changesScope = ChangesScope(container, pending, places, busy)
+    val changesScope = remember(container, pending, places, busy) { ChangesScope(container, pending, places, busy) }
     // Asked first, as clearing deletes what was written on the phone.
     var clearing by rememberSaveable { mutableStateOf(false) }
     // Back to where it was opened from once everything is published.

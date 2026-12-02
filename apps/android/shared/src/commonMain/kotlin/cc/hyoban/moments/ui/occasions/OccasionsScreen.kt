@@ -108,7 +108,7 @@ fun OccasionsScreen(container: AppContainer, onBack: () -> Unit, open: String? =
     val entries by container.repository.entries.collectAsStateWithLifecycle()
     val today = LocalDate.now()
     val all = remember(entries) { Occasions.of(entries.values, today, lunar) }
-    var editing by remember { mutableStateOf(all.firstOrNull { it.uid == open }) }
+    var editing by remember(open) { mutableStateOf(all.firstOrNull { it.uid == open }) }
     var adding by rememberSaveable { mutableStateOf(false) }
     val (coming, passed) = all.partition { it.next(today, lunar) != null }
     SubPage(
