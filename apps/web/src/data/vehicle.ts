@@ -1,11 +1,11 @@
 import { vehicleMonthSchema, type VehicleCharge, type VehicleMonth } from '@hyoban/data-spec'
 import { isDrivenDay } from '../car-model.ts'
-import { dataRoot, listJsonFiles, readJson } from './store.ts'
+import { getDataRoot, listJsonFiles, readJson } from './store.ts'
 
 // The site's view of data/zeekr: each day's distance from the monthly records, and
 // the outings found in them, runs of long days that were a trip somewhere. An outing is
 // the trip whose dates it overlaps when one was written up, else it's told by the places
-// of the Moments on its days. The records stay in the repository; the API doesn't keep them.
+// of the Moments on its days. The records are the API's, read from the copy the build fetched.
 
 export const VEHICLE_ID = 'zeekr-007gt'
 
@@ -56,7 +56,7 @@ export interface Outing {
   momentCount: number
 }
 
-export function readVehicleMonths(root = dataRoot): VehicleMonth[] {
+export function readVehicleMonths(root = getDataRoot()): VehicleMonth[] {
   return listJsonFiles(`zeekr/months/${VEHICLE_ID}`, root).map((file) =>
     vehicleMonthSchema.parse(readJson(file, root)),
   )
