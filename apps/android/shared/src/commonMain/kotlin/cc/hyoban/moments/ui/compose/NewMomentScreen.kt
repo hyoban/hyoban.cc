@@ -112,7 +112,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.data.local.Around
-import cc.hyoban.moments.data.local.Masking
 import cc.hyoban.moments.data.local.Fix
 import cc.hyoban.moments.data.local.Mask
 import cc.hyoban.moments.data.local.sha256Of
@@ -281,7 +280,7 @@ fun NewMomentScreen(
     val coverFound: suspend (List<PhotoRef>) -> Unit = { refs ->
         for (ref in refs) {
             if (ref in scanned) continue
-            val found = Masking.find(ref)
+            val found = container.masking.find(ref)
             if (ref in scanned) continue
             scanned = scanned + ref
             if (found != null && !found.isEmpty && ref !in masks) masks = masks + (ref to found.patches(emptyList(), styleFor))
@@ -370,7 +369,7 @@ fun NewMomentScreen(
         }
     }
     // New photos, read, each has its faces and plates covered.
-    val unscanned = if (!Masking.available) emptyList() else
+    val unscanned = if (!container.masking.available) emptyList() else
         photos.filter { it !in originalMedia && it !in scanned && infos[it]?.let { info -> !info.video } == true }
     LaunchedEffect(unscanned) { coverFound(unscanned) }
     // Motion photos just added, to be asked whether they go in as photos.
@@ -1015,7 +1014,7 @@ fun NewMomentScreen(
                     }
                     // On a photo new here, or one saved here and not yet published: a published one is the site's as it is.
                     val maskable = originalMedia[ref]?.let { it.published == null && it.local?.copied == true } ?: true
-                    if (Masking.available && maskable && ref !in videoPhotos) {
+                    if (container.masking.available && maskable && ref !in videoPhotos) {
                         BarToggle(ref in masks, AppIcons.Mosaic, stringResource(Res.string.action_photo_mask), "viewer_faces") {
                             if (ref in masks) {
                                 masks = masks - ref
@@ -1024,7 +1023,7 @@ fun NewMomentScreen(
                             }
                             masks = masks + (ref to emptyList())
                             scope.launch {
-                                val found = Masking.find(unmaskedOf(ref))
+                                val found = container.masking.find(unmaskedOf(ref))
                                 // Turned off meanwhile, it stays off; patches laid meanwhile stay beside those found.
                                 val laid = masks[ref] ?: return@launch
                                 masks = masks + (ref to found?.patches(laid, styleFor).orEmpty() + laid)
@@ -1081,6 +1080,7 @@ fun NewMomentScreen(
                     val laid = ref?.let { masks[it] }
                     if (ref != null && laid != null) {
                         MaskEditor(
+                            container.masking,
                             unmaskedOf(ref),
                             laid,
                             selected = chosenMask?.takeIf { it.first == ref }?.second,
@@ -1560,7 +1560,7 @@ private suspend fun buildMoment(
             }
             // Its clip would show what is covered: a photo with patches is a still.
             local.videoUri?.let { File(URI(it)).delete() }
-            val drawn = Masking.pixelate(source, File(directory, "${media.uid}-${Ulid.next()}.jpg"), patches)
+            val drawn = container.masking.pixelate(source, File(directory, "${media.uid}-${Ulid.next()}.jpg"), patches)
             drawnBefore?.delete()
             val size = Photos.read(drawn.file.toPhotoRef())
             return@map media.copy(
@@ -1594,7 +1594,7 @@ private suspend fun buildMoment(
                 photo.copy(video = null)
             }
         // 打码: the patches drawn into a copy of their own, the copy as picked kept beside it to change them again.
-        val drawn = if (patches.isEmpty()) null else Masking.pixelate(copied.file, File(directory, "$uid-${Ulid.next()}.jpg"), patches)
+        val drawn = if (patches.isEmpty()) null else container.masking.pixelate(copied.file, File(directory, "$uid-${Ulid.next()}.jpg"), patches)
         // A pixelated copy is upright and may be smaller than what was picked.
         val size = drawn?.let { Photos.read(it.file.toPhotoRef()) } ?: info
         MomentMedia(

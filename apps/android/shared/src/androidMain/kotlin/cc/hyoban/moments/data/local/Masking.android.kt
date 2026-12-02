@@ -30,10 +30,11 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-actual object Masking {
-    actual val available: Boolean = true
+/** 打码 on the phone, by ML Kit through Google Play services. */
+object PhoneMasking : Masking {
+    override val available: Boolean = true
 
-    actual suspend fun find(ref: PhotoRef): FoundPatches? = withContext(Dispatchers.IO) {
+    override suspend fun find(ref: PhotoRef): FoundPatches? = withContext(Dispatchers.IO) {
         try {
             val bitmap = small(ref)
             val image = InputImage.fromBitmap(bitmap, 0)
@@ -133,7 +134,7 @@ actual object Masking {
         return box.takeUnless { it.isEmpty }
     }
 
-    actual suspend fun preview(ref: PhotoRef, masks: List<Mask>): Map<Mask, ImageBitmap>? = withContext(Dispatchers.IO) {
+    override suspend fun preview(ref: PhotoRef, masks: List<Mask>): Map<Mask, ImageBitmap>? = withContext(Dispatchers.IO) {
         try {
             val bitmap = small(ref)
             masks.filter { Sticker.of(it.sticker) == null }.associateWith { mask -> mosaic(bitmap, rectOf(mask, bitmap)).asImageBitmap() }
@@ -169,7 +170,7 @@ actual object Masking {
         )
     }
 
-    actual suspend fun pixelate(source: File, target: File, masks: List<Mask>): CopiedPhoto = withContext(Dispatchers.IO) {
+    override suspend fun pixelate(source: File, target: File, masks: List<Mask>): CopiedPhoto = withContext(Dispatchers.IO) {
         val bitmap = decode(ImageDecoder.createSource(source), WRITE_SIZE, mutable = true)
         // An Ultra HDR photo's gain map is a second picture of the same faces: it doesn't go along.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && bitmap.hasGainmap()) bitmap.gainmap = null

@@ -1,5 +1,7 @@
 package cc.hyoban.moments
 
+import cc.hyoban.moments.data.local.Masking
+import cc.hyoban.moments.data.local.NoMasking
 import cc.hyoban.moments.core.logWarning
 import cc.hyoban.moments.core.runSuspendCatching
 import cc.hyoban.moments.data.await
@@ -134,6 +136,9 @@ abstract class AppContainer(
 
     /** Places by name and around a point, for a new Moment's place. */
     abstract val placeSearch: PlaceSearch
+
+    /** 打码: the faces and plates the device finds in a photo, and covers; none where it can't. */
+    open val masking: Masking get() = NoMasking
 
     private var cities: List<FogRegion>? = null
 

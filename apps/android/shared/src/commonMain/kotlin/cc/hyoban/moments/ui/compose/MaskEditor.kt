@@ -59,6 +59,7 @@ import androidx.compose.ui.geometry.Offset
  */
 @Composable
 fun MaskEditor(
+    masking: Masking,
     photo: PhotoRef,
     masks: List<Mask>,
     selected: Mask?,
@@ -71,7 +72,7 @@ fun MaskEditor(
     var tiles by remember(photo) { mutableStateOf(emptyMap<Mask, ImageBitmap>()) }
     LaunchedEffect(photo, masks) {
         val missing = masks.filter { it.sticker == null && it !in tiles }
-        val drawn = if (missing.isEmpty()) emptyMap() else Masking.preview(photo, missing).orEmpty()
+        val drawn = if (missing.isEmpty()) emptyMap() else masking.preview(photo, missing).orEmpty()
         tiles = tiles.filterKeys { it in masks } + drawn
     }
     val label = stringResource(Res.string.label_mask)

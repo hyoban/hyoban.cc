@@ -5,6 +5,8 @@ import cc.hyoban.moments.res.*
 import android.content.Context
 import android.net.Uri
 import androidx.compose.runtime.snapshotFlow
+import cc.hyoban.moments.data.local.Masking
+import cc.hyoban.moments.data.local.PhoneMasking
 import cc.hyoban.moments.data.local.Photos
 import cc.hyoban.moments.data.local.PlaceSearch
 import cc.hyoban.moments.data.local.Ulid
@@ -87,6 +89,8 @@ class PhoneContainer private constructor(
 
     override fun openSource(source: String): InputStream =
         appContext.contentResolver.openInputStream(Uri.parse(source)) ?: error("Can't read $source")
+
+    override val masking: Masking get() = PhoneMasking
 
     /** Places by name and around a point, for a new Moment's place. */
     override val placeSearch = PlaceSearch(BuildConfig.PLACE_SEARCH_URL, tencentKey = { settings.tencentMapKey.value },

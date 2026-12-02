@@ -107,9 +107,9 @@ private val NEW_ENERGY_PLATE =
  * 打码: the faces and license plates found in a photo picked for a Moment, and its copy in the
  * app's own store written again with chosen parts pixelated. The phone finds them with ML Kit
  * through Google Play services, plates by reading the photo's text; the Mac has neither, so it
- * offers none of it.
+ * offers none of it ([NoMasking]). The device's own is its container's `masking`.
  */
-expect object Masking {
+interface Masking {
     /** Whether this device offers 打码 at all. */
     val available: Boolean
 
@@ -133,4 +133,16 @@ expect object Masking {
      * it is, to change the patches again. Returns [target] and its SHA-256.
      */
     suspend fun pixelate(source: File, target: File, masks: List<Mask>): CopiedPhoto
+}
+
+/** No 打码: a device that finds no faces or plates. */
+object NoMasking : Masking {
+    override val available: Boolean = false
+
+    override suspend fun find(ref: PhotoRef): FoundPatches? = null
+
+    override suspend fun preview(ref: PhotoRef, masks: List<Mask>): Map<Mask, ImageBitmap>? = null
+
+    override suspend fun pixelate(source: File, target: File, masks: List<Mask>): CopiedPhoto =
+        error("Photos can't be pixelated on this device")
 }
