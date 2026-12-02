@@ -2,6 +2,7 @@ package cc.hyoban.moments.ui.viewer
 
 import androidx.compose.foundation.layout.heightIn
 import cc.hyoban.moments.core.runSuspendCatching
+import cc.hyoban.moments.data.await
 import org.jetbrains.compose.resources.StringResource
 import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.withTimeoutOrNull
@@ -157,7 +158,7 @@ data class PhotoDetails(
         private suspend fun range(url: String, from: Long, until: Long): ByteArray? = withContext(Dispatchers.IO) {
             runCatching {
                 val request = Request.Builder().url(url).header("Range", "bytes=$from-${until - 1}").build()
-                Http.client.newCall(request).execute().use { response ->
+                Http.client.newCall(request).await().use { response ->
                     if (!response.isSuccessful) return@use null
                     // A server that ignores the range sends it all from the start: only usable from 0.
                     if (from > 0 && response.code != 206) return@use null

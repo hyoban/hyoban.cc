@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import androidx.core.content.edit
 import cc.hyoban.moments.BuildConfig
 import cc.hyoban.moments.data.Http
+import cc.hyoban.moments.data.await
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -96,7 +97,7 @@ class Updates(private val context: Context) {
 
     private suspend fun feed(): String = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(RELEASES).header("Accept", "application/atom+xml").build()
-        Http.client.newCall(request).execute().use { response ->
+        Http.client.newCall(request).await().use { response ->
             if (!response.isSuccessful) throw HttpException(response.code, "GET $RELEASES answered ${response.code}")
             response.body?.string() ?: throw IOException("GET $RELEASES answered without a body")
         }
@@ -139,7 +140,7 @@ class Updates(private val context: Context) {
         directory.deleteRecursively()
         directory.mkdirs()
         val file = File(directory, "here-${release.version}.apk")
-        Http.client.newCall(Request.Builder().url(release.apk).build()).execute().use { response ->
+        Http.client.newCall(Request.Builder().url(release.apk).build()).await().use { response ->
             if (!response.isSuccessful) throw HttpException(response.code, response.message)
             val body = response.body ?: throw IOException("No body")
             val total = body.contentLength()

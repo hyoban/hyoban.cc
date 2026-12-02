@@ -1,6 +1,7 @@
 package cc.hyoban.moments
 
 import cc.hyoban.moments.core.runSuspendCatching
+import cc.hyoban.moments.data.await
 import cc.hyoban.moments.res.*
 import androidx.compose.runtime.snapshotFlow
 import androidx.sqlite.SQLiteDriver
@@ -360,7 +361,7 @@ abstract class AppContainer(
         val url = mediaUrls.still(media, 320)?.takeIf { it.startsWith("https://") || it.startsWith("http://") } ?: return null
         return runSuspendCatching {
             withContext(Dispatchers.IO) {
-                Http.client.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { response ->
+                Http.client.newCall(okhttp3.Request.Builder().url(url).build()).await().use { response ->
                     if (!response.isSuccessful) null
                     else response.body?.bytes()?.decodeToImageBitmap()
                 }

@@ -2,8 +2,8 @@ package cc.hyoban.moments.data.ai
 
 import cc.hyoban.moments.data.Http
 import cc.hyoban.moments.data.HttpException
+import cc.hyoban.moments.data.await
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -168,18 +168,12 @@ class ChatClient(
 
     /** Runs [request], cancelled with the coroutine, and gives what [read] makes of a 2xx answer. */
     private suspend fun <T> execute(request: Request, read: suspend (Response) -> T): T {
-        val call = client.newCall(request)
-        val cancelling = currentCoroutineContext()[Job]?.invokeOnCompletion { if (it != null) call.cancel() }
-        try {
-            return call.execute().use { response ->
-                if (!response.isSuccessful) {
-                    val said = response.body?.string().orEmpty()
-                    throw HttpException(response.code, "POST chat/completions answered ${response.code}: ${said.take(300)}")
-                }
-                read(response)
+        return client.newCall(request).await().use { response ->
+            if (!response.isSuccessful) {
+                val said = response.body?.string().orEmpty()
+                throw HttpException(response.code, "POST chat/completions answered ${response.code}: ${said.take(300)}")
             }
-        } finally {
-            cancelling?.dispose()
+            read(response)
         }
     }
 
@@ -208,7 +202,7 @@ class ChatClient(
                 .header("Authorization", "Bearer $key")
                 .header("Accept", "application/json")
                 .build()
-            val answer = client.newCall(request).execute().use { response ->
+            val answer = client.newCall(request).await().use { response ->
                 val body = response.body?.string().orEmpty()
                 if (!response.isSuccessful) throw HttpException(response.code, "GET models answered ${response.code}: ${body.take(300)}")
                 body

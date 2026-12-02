@@ -4,9 +4,7 @@ import cc.hyoban.moments.core.rethrowIfCancellation
 import cc.hyoban.moments.core.runSuspendCatching
 import cc.hyoban.moments.data.Http
 import cc.hyoban.moments.data.spec.PlaceKind
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -18,7 +16,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.io.IOException
 import cc.hyoban.moments.data.trips.Routers
 import cc.hyoban.moments.logWarning
@@ -284,13 +281,7 @@ class PlaceSearch(
             .getOrNull()
     }
 
-    private suspend fun get(url: String): String = withContext(Dispatchers.IO) {
-        val request = Request.Builder().url(url).header("Accept", "application/json").header("User-Agent", USER_AGENT).build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("GET $url answered ${response.code}")
-            response.body?.string() ?: throw IOException("GET $url answered without a body")
-        }
-    }
+    private suspend fun get(url: String): String = Http.getText(url, client, userAgent = USER_AGENT)
 
     companion object {
         private const val NEARBY_LIMIT = 12

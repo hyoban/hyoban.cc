@@ -187,11 +187,11 @@ class Nas(
     }
 
     /** Where UGREENlink says the NAS of [id] is, its home-network addresses kept as [near]. */
-    private fun lookup(id: String): List<String> {
+    private suspend fun lookup(id: String): List<String> {
         val body = buildJsonObject { put("alias", id) }.toString().toRequestBody(jsonType)
         val request = Request.Builder().url(NasProtocol.LOOKUP).post(body).header("lang", "zh-CN").build()
         val text = try {
-            client.newCall(request).execute().use { it.body?.string().orEmpty() }
+            client.newCall(request).await().use { it.body?.string().orEmpty() }
         } catch (e: IOException) {
             throw NasException(NasFailure.UNREACHABLE, "UGREENlink not reached", e)
         }
@@ -230,7 +230,7 @@ class Nas(
         val base = reach()
         val check = Request.Builder().url("$base/ugreen/v1/verify/check")
             .post(buildJsonObject { put("username", user.value) }.toString().toRequestBody(jsonType)).build()
-        val checkKey = client.newCall(check).execute().use { it.header("x-rsa-token") }
+        val checkKey = client.newCall(check).await().use { it.header("x-rsa-token") }
             ?: throw NasException(NasFailure.OTHER, "no key to sign in with")
         val login = buildJsonObject {
             put("username", user.value)
@@ -240,7 +240,7 @@ class Nas(
             put("is_simple", true)
         }
         val answer = client.newCall(Request.Builder().url("$base/ugreen/v1/verify/login").post(login.toString().toRequestBody(jsonType)).build())
-            .execute().use { parse(it.body?.string()) }
+            .await().use { parse(it.body?.string()) }
         val data = answer.obj("data")
         val token = data?.text("token")
         val key = data?.text("public_key")
@@ -277,7 +277,7 @@ class Nas(
                 val request = Request.Builder().url(url).signed(s)
                     .apply { if (body != null) post(body.toString().toRequestBody(jsonType)) }.build()
                 val answer = try {
-                    client.newCall(request).execute().use { response ->
+                    client.newCall(request).await().use { response ->
                         if (!response.isSuccessful) throw HttpException(response.code, "$path answered ${response.code}")
                         parse(response.body?.string())
                     }
@@ -463,7 +463,7 @@ class Nas(
             withContext(Dispatchers.IO) { keptThumbs.bitmap(kept) } ?: run {
                 val request = stream(photo, size)
                 withContext(Dispatchers.IO) {
-                    client.newCall(request).execute().use { response ->
+                    client.newCall(request).await().use { response ->
                         if (!response.isSuccessful) return@use null
                         response.body?.bytes()?.let { bytes ->
                             runCatching { bytes.decodeToImageBitmap() }.getOrNull()?.also { keptThumbs.put(kept, bytes) }
@@ -507,7 +507,7 @@ class Nas(
                 val request = stream(photo, NasProtocol.ORIGINAL)
                 withContext(Dispatchers.IO) {
                     val job = currentCoroutineContext()
-                    client.newCall(request).execute().use { response ->
+                    client.newCall(request).await().use { response ->
                         if (!response.isSuccessful) throw HttpException(response.code, "original answered ${response.code}")
                         val body = response.body ?: throw IOException("original without a body")
                         val total = body.contentLength().takeIf { it > 0 } ?: photo.size.takeIf { it > 0 }
@@ -569,7 +569,7 @@ class Nas(
     private suspend fun readRange(photo: NasPhoto, from: Long, until: Long): ByteArray? = runSuspendCatching {
         val request = stream(photo, NasProtocol.ORIGINAL).newBuilder().header("Range", "bytes=$from-${until - 1}").build()
         withContext(Dispatchers.IO) {
-            client.newCall(request).execute().use { response ->
+            client.newCall(request).await().use { response ->
                 if (!response.isSuccessful) return@use null
                 // A server that ignores the range sends it all from the start: only usable from 0.
                 if (from > 0 && response.code != 206) return@use null
@@ -592,7 +592,7 @@ class Nas(
                     // Already down to be zoomed into: copied, not fetched again.
                     keep.save(photo) { out -> file.inputStream().use { it.copyTo(out) } }.also { progress(index, 1f) }
                 } ?: keep.save(photo) { out ->
-                    client.newCall(request).execute().use { response ->
+                    client.newCall(request).await().use { response ->
                         if (!response.isSuccessful) throw HttpException(response.code, "original answered ${response.code}")
                         val body = response.body ?: throw IOException("original without a body")
                         val total = body.contentLength().takeIf { it > 0 } ?: photo.size
@@ -672,7 +672,7 @@ class Nas(
         val size = known ?: runSuspendCatching {
             val request = stream(photo, NasProtocol.ORIGINAL).newBuilder().header("Range", "bytes=0-0").build()
             withContext(Dispatchers.IO) {
-                client.newCall(request).execute().use { response ->
+                client.newCall(request).await().use { response ->
                     if (!response.isSuccessful) return@use null
                     response.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
                         ?: response.body?.contentLength()?.takeIf { response.code == 200 && it > 0 }
@@ -709,7 +709,7 @@ class Nas(
             originals.file(key) ?: try {
                 val request = stream(photo, NasProtocol.LIVE)
                 withContext(Dispatchers.IO) {
-                    client.newCall(request).execute().use { response ->
+                    client.newCall(request).await().use { response ->
                         if (!response.isSuccessful) {
                             if (probing) {
                                 if (response.code == 404) onNone()

@@ -28,14 +28,21 @@ object Http {
             .build()
     }
 
-    /** A GET of [url] for JSON, with [token] as the bearer when there is one. */
-    private fun jsonRequest(url: String, token: String?) = Request.Builder().url(url).header("Accept", "application/json")
+    /** A GET of [url] for JSON, with [token] as the bearer and [userAgent] when there are. */
+    private fun jsonRequest(url: String, token: String?, userAgent: String? = null) = Request.Builder().url(url).header("Accept", "application/json")
         .apply { token?.takeIf { it.isNotBlank() }?.let { header("Authorization", "Bearer $it") } }
+        .apply { userAgent?.let { header("User-Agent", it) } }
 
     /** The body of a GET of [url] as text; an answer other than 2xx is an [HttpException]. */
-    suspend fun getText(url: String, client: OkHttpClient = this.client, io: CoroutineDispatcher = Dispatchers.IO, token: String? = null): String =
+    suspend fun getText(
+        url: String,
+        client: OkHttpClient = this.client,
+        io: CoroutineDispatcher = Dispatchers.IO,
+        token: String? = null,
+        userAgent: String? = null,
+    ): String =
         withContext(io) {
-            client.newCall(jsonRequest(url, token).build()).execute().use { response ->
+            client.newCall(jsonRequest(url, token, userAgent).build()).await().use { response ->
                 if (!response.isSuccessful) throw HttpException(response.code, "GET $url answered ${response.code}")
                 response.body?.string() ?: throw IOException("GET $url answered without a body")
             }
@@ -53,7 +60,7 @@ object Http {
             val request = jsonRequest(url, token)
                 .apply { if (etag != null) header("If-None-Match", etag) }
                 .build()
-            client.newCall(request).execute().use { response ->
+            client.newCall(request).await().use { response ->
                 if (response.code == 304) return@use null
                 if (!response.isSuccessful) throw HttpException(response.code, "GET $url answered ${response.code}")
                 Tagged(response.body?.string() ?: throw IOException("GET $url answered without a body"), response.header("ETag"))

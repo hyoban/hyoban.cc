@@ -1,6 +1,7 @@
 package cc.hyoban.moments.data.trips
 
 import cc.hyoban.moments.data.Http
+import cc.hyoban.moments.data.await
 import cc.hyoban.moments.data.spec.Place
 import cc.hyoban.moments.data.spec.TravelMode
 import cc.hyoban.moments.data.spec.TripRecord
@@ -185,7 +186,7 @@ object Routers {
         if (leg.train) rail(leg) else drive(leg)
     }
 
-    private fun drive(leg: LegRequest): List<LngLat>? {
+    private suspend fun drive(leg: LegRequest): List<LngLat>? {
         val query = buildJsonObject {
             put("locations", buildJsonArray {
                 for ((lng, lat) in listOf(leg.from, leg.to)) add(buildJsonObject { put("lat", lat); put("lon", lng) })
@@ -204,7 +205,7 @@ object Routers {
         return simplify(trimTurnBacks(decodePolyline(shape)))
     }
 
-    private fun rail(leg: LegRequest): List<LngLat>? {
+    private suspend fun rail(leg: LegRequest): List<LngLat>? {
         val url = "https://routing.openrailrouting.org/route".toHttpUrl().newBuilder()
             .addQueryParameter("point", "${leg.from.second},${leg.from.first}")
             .addQueryParameter("point", "${leg.to.second},${leg.to.first}")
@@ -260,7 +261,7 @@ object Routers {
         Travel(seconds.toLong(), (km * 1000).toLong())
     }
 
-    private fun railTravel(from: LngLat, to: LngLat): Travel? {
+    private suspend fun railTravel(from: LngLat, to: LngLat): Travel? {
         val url = "https://routing.openrailrouting.org/route".toHttpUrl().newBuilder()
             .addQueryParameter("point", "${from.second},${from.first}")
             .addQueryParameter("point", "${to.second},${to.first}")
@@ -280,9 +281,9 @@ object Routers {
         return Travel((ms / 1000).toLong(), metres.toLong())
     }
 
-    private fun get(url: String): Pair<Int, String> {
+    private suspend fun get(url: String): Pair<Int, String> = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(url).header("Accept", "application/json").header("User-Agent", USER_AGENT).build()
-        return Http.client.newCall(request).execute().use { it.code to (it.body?.string() ?: "") }
+        Http.client.newCall(request).await().use { it.code to (it.body?.string() ?: "") }
     }
 
     /** A line in Valhalla's encoded polyline, six places, as (longitude, latitude). */
