@@ -248,10 +248,14 @@ app's models and check sync against a stand-in API. Some tests also read a real 
 given one; never commit it:
 
 ```sh
-SWARM_EXPORT=<zip> ./gradlew :app:testDebugUnitTest --tests '*SwarmTest*'
-FOOTPRINT_CSV=<file> ./gradlew :app:testDebugUnitTest --tests '*TrackImportTest*'
-ICOST_EXPORT=<xlsx> ICOST_BACKUP=<backup> ./gradlew :app:testDebugUnitTest --tests '*LedgerTest*'
+SWARM_EXPORT=<zip> ./gradlew :shared:jvmTest --tests '*SwarmTest*'
+FOOTPRINT_CSV=<file> ./gradlew :shared:jvmTest --tests '*TrackImportTest*'
+ICOST_EXPORT=<xlsx> ICOST_BACKUP=<backup> ./gradlew :shared:jvmTest --tests '*LedgerTest*'
 ```
+
+CI's weekly run also builds the release and lints against `app/lint-baseline.xml`; after fixing
+or accepting lint issues, `./gradlew :app:updateLintBaseline` rewrites it. `-PcomposeReports` on
+any build writes the Compose compiler's stability reports to each module's `build/compose`.
 
 `RecordingRecoveryTest` checks recorder recovery with a mock GPS on an emulator:
 

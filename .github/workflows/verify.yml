@@ -72,6 +72,10 @@ jobs:
           echo "MAPLIBRE_COMPOSE_REPOSITORY=$MAPLIBRE_MAVEN_ROOT/compose" >> "$GITHUB_ENV"
           echo "MAPLIBRE_NATIVE_FFI_REPOSITORY=$MAPLIBRE_MAVEN_ROOT/native-ffi" >> "$GITHUB_ENV"
       - run: ./gradlew :app:testDebugUnitTest :shared:jvmTest :app:assembleDebug :desktop:classes --no-daemon
+      # Weekly, the release build as R8 shrinks it (signed with the debug key: no release key is
+      # given here) and lint, failing on what isn't in app/lint-baseline.xml.
+      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: ./gradlew :app:assembleRelease :app:lintDebug --no-daemon
   apple:
     runs-on: macos-latest
     steps:

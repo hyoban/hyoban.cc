@@ -361,7 +361,7 @@ passed on a copy.
   私有 and 未发布, never 仅本机.
 - The ledger replaces iCost, so iCost backups and exports must keep importing. Check importer
   changes against real files with
-  `ICOST_BACKUP=<backup> ICOST_EXPORT=<xlsx> ./gradlew :app:testDebugUnitTest --tests '*LedgerTest*'`
+  `ICOST_BACKUP=<backup> ICOST_EXPORT=<xlsx> ./gradlew :shared:jvmTest --tests '*LedgerTest*'`
   (with both, it also checks merging a backup over an export-imported ledger); never commit them.
 - 自动记账 reads a page only when the side key's 记账 or 控制中心's tile asks, never by itself, and leaves the
   amount, category and account to the owner's model; don't bring back local page rules or

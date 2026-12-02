@@ -104,9 +104,11 @@ android {
         dex.useLegacyPackaging = true
     }
 
-    // Lint's release check adds about ten seconds to every release build; CI doesn't run it either.
+    // Lint's release check adds about ten seconds to every release build; CI's weekly run lints the
+    // debug build instead, failing only on what isn't in the baseline (`:app:updateLintBaseline`).
     lint {
         checkReleaseBuilds = false
+        baseline = file("lint-baseline.xml")
     }
 
     compileOptions {

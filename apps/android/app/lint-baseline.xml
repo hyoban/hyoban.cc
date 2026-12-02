@@ -1,0 +1,554 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 9.5.3" type="baseline" client="gradle" dependencies="false" name="AGP (9.5.3)" variant="all" version="9.5.3">
+
+    <issue
+        id="UnknownIssueId"
+        message="Unknown issue id &quot;LogNotTimber&quot;"
+        errorLine1="    &lt;issue id=&quot;LogNotTimber&quot; severity=&quot;ignore&quot; />"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="lint.xml"
+            line="4"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="UnknownIssueId"
+        message="Unknown issue id &quot;LogNotTimber&quot;"
+        errorLine1="    &lt;issue id=&quot;LogNotTimber&quot; severity=&quot;ignore&quot; />"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="lint.xml"
+            line="4"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="UnknownIssueId"
+        message="Unknown issue id &quot;LogNotTimber&quot;"
+        errorLine1="    &lt;issue id=&quot;LogNotTimber&quot; severity=&quot;ignore&quot; />"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="lint.xml"
+            line="4"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="MissingPermission"
+        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
+        errorLine1="            manager.getCurrentLocation(LocationManager.NETWORK_PROVIDER, LocationRequest.Builder(0)"
+        errorLine2="            ^">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/footprints/RecordingStrategies.kt"
+            line="125"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="InlinedApi"
+        message="Field requires API level 33 (current min is 31): `android.Manifest.permission#NEARBY_WIFI_DEVICES`"
+        errorLine1="        add(Manifest.permission.NEARBY_WIFI_DEVICES)"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/camera/CameraLink.kt"
+            line="53"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="InlinedApi"
+        message="Field requires API level 33 (current min is 31): `SAVED_NAME`"
+        errorLine1="        stringResource(Res.string.camera_saving, CameraTransfer.SAVED_NAME, at, of),"
+        errorLine2="                                                                ~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/ui/picker/CameraSource.kt"
+            line="368"
+            column="65"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="`&lt;cc.hyoban.moments.camera.CameraLocationService>` requires API level 33 (current min is 31)"
+        errorLine1="        &lt;service android:name=&quot;.camera.CameraLocationService&quot; android:foregroundServiceType=&quot;location&quot; android:exported=&quot;false&quot; />"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="84"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 33 (current min is 31): `stop`"
+        errorLine1="        CameraLocationService.stop(context)"
+        errorLine2="                              ~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/camera/CameraLink.kt"
+            line="110"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Field requires API level 33 (current min is 31): `Companion`"
+        errorLine1="        CameraLocationService.stop(context)"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/camera/CameraLink.kt"
+            line="110"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 33 (current min is 31): `stop`"
+        errorLine1="        if (!on) CameraLocationService.stop(context)"
+        errorLine2="                                       ~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/camera/CameraLink.kt"
+            line="126"
+            column="40"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Field requires API level 33 (current min is 31): `Companion`"
+        errorLine1="        if (!on) CameraLocationService.stop(context)"
+        errorLine2="                 ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/camera/CameraLink.kt"
+            line="126"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 33 (current min is 31): `start`"
+        errorLine1="        else if (CameraStore.status.value.near) CameraLocationService.start(context)"
+        errorLine2="                                                                      ~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/camera/CameraLink.kt"
+            line="127"
+            column="71"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Field requires API level 33 (current min is 31): `Companion`"
+        errorLine1="        else if (CameraStore.status.value.near) CameraLocationService.start(context)"
+        errorLine2="                                                ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/camera/CameraLink.kt"
+            line="127"
+            column="49"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Field requires API level 33 (current min is 31): `WIFI_ON`"
+        errorLine1="                Steps((s as? CameraTransfer.State.Connecting)?.step ?: CameraTransfer.Step.WIFI_ON)"
+        errorLine2="                                                                                           ~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/ui/picker/CameraSource.kt"
+            line="202"
+            column="92"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Field requires API level 33 (current min is 31): `getFile`"
+        errorLine1="        val file = albumCopy() ?: original?.file"
+        errorLine2="                                            ~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/ui/picker/CameraSource.kt"
+            line="324"
+            column="45"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Field requires API level 33 (current min is 31): `getDone`"
+        errorLine1="        val loading = original?.takeIf { file == null &amp;&amp; !it.failed &amp;&amp; photo.photo }?.let { if (it.size > 0) it.done.toFloat() / it.size else 0f }"
+        errorLine2="                                                                                                                ~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/ui/picker/CameraSource.kt"
+            line="325"
+            column="113"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Field requires API level 33 (current min is 31): `getFailed`"
+        errorLine1="        val loading = original?.takeIf { file == null &amp;&amp; !it.failed &amp;&amp; photo.photo }?.let { if (it.size > 0) it.done.toFloat() / it.size else 0f }"
+        errorLine2="                                                             ~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/ui/picker/CameraSource.kt"
+            line="325"
+            column="62"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Field requires API level 33 (current min is 31): `WIFI_ON`"
+        errorLine1="            CameraTransfer.Step.WIFI_ON to Res.string.camera_step_wifi_on,"
+        errorLine2="                                ~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/ui/picker/CameraSource.kt"
+            line="343"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Field requires API level 33 (current min is 31): `JOINING`"
+        errorLine1="            CameraTransfer.Step.JOINING to Res.string.camera_step_joining,"
+        errorLine2="                                ~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/ui/picker/CameraSource.kt"
+            line="344"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Field requires API level 33 (current min is 31): `READING`"
+        errorLine1="            CameraTransfer.Step.READING to Res.string.camera_step_reading,"
+        errorLine2="                                ~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/ui/picker/CameraSource.kt"
+            line="345"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Field requires API level 33 (current min is 31): `Companion`"
+        errorLine1="        stringResource(Res.string.camera_saving, CameraTransfer.SAVED_NAME, at, of),"
+        errorLine2="                                                 ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/ui/picker/CameraSource.kt"
+            line="368"
+            column="50"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 33 (current min is 31): `android.content.Intent#getParcelableExtra`"
+        errorLine1="                val confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java) ?: return"
+        errorLine2="                                     ~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/update/InstallReceiver.kt"
+            line="18"
+            column="38"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 33 (current min is 31): `android.content.pm.PackageManager.PackageInfoFlags#of`"
+        errorLine1="        val flags = PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())"
+        errorLine2="                                                    ~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/update/Updates.kt"
+            line="167"
+            column="53"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 33 (current min is 31): `android.content.pm.PackageManager#getPackageArchiveInfo`"
+        errorLine1="        val archive = manager.getPackageArchiveInfo(apk.path, flags) ?: return false"
+        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/update/Updates.kt"
+            line="168"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 33 (current min is 31): `android.content.pm.PackageManager#getPackageInfo`"
+        errorLine1="        val installed = manager.getPackageInfo(context.packageName, flags)"
+        errorLine2="                                ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/update/Updates.kt"
+            line="169"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="WrongConstant"
+        message="Must be one of: BluetoothStatusCodes.SUCCESS, BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION, BluetoothStatusCodes.ERROR_PROFILE_SERVICE_NOT_BOUND, BluetoothStatusCodes.ERROR_GATT_WRITE_NOT_ALLOWED, BluetoothStatusCodes.ERROR_GATT_WRITE_REQUEST_BUSY, BluetoothStatusCodes.ERROR_UNKNOWN"
+        errorLine1="        op(timeoutMs) { gatt.writeCharacteristic(c, value, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == BluetoothGatt.GATT_SUCCESS }"
+        errorLine2="                                                                                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/camera/Gatt.kt"
+            line="115"
+            column="111"/>
+    </issue>
+
+    <issue
+        id="WrongConstant"
+        message="Must be one of: BluetoothStatusCodes.SUCCESS, BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION, BluetoothStatusCodes.ERROR_PROFILE_SERVICE_NOT_BOUND, BluetoothStatusCodes.ERROR_GATT_WRITE_NOT_ALLOWED, BluetoothStatusCodes.ERROR_GATT_WRITE_REQUEST_BUSY, BluetoothStatusCodes.ERROR_UNKNOWN"
+        errorLine1="        op(OP_TIMEOUT_MS) { gatt.writeDescriptor(descriptor, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == BluetoothGatt.GATT_SUCCESS }"
+        errorLine2="                                                                                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/camera/Gatt.kt"
+            line="123"
+            column="116"/>
+    </issue>
+
+    <issue
+        id="ObsoleteSdkInt"
+        message="Unnecessary; `SDK_INT` is always >= 31"
+        errorLine1="        if (Build.VERSION.SDK_INT >= 31) arrayOf(Manifest.permission.BLUETOOTH_CONNECT) else emptyArray(),"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/footprints/ConnectionAutomationSettings.kt"
+            line="108"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="ObsoleteSdkInt"
+        message="Unnecessary; `SDK_INT` is always >= 31"
+        errorLine1="            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setFitInsetsTypes(0)"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/accessibility/QuickBillOverlay.kt"
+            line="67"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="StaticFieldLeak"
+        message="Do not place Android context classes in static fields (static reference to `GallerySource` which has field `context` pointing to `Context`); this is a memory leak"
+        errorLine1="    @Volatile private var made: GallerySource? = null"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/ui/picker/PhonePicker.kt"
+            line="30"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="StaticFieldLeak"
+        message="Do not place Android context classes in static fields (static reference to `SideKeys` which has field `app` pointing to `Context`); this is a memory leak"
+        errorLine1="/** A single listener hosted by the accessibility service; preferences stay on this phone. */"
+        errorLine2="^">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/sidekey/SideKeys.kt"
+            line="84"
+            column="1"/>
+    </issue>
+
+    <issue
+        id="StaticFieldLeak"
+        message="Do not place Android context classes in static fields; this is a memory leak"
+        errorLine1="    /** The application context, never an activity&apos;s or a service&apos;s. */"
+        errorLine2="    ^">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/sidekey/SideKeys.kt"
+            line="94"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `Bitmap.get` instead?"
+        errorLine1="        fun dark(y: Int) = (0 until w step maxOf(1, w / 8)).all { x -> val c = bitmap.getPixel(x, y); (c shr 16 and 0xFF) + (c shr 8 and 0xFF) + (c and 0xFF) &lt; 24 }"
+        errorLine2="                                                                               ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/camera/CameraTransfer.kt"
+            line="365"
+            column="80"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX function `createBitmap` instead?"
+        errorLine1="    val empty = Bitmap.createBitmap(width, height, Bitmap.Config.ALPHA_8)"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/widget/HeatmapWidget.kt"
+            line="297"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX function `createBitmap` instead?"
+        errorLine1="    val filled = Bitmap.createBitmap(width, height, Bitmap.Config.ALPHA_8)"
+        errorLine2="                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/widget/HeatmapWidget.kt"
+            line="298"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX function `createBitmap` instead?"
+        errorLine1="        Bitmap.createBitmap(width, height, Bitmap.Config.ALPHA_8).also { bitmap ->"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/widget/HeatmapWidget.kt"
+            line="312"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `String.toUri` instead?"
+        errorLine1="        appContext.contentResolver.openInputStream(Uri.parse(source)) ?: error(&quot;Can&apos;t read $source&quot;)"
+        errorLine2="                                                   ~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/PhoneContainer.kt"
+            line="91"
+            column="52"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="                    prefs.edit().putBoolean(&quot;told_background&quot;, true).apply()"
+        errorLine2="                    ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/footprints/PhoneFootprintRecording.kt"
+            line="62"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="            prefs.edit().apply { stale.forEach(::remove) }.apply()"
+        errorLine2="            ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/sidekey/SideKeys.kt"
+            line="134"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        prefs.edit().putBoolean(&quot;enabled&quot;, enabled).apply()"
+        errorLine2="        ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/sidekey/SideKeys.kt"
+            line="171"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        prefs.edit().putString(gesture, action).putString(&quot;${gesture}Label&quot;, label).apply()"
+        errorLine2="        ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/sidekey/SideKeys.kt"
+            line="177"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        prefs.edit().apply {"
+        errorLine2="        ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/sidekey/SideKeys.kt"
+            line="183"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        prefs.edit().putStringSet(&quot;scenes&quot;, appScenes() + id).putString(&quot;$id/name&quot;, name).apply()"
+        errorLine2="        ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/sidekey/SideKeys.kt"
+            line="194"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        prefs.edit().putStringSet(&quot;scenes&quot;, appScenes() - id).remove(&quot;$id/name&quot;).apply {"
+        errorLine2="        ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/sidekey/SideKeys.kt"
+            line="200"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        prefs.edit().putInt(&quot;doubleMs&quot;, doubleMs).putInt(&quot;longMs&quot;, longMs).apply()"
+        errorLine2="        ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/sidekey/SideKeys.kt"
+            line="209"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="                                        check(prefs.edit().putString(ORIGINAL, original).commit())"
+        errorLine2="                                              ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/sidekey/SideKeys.kt"
+            line="256"
+            column="47"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="                    check(prefs.edit().remove(ORIGINAL).commit())"
+        errorLine2="                          ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/sidekey/SideKeys.kt"
+            line="331"
+            column="27"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        prefs.edit().putBoolean(&quot;enabled&quot;, false).apply()"
+        errorLine2="        ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/sidekey/SideKeys.kt"
+            line="345"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `String.toUri` instead?"
+        errorLine1="                    check(ShareAccessibilityService.sideKeyOpen(Intent(Intent.ACTION_VIEW, Uri.parse(action.substringAfter(&apos;:&apos;)))))"
+        errorLine2="                                                                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/sidekey/SideKeys.kt"
+            line="396"
+            column="92"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="        prefs.edit().putBoolean(SIGNED_IN, signedIn).apply()"
+        errorLine2="        ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/cc/hyoban/moments/xiaohongshu/Xiaohongshu.kt"
+            line="45"
+            column="9"/>
+    </issue>
+
+</issues>
