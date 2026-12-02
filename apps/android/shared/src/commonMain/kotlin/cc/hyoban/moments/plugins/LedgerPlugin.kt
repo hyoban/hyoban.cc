@@ -1,6 +1,5 @@
 package cc.hyoban.moments.plugins
 
-import androidx.compose.runtime.Composable
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.data.spec.Module
 import cc.hyoban.moments.res.Res
@@ -34,9 +33,6 @@ object LedgerPlugin : Plugin {
         add(Points.changes, LedgerChangeSection)
         add(Points.partDiffs, BillDiff)
         add(Points.joins, LedgerJoin)
-        add(Points.itemsGroups, object : ItemsGroup {
-            @Composable override fun Group(container: AppContainer) = BooksGroup(container)
-        })
         add(Points.pages, LedgerPages)
     }
 }

@@ -24,7 +24,7 @@ import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.tokens
 import org.jetbrains.compose.resources.stringResource
 
-/** 导入: Swarm's export, and where the device keeps a ledger and footprints of its own, iCost's backup or bill export and GPX tracks. */
+/** 导入: Swarm's export into the check-ins; the ledger's and the footprints' imports are on their own settings. */
 @Composable
 fun ImportScreen(container: AppContainer, onBack: () -> Unit) {
     SubPage(stringResource(Res.string.import_title), onBack, Modifier.background(AppColors.page)) {
@@ -38,7 +38,7 @@ fun ImportScreen(container: AppContainer, onBack: () -> Unit) {
                     .padding(horizontal = columns.margin)
                     .padding(bottom = Space.xl),
             ) {
-                // Each source under the module it feeds, so one turned off (记录项与公开) isn't offered.
+                // Each source under the module it feeds, so one turned off (记录项) isn't offered.
                 val settings = LocalSettings.current
                 cc.hyoban.moments.plugins.Plugins.registry.on(cc.hyoban.moments.plugins.Points.imports, settings::isOn).forEach { it.Group(container) }
                 // Opened by a link with every one of them off: why there is nothing here.

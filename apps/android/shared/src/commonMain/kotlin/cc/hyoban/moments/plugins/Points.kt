@@ -31,7 +31,7 @@ import org.jetbrains.compose.resources.StringResource
 
 /** The points every device's pages read, each listed with what goes in it. */
 object Points {
-    /** A module's name and icon: its switch on 记录项与公开, and its row wherever it is named. */
+    /** A module's name and icon: its switch on 记录项, and its row wherever it is named. */
     val modules = Point<ModuleCard>("modules")
 
     /** Its pages and `moments://` links, put away while its module is off. */
@@ -51,9 +51,6 @@ object Points {
 
     /** A group on 导入, with the names of the sources it offers. */
     val imports = Point<ImportGroup>("imports")
-
-    /** A group on 记录项与公开 under the switches, saying who sees what of a module. */
-    val itemsGroups = Point<ItemsGroup>("items-groups")
 
     /** What a Moment's page shows of a part: its rows, what of it publishes, its part to make private. */
     val momentSections = Point<MomentSection>("moment-sections")
@@ -141,7 +138,7 @@ object Services {
 val AppContainer.noteSearch: cc.hyoban.moments.data.ai.NoteSearch?
     get() = Plugins.registry.service(Services.noteSearch, this, settings::isOn)
 
-/** A module as 记录项与公开 and the rows naming it show it. */
+/** A module as 记录项 and the rows naming it show it. */
 class ModuleCard(val module: Module, val title: StringResource, val icon: ImageVector)
 
 /** A plugin's pages: which routes are its, the `moments://` links that open them, and what opens while it is off. */
@@ -172,11 +169,6 @@ interface ImportGroup {
     /** The names of the sources it offers, said under 导入 on 我. */
     val sources: List<StringResource>
 
-    @Composable fun Group(container: AppContainer)
-}
-
-/** A group on 记录项与公开, drawn while its module is on. */
-interface ItemsGroup {
     @Composable fun Group(container: AppContainer)
 }
 

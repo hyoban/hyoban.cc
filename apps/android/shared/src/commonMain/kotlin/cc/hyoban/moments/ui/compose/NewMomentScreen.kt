@@ -731,7 +731,7 @@ fun NewMomentScreen(
                     }
                 }
                 // 加一项: the parts in a row, each opening its fields when chosen, a tick in place of
-                // its icon; only those of modules that are on (记录项与公开).
+                // its icon; only those of modules that are on (记录项).
                 if (drafts.any { it.offered }) {
                     PageCaption(stringResource(Res.string.section_add_item))
                     FlowRow(

@@ -1,6 +1,6 @@
 package cc.hyoban.moments.ui.settings
 
-import cc.hyoban.moments.plugins.ledger
+import cc.hyoban.moments.data.spec.Module
 import cc.hyoban.moments.plugins.MeGroup
 import cc.hyoban.moments.plugins.MeNav
 import cc.hyoban.moments.plugins.PhonePoints
@@ -78,15 +78,13 @@ class MeRoutes(
 @Composable
 fun MeScreen(container: PhoneContainer, routes: MeRoutes) {
     val pending by container.repository.pending.collectAsStateWithLifecycle()
-    val ledger by container.ledger.ledger.collectAsStateWithLifecycle()
-    val books = ledger.books.filter { !it.archived }
     // The page's own rows, by group and order; the plugins' rows join them (`MeRowItem.order`).
     val sources = importSources()
     val own: Map<MeGroup, List<Pair<Int, SettingsRow?>>> = mapOf(
         MeGroup.RECORDS to listOf(
             0 to SettingsRow.Page(
                 AppIcons.Eye, stringResource(Res.string.me_items), "settings_items",
-                supporting = stringResource(Res.string.me_items_public, books.count { it.visibility == "public" }),
+                supporting = stringResource(Res.string.me_items_on, Module.entries.count { container.settings.isOn(it) }),
                 onClick = routes.items,
             ),
             10 to SettingsRow.Page(

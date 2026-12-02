@@ -18,7 +18,7 @@ import cc.hyoban.moments.ui.trips.LegStop
  * [shared], in the order the pages every module shares list what they bring: a Moment's meal or
  * cost, then its bills, then its charge; the search's bills, charges and check-ins; the items'
  * books before the footprints; the photos' sources after the device's own. A device installs its
- * own beside them as it starts ([install]); 记录项与公开's switches keep the spec's order
+ * own beside them as it starts ([install]); 记录项's switches keep the spec's order
  * ([inSpecOrder]).
  */
 object Plugins {
@@ -53,7 +53,7 @@ object Plugins {
     /** Each module's name and icon. */
     fun card(module: Module): ModuleCard = registry.all(Points.modules).first { it.module == module }
 
-    /** The modules in the spec's order, as 记录项与公开 lists their switches. */
+    /** The modules in the spec's order, as 记录项 lists their switches. */
     val inSpecOrder: List<ModuleCard> get() = Module.entries.map(::card)
 
     /** The module a page is of, or null for one that is every module's. */

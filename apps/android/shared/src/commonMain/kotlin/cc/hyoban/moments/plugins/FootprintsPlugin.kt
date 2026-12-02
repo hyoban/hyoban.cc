@@ -29,9 +29,6 @@ object FootprintsPlugin : Plugin, MapOverlay {
                 else -> null
             }
         })
-        add(Points.itemsGroups, object : ItemsGroup {
-            @Composable override fun Group(container: AppContainer) = TracksGroup()
-        })
         provide(Services.dayTracks) { it.footprints }
         add(Points.mapLayers, MapLayers { settings, footprints ->
             if (!footprints) null else cc.hyoban.moments.ui.map.LayerSlot.AFTER_PHOTOS to

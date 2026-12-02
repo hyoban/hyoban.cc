@@ -214,6 +214,8 @@ passed on a copy.
   clear of the corners, draw the shape behind it (`background(colour, shape)`, `sheetSurface`
   for sheets) instead of clipping. Clipping also hit-tests against the path, which drops taps
   deep in tall surfaces; if you must clip, clip only what is drawn, as `SegmentedGroup` does.
+- A module's own settings (who sees its records, its imports) go on its own settings page,
+  reached from its page, not on 我; 我 keeps only what no single module owns.
 - Settings are declared, not drawn: a plugin's `SettingsGroup` returns a `SettingsGroupSpec` of
   `SettingsRow`s (switch, value, choice, action, page, external, status; radio and lines in a
   panel) drawn by `SettingsGroupView`; 我's rows by `SettingsRowsOnPage`. Anything else opens

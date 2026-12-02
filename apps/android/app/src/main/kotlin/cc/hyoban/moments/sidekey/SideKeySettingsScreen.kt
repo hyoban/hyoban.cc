@@ -215,7 +215,7 @@ private fun ColumnScope.ActionChoices(current: String?, follow: String?, onPick:
     var mode by remember { mutableStateOf("actions") }
     when (mode) {
         "actions" -> Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = Space.l)) {
-            // A module's actions only while it is on (记录项与公开); a gesture bound to one keeps it.
+            // A module's actions only while it is on (记录项); a gesture bound to one keeps it.
             val settings = LocalSettings.current
             val choices = SideKeyActions.choices.filterKeys { value ->
                 cc.hyoban.moments.plugins.PhonePlugins.sideKeyOwner(value)?.shownWith(settings::isOn) ?: true

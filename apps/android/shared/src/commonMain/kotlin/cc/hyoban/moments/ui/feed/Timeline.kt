@@ -62,7 +62,7 @@ val LocalThingNav = androidx.compose.runtime.staticCompositionLocalOf<((String) 
 @Composable
 fun rememberTimelineRecords(container: AppContainer, moments: List<MomentRecord>, filter: TimeFilter): TimelineRecords {
     val entries by container.repository.entries.collectAsStateWithLifecycle()
-    // Only the records of modules that are on (记录项与公开), each joined by its plugin.
+    // Only the records of modules that are on (记录项), each joined by its plugin.
     val joins = rememberJoinInputs(container)
     val off = LocalSettings.current.modulesOff
     val make: () -> TimelineRecords = {
@@ -420,7 +420,7 @@ fun knownDayTrack(day: String): DayTrack? = TrackMemory.cache[day]
 
 @Composable
 fun rememberTimelineTracks(container: AppContainer): TimelineTracks {
-    // Each day's movement as the modules that are on keep it (记录项与公开); with none, no day has any.
+    // Each day's movement as the modules that are on keep it (记录项); with none, no day has any.
     val settings = LocalSettings.current
     val store = cc.hyoban.moments.plugins.Plugins.dayTracks(container) { settings.isOn(it) } ?: return TimelineTracks.EMPTY
     val revision by store.revision.collectAsStateWithLifecycle()

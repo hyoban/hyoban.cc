@@ -365,7 +365,7 @@ private fun MomentDetails(
     onPartPrivate: ((String, Boolean) -> Unit)? = null,
 ) {
     val sameDay = remember(moments, moment.dateKey) { moments.count { it.dateKey == moment.dateKey } }
-    // Its parts of modules turned off (记录项与公开) go unshown, kept as they are.
+    // Its parts of modules turned off (记录项) go unshown, kept as they are.
     val settings = LocalSettings.current
     val shown = cc.hyoban.moments.plugins.Plugins.registry.on(cc.hyoban.moments.plugins.Points.momentSections, settings::isOn)
     Column(Modifier.padding(top = Space.xl, bottom = Space.xl)) {

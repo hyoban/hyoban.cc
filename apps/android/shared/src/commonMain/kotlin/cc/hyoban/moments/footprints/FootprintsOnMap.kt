@@ -200,7 +200,7 @@ fun FootprintsOnMap(
                 container.offerPlaceToBills(place, stay.start, stay.end)
             }
         }
-        // Kept as a check-in only while check-ins are on (记录项与公开).
+        // Kept as a check-in only while check-ins are on (记录项).
         KeepPlace(container, Fix(stay.latitude, stay.longitude), "", onDismiss = { keeping = null }, alternative = keepCheckin.takeIf { LocalSettings.current.isOn(Module.CHECKIN) }?.let { org.jetbrains.compose.resources.stringResource(Res.string.action_save_checkin) to it })
     }
     // Recording asks first for what it needs; exporting saves to a file the owner names. Both are the recording device's.

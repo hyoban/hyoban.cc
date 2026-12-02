@@ -26,12 +26,9 @@ import cc.hyoban.moments.ui.theme.Space
 import kotlinx.coroutines.launch
 
 /**
- * 记录项与公开: what is recorded, and who sees it by default. First the modules the spec defines
- * (`Module`), each on or off as one: off, its rows, pages and records are put away everywhere,
- * its background work stops (`PhonePoints.background`) and its data stays. Then each book says whether its
- * bills are public, from the day picked as it is switched on (or all of them, for a book made
- * public before there was a day), a public one publishing its amount, category and note alone;
- * the footprints are private and never leave the phone. Every bill can still say otherwise. Nothing here opens a page further down.
+ * 记录项: the modules the spec defines (`Module`), each on or off as one: off, its rows, pages and
+ * records are put away everywhere, its background work stops (`PhonePoints.background`) and its
+ * data stays. Who sees a module's own is set on its own settings (the books' on the ledger's).
  */
 @Composable
 fun ItemsScreen(container: AppContainer, onBack: () -> Unit) {
@@ -63,8 +60,6 @@ fun ItemsScreen(container: AppContainer, onBack: () -> Unit) {
                         },
                     ),
                 )
-                // Then who sees each module's own, as its plugin says: the books' bills, the footprints.
-                cc.hyoban.moments.plugins.Plugins.registry.on(cc.hyoban.moments.plugins.Points.itemsGroups, settings::isOn).forEach { it.Group(container) }
             }
         }
     }

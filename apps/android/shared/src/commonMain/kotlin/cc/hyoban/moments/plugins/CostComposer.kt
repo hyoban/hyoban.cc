@@ -38,7 +38,7 @@ internal object CostComposer : ComposerPart {
         /** Whether 美食 or 花费 was added from the 加一项 row: open for a Moment that has a cost. */
         var withCost by rememberSaveable { mutableStateOf(originalCost != null) }
         val cost = costOf(meal, costItems, verdict, amount, currency, people, originalCost)
-        // Only while its module is on (记录项与公开), a meal already written staying as it is while meals are off.
+        // Only while its module is on (记录项), a meal already written staying as it is while meals are off.
         val settings = LocalSettings.current
         val foodOn = settings.isOn(Module.FOOD)
         val costOn = settings.isOn(Module.COST)

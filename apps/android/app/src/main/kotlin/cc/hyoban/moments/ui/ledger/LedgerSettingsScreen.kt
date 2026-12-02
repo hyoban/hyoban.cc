@@ -89,7 +89,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * 记账, a page under 我, as segmented lists: its books, each opening a sheet with its name,
- * currency and categories; the exchange rates, in a sheet too; 自动记账; and its data, brought in
+ * currency and categories; the exchange rates, in a sheet too; whether each book's bills are
+ * public; 自动记账; and its data, brought in
  * from iCost, kept in a backup of one's own, written out as CSV, and linked to the Moments and
  * trips. Nothing here opens a page further down. [startImport] opens the import's file picker at once.
  */
@@ -184,6 +185,7 @@ fun LedgerSettingsScreen(container: PhoneContainer, nav: LedgerNav, startImport:
                         ),
                     ),
                 )
+                BookVisibilityGroup(container)
                 // The groups the plugins bring (自动记账).
                 cc.hyoban.moments.ui.settings.PluginGroups(container, cc.hyoban.moments.plugins.SettingsPage.LEDGER)
                 SettingsGroupView(
@@ -191,6 +193,11 @@ fun LedgerSettingsScreen(container: PhoneContainer, nav: LedgerNav, startImport:
                         stringResource(Res.string.ledger_data),
                         stringResource(Res.string.ledger_data_note),
                         listOf(
+                            SettingsRow.Action(
+                                AppIcons.Receipt, stringResource(Res.string.ledger_import_icost), "import_icost",
+                                supporting = stringResource(Res.string.ledger_import_icost_note),
+                                onClick = importer.pick,
+                            ),
                             SettingsRow.Action(AppIcons.CloudUpload, stringResource(Res.string.ledger_backup), null) {
                                 backup.launch("ledger-${LocalDate.now()}.json")
                             },

@@ -53,8 +53,8 @@ import kotlinx.coroutines.withContext
 /**
  * 足迹记录, a page under 我 and from the map's footprint sheet: how footprints are recorded,
  * apart from the recording itself, which stays on that sheet. What the status bar shows, running
- * in the background, starting and pausing by connection, motion detection and the diagnostics
- * log, each a segmented group; what goes deeper opens as a dialog over the page.
+ * in the background, starting and pausing by connection, motion detection, importing tracks
+ * and the diagnostics log, each a segmented group; what goes deeper opens as a dialog over the page.
  */
 @Composable
 fun FootprintSettingsScreen(container: PhoneContainer, onBack: () -> Unit) {
@@ -75,6 +75,7 @@ fun FootprintSettingsScreen(container: PhoneContainer, onBack: () -> Unit) {
                 BackgroundSettings()
                 ConnectionAutomationSettings(container)
                 ActivityRecognitionSettings()
+                TrackImportGroup(container)
                 DiagnosticsSettings(container)
             }
         }

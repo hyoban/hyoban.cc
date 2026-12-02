@@ -4,8 +4,6 @@ import android.content.Context
 import android.util.Log
 import androidx.compose.runtime.Composable
 import cc.hyoban.moments.PhoneContainer
-import cc.hyoban.moments.ui.settings.ICostGroup
-import cc.hyoban.moments.ui.settings.TrackGroup
 import org.jetbrains.compose.resources.StringResource
 import cc.hyoban.moments.data.spec.Module
 import cc.hyoban.moments.footprints.ConnectionReminderService
@@ -92,7 +90,7 @@ interface MeRowItem {
     val group: MeGroup get() = MeGroup.KEPT
 
     /**
-     * Where its row stands in its group, beside the page's own (记录项与公开 0, 家 10, 对齐时间 20,
+     * Where its row stands in its group, beside the page's own (记录项 0, 家 10, 对齐时间 20,
      * 导入 30; 站点与同步 0, 服务 20); what is kept here keeps the plugins' order.
      */
     val order: Int get() = 0
@@ -133,7 +131,7 @@ object PhonePlugins {
 
     private val registry get() = Plugins.registry
 
-    /** [module]'s background work, just turned on or off in 记录项与公开. */
+    /** [module]'s background work, just turned on or off in 记录项. */
     suspend fun applied(context: Context, module: Module) {
         registry.contributions(PhonePoints.background).filter { it.module == module }.forEach { it.item.applied(context) }
     }
@@ -155,7 +153,7 @@ object PhonePlugins {
     }
 }
 
-private object LedgerPhone : Plugin, ImportGroup, PhonePageSet, MenuTabItem {
+private object LedgerPhone : Plugin, PhonePageSet, MenuTabItem {
     override val module = Module.LEDGER
     override val route: Any = LedgerHome(0)
     override val type = LedgerHome::class
@@ -167,15 +165,10 @@ private object LedgerPhone : Plugin, ImportGroup, PhonePageSet, MenuTabItem {
     override fun Contributions.contribute() {
         // The ledger stays on this phone, outside API sync and Android's backup; only its public bills publish.
         provide(Services.ledger) { cc.hyoban.moments.ledger.LedgerStore((it as PhoneContainer).appContext) }
-        add(Points.imports, this@LedgerPhone)
         add(PhonePoints.pages, this@LedgerPhone)
         add(PhonePoints.heat, SpendingHeat)
         add(PhonePoints.menuTabs, this@LedgerPhone)
     }
-
-    override val sources = listOf(Res.string.import_source_icost)
-
-    @Composable override fun Group(container: cc.hyoban.moments.AppContainer) = ICostGroup(container as PhoneContainer)
 
     override fun androidx.navigation.NavGraphBuilder.pages(pages: PhonePages) {
         val container = pages.container
@@ -228,7 +221,7 @@ object PhoneLedgerDevice : cc.hyoban.moments.ui.ledger.LedgerDevice {
     override fun billSpot(txn: cc.hyoban.moments.ledger.Txn) = cc.hyoban.moments.footprints.billSpot(txn)
 }
 
-internal object FootprintsPhone : Plugin, ImportGroup, BackgroundWork, PhonePageSet, OnboardingStep {
+internal object FootprintsPhone : Plugin, BackgroundWork, PhonePageSet, OnboardingStep {
     override val module = Module.FOOTPRINTS
 
     override fun Contributions.contribute() {
@@ -238,7 +231,6 @@ internal object FootprintsPhone : Plugin, ImportGroup, BackgroundWork, PhonePage
         provide(Services.footprintRecording) { cc.hyoban.moments.footprints.PhoneFootprintRecording((it as PhoneContainer).appContext, it.footprints) }
         // Its diagnostics stay on the phone, out of the backup.
         add(Points.kept, KeptFiles(left = listOf("footprint-diagnostics")))
-        add(Points.imports, this@FootprintsPhone)
         add(PhonePoints.heat, FootprintsHeat)
         add(PhonePoints.pages, this@FootprintsPhone)
         add(Points.onboardingSteps, this@FootprintsPhone)
@@ -246,10 +238,6 @@ internal object FootprintsPhone : Plugin, ImportGroup, BackgroundWork, PhonePage
         add(PhonePoints.needs, *FootprintNeeds.all.toTypedArray())
         add(PhonePoints.channels, *FootprintChannels.all.toTypedArray())
     }
-
-    override val sources = listOf(Res.string.import_source_gpx, Res.string.import_source_footprint_csv)
-
-    @Composable override fun Group(container: cc.hyoban.moments.AppContainer) = TrackGroup(container as PhoneContainer)
 
     override fun androidx.navigation.NavGraphBuilder.pages(pages: PhonePages) {
         screen<cc.hyoban.moments.ui.FootprintSettings> { cc.hyoban.moments.footprints.FootprintSettingsScreen(pages.container, onBack = pages.back) }

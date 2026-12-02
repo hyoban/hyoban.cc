@@ -76,7 +76,7 @@ in `apps/android`, also read [its guide](apps/android/AGENTS.md).
   with an optional point and parts contributed by plugins; a trip is a collection.
 - Visibility: each thing is public or private by its own setting, else its container's,
   else its plugin's (bills are private), else its entry's. Entries are public by default.
-- Plugins are grouped into modules the owner toggles in 记录项与公开. A disabled module
+- Plugins are grouped into modules the owner toggles in 记录项. A disabled module
   hides its rows, pages and records and stops its background work, but keeps its data.
   Gate every new screen, part or service with `Settings.isOn`, and register new pages in
   `moduleOf` so links can't open them while the module is off.

@@ -277,7 +277,7 @@ class Settings(private val prefs: Prefs, secrets: File) {
         set(value) = prefs.edit { putString("last_section", value) }
 
     /**
-     * The modules turned off in 记录项与公开, by the spec's keys: every module is on until turned
+     * The modules turned off in 记录项, by the spec's keys: every module is on until turned
      * off, one the app gains later too. Off, a module's rows, pages and records are put away and
      * its background work stops (the footprints' recording, 自动记账, the side key's payment
      * action); its data stays on the phone, and turning it on brings everything back.

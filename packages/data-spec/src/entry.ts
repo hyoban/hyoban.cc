@@ -445,7 +445,7 @@ export const plugins = {
 
 export type PluginId = keyof typeof plugins
 
-// Modules: what a client lets the owner turn on or off as one, in 记录项与公开 on the phone.
+// Modules: what a client lets the owner turn on or off as one, in 记录项 on the phone.
 // Each owns the plugins whose parts are its and, past the entries, the tables it keeps (the
 // car's statistics). Words and photos are every entry's and no
 // module's. Off, a module's pages, rows and background work are put away and its records

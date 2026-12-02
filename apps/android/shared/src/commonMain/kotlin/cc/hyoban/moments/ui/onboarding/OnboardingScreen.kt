@@ -80,7 +80,7 @@ fun OnboardingScreen(container: AppContainer, onDone: () -> Unit) {
             Step.Connect, Step.Import, Step.Module -> Step.Start
         }
     }
-    // Then the modules' own steps on this device (the phone's footprints), each only while its module is on (记录项与公开).
+    // Then the modules' own steps on this device (the phone's footprints), each only while its module is on (记录项).
     var moduleStep by rememberSaveable { mutableStateOf(0) }
     val steps = remember { cc.hyoban.moments.plugins.Plugins.registry.contributions(cc.hyoban.moments.plugins.Points.onboardingSteps).filter { it.module != null } }
     val nextFrom = { from: Int ->
@@ -201,7 +201,7 @@ private fun Start(onBack: () -> Unit, onSite: () -> Unit, onImport: () -> Unit, 
         val row = @Composable { icon: ImageVector, title: StringResource, note: StringResource, tag: String, onClick: () -> Unit ->
             cc.hyoban.moments.ui.settings.SettingsRow.Page(icon, stringResource(title), tag, stringResource(note), onClick)
         }
-        // Importing only while a source's module is on (记录项与公开).
+        // Importing only while a source's module is on (记录项).
         // A computer keeps what is written on itself, and reads the phone's ledger and footprints from its backup.
         val settings = LocalSettings.current
         val imports = cc.hyoban.moments.plugins.Plugins.imports(settings)

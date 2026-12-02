@@ -105,7 +105,7 @@ fun SearchScreen(container: AppContainer, onMoment: (String) -> Unit, onBack: ()
     val query = rememberTextFieldState()
     val text = query.text.toString().trim()
     var kind by rememberSaveable { mutableStateOf(KIND_ALL) }
-    // The kinds to choose from: everything, the Moments, and those of the modules that are on (记录项与公开).
+    // The kinds to choose from: everything, the Moments, and those of the modules that are on (记录项).
     val settings = LocalSettings.current
     val moduleKinds = cc.hyoban.moments.plugins.Plugins.registry.on(cc.hyoban.moments.plugins.Points.searchKinds, settings::isOn)
     val kinds = listOf(KIND_ALL, KIND_MOMENTS) + moduleKinds.map { it.key }

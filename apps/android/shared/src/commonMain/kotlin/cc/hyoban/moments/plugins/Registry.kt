@@ -17,7 +17,7 @@ class Point<T : Any>(val name: String) {
  */
 interface Plugin {
     /**
-     * The module (记录项与公开's switch) whose switch it follows: while that is off, what it brings
+     * The module (记录项's switch) whose switch it follows: while that is off, what it brings
      * is put away and its background work stops. Null for one no module holds (the NAS, the gallery).
      */
     val module: Module? get() = null
