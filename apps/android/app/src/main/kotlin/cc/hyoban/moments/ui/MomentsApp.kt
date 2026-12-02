@@ -521,8 +521,10 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     val tabsHiddenNow = if (activeKept != null) activeKept.tabsHidden.value else tabsHidden.value
 
     // The Moment whose card grows into its page, or its page shrinks back, while that page and
-    // the one its card is on are both in sight; none between any other two pages.
-    val cardOpening = remember { derivedStateOf { openingCard(nav.visible) } }
+    // the one its card is on are both in sight; none between any other two pages. The page going
+    // to is counted from the moment it is navigated to, before it is drawn, as the card is matched
+    // as the transition starts.
+    val cardOpening = remember { derivedStateOf { openingCard(nav.visible + nav.top) } }
 
     AdaptiveStatusBarIcons()
     LandscapeSystemBars()

@@ -128,7 +128,11 @@ internal class BackGesture(
         override fun onBackStarted(event: NavigationEvent) = start(page = swiping, event)
         override fun onBackProgressed(event: NavigationEvent) = move(event)
         override fun onBackCompleted() {
-            if (phase == Phase.Under && !onPage) release(back = true)
+            when {
+                phase == Phase.Under && !onPage -> release(back = true)
+                // A back key, with no gesture before it: navigation goes back at once.
+                phase == Phase.Idle -> input.backCompleted()
+            }
         }
         override fun onBackCancelled() {
             if (phase == Phase.Under && !onPage) release(back = false)
