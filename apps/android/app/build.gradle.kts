@@ -178,5 +178,5 @@ dependencies {
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.runner)
     testImplementation(libs.kotlin.test.junit)
-    testImplementation(libs.sqlite.jdbc)
+    testImplementation(libs.sqlite.bundled.jvm)
 }

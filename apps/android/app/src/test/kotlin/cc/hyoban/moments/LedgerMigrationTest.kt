@@ -1,5 +1,6 @@
 package cc.hyoban.moments
 
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import cc.hyoban.moments.backup.readLedger
@@ -19,7 +20,7 @@ import org.junit.Test
 class LedgerMigrationTest {
     private fun database(upgrade: Boolean, rows: SQLiteConnection.() -> Unit = {}): SQLiteConnection {
         val file = File(Files.createTempDirectory("ledger").toFile(), "ledger.sqlite")
-        return JdbcSQLiteDriver().open(file.path).apply {
+        return BundledSQLiteDriver().open(file.path).apply {
             execSQL("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")
             execSQL("CREATE TABLE books (id TEXT PRIMARY KEY, name TEXT NOT NULL, currency TEXT NOT NULL, position INTEGER NOT NULL, archived INTEGER NOT NULL, visibility TEXT NOT NULL DEFAULT 'private', public_from TEXT)")
             execSQL("CREATE TABLE accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, currency TEXT NOT NULL, opening INTEGER NOT NULL, counted INTEGER NOT NULL, archived INTEGER NOT NULL, note TEXT NOT NULL, position INTEGER NOT NULL)")

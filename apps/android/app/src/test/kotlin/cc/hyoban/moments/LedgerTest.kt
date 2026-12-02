@@ -1,5 +1,6 @@
 package cc.hyoban.moments
 
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import cc.hyoban.moments.ledger.Account
 import cc.hyoban.moments.ledger.AccountKind
 import cc.hyoban.moments.ledger.Category
@@ -454,13 +455,11 @@ class LedgerTest {
             assertTrue(ICostBackup.isBackup(File(path!!)))
             val database = File(dir, "database.db")
             ICostBackup.unpack(File(path), database)
-            val tables = java.sql.DriverManager.getConnection("jdbc:sqlite:${database.path}").use { connection ->
+            val tables = BundledSQLiteDriver().open(database.path).use { connection ->
                 ICostBackup.tables { sql ->
-                    connection.createStatement().use { statement ->
-                        statement.executeQuery(sql).use { rows ->
-                            buildList {
-                                while (rows.next()) add((1..rows.metaData.columnCount).associate { rows.metaData.getColumnLabel(it) to rows.getString(it) })
-                            }
+                    connection.prepare(sql).use { rows ->
+                        buildList {
+                            while (rows.step()) add((0 until rows.getColumnCount()).associate { rows.getColumnName(it) to if (rows.isNull(it)) null else rows.getText(it) })
                         }
                     }
                 }

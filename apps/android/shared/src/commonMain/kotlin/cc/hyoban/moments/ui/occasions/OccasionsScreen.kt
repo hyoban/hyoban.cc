@@ -32,7 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.data.local.recordTime
 import cc.hyoban.moments.data.occasions.Count
-import cc.hyoban.moments.data.occasions.IcuLunar
+import cc.hyoban.moments.data.occasions.ChineseLunar
 import cc.hyoban.moments.data.occasions.Lunar
 import cc.hyoban.moments.data.occasions.LunarDay
 import cc.hyoban.moments.data.occasions.Occasion
@@ -102,7 +102,7 @@ fun lunarDayName(day: LunarDay): String {
 
 /** 纪念日: the days coming, soonest first, and the days that have passed. */
 @Composable
-fun OccasionsScreen(container: AppContainer, onBack: () -> Unit, open: String? = null, lunar: Lunar = IcuLunar) {
+fun OccasionsScreen(container: AppContainer, onBack: () -> Unit, open: String? = null, lunar: Lunar = ChineseLunar) {
     val entries by container.repository.entries.collectAsStateWithLifecycle()
     val today = LocalDate.now()
     val all = remember(entries) { Occasions.of(entries.values, today, lunar) }

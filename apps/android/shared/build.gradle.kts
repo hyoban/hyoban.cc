@@ -44,12 +44,12 @@ kotlin {
             implementation(libs.gson)
             implementation(libs.reorderable)
             implementation(libs.java.diff.utils)
+            implementation(libs.lunar)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
         jvmMain.dependencies {
-            implementation(libs.icu4j)
             implementation(libs.metadata.extractor)
         }
         androidMain.dependencies {

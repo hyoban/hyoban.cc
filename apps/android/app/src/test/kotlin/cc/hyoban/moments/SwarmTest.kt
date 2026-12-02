@@ -1,5 +1,6 @@
 package cc.hyoban.moments
 
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import cc.hyoban.moments.data.copy.CopyStore
 import cc.hyoban.moments.data.spec.Entries
 import cc.hyoban.moments.data.store.DataStore
@@ -137,7 +138,7 @@ class SwarmTest {
         val root = Files.createTempDirectory("swarm-local").toFile()
         val writer = MomentsRepositoryTest.FakeWriter()
         fun repository() = MomentsRepository(
-            CopyStore(File(root, "copy.db"), JdbcSQLiteDriver()),
+            CopyStore(File(root, "copy.db"), BundledSQLiteDriver()),
             MomentsRepositoryTest.FakeApi(),
             Dispatchers.Unconfined,
             local = DataStore(File(root, "local")),

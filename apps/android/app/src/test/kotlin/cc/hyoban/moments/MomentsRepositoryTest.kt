@@ -1,5 +1,6 @@
 package cc.hyoban.moments
 
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import cc.hyoban.moments.data.api.AppliedChanges
 import cc.hyoban.moments.data.api.ChangeSet
 import cc.hyoban.moments.data.api.MomentsSource
@@ -150,7 +151,7 @@ class MomentsRepositoryTest {
     private val localDirectory: File = Files.createTempDirectory("moments-local").toFile()
 
     /** The copy as the app keeps it, opened again for each repository as after a restart. */
-    private fun copy() = CopyStore(File(directory, "copy.db"), JdbcSQLiteDriver())
+    private fun copy() = CopyStore(File(directory, "copy.db"), BundledSQLiteDriver())
 
     private fun repository() = MomentsRepository(copy(), api, Dispatchers.Unconfined, local = DataStore(localDirectory))
 

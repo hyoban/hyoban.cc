@@ -47,8 +47,6 @@ exifinterface = "1.4.2"
 gson = "2.15.0"
 # Opens iCost's backup, a zip sealed with WinZip's AES, which the platform's zip can't read.
 zip4j = "2.11.6"
-# Lets the ledger's tests read an iCost backup's database on the JVM, where Android's SQLite isn't.
-sqliteJdbc = "3.54.1.0"
 # The copy of the API's records reads the platform's SQLite through androidx.sqlite's driver;
 # 2.5.0 is the androidx.sqlite WorkManager's Room brings.
 sqlite = "2.5.0"
@@ -56,8 +54,9 @@ sqlite = "2.5.0"
 [libraries]
 # Reads a photo's time and place from its file on the Mac, as ExifInterface does on the phone.
 metadata-extractor = { group = "com.drewnoakes", name = "metadata-extractor", version = "2.22.0" }
-# The lunar calendar on the Mac, as Android's own ICU gives it on the phone.
-icu4j = { group = "com.ibm.icu", name = "icu4j", version = "79.1" }
+# The lunar calendar on the phone and the Mac, from China's published tables: ICU computes new
+# moons itself and puts some months a day off (2027's Spring Festival among them).
+lunar = { group = "cn.6tail", name = "lunar", version = "1.7.8" }
 shizuku-api = { group = "dev.rikka.shizuku", name = "api", version.ref = "shizuku" }
 shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref = "shizuku" }
 play-services-location = { group = "com.google.android.gms", name = "play-services-location", version.ref = "playLocation" }
@@ -113,11 +112,12 @@ glance-appwidget = { group = "androidx.glance", name = "glance-appwidget", versi
 exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "exifinterface" }
 work-runtime = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
 zip4j = { group = "net.lingala.zip4j", name = "zip4j", version.ref = "zip4j" }
-sqlite-jdbc = { group = "org.xerial", name = "sqlite-jdbc", version.ref = "sqliteJdbc" }
 sqlite = { group = "androidx.sqlite", name = "sqlite", version.ref = "sqlite" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
 # SQLite itself for the Mac, where the system's isn't the app's to open through androidx.sqlite.
 sqlite-bundled = { group = "androidx.sqlite", name = "sqlite-bundled", version.ref = "sqlite" }
+# The bundled SQLite built for the JVM, which the phone's tests open the app's databases with.
+sqlite-bundled-jvm = { group = "androidx.sqlite", name = "sqlite-bundled-jvm", version.ref = "sqlite" }
 sqlite-framework = { group = "androidx.sqlite", name = "sqlite-framework", version.ref = "sqlite" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "testRunner" }

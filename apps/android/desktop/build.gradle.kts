@@ -155,20 +155,16 @@ tasks.matching { it.javaClass.name.startsWith("org.jetbrains.compose.desktop.app
 
 // What the packaged app's jars carry that it never reads, taken out of the app image before it
 // becomes the DMG (`:desktop:run` keeps them): Skiko's library, which the launcher loads from beside
-// the jars (`skiko.library.path`); SQLite's libraries for other systems; and the ICU data the lunar
-// calendar doesn't need (break iteration, collation, names of languages, regions, currencies and
-// units, transliteration, spelled-out numbers). The bundle is signed again as Compose signs it.
+// the jars (`skiko.library.path`), and SQLite's libraries for other systems. The bundle is signed
+// again as Compose signs it.
 tasks.matching { it.name == "createDistributable" || it.name == "createReleaseDistributable" }.configureEach {
     // Plain values, read here, so the task keeps to the configuration cache.
     val bundle = layout.buildDirectory.dir(if (name == "createReleaseDistributable") "compose/binaries/main-release/app/Here.app" else "compose/binaries/main/app/Here.app").get().asFile
     val resources = layout.buildDirectory.dir("compose/default-resources").get().asFile
     doLast {
-        val icuData = "com/ibm/icu/impl/data/icudata/"
-        val icuUnread = listOf("brkitr/", "coll/", "lang/", "region/", "curr/", "unit/", "translit/", "rbnf/", "unames.icu").map { icuData + it }
         fun unread(jar: String, entry: String): Boolean = when {
             jar.startsWith("skiko-awt-runtime-") -> entry.endsWith(".dylib")
             jar.startsWith("sqlite-bundled-jvm-") -> entry.startsWith("natives/") && !entry.startsWith("natives/osx_arm64/") && !entry.endsWith("/")
-            jar.startsWith("icu4j-") -> icuUnread.any { entry.startsWith(it) }
             else -> false
         }
         File(bundle, "Contents/app").listFiles().orEmpty().filter { it.extension == "jar" }.forEach { jar ->

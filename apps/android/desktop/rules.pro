@@ -26,7 +26,6 @@
 # Libraries that find their parts by name or by ServiceLoader.
 -keep class coil3.** { *; }
 -keep class com.google.gson.** { *; }
--keep class com.ibm.icu.** { *; }
 -keep class com.drew.** { *; }
 -keep class net.lingala.zip4j.** { *; }
 -keep class okhttp3.** { *; }

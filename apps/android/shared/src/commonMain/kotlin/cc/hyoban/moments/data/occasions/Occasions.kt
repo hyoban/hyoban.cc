@@ -159,7 +159,10 @@ data class OccasionEdit(
     val private: Boolean,
 )
 
-/** The lunar calendar the device carries (ICU's Chinese calendar), the days taken in China's time. */
-expect object IcuLunar : Lunar {
-    override fun of(day: LocalDate): LunarDay
+/** The Chinese lunar calendar as China publishes it (lunar-java's tables); a leap month is negative there. */
+object ChineseLunar : Lunar {
+    override fun of(day: LocalDate): LunarDay {
+        val lunar = com.nlf.calendar.Solar.fromYmd(day.year, day.monthValue, day.dayOfMonth).lunar
+        return LunarDay(month = kotlin.math.abs(lunar.month), day = lunar.day, leap = lunar.month < 0)
+    }
 }
