@@ -136,12 +136,26 @@ fun main() {
     app()
 }
 
+/**
+ * The run packaging makes to build the release's AOT cache: it opens the map on an empty home, never
+ * the owner's, and quits once the classes startup loads have loaded.
+ */
+private val aotTraining = System.getProperty("compose.aot.training-run") == "true"
+
 private fun app() = application {
-    val container = remember { DesktopContainer(DesktopContainer.home()) }
+    val container = remember {
+        DesktopContainer(if (aotTraining) kotlin.io.path.createTempDirectory("here-aot").toFile() else DesktopContainer.home())
+    }
     val shell = remember {
         Shell(container.settings).apply {
             start()
-            System.getenv("HERE_OPEN")?.takeIf { it.isNotBlank() }?.let(::openLink)
+            (if (aotTraining) "map" else System.getenv("HERE_OPEN"))?.takeIf { it.isNotBlank() }?.let(::openLink)
+        }
+    }
+    if (aotTraining) {
+        LaunchedEffect(Unit) {
+            kotlinx.coroutines.delay(10_000)
+            exitApplication()
         }
     }
     Window(

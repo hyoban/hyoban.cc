@@ -113,6 +113,11 @@ compose.desktop {
             optimize.set(false)
             configurationFiles.from(project.file("rules.pro"), jdkForProguardConfig)
         }
+        // A JDK 25 AOT cache of what startup loads and links, made by opening the packaged app once
+        // (Main.kt's training run) and shipped in the bundle.
+        buildTypes.release.aot {
+            mode = org.jetbrains.compose.desktop.application.dsl.AotMode.AotPrebuild
+        }
 
         nativeDistributions {
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Dmg)
@@ -158,14 +163,13 @@ tasks.matching { it.javaClass.name.startsWith("org.jetbrains.compose.desktop.app
     level.set(zip.enumConstants.first { (it as Enum<*>).name == "ZIP" })
 }
 
-// What the packaged app's jars carry that it never reads, taken out of the app image before it
-// becomes the DMG (`:desktop:run` keeps them): Skiko's library, which the launcher loads from beside
-// the jars (`skiko.library.path`), and SQLite's libraries for other systems. The bundle is signed
-// again as Compose signs it.
-tasks.matching { it.name == "createDistributable" || it.name == "createReleaseDistributable" }.configureEach {
+// What the packaged app's jars carry that it never reads, taken out of the app image as jpackage makes
+// it, before the release's AOT cache is trained on those jars (`:desktop:run` keeps them): Skiko's
+// library, which the launcher loads from beside the jars (`skiko.library.path`), and SQLite's
+// libraries for other systems.
+tasks.matching { it.name == "createDistributableImpl" || it.name == "createReleaseDistributableImpl" }.configureEach {
     // Plain values, read here, so the task keeps to the configuration cache.
-    val bundle = layout.buildDirectory.dir(if (name == "createReleaseDistributable") "compose/binaries/main-release/app/Here.app" else "compose/binaries/main/app/Here.app").get().asFile
-    val resources = layout.buildDirectory.dir("compose/default-resources").get().asFile
+    val bundle = layout.buildDirectory.dir(if (name == "createReleaseDistributableImpl") "compose/binaries/main-release/app/Here.app" else "compose/binaries/main/app/Here.app").get().asFile
     doLast {
         fun unread(jar: String, entry: String): Boolean = when {
             jar.startsWith("skiko-awt-runtime-") -> entry.endsWith(".dylib")
@@ -187,6 +191,14 @@ tasks.matching { it.name == "createDistributable" || it.name == "createReleaseDi
             }
             slim.renameTo(jar)
         }
+    }
+}
+
+// The bundle signed again as Compose signs it, once the jars and the AOT cache are in place.
+tasks.matching { it.name == "createDistributable" || it.name == "createReleaseDistributable" }.configureEach {
+    val bundle = layout.buildDirectory.dir(if (name == "createReleaseDistributable") "compose/binaries/main-release/app/Here.app" else "compose/binaries/main/app/Here.app").get().asFile
+    val resources = layout.buildDirectory.dir("compose/default-resources").get().asFile
+    doLast {
         val entitlements = resources.walkTopDown().first { it.name == "default-entitlements.plist" }
         val sign = ProcessBuilder("codesign", "--force", "--deep", "--options", "runtime", "--entitlements", entitlements.absolutePath, "--sign", "-", bundle.absolutePath)
             .inheritIO().start()

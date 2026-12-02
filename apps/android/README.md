@@ -272,7 +272,9 @@ adb -s emulator-5554 shell am instrument -w -e class cc.hyoban.moments.footprint
 - **Mac.** Pushing `mac-v1.2.3` runs `.github/workflows/mac-release.yml`, which runs
   `./gradlew :desktop:packageReleaseDmg -PappVersion=1.2.3` (ProGuard with
   `desktop/rules.pro`, shrinking only) and publishes `Here-1.2.3.dmg`. It packages with
-  Temurin 25, which Gradle fetches if missing. The app is unsigned: open it the first time
+  Temurin 25, which Gradle fetches if missing, and ships a JDK AOT cache made by opening the
+  packaged app once on an empty home (about 10 seconds, a window on screen; Main.kt's training
+  run): it starts about 40% faster for 33 MB more in the DMG. The app is unsigned: open it the first time
   with right-click › Open, or `xattr -dr com.apple.quarantine /Applications/Here.app`.
 - **Signing.** Every build, debug included, is signed with the release key when present, so
   builds install over each other. Locally the key is `release.storeFile`,
