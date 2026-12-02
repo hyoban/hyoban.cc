@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.design.IconButton
 import cc.hyoban.moments.ui.design.AppTheme
@@ -76,6 +77,7 @@ import kotlin.math.roundToInt
  * One trip, a pushed page under its top app bar: what it covered, its route on a map
  * card, then its Moments day by day, in order, each day's pill held under the bar.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun TripScreen(
     container: AppContainer,
@@ -169,11 +171,13 @@ fun TripScreen(
     val spending: @Composable () -> Unit = {
         TripFacets(container, trip, routes[trip.id].orEmpty(), onBills = { ledgerNav?.list(LedgerFilter(trip = trip.id)) })
     }
+    // A screen of Moments ahead and half one behind composed while the page is idle, as on the
+    // timeline, so one scrolled into view is ready rather than composed within the frame it shows.
+    val feedState = rememberLazyListState(cacheWindow = LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 0.5f))
     // The trip's photos in a row, each the same size in rounded corners, snapping to its start
     // as they're swiped; each opens its Moment. Headed with an arrow pointing
     // down to the Moments, which it scrolls to on this page, so all of them can be seen without swiping sideways, as a carousel on a
     // page that scrolls needs.
-    val feedState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val photos = remember(moments) { moments.flatMap { moment -> moment.media.filter { it.type != MediaType.VIDEO }.map { moment to it } } }
     val photoCarousel: @Composable (Int) -> Unit = { momentsFrom ->

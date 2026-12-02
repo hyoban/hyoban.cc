@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -94,6 +95,7 @@ private val Sideways = listOf(6, 8, 12)
  * circles. A handle at the right (DateScrubber) goes through them by the month, and [jump] takes
  * it to a day picked from the calendar.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun Grid(
     shown: List<Pick>,
@@ -131,7 +133,9 @@ fun Grid(
         var at = lead
         groups.map { (_, picks) -> (at to picks.firstOrNull()?.day?.let(YearMonth::from)).also { at += 1 + picks.size } }
     }
-    val state = rememberLazyGridState()
+    // A screen of photos ahead and half one behind composed, and their thumbnails asked for, while
+    // the grid is idle, so a fling shows them rather than empty cells.
+    val state = rememberLazyGridState(cacheWindow = LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 0.5f))
     // More of a source read a page at a time, as the grid nears the end of what is read.
     val nearEnd by rememberUpdatedState(onNearEnd)
     LaunchedEffect(state) {
