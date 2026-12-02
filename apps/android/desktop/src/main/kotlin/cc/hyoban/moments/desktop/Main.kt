@@ -128,7 +128,9 @@ import org.jetbrains.compose.resources.stringResource
 import org.maplibre.compose.desktop.ProvideMapPresentationHost
 import org.maplibre.compose.desktop.rememberAwtComposeMapPresentationHost
 import androidx.compose.foundation.layout.PaddingValues
+import cc.hyoban.moments.plugins.AppLink
 import cc.hyoban.moments.plugins.Plugins
+import cc.hyoban.moments.ui.routeOf
 import cc.hyoban.moments.plugins.SettingsPage
 import cc.hyoban.moments.ui.StayAt
 import cc.hyoban.moments.ui.components.DesktopBack
@@ -423,24 +425,27 @@ private class Shell(private val settings: cc.hyoban.moments.Settings) {
 
     /**
      * Opens the app on a page, for a trial run (`HERE_OPEN`): a section by its name (`map`, `trips`, `things`,
-     * `occasions`, `settings`, `changes`), `search`, `new`, `edit:<uid>`, or a record as `moment:<uid>`, `trip:<id>`, `play:<id>`,
-     * `day:<date>` or `place:<id>`, over the timeline; `photo:<uid>` opens its photos.
+     * `occasions`, `settings`, `changes`), `photo:<uid>` with its photos open, or any page a phone's
+     * `moments://` link names (`routeOf`), as `<host>:<id>`: `search`, `new`, `edit:<uid>`, `moment:<uid>`,
+     * `trip:<id>`, `play:<id>`, `trip-edit:<id>`, `day:<date>`, `place:<id>`, over the timeline or a trip.
      */
     fun openLink(link: String) {
-        val id = link.substringAfter(':', "")
-        when (link.substringBefore(':')) {
-            "settings" -> settingsOpen = true
-            "search" -> open(Search)
-            "new" -> open(NewMoment())
-            "edit" -> open(EditMoment(id))
-            "moment" -> open(Moment(id))
-            "photo" -> { open(Moment(id)); viewer = Viewer(id, 0) }
-            "trip" -> { show(Section.Trips); open(Trip(id)) }
-            "play" -> { show(Section.Trips); open(Trip(id)); open(TripPlay(id)) }
-            "tripedit" -> { show(Section.Trips); open(Trip(id)); open(TripEdit(id)) }
-            "day" -> open(Day(id))
-            "place" -> open(PlaceMoments(id))
-            else -> Section.entries.firstOrNull { it.key == link }?.let(::show)
+        val host = link.substringBefore(':')
+        val id = link.substringAfter(':', "").takeIf { it.isNotEmpty() }
+        if (host == "settings") {
+            settingsOpen = true
+            return
+        }
+        Section.entries.firstOrNull { it.key == link }?.let {
+            show(it)
+            return
+        }
+        when (val route = routeOf(AppLink(host, id) { null })) {
+            is Trip -> { show(Section.Trips); open(route) }
+            is TripPlay -> { show(Section.Trips); open(Trip(route.id)); open(route) }
+            is TripEdit -> { show(Section.Trips); route.id?.let { open(Trip(it)) }; open(route) }
+            Search, is Moment, is NewMoment, is EditMoment, is Day, is PlaceMoments -> open(route)
+            else -> if (host == "photo" && id != null) { open(Moment(id)); viewer = Viewer(id, 0) }
         }
     }
 }

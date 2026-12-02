@@ -237,8 +237,8 @@ adb install-multiple -r app/build/outputs/apk/debug/app-debug.apk app/build/outp
 It keeps its data in `~/Library/Application Support/Here`, or `HERE_HOME`. `HERE_LANGUAGE=zh`
 or `en` overrides the language. `HERE_OPEN` opens a page for a trial run: `map`, `trips`,
 `footprints`, `ledger`, `things`, `occasions`, `settings`, `changes`, `search`, `new`, or
-`moment:<uid>`, `photo:<uid>`, `edit:<uid>`, `trip:<id>`, `play:<id>`, `tripedit:<id>`,
-`day:<date>`, `place:<id>`. The ledger and footprints are read-only on the Mac, from the
+`moment:<uid>`, `photo:<uid>`, `edit:<uid>`, `trip:<id>`, `play:<id>`, `trip-edit:<id>`,
+`day:<date>`, `place:<id>`, read by the same table as the phone's `moments://` links. The ledger and footprints are read-only on the Mac, from the
 phone's latest WebDAV backup.
 
 ### Tests

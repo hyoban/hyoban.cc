@@ -1205,38 +1205,9 @@ private fun tabOf(route: Any): Any = when (route) {
 private const val ONBOARDING_HOST = "onboarding"
 
 /** The page a link opens, `moments://moment/{uid}` and the rest; null for one the app has no page for. */
-
 fun routeOf(link: Uri): Any? {
     if (link.scheme != DEEP_LINK_SCHEME) return null
-    val id = link.pathSegments.firstOrNull()
-    return when (link.host) {
-        "moments" -> Feed
-        "map" -> Atlas
-        "album" -> Album
-        // The trips are listed in the map's sheet.
-        "trips" -> Atlas
-        "settings" -> Preferences
-        "sync" -> SyncSettings
-        "backup" -> BackupSettings
-        "services" -> ServiceSettings
-        "updates" -> UpdateSettings
-        "import" -> Imports
-        "items" -> Items
-        "homes" -> Homes
-        "align-times" -> AlignTimes
-        "new" -> NewMoment()
-        "edit" -> id?.let(::EditMoment)
-        "changes" -> Changes
-        "search" -> Search
-        "moment" -> id?.let(::Moment)
-        "trip" -> id?.let(::Trip)
-        "play" -> id?.let(::TripPlay)
-        "trip-edit" -> TripEdit(id)
-        "day" -> id?.let(::Day)
-        "place" -> id?.let(::PlaceMoments)
-        // The modules' own pages, while they are on (Plugins.allowedRoute).
-        else -> Plugins.routeOf(AppLink(link.host ?: return null, id, link::getQueryParameter))
-    }
+    return routeOf(AppLink(link.host ?: return null, link.pathSegments.firstOrNull(), link::getQueryParameter))
 }
 
 /** The app's navigation, for a page to tell what it was opened from. */
