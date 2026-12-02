@@ -71,7 +71,7 @@ jobs:
           ./scripts/prepare-maplibre-maven.sh
           echo "MAPLIBRE_COMPOSE_REPOSITORY=$MAPLIBRE_MAVEN_ROOT/compose" >> "$GITHUB_ENV"
           echo "MAPLIBRE_NATIVE_FFI_REPOSITORY=$MAPLIBRE_MAVEN_ROOT/native-ffi" >> "$GITHUB_ENV"
-      - run: ./gradlew :app:testDebugUnitTest :app:assembleDebug :desktop:classes --no-daemon
+      - run: ./gradlew :app:testDebugUnitTest :shared:jvmTest :app:assembleDebug :desktop:classes --no-daemon
   apple:
     runs-on: macos-latest
     steps:
