@@ -43,7 +43,7 @@ open class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (handOff(savedInstanceState)) return
         addOnNewIntentListener { newIntents.trySend(it) }
-        val container = (application as MomentsApplication).container
+        val container = application.container
         lifecycleScope.launch {
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 try {

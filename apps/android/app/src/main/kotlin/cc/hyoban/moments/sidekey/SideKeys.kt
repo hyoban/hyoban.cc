@@ -1,5 +1,6 @@
 package cc.hyoban.moments.sidekey
 
+import cc.hyoban.moments.container
 import cc.hyoban.moments.core.rethrowIfCancellation
 import org.jetbrains.compose.resources.StringResource
 import cc.hyoban.moments.res.*
@@ -30,7 +31,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 import android.os.Build
-import cc.hyoban.moments.MomentsApplication
 import cc.hyoban.moments.plugins.PhonePlugins
 import kotlinx.coroutines.CancellationException
 
@@ -376,7 +376,7 @@ internal object SideKeys {
                 PhonePlugins.sideKeyOwner(action) != null -> {
                     // A module's own, bound still while it is off, so it is there again when it is turned back on.
                     val owner = PhonePlugins.sideKeyOwner(action)!!
-                    val settings = (app as MomentsApplication).container.settings
+                    val settings = app.container.settings
                     val (message, toast) = owner.item.run(action, owner.shownWith(settings::isOn))
                     report(message, toast)
                 }

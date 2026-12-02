@@ -1,5 +1,6 @@
 package cc.hyoban.moments.widget
 
+import cc.hyoban.moments.container
 import cc.hyoban.moments.res.*
 import android.appwidget.AppWidgetManager
 import android.content.Context
@@ -74,7 +75,6 @@ import androidx.core.net.toUri
 import cc.hyoban.moments.ui.DEEP_LINK_SCHEME
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.Text
-import cc.hyoban.moments.MomentsApplication
 import cc.hyoban.moments.R
 import cc.hyoban.moments.ui.components.LocalTopClearance
 import cc.hyoban.moments.ui.components.SubPage
@@ -119,7 +119,7 @@ class HeatmapWidget : GlanceAppWidget() {
             // provideGlance: its days are read then, the widget keeping the last ones until they are.
             val chosen = HeatSource.of(currentState(SOURCE))
             // The Moments, which demo mode narrows, are counted again as they change.
-            val moments by (context.applicationContext as MomentsApplication).container.shownMoments.collectAsState()
+            val moments by context.applicationContext.container.shownMoments.collectAsState()
             val shown by produceState(first to firstDays, chosen, moments) {
                 if (value.first != chosen || chosen == MomentsHeat) value = chosen to heatDays(context, chosen, from, today)
             }

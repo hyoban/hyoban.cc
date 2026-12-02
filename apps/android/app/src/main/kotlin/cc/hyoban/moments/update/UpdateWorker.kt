@@ -1,5 +1,6 @@
 package cc.hyoban.moments.update
 
+import cc.hyoban.moments.container
 import cc.hyoban.moments.plugins.UpdateChannels
 
 import cc.hyoban.moments.res.*
@@ -20,7 +21,6 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import cc.hyoban.moments.MainActivity
-import cc.hyoban.moments.MomentsApplication
 import cc.hyoban.moments.R
 import java.util.concurrent.TimeUnit
 import android.os.Build
@@ -28,7 +28,7 @@ import android.os.Build
 /** 每天检查更新: asks GitHub once a day and, the first time a release is newer, says so in a notification that opens 更新. */
 class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        val updates = (applicationContext as MomentsApplication).container.updates
+        val updates = applicationContext.container.updates
         if (!updates.auto) return Result.success()
         val release = updates.check() ?: return Result.success()
         if (updates.firstNotice(release)) notify(applicationContext, release)

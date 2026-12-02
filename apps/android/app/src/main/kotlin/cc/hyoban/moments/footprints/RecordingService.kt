@@ -1,5 +1,6 @@
 package cc.hyoban.moments.footprints
 
+import cc.hyoban.moments.container
 import cc.hyoban.moments.plugins.footprints
 import cc.hyoban.moments.res.*
 import org.jetbrains.compose.resources.StringResource
@@ -31,8 +32,8 @@ import java.util.UUID
 class RecordingService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val events = Channel<suspend () -> Unit>(Channel.UNLIMITED)
-    private val store get() = (application as MomentsApplication).container.footprints
-    private val diagnostics get() = (application as MomentsApplication).container.footprintDiagnostics
+    private val store get() = application.container.footprints
+    private val diagnostics get() = application.container.footprintDiagnostics
     private var lastActivityNanos = SystemClock.elapsedRealtimeNanos()
     /** What last woke a resting recorder, kept with the wake in the footprints' events. */
     private var wakeSource: String? = null
@@ -202,7 +203,7 @@ class RecordingService : Service() {
         tripWatchdog?.cancel()
         daily = null
         reportedPhase = null
-        (application as MomentsApplication).container.scope.launch {
+        application.container.scope.launch {
             yield()
             ActivityTransitions.sync(this@RecordingService)
         }
@@ -539,7 +540,7 @@ class RecordingService : Service() {
     override fun onDestroy() {
         diagnostic("service_destroy")
         if (activityInbox === inbox) activityInbox = null
-        (application as MomentsApplication).container.scope.launch { yield(); ActivityTransitions.sync(this@RecordingService) }
+        application.container.scope.launch { yield(); ActivityTransitions.sync(this@RecordingService) }
         stopUpdates()
         fallback.stop()
         departure.stop()
@@ -576,7 +577,7 @@ class RecordingService : Service() {
             val (elapsedNanos, moving, activity) = motion
             val inbox = activityInbox
             if (inbox == null) {
-                val container = (context.applicationContext as MomentsApplication).container
+                val container = context.applicationContext.container
                 val state = withContext(Dispatchers.IO) { container.footprints.state() }
                 if (!ActivityWakePolicy.shouldRecover(state, moving, elapsedNanos, SystemClock.elapsedRealtimeNanos()) ||
                     !activityRecoveryAllowed(context)) {
@@ -606,7 +607,7 @@ class RecordingService : Service() {
         /** State is saved before starting/stopping; denied permissions cannot trap the toggle on. */
         suspend fun control(context: Context, action: String? = null, expectedState: RecordingState? = null, source: String = "manual"): Boolean {
             val app = context.applicationContext
-            val container = (app as MomentsApplication).container
+            val container = app.container
             val store = container.footprints
             val state = withContext(Dispatchers.IO) {
                 if (action != null) {

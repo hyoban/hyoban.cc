@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 class ShareActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val container = (application as MomentsApplication).container
+        val container = application.container
         val photos = sharedStreams()
         val sheet = sharedSheet()
         when {

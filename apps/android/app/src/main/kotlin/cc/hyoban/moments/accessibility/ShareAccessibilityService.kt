@@ -1,5 +1,6 @@
 package cc.hyoban.moments.accessibility
 
+import cc.hyoban.moments.container
 import cc.hyoban.moments.res.*
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
@@ -29,7 +30,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import cc.hyoban.moments.MomentsApplication
 import java.io.FileDescriptor
 import java.io.PrintWriter
 
@@ -95,7 +95,7 @@ open class ShareAccessibilityService : AccessibilityService() {
         if (quickBill.shown) return PaymentCapture.SHEET_OPEN
         val (app, words) = pageInFront() ?: return PaymentCapture.NOT_FOUND
         val seenAt = System.currentTimeMillis()
-        val container = (applicationContext as MomentsApplication).container
+        val container = applicationContext.container
         val state = QuickBillState(container.ledger.ledger.value, seenAt)
         quickBill.show(
             container, state,

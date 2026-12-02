@@ -1,5 +1,6 @@
 package cc.hyoban.moments.footprints
 
+import cc.hyoban.moments.container
 import org.jetbrains.compose.resources.StringResource
 import cc.hyoban.moments.res.*
 import android.app.Notification
@@ -11,7 +12,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import cc.hyoban.moments.MomentsApplication
 
 /** Read actual system state on demand; a promotion request is not proof of a visible chip. */
 internal fun notificationPromotionStatus(context: Context): StringResource {
@@ -34,7 +34,7 @@ internal fun rememberNotificationPromotion(recordingStatus: StringResource?): St
     var message by remember { mutableStateOf<StringResource?>(null) }
     fun refresh() {
         message = try { notificationPromotionStatus(context) } catch (_: Exception) { Res.string.footprints_promotion_unknown }
-        (context.applicationContext as MomentsApplication).container.footprintDiagnostics.record("notification_promotion",
+        context.applicationContext.container.footprintDiagnostics.record("notification_promotion",
             mapOf("state" to message!!.key))
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh() }

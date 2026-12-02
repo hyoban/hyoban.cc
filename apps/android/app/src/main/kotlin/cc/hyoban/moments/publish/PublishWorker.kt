@@ -1,5 +1,6 @@
 package cc.hyoban.moments.publish
 
+import cc.hyoban.moments.container
 import cc.hyoban.moments.core.runSuspendCatching
 import cc.hyoban.moments.plugins.HostChannels
 
@@ -25,7 +26,6 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import cc.hyoban.moments.MainActivity
-import cc.hyoban.moments.MomentsApplication
 import cc.hyoban.moments.R
 import cc.hyoban.moments.data.HttpException
 import cc.hyoban.moments.data.api.NoTokenException
@@ -51,7 +51,7 @@ import java.util.concurrent.TimeUnit
 
 /** Publishes every change kept on the phone, as [cc.hyoban.moments.PhoneContainer.publishPending] asks. */
 class PublishWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    private val container get() = (applicationContext as MomentsApplication).container
+    private val container get() = applicationContext.container
 
     override suspend fun getForegroundInfo(): ForegroundInfo = foregroundInfo(applicationContext, null, cancelIntent())
 

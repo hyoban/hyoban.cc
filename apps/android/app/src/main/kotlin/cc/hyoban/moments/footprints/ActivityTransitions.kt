@@ -1,5 +1,6 @@
 package cc.hyoban.moments.footprints
 
+import cc.hyoban.moments.container
 import cc.hyoban.moments.plugins.footprints
 import cc.hyoban.moments.res.*
 import android.Manifest
@@ -9,7 +10,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import androidx.core.content.edit
-import cc.hyoban.moments.MomentsApplication
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.location.ActivityRecognition
@@ -50,7 +50,7 @@ internal object ActivityTransitions {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
 
     suspend fun sync(context: Context) = lock.withLock {
-        val container = (context.applicationContext as MomentsApplication).container
+        val container = context.applicationContext.container
         val diagnostics = container.footprintDiagnostics
         if (!available(context)) {
             _status.value = Res.string.footprints_activity_unavailable
@@ -95,7 +95,7 @@ class ActivityTransitionReceiver : BroadcastReceiver() {
         if (!ActivityTransitions.enabled(context) || !ActivityTransitions.permitted(context)) return
         val result = ActivityTransitionResult.extractResult(intent) ?: return
         val pending = goAsync()
-        val container = (context.applicationContext as MomentsApplication).container
+        val container = context.applicationContext.container
         container.scope.launch {
             try {
                 // Keep the broadcast alive until the recorder has processed the wake-up, within its deadline.

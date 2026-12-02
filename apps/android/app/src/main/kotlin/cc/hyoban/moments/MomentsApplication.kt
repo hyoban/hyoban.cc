@@ -1,6 +1,7 @@
 package cc.hyoban.moments
 
 import android.app.Application
+import android.content.Context
 import android.content.res.Configuration
 import cc.hyoban.moments.core.AndroidApp
 import cc.hyoban.moments.data.Http
@@ -58,3 +59,6 @@ class MomentsApplication : Application(), SingletonImageLoader.Factory {
             }
             .build()
 }
+
+/** The phone's container, which the Application builds once. */
+val Context.container: PhoneContainer get() = (applicationContext as MomentsApplication).container

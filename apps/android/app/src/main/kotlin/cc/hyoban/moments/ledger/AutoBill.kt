@@ -1,12 +1,12 @@
 package cc.hyoban.moments.ledger
 
+import cc.hyoban.moments.container
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
 import cc.hyoban.moments.MainActivity
-import cc.hyoban.moments.MomentsApplication
 import cc.hyoban.moments.core.rethrowIfCancellation
 import cc.hyoban.moments.data.ai.BillAssistant
 import cc.hyoban.moments.data.ai.BillReading
@@ -36,7 +36,7 @@ object AutoBill {
 
     /** Asks the model about [words], the page of the app called [app], read at [seenAt]. */
     suspend fun read(context: Context, app: String, words: List<String>, seenAt: Long): Outcome {
-        val container = (context.applicationContext as MomentsApplication).container
+        val container = context.applicationContext.container
         val settings = container.settings
         if (!settings.aiReady) return Outcome.NotSetUp
         val ledger = container.ledger.ledger.value

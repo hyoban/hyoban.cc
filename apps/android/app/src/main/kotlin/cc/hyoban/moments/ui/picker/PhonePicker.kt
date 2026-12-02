@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.picker
 
+import cc.hyoban.moments.container
 import android.content.Context
 import android.net.Uri
 import android.widget.Toast
@@ -11,7 +12,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import cc.hyoban.moments.core.AndroidApp
 import cc.hyoban.moments.AppContainer
-import cc.hyoban.moments.MomentsApplication
 import cc.hyoban.moments.PhoneContainer
 import cc.hyoban.moments.core.logWarning
 
@@ -61,7 +61,7 @@ object CameraPhotoSources : PhotoSources {
 internal fun shareMedia(context: Context, uris: List<Uri>) {
     if (uris.isEmpty()) return
     val app = context.applicationContext
-    (app as MomentsApplication).container.scope.launch {
+    app.container.scope.launch {
         try {
             Share.uris(app, uris)
         } catch (e: CancellationException) {

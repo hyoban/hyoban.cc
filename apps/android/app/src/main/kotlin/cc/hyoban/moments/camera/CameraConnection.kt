@@ -1,5 +1,6 @@
 package cc.hyoban.moments.camera
 
+import cc.hyoban.moments.container
 import android.app.Activity
 import android.app.Application
 import android.content.Context
@@ -13,7 +14,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import cc.hyoban.moments.MomentsApplication
 
 /**
  * The one connection to the paired camera: made when its card in 选照片 asks, then kept while Here
@@ -38,7 +38,7 @@ object CameraConnection {
         val current = transfer
         if (current != null && !again && current.state.value !is CameraTransfer.State.Failed) return
         current?.close()
-        val scope = scope ?: (context.applicationContext as MomentsApplication).container.scope.let { parent ->
+        val scope = scope ?: context.applicationContext.container.scope.let { parent ->
             CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext.job))
         }.also { scope = it }
         transfer = CameraTransfer(context.applicationContext).also { scope.launch { it.connect() } }

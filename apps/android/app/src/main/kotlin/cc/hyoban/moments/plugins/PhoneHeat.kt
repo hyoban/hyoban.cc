@@ -1,8 +1,8 @@
 package cc.hyoban.moments.plugins
 
+import cc.hyoban.moments.container
 import android.content.Context
 import androidx.compose.runtime.Composable
-import cc.hyoban.moments.MomentsApplication
 import cc.hyoban.moments.data.spec.Module
 import cc.hyoban.moments.footprints.TrackSelection
 import cc.hyoban.moments.footprints.trackStats
@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
 private suspend fun phone(context: Context) =
-    (context.applicationContext as MomentsApplication).container.also { it.repository.loaded.first { loaded -> loaded } }
+    context.applicationContext.container.also { it.repository.loaded.first { loaded -> loaded } }
 
 /** What the ledger's bills spent each day, in the book's currency, drawn only as deep or light; none while the ledger is off. */
 internal object SpendingHeat : HeatSource {

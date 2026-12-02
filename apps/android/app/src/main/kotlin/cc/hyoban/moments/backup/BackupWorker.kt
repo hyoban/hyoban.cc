@@ -1,5 +1,6 @@
 package cc.hyoban.moments.backup
 
+import cc.hyoban.moments.container
 import android.content.Context
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -12,14 +13,13 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import cc.hyoban.moments.MomentsApplication
 import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
 
 /** One backup, daily or asked for, as [Backup.run] makes it; a dropped link is tried again a few times. */
 class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        val backup = (applicationContext as MomentsApplication).container.backup
+        val backup = applicationContext.container.backup
         if (!backup.configured) return Result.success()
         return try {
             backup.run()

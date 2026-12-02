@@ -1,10 +1,10 @@
 package cc.hyoban.moments.update
 
+import cc.hyoban.moments.container
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
-import cc.hyoban.moments.MomentsApplication
 
 /**
  * How the system's installer is getting on with an update: it first asks to show its own
@@ -19,7 +19,7 @@ class InstallReceiver : BroadcastReceiver() {
                 context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             PackageInstaller.STATUS_SUCCESS -> Unit
-            else -> (context.applicationContext as MomentsApplication).container.updates.installFailed()
+            else -> context.applicationContext.container.updates.installFailed()
         }
     }
 }

@@ -1,5 +1,6 @@
 package cc.hyoban.moments.footprints
 
+import cc.hyoban.moments.container
 import android.annotation.SuppressLint
 import android.companion.*
 import android.bluetooth.BluetoothDevice
@@ -9,7 +10,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.AtomicFile
-import cc.hyoban.moments.MomentsApplication
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -41,7 +41,7 @@ internal object CompanionConnections {
     fun sync(context: Context, rules: ConnectionRules) {
         if (!supported(context)) return
         val manager = context.getSystemService(CompanionDeviceManager::class.java)
-        val diagnostics = (context.applicationContext as MomentsApplication).container.footprintDiagnostics
+        val diagnostics = context.applicationContext.container.footprintDiagnostics
         associations(context).forEach { (address, id) ->
             val enabled = rules.enabled && address in rules.bluetooth
             try {
@@ -97,7 +97,7 @@ class FootprintCompanionService : CompanionDeviceService() {
             DevicePresenceEvent.EVENT_BT_DISCONNECTED -> false
             else -> return
         }
-        val container = (application as MomentsApplication).container
+        val container = application.container
         container.scope.launch { CompanionConnections.eventLock.withLock {
             try {
                 val rules = withContext(Dispatchers.IO) { container.connectionRules.load() }

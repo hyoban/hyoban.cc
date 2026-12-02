@@ -1,12 +1,12 @@
 package cc.hyoban.moments.accessibility
 
+import cc.hyoban.moments.container
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.widget.Toast
-import cc.hyoban.moments.MomentsApplication
 import cc.hyoban.moments.data.spec.Module
 import cc.hyoban.moments.res.*
 
@@ -28,7 +28,7 @@ class QuickBillTileService : TileService() {
     }
 
     private fun capture() {
-        val settings = (applicationContext as MomentsApplication).container.settings
+        val settings = applicationContext.container.settings
         if (!settings.isOn(Module.LEDGER)) return toast(textOf(Res.string.side_key_ledger_off))
         if (!ShareAccessibilityService.connected.value) return toast(textOf(PaymentCapture.DISCONNECTED.message))
         val closer = Intent(this, ShadeCloser::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)

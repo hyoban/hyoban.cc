@@ -1,5 +1,6 @@
 package cc.hyoban.moments.widget
 
+import cc.hyoban.moments.container
 import cc.hyoban.moments.ui.components.readStill
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.BuildConfig
@@ -59,7 +60,6 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import cc.hyoban.moments.PhoneContainer
 import cc.hyoban.moments.LinkActivity
-import cc.hyoban.moments.MomentsApplication
 import cc.hyoban.moments.R
 import cc.hyoban.moments.data.spec.MomentMedia
 import cc.hyoban.moments.data.store.Shown
@@ -357,7 +357,7 @@ internal fun open(link: String) = actionStartActivity(
 
 /** The app's container, its copy of the records read before anything is picked from it. */
 internal suspend fun container(context: Context): PhoneContainer =
-    (context.applicationContext as MomentsApplication).container.also { it.repository.loaded.first { loaded -> loaded } }
+    context.applicationContext.container.also { it.repository.loaded.first { loaded -> loaded } }
 
 /**
  * [first], made again by [card] when what the public sees changes while the widget is drawn:
@@ -365,7 +365,7 @@ internal suspend fun container(context: Context): PhoneContainer =
  */
 @Composable
 private fun redrawn(context: Context, first: Card, card: suspend (Context) -> Card): Card {
-    val container = (context.applicationContext as MomentsApplication).container
+    val container = context.applicationContext.container
     val changed by container.shown.collectAsState()
     var drawn by remember { mutableStateOf<Shown?>(null) }
     val made by produceState(first, changed) {

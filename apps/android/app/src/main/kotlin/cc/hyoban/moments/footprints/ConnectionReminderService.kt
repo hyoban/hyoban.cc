@@ -1,5 +1,6 @@
 package cc.hyoban.moments.footprints
 
+import cc.hyoban.moments.container
 import cc.hyoban.moments.plugins.FootprintChannels
 
 import cc.hyoban.moments.plugins.footprints
@@ -21,7 +22,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import androidx.core.net.toUri
 import cc.hyoban.moments.MainActivity
-import cc.hyoban.moments.MomentsApplication
 import cc.hyoban.moments.R
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
@@ -36,7 +36,7 @@ import kotlinx.coroutines.flow.asStateFlow
 class ConnectionReminderService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val events = Channel<suspend () -> Unit>(Channel.UNLIMITED)
-    private val container get() = (application as MomentsApplication).container
+    private val container get() = application.container
     private val connectivity get() = getSystemService(ConnectivityManager::class.java)
     private val bluetooth get() = getSystemService(BluetoothManager::class.java)?.adapter
     private val notifications get() = getSystemService(NotificationManager::class.java)
@@ -472,7 +472,7 @@ class ConnectionReminderService : Service() {
             try { ContextCompat.startForegroundService(context, intent) }
             catch (e: Exception) {
                 _status.value = RecordingFailure.message(e)
-                (context.applicationContext as MomentsApplication).container.footprintDiagnostics.record(
+                context.applicationContext.container.footprintDiagnostics.record(
                     "companion_start_failed", mapOf("reason" to RecordingFailure.reason(e), "exception" to e.javaClass.simpleName))
             }
         }
@@ -482,9 +482,9 @@ class ConnectionReminderService : Service() {
         /** [apply]: the owner just changed the rules, so start or pause once by the connections now. */
         suspend fun sync(context: Context, apply: Boolean = false) {
             val app = context.applicationContext
-            val rules = withContext(Dispatchers.IO) { (app as MomentsApplication).container.connectionRules.load() }
+            val rules = withContext(Dispatchers.IO) { app.container.connectionRules.load() }
             CompanionConnections.sync(app, rules)
-            if (!rules.enabled || !rules.hasTargets || !(app as MomentsApplication).container.settings.isOn(Module.FOOTPRINTS)) {
+            if (!rules.enabled || !rules.hasTargets || !app.container.settings.isOn(Module.FOOTPRINTS)) {
                 app.stopService(Intent(app, ConnectionReminderService::class.java))
             } else {
                 val service = running

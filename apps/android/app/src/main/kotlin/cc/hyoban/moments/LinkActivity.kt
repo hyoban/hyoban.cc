@@ -32,7 +32,7 @@ class LinkActivity : MainActivity() {
 
     /** The link's page alone, over the app (or the Moments, for a page of a module that is off): back, the top bar's or the system's, closes it onto the app. */
     override fun startPages(restored: Boolean): List<Any> {
-        val settings = (application as MomentsApplication).container.settings
+        val settings = application.container.settings
         return listOf(intent.data?.let(::routeOf)?.let { Plugins.allowedRoute(it, settings::isOn) } ?: Feed)
     }
 
