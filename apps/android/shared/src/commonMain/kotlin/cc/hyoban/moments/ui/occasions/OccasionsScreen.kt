@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -180,22 +182,22 @@ private fun OccasionRow(title: String, supporting: String, distance: String, uid
 private fun OccasionSheet(container: AppContainer, occasion: Occasion?, lunar: Lunar, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val today = LocalDate.now()
-    var name by rememberSaveable { mutableStateOf(occasion?.name.orEmpty()) }
+    val name = rememberTextFieldState(occasion?.name.orEmpty())
     var first by rememberSaveable { mutableStateOf((occasion?.first ?: today).toString()) }
     var repeat by rememberSaveable { mutableStateOf(occasion?.repeat ?: true) }
     var byLunar by rememberSaveable { mutableStateOf(occasion?.lunar == true) }
     var count by rememberSaveable { mutableStateOf(occasion?.count ?: Count.YEARS) }
-    var firstLabel by rememberSaveable { mutableStateOf(occasion?.firstLabel.orEmpty()) }
-    var note by rememberSaveable { mutableStateOf(occasion?.note.orEmpty()) }
+    val firstLabel = rememberTextFieldState(occasion?.firstLabel.orEmpty())
+    val note = rememberTextFieldState(occasion?.note.orEmpty())
     var public by rememberSaveable { mutableStateOf(occasion?.private != true) }
     var picking by remember { mutableStateOf(false) }
-    val valid = name.isNotBlank()
+    val valid = name.text.isNotBlank()
     val firstDay = LocalDate.parse(first)
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = AppColors.sheet) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = Space.l)) {
             Column(Modifier.padding(horizontal = Space.gutter), verticalArrangement = Arrangement.spacedBy(Space.l)) {
                 Text(occasion?.name ?: stringResource(Res.string.occasion_add), style = AppTheme.typography.title, modifier = Modifier.semantics { heading() })
-                OutlinedTextField(name, { name = it }, label = { Text(stringResource(Res.string.occasion_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("occasion_name"))
+                OutlinedTextField(name, label = { Text(stringResource(Res.string.occasion_name)) }, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth().testTag("occasion_name"))
                 Column(
                     Modifier.fillMaxWidth().clip(AppTheme.shapes.medium).clickable { picking = true }.padding(vertical = Space.xs).testTag("occasion_date"),
                     verticalArrangement = Arrangement.spacedBy(Space.xs),
@@ -230,14 +232,14 @@ private fun OccasionSheet(container: AppContainer, occasion: Occasion?, lunar: L
             Column(Modifier.padding(horizontal = Space.gutter).padding(top = Space.l), verticalArrangement = Arrangement.spacedBy(Space.l)) {
                 if (repeat && count != Count.AGE) {
                     OutlinedTextField(
-                        firstLabel, { firstLabel = it },
+                        firstLabel,
                         label = { Text(stringResource(Res.string.occasion_first_label)) },
-                        placeholder = { Text(name.ifBlank { stringResource(Res.string.occasion_name) }) },
-                        singleLine = true,
+                        placeholder = { Text(name.text.toString().ifBlank { stringResource(Res.string.occasion_name) }) },
+                        lineLimits = TextFieldLineLimits.SingleLine,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                OutlinedTextField(note, { note = it }, label = { Text(stringResource(Res.string.occasion_note)) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(note, label = { Text(stringResource(Res.string.occasion_note)) }, modifier = Modifier.fillMaxWidth())
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     if (occasion != null) {
                         TextButton(onClick = { scope.launch { container.repository.deleteEntry(occasion.uid); onDismiss() } }, modifier = Modifier.testTag("occasion_delete")) {
@@ -249,13 +251,13 @@ private fun OccasionSheet(container: AppContainer, occasion: Occasion?, lunar: L
                         enabled = valid,
                         onClick = {
                             val edit = OccasionEdit(
-                                name = name.trim(),
+                                name = name.text.toString().trim(),
                                 first = firstDay,
                                 repeat = repeat,
                                 lunar = byLunar,
                                 count = count,
-                                firstLabel = firstLabel.trim(),
-                                note = note.trim(),
+                                firstLabel = firstLabel.text.toString().trim(),
+                                note = note.text.toString().trim(),
                                 private = !public,
                             )
                             scope.launch {

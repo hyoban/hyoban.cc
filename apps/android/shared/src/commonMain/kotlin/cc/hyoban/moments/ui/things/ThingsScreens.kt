@@ -21,6 +21,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -287,37 +291,37 @@ fun DevicesScreen(container: AppContainer, onBack: () -> Unit, open: String? = n
 private fun DeviceSheet(container: AppContainer, device: Device?, categories: List<String>, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val today = LocalDate.now()
-    var name by rememberSaveable { mutableStateOf(device?.name.orEmpty()) }
+    val name = rememberTextFieldState(device?.name.orEmpty())
     var category by rememberSaveable { mutableStateOf(device?.category ?: categories.firstOrNull().orEmpty()) }
-    var newCategory by rememberSaveable { mutableStateOf("") }
+    val newCategory = rememberTextFieldState()
     var bought by rememberSaveable { mutableStateOf((device?.bought ?: today).toString()) }
-    var price by rememberSaveable { mutableStateOf(device?.price?.let(::plain).orEmpty()) }
+    val price = rememberTextFieldState(device?.price?.let(::plain).orEmpty())
     var sold by rememberSaveable { mutableStateOf(device?.soldOn != null) }
     var soldOn by rememberSaveable { mutableStateOf((device?.soldOn ?: today).toString()) }
-    var soldPrice by rememberSaveable { mutableStateOf(device?.soldPrice?.let(::plain).orEmpty()) }
+    val soldPrice = rememberTextFieldState(device?.soldPrice?.let(::plain).orEmpty())
     var idle by rememberSaveable { mutableStateOf(device?.idle == true) }
-    var note by rememberSaveable { mutableStateOf(device?.note.orEmpty()) }
+    val note = rememberTextFieldState(device?.note.orEmpty())
     var public by rememberSaveable { mutableStateOf(device?.private != true) }
     var picking by remember { mutableStateOf<String?>(null) }
-    val chosenCategory = newCategory.trim().ifEmpty { category }
-    val valid = name.isNotBlank() && chosenCategory.isNotBlank() && price.toDoubleOrNull() != null
+    val chosenCategory = newCategory.text.toString().trim().ifEmpty { category }
+    val valid = name.text.isNotBlank() && chosenCategory.isNotBlank() && price.text.toString().toDoubleOrNull() != null
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = AppColors.sheet) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = Space.l)) {
             Column(Modifier.padding(horizontal = Space.gutter), verticalArrangement = Arrangement.spacedBy(Space.l)) {
                 Text(device?.name ?: stringResource(Res.string.device_add), style = AppTheme.typography.title, modifier = Modifier.semantics { heading() })
-                OutlinedTextField(name, { name = it }, label = { Text(stringResource(Res.string.device_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("device_name"))
+                OutlinedTextField(name, label = { Text(stringResource(Res.string.device_name)) }, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth().testTag("device_name"))
                 if (categories.isNotEmpty()) {
                     Text(stringResource(Res.string.device_category), style = AppTheme.typography.caption, color = tokens.tx2)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
                         categories.forEach { option ->
-                            FilterChip(selected = newCategory.isBlank() && category == option, onClick = { category = option; newCategory = "" }, label = { Text(option) })
+                            FilterChip(selected = newCategory.text.isBlank() && category == option, onClick = { category = option; newCategory.clearText() }, label = { Text(option) })
                         }
                     }
                 }
-                OutlinedTextField(newCategory, { newCategory = it }, label = { Text(stringResource(Res.string.device_new_category)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(newCategory, label = { Text(stringResource(Res.string.device_new_category)) }, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
                     DateField(stringResource(Res.string.device_bought), bought, Modifier.weight(1f)) { picking = "bought" }
-                    NumberField(stringResource(Res.string.device_price), price, Modifier.weight(1f)) { price = it }
+                    NumberField(stringResource(Res.string.device_price), price, Modifier.weight(1f))
                 }
             }
             SegmentedGroup(
@@ -333,10 +337,10 @@ private fun DeviceSheet(container: AppContainer, device: Device?, categories: Li
                 if (sold) {
                     Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
                         DateField(stringResource(Res.string.device_sold_on), soldOn, Modifier.weight(1f)) { picking = "sold" }
-                        NumberField(stringResource(Res.string.device_sold_price), soldPrice, Modifier.weight(1f)) { soldPrice = it }
+                        NumberField(stringResource(Res.string.device_sold_price), soldPrice, Modifier.weight(1f))
                     }
                 }
-                OutlinedTextField(note, { note = it }, label = { Text(stringResource(Res.string.device_note)) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(note, label = { Text(stringResource(Res.string.device_note)) }, modifier = Modifier.fillMaxWidth())
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     if (device != null) {
                         TextButton(onClick = { scope.launch { container.repository.deleteEntry(device.uid); onDismiss() } }, modifier = Modifier.testTag("device_delete")) {
@@ -348,15 +352,15 @@ private fun DeviceSheet(container: AppContainer, device: Device?, categories: Li
                         enabled = valid,
                         onClick = {
                             val edit = DeviceEdit(
-                                id = device?.id ?: Things.idOf(name, "device-${Ulid.next().takeLast(6).lowercase()}"),
-                                name = name.trim(),
+                                id = device?.id ?: Things.idOf(name.text.toString(), "device-${Ulid.next().takeLast(6).lowercase()}"),
+                                name = name.text.toString().trim(),
                                 category = chosenCategory,
                                 bought = LocalDate.parse(bought),
-                                price = price.toDouble(),
+                                price = price.text.toString().toDouble(),
                                 soldOn = if (sold) LocalDate.parse(soldOn) else null,
-                                soldPrice = if (sold) soldPrice.toDoubleOrNull() ?: 0.0 else null,
+                                soldPrice = if (sold) soldPrice.text.toString().toDoubleOrNull() ?: 0.0 else null,
                                 idle = idle,
-                                note = note.trim(),
+                                note = note.text.toString().trim(),
                                 private = !public,
                             )
                             scope.launch {
@@ -486,26 +490,26 @@ private fun SubscriptionRow(subscription: Subscription, today: LocalDate, onClic
 private fun SubscriptionSheet(container: AppContainer, subscription: Subscription?, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val today = LocalDate.now()
-    var name by rememberSaveable { mutableStateOf(subscription?.name.orEmpty()) }
-    var price by rememberSaveable { mutableStateOf(subscription?.price?.let(::plain).orEmpty()) }
+    val name = rememberTextFieldState(subscription?.name.orEmpty())
+    val price = rememberTextFieldState(subscription?.price?.let(::plain).orEmpty())
     var currency by rememberSaveable { mutableStateOf(subscription?.currency ?: "CNY") }
     var period by rememberSaveable { mutableStateOf(subscription?.period ?: Period.YEAR) }
     var paid by rememberSaveable { mutableStateOf((subscription?.paid ?: today).toString()) }
     var renews by rememberSaveable { mutableStateOf(subscription?.renews?.toString()) }
     var autoRenew by rememberSaveable { mutableStateOf(subscription?.autoRenew == true) }
-    var paidWith by rememberSaveable { mutableStateOf(subscription?.paidWith.orEmpty()) }
+    val paidWith = rememberTextFieldState(subscription?.paidWith.orEmpty())
     var ended by rememberSaveable { mutableStateOf(subscription?.ended?.toString()) }
-    var note by rememberSaveable { mutableStateOf(subscription?.note.orEmpty()) }
+    val note = rememberTextFieldState(subscription?.note.orEmpty())
     var public by rememberSaveable { mutableStateOf(subscription?.private != true) }
     var picking by remember { mutableStateOf<String?>(null) }
-    val valid = name.isNotBlank() && price.toDoubleOrNull() != null
+    val valid = name.text.isNotBlank() && price.text.toString().toDoubleOrNull() != null
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = AppColors.sheet) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = Space.l)) {
             Column(Modifier.padding(horizontal = Space.gutter), verticalArrangement = Arrangement.spacedBy(Space.l)) {
                 Text(subscription?.name ?: stringResource(Res.string.subscription_add), style = AppTheme.typography.title, modifier = Modifier.semantics { heading() })
-                OutlinedTextField(name, { name = it }, label = { Text(stringResource(Res.string.subscription_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("subscription_name"))
+                OutlinedTextField(name, label = { Text(stringResource(Res.string.subscription_name)) }, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth().testTag("subscription_name"))
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.m), verticalAlignment = Alignment.CenterVertically) {
-                    NumberField(stringResource(Res.string.subscription_price), price, Modifier.weight(1f)) { price = it }
+                    NumberField(stringResource(Res.string.subscription_price), price, Modifier.weight(1f))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
                         listOf("CNY", "USD").forEach { code ->
                             FilterChip(selected = currency == code, onClick = { currency = code }, label = { Text(currencySymbol(code)) })
@@ -540,13 +544,13 @@ private fun SubscriptionSheet(container: AppContainer, subscription: Subscriptio
             Column(Modifier.padding(horizontal = Space.gutter).padding(top = Space.l), verticalArrangement = Arrangement.spacedBy(Space.l)) {
                 if (ended != null) DateField(stringResource(Res.string.subscriptions_ended), ended.orEmpty(), Modifier.fillMaxWidth()) { picking = "ended" }
                 OutlinedTextField(
-                    paidWith, { paidWith = it },
+                    paidWith,
                     label = { Text(stringResource(Res.string.subscription_paid_with)) },
                     supportingText = { Text(stringResource(Res.string.subscription_paid_with_note)) },
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(note, { note = it }, label = { Text(stringResource(Res.string.subscription_note)) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(note, label = { Text(stringResource(Res.string.subscription_note)) }, modifier = Modifier.fillMaxWidth())
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     if (subscription != null) {
                         TextButton(onClick = { scope.launch { container.repository.deleteEntry(subscription.uid); onDismiss() } }, modifier = Modifier.testTag("subscription_delete")) {
@@ -558,16 +562,16 @@ private fun SubscriptionSheet(container: AppContainer, subscription: Subscriptio
                         enabled = valid,
                         onClick = {
                             val edit = SubscriptionEdit(
-                                name = name.trim(),
-                                price = price.toDouble(),
+                                name = name.text.toString().trim(),
+                                price = price.text.toString().toDouble(),
                                 currency = currency,
                                 period = period,
                                 paid = LocalDate.parse(paid),
                                 renews = renews?.takeIf { period != Period.ONCE }?.let(LocalDate::parse),
                                 autoRenew = autoRenew && period != Period.ONCE,
-                                paidWith = paidWith.trim(),
+                                paidWith = paidWith.text.toString().trim(),
                                 ended = ended?.let(LocalDate::parse),
-                                note = note.trim(),
+                                note = note.text.toString().trim(),
                                 private = !public,
                             )
                             scope.launch {
@@ -608,11 +612,15 @@ private fun DateField(label: String, day: String, modifier: Modifier = Modifier,
 }
 
 @Composable
-private fun NumberField(label: String, value: String, modifier: Modifier = Modifier, onChange: (String) -> Unit) {
+private fun NumberField(label: String, state: TextFieldState, modifier: Modifier = Modifier) {
     OutlinedTextField(
-        value, { text -> onChange(text.filter { it.isDigit() || it == '.' }) },
+        state,
         label = { Text(label) },
-        singleLine = true,
+        inputTransformation = {
+            val kept = asCharSequence().filter { it.isDigit() || it == '.' }
+            if (kept.length != length) replace(0, length, kept)
+        },
+        lineLimits = TextFieldLineLimits.SingleLine,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = modifier,
     )

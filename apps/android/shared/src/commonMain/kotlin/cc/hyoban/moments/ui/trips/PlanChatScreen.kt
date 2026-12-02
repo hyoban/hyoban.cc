@@ -1962,11 +1962,12 @@ private fun ChatComposer(
             horizontalArrangement = Arrangement.spacedBy(Space.s),
         ) {
             val style = AppTheme.typography.body.copy(color = tokens.tx)
+            // The draft kept in the chat, so a suggestion or a sent message can fill or clear it.
+            val field = cc.hyoban.moments.ui.design.rememberFieldState(text, onText)
             androidx.compose.foundation.text.BasicTextField(
-                value = text,
-                onValueChange = onText,
+                field,
                 textStyle = style,
-                maxLines = 5,
+                lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(tokens.tx),
                 modifier = Modifier
                     .weight(1f)
@@ -1977,10 +1978,10 @@ private fun ChatComposer(
                     }
                     .testTag("plan_chat_field"),
                 // At least the circle's 36, its line centred on the circle's while it is one line.
-                decorationBox = { field ->
+                decorator = { inner ->
                     Box(Modifier.heightIn(min = 36.dp), contentAlignment = Alignment.CenterStart) {
-                        if (text.isEmpty()) Text(stringResource(Res.string.plan_chat_hint), style = style, color = tokens.tx3)
-                        field()
+                        if (field.text.isEmpty()) Text(stringResource(Res.string.plan_chat_hint), style = style, color = tokens.tx3)
+                        inner()
                     }
                 },
             )

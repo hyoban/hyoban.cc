@@ -7,8 +7,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,7 +24,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cc.hyoban.moments.AppContainer
@@ -146,7 +146,7 @@ fun ModelDialog(
     hint: StringResource = Res.string.ai_model_hint,
     onSave: (String) -> Unit,
 ) {
-    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(0, value.length))) }
+    val field = rememberTextFieldState(value, TextRange(0, value.length))
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     // The service's models: null while asked, then the list, or why there is none.
@@ -169,12 +169,11 @@ fun ModelDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 OutlinedTextField(
-                    value = field,
-                    onValueChange = { field = it },
+                    field,
                     placeholder = { Text(stringResource(hint)) },
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { onSave(field.text) }),
+                    onKeyboardAction = { onSave(field.text.toString()) },
                     modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("ai_model_field"),
                 )
                 when {
@@ -183,7 +182,7 @@ fun ModelDialog(
                     models == null -> Spinner(Modifier.size(24.dp))
                     else -> {
                         // Narrowed by what is typed, unless what is typed is what was set.
-                        val typed = field.text.trim()
+                        val typed = field.text.toString().trim()
                         val shown = models!!.filter { typed.isEmpty() || typed == value || it.contains(typed, ignoreCase = true) }
                         if (shown.isEmpty()) {
                             Text(stringResource(Res.string.ai_models_none), style = AppTheme.typography.caption, color = tokens.tx2)
@@ -211,7 +210,7 @@ fun ModelDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(field.text) }, modifier = Modifier.testTag("ai_model_save")) { Text(stringResource(Res.string.action_confirm)) }
+            TextButton(onClick = { onSave(field.text.toString()) }, modifier = Modifier.testTag("ai_model_save")) { Text(stringResource(Res.string.action_confirm)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
@@ -231,7 +230,7 @@ fun NotesDialog(
     tag: String = "ai_notes",
     onSave: (String) -> Unit,
 ) {
-    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    val field = rememberTextFieldState(value, TextRange(value.length))
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     AlertDialog(
@@ -240,18 +239,16 @@ fun NotesDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 OutlinedTextField(
-                    value = field,
-                    onValueChange = { field = it },
+                    field,
                     placeholder = { Text(stringResource(hint)) },
-                    minLines = 4,
-                    maxLines = 10,
+                    lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 4, maxHeightInLines = 10),
                     modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("${tag}_field"),
                 )
                 Text(stringResource(note), style = AppTheme.typography.caption, color = tokens.tx2)
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(field.text) }, modifier = Modifier.testTag("${tag}_save")) { Text(stringResource(Res.string.action_confirm)) }
+            TextButton(onClick = { onSave(field.text.toString()) }, modifier = Modifier.testTag("${tag}_save")) { Text(stringResource(Res.string.action_confirm)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )

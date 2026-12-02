@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import cc.hyoban.moments.ui.design.AlertDialog
 import cc.hyoban.moments.ui.design.Icon
@@ -143,14 +145,14 @@ private fun CategoryDialog(
     onMerge: (String) -> Unit,
     onDelete: () -> Unit,
 ) {
-    var name by remember { mutableStateOf(category.name) }
+    val name = rememberTextFieldState(category.name)
     var merging by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(category.name) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                OutlinedTextField(name, { name = it }, label = { Text(stringResource(Res.string.ledger_category_name)) }, singleLine = true)
+                OutlinedTextField(name, label = { Text(stringResource(Res.string.ledger_category_name)) }, lineLimits = TextFieldLineLimits.SingleLine)
                 if (category.parent == null) TextButton(onClick = onAddChild) { Text(stringResource(Res.string.ledger_add_subcategory)) }
                 if (others.isNotEmpty()) TextButton(onClick = { merging = true }) { Text(stringResource(Res.string.ledger_merge_category)) }
                 TextButton(onClick = onDelete, enabled = used == 0) {
@@ -161,7 +163,7 @@ private fun CategoryDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onRename(name.trim()) }, enabled = name.isNotBlank()) { Text(stringResource(Res.string.action_save)) } },
+        confirmButton = { TextButton(onClick = { onRename(name.text.toString().trim()) }, enabled = name.text.isNotBlank()) { Text(stringResource(Res.string.action_save)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
     if (merging) {
@@ -245,23 +247,23 @@ internal fun RatesSheet(container: PhoneContainer, onDismiss: () -> Unit) {
     }
 
     editing?.let { code ->
-        var value by remember { mutableStateOf(ledger.rates.latest(code)?.second?.let { "%.4f".format(1 / it) }.orEmpty()) }
+        val value = rememberTextFieldState(ledger.rates.latest(code)?.second?.let { "%.4f".format(1 / it) }.orEmpty())
         AlertDialog(
             onDismissRequest = { editing = null },
             title = { Text(stringResource(Res.string.ledger_rate_set, code)) },
             text = {
                 OutlinedTextField(
-                    value, { value = it },
+                    value,
                     prefix = { Text("1 $code = ") },
                     suffix = { Text("CNY") },
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     supportingText = { Text(stringResource(Res.string.ledger_rate_set_note)) },
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val yuan = value.toDoubleOrNull()?.takeIf { it > 0 } ?: return@TextButton
+                    val yuan = value.text.toString().toDoubleOrNull()?.takeIf { it > 0 } ?: return@TextButton
                     editing = null
                     scope.launch { container.ledger.putRates(mapOf(code to mapOf(LocalDate.now() to 1 / yuan))) }
                 }) { Text(stringResource(Res.string.action_save)) }

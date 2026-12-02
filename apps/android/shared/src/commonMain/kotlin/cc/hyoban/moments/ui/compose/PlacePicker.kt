@@ -27,7 +27,6 @@ import cc.hyoban.moments.ui.theme.fill
 import cc.hyoban.moments.ui.theme.SurfaceLevel
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import cc.hyoban.moments.ui.design.LocalContentColor
 import androidx.compose.ui.semantics.contentDescription
@@ -51,6 +50,7 @@ import cc.hyoban.moments.ui.design.FloatingActionButton
 import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.OutlinedTextField
+import cc.hyoban.moments.ui.design.rememberFieldState
 import cc.hyoban.moments.ui.design.IconButton
 import cc.hyoban.moments.ui.design.sheetSurface
 import androidx.compose.foundation.shape.ZeroCornerSize
@@ -68,6 +68,7 @@ import cc.hyoban.moments.ui.design.Surface
 import cc.hyoban.moments.ui.theme.cardBorder
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -750,12 +751,11 @@ private fun ChosenRow(
             LaunchedEffect(keyboardUp) { if (keyboardUp) keyboardCame = true else if (keyboardCame) onDone() }
             var focused by remember { mutableStateOf(false) }
             OutlinedTextField(
-                value = name,
-                onValueChange = onName,
+                rememberFieldState(name, onName),
                 label = { Text(stringResource(Res.string.place_name)) },
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { onDone() }),
+                onKeyboardAction = { onDone() },
                 modifier = Modifier.weight(1f).padding(vertical = Space.s).focusRequester(focus)
                     .onFocusChanged { if (focused && !it.isFocused) onDone() else focused = it.isFocused }
                     .testTag("place_name"),

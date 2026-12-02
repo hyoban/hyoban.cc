@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
@@ -115,14 +116,14 @@ class NasLinking(private val container: AppContainer, private val scope: Corouti
  */
 @Composable
 fun NasDialog(nas: Nas, onDismiss: () -> Unit, onForget: () -> Unit, onSave: (String, String, String) -> Unit) {
-    var link by remember { mutableStateOf(nas.link.value) }
-    var user by remember { mutableStateOf(nas.user.value) }
+    val link = rememberTextFieldState(nas.link.value)
+    val user = rememberTextFieldState(nas.user.value)
     val password = rememberTextFieldState()
     var hidden by remember { mutableStateOf(true) }
-    val ok = link.isNotBlank() && user.isNotBlank() && (nas.password.isSet || password.text.isNotEmpty())
+    val ok = link.text.isNotBlank() && user.text.isNotBlank() && (nas.password.isSet || password.text.isNotEmpty())
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val save = { if (ok) onSave(link, user, password.text.toString()) }
+    val save = { if (ok) onSave(link.text.toString(), user.text.toString(), password.text.toString()) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -130,19 +131,17 @@ fun NasDialog(nas: Nas, onDismiss: () -> Unit, onForget: () -> Unit, onSave: (St
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 OutlinedTextField(
-                    value = link,
-                    onValueChange = { link = it },
+                    link,
                     label = { Text(stringResource(Res.string.nas_link)) },
                     supportingText = { Text(stringResource(Res.string.nas_link_note)) },
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("nas_link"),
                 )
                 OutlinedTextField(
-                    value = user,
-                    onValueChange = { user = it },
+                    user,
                     label = { Text(stringResource(Res.string.webdav_user)) },
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth().testTag("nas_user"),
                 )

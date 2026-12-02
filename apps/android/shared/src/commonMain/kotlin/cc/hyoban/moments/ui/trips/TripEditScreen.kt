@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -93,7 +95,7 @@ fun TripEditScreen(
     val trip = remember(trips, id) { id?.let { trips.firstOrNull { it.id == id } } }
     if (id != null && trip == null) return
     val today = remember { LocalDate.now().toString() }
-    var title by rememberSaveable { mutableStateOf(trip?.title ?: name.orEmpty()) }
+    val title = rememberTextFieldState(trip?.title ?: name.orEmpty())
     // Each end a day, or a time when known to the minute.
     var start by rememberSaveable { mutableStateOf(trip?.startAt ?: trip?.start ?: startDay ?: today) }
     var end by rememberSaveable { mutableStateOf(trip?.endAt ?: trip?.end ?: endDay ?: today) }
@@ -140,7 +142,7 @@ fun TripEditScreen(
     BackHandler(enabled = choosing != null) { choosing = null }
     val scope = rememberCoroutineScope()
     // Ends on its days in order, and, both to the minute on one day, the end after the start.
-    val valid = title.isNotBlank() && firstDay <= lastDay &&
+    val valid = title.text.isNotBlank() && firstDay <= lastDay &&
         (start.length <= 10 || end.length <= 10 || cc.hyoban.moments.data.trips.epochOf(start) <= cc.hyoban.moments.data.trips.epochOf(end))
     SubPage(
         when {
@@ -191,10 +193,9 @@ fun TripEditScreen(
         val form: @Composable () -> Unit = {
             OutlinedTextField(
                 title,
-                { title = it },
                 Modifier.fillMaxWidth().padding(horizontal = Space.gutter, vertical = Space.s).testTag("trip_title"),
                 label = { Text(stringResource(Res.string.trip_edit_name)) },
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
             )
             // Each end a record, its time that record's and not shown, or a time set by hand.
             SegmentedGroup(
@@ -321,9 +322,9 @@ fun TripEditScreen(
                             val visibility = if (private) Visibility.PRIVATE else Visibility.PUBLIC
                             val chosen = covers.map { it.substringBefore('/') to it.substringAfter('/') }
                             if (id == null) {
-                                onMade(container.repository.createTrip(title.trim(), start, end, visibility, include, exclude, chosen, from, to, planned))
+                                onMade(container.repository.createTrip(title.text.toString().trim(), start, end, visibility, include, exclude, chosen, from, to, planned))
                             } else {
-                                container.repository.editTrip(id, title.trim(), start, end, visibility, include = include, exclude = exclude, covers = chosen, from = from, to = to, planned = planned)
+                                container.repository.editTrip(id, title.text.toString().trim(), start, end, visibility, include = include, exclude = exclude, covers = chosen, from = from, to = to, planned = planned)
                                 onBack()
                             }
                         }

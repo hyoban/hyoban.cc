@@ -167,14 +167,13 @@ private fun RowField(value: String, onValueChange: (String) -> Unit, hint: Strin
     val measurer = rememberTextMeasurer()
     val width = if (fit) with(LocalDensity.current) { measurer.measure(value.ifEmpty { hint }, style).size.width.toDp() + CURSOR_ROOM } else null
     BasicTextField(
-        value,
-        onValueChange,
+        cc.hyoban.moments.ui.design.rememberFieldState(value, onValueChange),
         if (width != null) modifier.width(width) else modifier,
         textStyle = style.merge(TextStyle(color = color)),
-        singleLine = true,
+        lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.SingleLine,
         keyboardOptions = keyboardOptions,
         cursorBrush = SolidColor(tokens.tx),
-        decorationBox = { inner ->
+        decorator = { inner ->
             Box {
                 if (value.isEmpty()) Text(hint, style = style, color = tokens.tx3, maxLines = 1)
                 inner()

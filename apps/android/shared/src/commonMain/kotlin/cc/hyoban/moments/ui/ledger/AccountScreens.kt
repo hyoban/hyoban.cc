@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import cc.hyoban.moments.ui.design.AlertDialog
 import cc.hyoban.moments.ui.design.DropdownMenu
@@ -104,7 +106,7 @@ fun AccountScreen(container: AppContainer, id: String, nav: LedgerNav) {
     }
 
     if (calibrating) {
-        var value by remember { mutableStateOf(fieldOf(kotlin.math.abs(balance)).let { if (balance < 0) "-$it" else it }) }
+        val value = rememberTextFieldState(fieldOf(kotlin.math.abs(balance)).let { if (balance < 0) "-$it" else it })
         AlertDialog(
             onDismissRequest = { calibrating = false },
             title = { Text(stringResource(Res.string.ledger_calibrate)) },
@@ -112,10 +114,10 @@ fun AccountScreen(container: AppContainer, id: String, nav: LedgerNav) {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
                     Text(stringResource(Res.string.ledger_calibrate_note), style = AppTheme.typography.body)
                     OutlinedTextField(
-                        value, { value = it },
+                        value,
                         prefix = { Text(currencySymbol(account.currency)) },
-                        isError = parseSigned(value) == null,
-                        singleLine = true,
+                        isError = parseSigned(value.text.toString()) == null,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth().testTag("calibrate_field"),
                     )
@@ -123,7 +125,7 @@ fun AccountScreen(container: AppContainer, id: String, nav: LedgerNav) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val target = parseSigned(value) ?: return@TextButton
+                    val target = parseSigned(value.text.toString()) ?: return@TextButton
                     calibrating = false
                     scope.launch { container.ledger.saveAccount(account.copy(opening = account.opening + target - balance)) }
                 }) { Text(stringResource(Res.string.action_save)) }
@@ -144,27 +146,27 @@ fun AccountEditScreen(container: AppContainer, id: String?, nav: LedgerNav) {
     val ledger by container.ledger.ledger.collectAsStateWithLifecycle()
     val original = id?.let(ledger.accountsById::get)
     val scope = rememberCoroutineScope()
-    var name by rememberSaveable { mutableStateOf(original?.name.orEmpty()) }
+    val name = rememberTextFieldState(original?.name.orEmpty())
     var kind by rememberSaveable { mutableStateOf(original?.kind ?: AccountKind.DEBIT) }
     var currency by rememberSaveable { mutableStateOf(original?.currency ?: ledger.book?.currency ?: "CNY") }
-    var opening by rememberSaveable { mutableStateOf(original?.opening?.let { if (it < 0) "-" + fieldOf(-it) else fieldOf(it) }.orEmpty()) }
+    val opening = rememberTextFieldState(original?.opening?.let { if (it < 0) "-" + fieldOf(-it) else fieldOf(it) }.orEmpty())
     var counted by rememberSaveable { mutableStateOf(original?.counted ?: true) }
     var archived by rememberSaveable { mutableStateOf(original?.archived ?: false) }
-    var note by rememberSaveable { mutableStateOf(original?.note.orEmpty()) }
+    val note = rememberTextFieldState(original?.note.orEmpty())
     val used = original != null && ledger.txns.any { it.uses(original.id) }
     var deleting by remember { mutableStateOf(false) }
 
     fun save() {
-        if (name.isBlank()) return
+        if (name.text.isBlank()) return
         val account = Account(
             id = original?.id ?: Ulid.next(),
-            name = name.trim(),
+            name = name.text.trim().toString(),
             kind = kind,
             currency = currency,
-            opening = parseSigned(opening.ifBlank { "0" }) ?: 0,
+            opening = parseSigned(opening.text.toString().ifBlank { "0" }) ?: 0,
             counted = counted,
             archived = archived,
-            note = note.trim(),
+            note = note.text.trim().toString(),
             position = original?.position ?: ledger.accounts.size,
         )
         scope.launch {
@@ -177,7 +179,7 @@ fun AccountEditScreen(container: AppContainer, id: String?, nav: LedgerNav) {
         stringResource(if (original == null) Res.string.ledger_add_account else Res.string.ledger_edit_account),
         nav.back,
         close = true,
-        actions = { TextButton(onClick = ::save, enabled = name.isNotBlank(), modifier = Modifier.testTag("save_account")) { Text(stringResource(Res.string.action_save)) } },
+        actions = { TextButton(onClick = ::save, enabled = name.text.isNotBlank(), modifier = Modifier.testTag("save_account")) { Text(stringResource(Res.string.action_save)) } },
     ) {
         PageWidth(maxColumns = 1) { columns ->
             Column(
@@ -185,7 +187,7 @@ fun AccountEditScreen(container: AppContainer, id: String?, nav: LedgerNav) {
                     .padding(start = columns.margin, end = columns.margin, bottom = Space.xl),
             ) {
                 Column(Modifier.padding(horizontal = Space.gutter, vertical = Space.s), verticalArrangement = Arrangement.spacedBy(Space.m)) {
-                    OutlinedTextField(name, { name = it }, label = { Text(stringResource(Res.string.ledger_account_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("account_name"))
+                    OutlinedTextField(name, label = { Text(stringResource(Res.string.ledger_account_name)) }, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth().testTag("account_name"))
                     Text(stringResource(Res.string.ledger_account_kind), style = AppTheme.typography.label, color = tokens.tx2)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
                         AccountKind.entries.forEach { entry ->
@@ -209,16 +211,16 @@ fun AccountEditScreen(container: AppContainer, id: String?, nav: LedgerNav) {
                         }
                     }
                     OutlinedTextField(
-                        opening, { opening = it },
+                        opening,
                         label = { Text(stringResource(Res.string.ledger_opening)) },
                         supportingText = { Text(stringResource(if (kind.liability) Res.string.ledger_opening_owed_note else Res.string.ledger_opening_note)) },
                         prefix = { Text(currencySymbol(currency)) },
-                        isError = opening.isNotBlank() && parseSigned(opening) == null,
-                        singleLine = true,
+                        isError = opening.text.isNotBlank() && parseSigned(opening.text.toString()) == null,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedTextField(note, { note = it }, label = { Text(stringResource(Res.string.ledger_note)) }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(note, label = { Text(stringResource(Res.string.ledger_note)) }, modifier = Modifier.fillMaxWidth())
                 }
                 SegmentedGroup(
                     null,

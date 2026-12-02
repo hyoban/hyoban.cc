@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -112,9 +113,12 @@ fun DateDialog(day: LocalDate, title: String, onDismiss: () -> Unit, marked: Set
 @Composable
 private fun TimePart(value: String, onChange: (String) -> Unit, tag: String) {
     BasicTextField(
-        value,
-        { typed -> onChange(typed.filter(Char::isDigit).take(2)) },
-        singleLine = true,
+        rememberFieldState(value, onChange),
+        inputTransformation = {
+            val digits = asCharSequence().filter(Char::isDigit).take(2)
+            if (digits.length != length) replace(0, length, digits)
+        },
+        lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = AppTheme.typography.title.copy(color = tokens.tx, textAlign = TextAlign.Center),
         cursorBrush = SolidColor(tokens.tx),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),

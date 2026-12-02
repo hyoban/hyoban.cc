@@ -2,9 +2,11 @@ package cc.hyoban.moments.ui.moment
 
 import cc.hyoban.moments.res.*
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.OutlinedTextField
 import cc.hyoban.moments.ui.design.Text
+import cc.hyoban.moments.ui.design.rememberFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -30,10 +32,9 @@ internal fun TelegramAssistOptions(
         busy = busy,
     ) {
         OutlinedTextField(
-            value = destination,
-            onValueChange = onDestination,
+            state = rememberFieldState(destination, onDestination),
             enabled = !busy,
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             label = { Text(stringResource(Res.string.telegram_assist_target)) },
             modifier = Modifier.fillMaxWidth().testTag("telegram_assist_target"),
         )

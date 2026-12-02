@@ -11,12 +11,11 @@ import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.OutlinedTextField
 import cc.hyoban.moments.ui.design.Text
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.pluralStringResource
@@ -72,9 +71,10 @@ fun LedgerListScreen(container: AppContainer, filter: LedgerFilter, nav: LedgerN
     val moments by container.livedMoments.collectAsStateWithLifecycle()
     val trips by container.shownTrips.collectAsStateWithLifecycle()
     val places by container.repository.places.collectAsStateWithLifecycle()
-    var query by rememberSaveable { mutableStateOf("") }
+    val query = rememberTextFieldState()
+    val queryText = query.text.toString()
     val byUid = remember(moments) { moments.associateBy { it.uid } }
-    val bills = remember(ledger, filter, query, byUid, trips) { filterBills(ledger, filter, query, byUid, trips) }
+    val bills = remember(ledger, filter, queryText, byUid, trips) { filterBills(ledger, filter, queryText, byUid, trips) }
     val currency = filter.book?.let { id -> ledger.books.firstOrNull { it.id == id }?.currency } ?: ledger.book?.currency ?: "CNY"
     val sums = remember(ledger, bills, currency) { spendingOf(ledger, bills, currency) }
     // A trip's Moments with a cost, among its bills by their time, and what they came to apart from them.
@@ -96,10 +96,9 @@ fun LedgerListScreen(container: AppContainer, filter: LedgerFilter, nav: LedgerN
                 if (filter.search) {
                     OutlinedTextField(
                         query,
-                        { query = it },
                         placeholder = { Text(stringResource(Res.string.ledger_search_hint)) },
                         leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
-                        singleLine = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                         modifier = Modifier.fillMaxWidth().testTag("ledger_query"),
                     )
                 }

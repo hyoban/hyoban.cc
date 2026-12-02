@@ -25,6 +25,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -41,8 +45,6 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import cc.hyoban.moments.Setting
 import cc.hyoban.moments.ui.components.AppColors
@@ -54,6 +56,7 @@ import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.Button
 import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.design.IconButton
+import cc.hyoban.moments.ui.design.OutlinedSecureTextField
 import cc.hyoban.moments.ui.design.OutlinedTextField
 import cc.hyoban.moments.ui.design.Spinner
 import cc.hyoban.moments.ui.design.Text
@@ -61,6 +64,7 @@ import cc.hyoban.moments.ui.theme.Corners
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.tokens
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.flow.drop
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 private enum class Step { Welcome, Start, Connect, Import, Module }
@@ -218,12 +222,21 @@ private fun Start(onBack: () -> Unit, onSite: () -> Unit, onImport: () -> Unit, 
 @Composable
 private fun Connect(container: AppContainer, onBack: () -> Unit, onNext: () -> Unit) {
     val settings = container.settings
-    var url by rememberSaveable { mutableStateOf(settings.apiUrl.value) }
-    var token by rememberSaveable { mutableStateOf("") }
+    val urlField = rememberTextFieldState(settings.apiUrl.value)
+    val tokenField = rememberTextFieldState()
+    val url = urlField.text.toString()
+    val token = tokenField.text.toString()
     var shown by rememberSaveable { mutableStateOf(false) }
     var badUrl by rememberSaveable { mutableStateOf(false) }
     var failed by rememberSaveable { mutableStateOf(false) }
     var reading by remember { mutableStateOf<Deferred<Result<Long>>?>(null) }
+    // A changed address or token clears what was said of the last one.
+    LaunchedEffect(urlField) {
+        snapshotFlow { urlField.text.toString() }.drop(1).collect { badUrl = false; failed = false }
+    }
+    LaunchedEffect(tokenField) {
+        snapshotFlow { tokenField.text.toString() }.drop(1).collect { failed = false }
+    }
     LaunchedEffect(reading) {
         val job = reading ?: return@LaunchedEffect
         if (job.await().isFailure) {
@@ -255,8 +268,7 @@ private fun Connect(container: AppContainer, onBack: () -> Unit, onNext: () -> U
     }) {
         Column(Modifier.padding(horizontal = Space.gutter), verticalArrangement = Arrangement.spacedBy(Space.l)) {
             OutlinedTextField(
-                url,
-                { url = it; badUrl = false; failed = false },
+                urlField,
                 Modifier.fillMaxWidth().testTag("onboarding_api_url"),
                 enabled = !busy,
                 label = { Text(stringResource(Res.string.onboarding_api_url)) },
@@ -264,11 +276,10 @@ private fun Connect(container: AppContainer, onBack: () -> Unit, onNext: () -> U
                 isError = badUrl,
                 supportingText = if (badUrl) { { Text(stringResource(Res.string.onboarding_bad_url)) } } else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
             )
-            OutlinedTextField(
-                token,
-                { token = it; failed = false },
+            OutlinedSecureTextField(
+                tokenField,
                 Modifier.fillMaxWidth().testTag("onboarding_api_token"),
                 enabled = !busy,
                 label = { Text(stringResource(Res.string.onboarding_api_token)) },
@@ -279,9 +290,8 @@ private fun Connect(container: AppContainer, onBack: () -> Unit, onNext: () -> U
                 },
                 isError = failed,
                 supportingText = if (failed) { { Text(stringResource(Res.string.onboarding_failed)) } } else null,
-                visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
+                textObfuscationMode = if (shown) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                singleLine = true,
             )
             Text(stringResource(Res.string.onboarding_connect_note), Modifier.padding(horizontal = Space.xs), style = AppTheme.typography.caption, color = tokens.tx2)
         }

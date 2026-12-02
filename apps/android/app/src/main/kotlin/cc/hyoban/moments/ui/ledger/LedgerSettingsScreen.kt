@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import cc.hyoban.moments.ui.design.AlertDialog
 import cc.hyoban.moments.ui.design.FilterChip
 import cc.hyoban.moments.ui.design.Icon
@@ -262,7 +264,7 @@ fun LedgerSettingsScreen(container: PhoneContainer, nav: LedgerNav, startImport:
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BookSheet(container: PhoneContainer, book: Book, canDelete: Boolean, onDismiss: () -> Unit, onDelete: () -> Unit, onSave: (Book) -> Unit) {
-    var name by remember { mutableStateOf(book.name) }
+    val name = rememberTextFieldState(book.name)
     var currency by remember { mutableStateOf(book.currency) }
     var archived by remember { mutableStateOf(book.archived) }
     var confirming by remember { mutableStateOf(false) }
@@ -271,9 +273,9 @@ private fun BookSheet(container: PhoneContainer, book: Book, canDelete: Boolean,
             Column(Modifier.padding(horizontal = Space.gutter)) {
                 Text(book.name, style = AppTheme.typography.title, modifier = Modifier.semantics { heading() })
                 OutlinedTextField(
-                    name, { name = it },
+                    name,
                     label = { Text(stringResource(Res.string.ledger_book_name)) },
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     modifier = Modifier.fillMaxWidth().padding(top = Space.l).testTag("book_name"),
                 )
                 SheetCaption(stringResource(Res.string.ledger_book_currency))
@@ -299,8 +301,8 @@ private fun BookSheet(container: PhoneContainer, book: Book, canDelete: Boolean,
                 ),
             )
             Button(
-                onClick = { onSave(book.copy(name = name.trim(), currency = currency, archived = archived)) },
-                enabled = name.isNotBlank(),
+                onClick = { onSave(book.copy(name = name.text.toString().trim(), currency = currency, archived = archived)) },
+                enabled = name.text.isNotBlank(),
                 modifier = Modifier.align(Alignment.End).padding(start = Space.gutter, end = Space.gutter, top = Space.l).testTag("book_save"),
             ) { Text(stringResource(Res.string.action_save)) }
         }

@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -54,6 +56,7 @@ import cc.hyoban.moments.ui.settings.SettingsGroupView
 import cc.hyoban.moments.ui.settings.SettingsRow
 import cc.hyoban.moments.ui.theme.Space
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 import java.text.DateFormat
@@ -279,7 +282,7 @@ private data class LaunchableApp(val packageName: String, val label: String)
 @Composable
 private fun AppList(modifier: Modifier, onPick: (String, String) -> Unit) {
     val context = LocalContext.current
-    var query by remember { mutableStateOf("") }
+    val query = rememberTextFieldState()
     val apps by produceState<List<LaunchableApp>>(emptyList()) {
         value = withContext(Dispatchers.IO) {
             context.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
@@ -289,10 +292,11 @@ private fun AppList(modifier: Modifier, onPick: (String, String) -> Unit) {
     }
     val duplicates = remember(apps) { apps.groupingBy { it.label }.eachCount().filterValues { it > 1 }.keys }
     Column(modifier.padding(top = Space.l, bottom = Space.l)) {
-        OutlinedTextField(query, { query = it }, label = { Text(stringResource(Res.string.side_key_search_apps)) }, singleLine = true,
+        OutlinedTextField(query, label = { Text(stringResource(Res.string.side_key_search_apps)) }, lineLimits = TextFieldLineLimits.SingleLine,
             modifier = Modifier.fillMaxWidth().padding(horizontal = Space.gutter).testTag("sidekey_app_search"))
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = Space.s)) {
-            apps.filter { it.label.contains(query, true) || it.packageName.contains(query, true) }.forEach { app ->
+            val search = query.text.toString()
+            apps.filter { it.label.contains(search, true) || it.packageName.contains(search, true) }.forEach { app ->
                 ListItem(
                     headlineContent = { Text(app.label) },
                     supportingContent = if (app.label in duplicates) {
@@ -308,13 +312,14 @@ private fun AppList(modifier: Modifier, onPick: (String, String) -> Unit) {
 /** A link or an app's URI typed in, saved once it is one. */
 @Composable
 private fun LinkField(initial: String, onPick: (String) -> Unit) {
-    var value by remember { mutableStateOf(initial) }
+    val value = rememberTextFieldState(initial)
     var error by remember { mutableStateOf(false) }
+    LaunchedEffect(value) { snapshotFlow { value.text.toString() }.drop(1).collect { error = false } }
     Column(Modifier.fillMaxWidth().padding(start = Space.gutter, end = Space.gutter, top = Space.l, bottom = Space.l)) {
-        OutlinedTextField(value, { value = it; error = false }, label = { Text(stringResource(Res.string.side_key_uri_label)) },
+        OutlinedTextField(value, label = { Text(stringResource(Res.string.side_key_uri_label)) },
             isError = error, supportingText = if (error) ({ Text(stringResource(Res.string.side_key_invalid_uri)) }) else null,
-            singleLine = true, modifier = Modifier.fillMaxWidth().testTag("sidekey_uri"))
-        Button(onClick = { val link = value.trim(); if (SideKeyActions.validLink(link)) onPick(link) else error = true },
+            lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth().testTag("sidekey_uri"))
+        Button(onClick = { val link = value.text.toString().trim(); if (SideKeyActions.validLink(link)) onPick(link) else error = true },
             modifier = Modifier.align(Alignment.End).padding(top = Space.l)) {
             Text(stringResource(Res.string.action_save))
         }
@@ -323,19 +328,20 @@ private fun LinkField(initial: String, onPick: (String) -> Unit) {
 
 @Composable
 private fun TimingPicker(config: SideKeyConfig, onDismiss: () -> Unit, onPick: (Int, Int) -> Unit) {
-    var double by remember { mutableStateOf(config.doubleMs.toString()) }
-    var long by remember { mutableStateOf(config.longMs.toString()) }
+    val double = rememberTextFieldState(config.doubleMs.toString())
+    val long = rememberTextFieldState(config.longMs.toString())
     var error by remember { mutableStateOf(false) }
+    LaunchedEffect(double, long) { snapshotFlow { double.text.toString() to long.text.toString() }.drop(1).collect { error = false } }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(Res.string.side_key_timing)) }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
-            OutlinedTextField(double, { double = it; error = false }, label = { Text(stringResource(Res.string.side_key_double_time)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, isError = error)
-            OutlinedTextField(long, { long = it; error = false }, label = { Text(stringResource(Res.string.side_key_long_time)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, isError = error)
+            OutlinedTextField(double, label = { Text(stringResource(Res.string.side_key_double_time)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), lineLimits = TextFieldLineLimits.SingleLine, isError = error)
+            OutlinedTextField(long, label = { Text(stringResource(Res.string.side_key_long_time)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), lineLimits = TextFieldLineLimits.SingleLine, isError = error)
             if (error) Text(stringResource(Res.string.side_key_invalid_timing), style = AppTheme.typography.caption)
         }
     }, confirmButton = { TextButton(onClick = {
-        val d = double.toIntOrNull(); val l = long.toIntOrNull()
+        val d = double.text.toString().toIntOrNull(); val l = long.text.toString().toIntOrNull()
         if (d != null && l != null && d in 150..600 && l in 400..2000) onPick(d, l) else error = true
     }) { Text(stringResource(Res.string.action_save)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } })

@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.animation.core.LinearEasing
@@ -68,6 +69,7 @@ import cc.hyoban.moments.ui.design.Button
 import cc.hyoban.moments.ui.design.FilterChip
 import cc.hyoban.moments.ui.design.LinearProgressIndicator
 import cc.hyoban.moments.ui.design.OutlinedTextField
+import cc.hyoban.moments.ui.design.rememberFieldState
 import cc.hyoban.moments.ui.design.SheetHandle
 import cc.hyoban.moments.ui.design.Text
 import cc.hyoban.moments.ui.design.TextButton
@@ -223,13 +225,12 @@ fun QuickBillSheet(container: AppContainer, state: QuickBillState, onMore: (Bill
                 TimeDialog(ends.withOffsetSameInstant(at.offset), onDismiss = { endOpen = false }) { picked -> draft.end = picked.toString(); state.error = null; endOpen = false }
             }
             OutlinedTextField(
-                value = draft.amount,
-                onValueChange = { draft.amount = it; state.error = null },
+                rememberFieldState(draft.amount) { draft.amount = it; state.error = null },
                 label = { Text(stringResource(Res.string.ledger_amount)) },
                 placeholder = { Text("¥") },
                 textStyle = AppTheme.typography.titlePage,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 enabled = !reading,
                 modifier = Modifier.fillMaxWidth().testTag("quick_bill_amount"),
             )
@@ -250,11 +251,10 @@ fun QuickBillSheet(container: AppContainer, state: QuickBillState, onMore: (Bill
             }
             state.error?.let { Text(stringResource(it), style = AppTheme.typography.caption, color = tokens.danger) }
             OutlinedTextField(
-                value = draft.note,
-                onValueChange = { draft.note = it },
+                rememberFieldState(draft.note) { draft.note = it },
                 label = { Text(stringResource(Res.string.ledger_note)) },
                 placeholder = { Text(stringResource(Res.string.ledger_note_hint)) },
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 enabled = !reading,
                 modifier = Modifier.fillMaxWidth().testTag("quick_bill_note"),
             )

@@ -15,24 +15,28 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import cc.hyoban.moments.ui.theme.tokens
 
@@ -132,10 +136,9 @@ private fun typed(textStyle: TextStyle, enabled: Boolean): TextStyle =
     textStyle.merge(TextStyle(color = if (enabled) tokens.tx else tokens.tx3))
 
 @Composable
-private fun StringField(
+private fun StateField(
     boxed: Boolean,
-    value: String,
-    onValueChange: (String) -> Unit,
+    state: TextFieldState,
     modifier: Modifier,
     enabled: Boolean,
     readOnly: Boolean,
@@ -148,57 +151,31 @@ private fun StringField(
     suffix: (@Composable () -> Unit)?,
     supportingText: (@Composable () -> Unit)?,
     isError: Boolean,
-    visualTransformation: VisualTransformation,
+    inputTransformation: InputTransformation?,
+    outputTransformation: OutputTransformation?,
     keyboardOptions: KeyboardOptions,
-    keyboardActions: KeyboardActions,
-    singleLine: Boolean,
-    maxLines: Int,
-    minLines: Int,
+    onKeyboardAction: KeyboardActionHandler?,
+    lineLimits: TextFieldLineLimits,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val style = typed(textStyle, enabled)
+    val singleLine = lineLimits == TextFieldLineLimits.SingleLine
     BasicTextField(
-        value, onValueChange, modifier, enabled, readOnly, style, keyboardOptions, keyboardActions, singleLine,
-        if (singleLine) 1 else maxLines, minLines, visualTransformation, interactionSource = interaction, cursorBrush = SolidColor(tokens.tx),
-        decorationBox = { inner ->
-            Decoration(inner, value.isEmpty(), focused, boxed, singleLine, style, enabled, isError, label, placeholder, leadingIcon, trailingIcon, prefix, suffix, supportingText)
-        },
-    )
-}
-
-@Composable
-private fun ValueField(
-    boxed: Boolean,
-    value: TextFieldValue,
-    onValueChange: (TextFieldValue) -> Unit,
-    modifier: Modifier,
-    enabled: Boolean,
-    readOnly: Boolean,
-    textStyle: TextStyle,
-    label: (@Composable () -> Unit)?,
-    placeholder: (@Composable () -> Unit)?,
-    leadingIcon: (@Composable () -> Unit)?,
-    trailingIcon: (@Composable () -> Unit)?,
-    prefix: (@Composable () -> Unit)?,
-    suffix: (@Composable () -> Unit)?,
-    supportingText: (@Composable () -> Unit)?,
-    isError: Boolean,
-    visualTransformation: VisualTransformation,
-    keyboardOptions: KeyboardOptions,
-    keyboardActions: KeyboardActions,
-    singleLine: Boolean,
-    maxLines: Int,
-    minLines: Int,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val style = typed(textStyle, enabled)
-    BasicTextField(
-        value, onValueChange, modifier, enabled, readOnly, style, keyboardOptions, keyboardActions, singleLine,
-        if (singleLine) 1 else maxLines, minLines, visualTransformation, interactionSource = interaction, cursorBrush = SolidColor(tokens.tx),
-        decorationBox = { inner ->
-            Decoration(inner, value.text.isEmpty(), focused, boxed, singleLine, style, enabled, isError, label, placeholder, leadingIcon, trailingIcon, prefix, suffix, supportingText)
+        state,
+        modifier,
+        enabled = enabled,
+        readOnly = readOnly,
+        inputTransformation = inputTransformation,
+        textStyle = style,
+        keyboardOptions = keyboardOptions,
+        onKeyboardAction = onKeyboardAction,
+        lineLimits = lineLimits,
+        interactionSource = interaction,
+        cursorBrush = SolidColor(tokens.tx),
+        outputTransformation = outputTransformation,
+        decorator = TextFieldDecorator { inner ->
+            Decoration(inner, state.text.isEmpty(), focused, boxed, singleLine, style, enabled, isError, label, placeholder, leadingIcon, trailingIcon, prefix, suffix, supportingText)
         },
     )
 }
@@ -206,8 +183,7 @@ private fun ValueField(
 /** A field with no box of its own, for one already inside a group: the text alone, its name over it. */
 @Composable
 fun TextField(
-    value: String,
-    onValueChange: (String) -> Unit,
+    state: TextFieldState,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     readOnly: Boolean = false,
@@ -220,19 +196,17 @@ fun TextField(
     suffix: (@Composable () -> Unit)? = null,
     supportingText: (@Composable () -> Unit)? = null,
     isError: Boolean = false,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
+    inputTransformation: InputTransformation? = null,
+    outputTransformation: OutputTransformation? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    keyboardActions: KeyboardActions = KeyboardActions.Default,
-    singleLine: Boolean = false,
-    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
-    minLines: Int = 1,
-) = StringField(false, value, onValueChange, modifier, enabled, readOnly, textStyle, label, placeholder, leadingIcon, trailingIcon, prefix, suffix, supportingText, isError, visualTransformation, keyboardOptions, keyboardActions, singleLine, maxLines, minLines)
+    onKeyboardAction: KeyboardActionHandler? = null,
+    lineLimits: TextFieldLineLimits = TextFieldLineLimits.Default,
+) = StateField(false, state, modifier, enabled, readOnly, textStyle, label, placeholder, leadingIcon, trailingIcon, prefix, suffix, supportingText, isError, inputTransformation, outputTransformation, keyboardOptions, onKeyboardAction, lineLimits)
 
 /** A field in a box on the surface, its name above it. */
 @Composable
 fun OutlinedTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
+    state: TextFieldState,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     readOnly: Boolean = false,
@@ -245,56 +219,54 @@ fun OutlinedTextField(
     suffix: (@Composable () -> Unit)? = null,
     supportingText: (@Composable () -> Unit)? = null,
     isError: Boolean = false,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
+    inputTransformation: InputTransformation? = null,
+    outputTransformation: OutputTransformation? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    keyboardActions: KeyboardActions = KeyboardActions.Default,
-    singleLine: Boolean = false,
-    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
-    minLines: Int = 1,
-) = StringField(true, value, onValueChange, modifier, enabled, readOnly, textStyle, label, placeholder, leadingIcon, trailingIcon, prefix, suffix, supportingText, isError, visualTransformation, keyboardOptions, keyboardActions, singleLine, maxLines, minLines)
+    onKeyboardAction: KeyboardActionHandler? = null,
+    lineLimits: TextFieldLineLimits = TextFieldLineLimits.Default,
+) = StateField(true, state, modifier, enabled, readOnly, textStyle, label, placeholder, leadingIcon, trailingIcon, prefix, suffix, supportingText, isError, inputTransformation, outputTransformation, keyboardOptions, onKeyboardAction, lineLimits)
 
+/**
+ * A field's state for a [value] kept elsewhere: what is typed goes to [onValueChange], and a [value]
+ * changed from outside (cleared, filled in) replaces the text, the cursor at its end. For a value
+ * only the field changes, keep a [TextFieldState] itself instead.
+ */
 @Composable
-fun OutlinedTextField(
-    value: TextFieldValue,
-    onValueChange: (TextFieldValue) -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    readOnly: Boolean = false,
-    textStyle: TextStyle = AppTheme.typography.body,
-    label: (@Composable () -> Unit)? = null,
-    placeholder: (@Composable () -> Unit)? = null,
-    leadingIcon: (@Composable () -> Unit)? = null,
-    trailingIcon: (@Composable () -> Unit)? = null,
-    prefix: (@Composable () -> Unit)? = null,
-    suffix: (@Composable () -> Unit)? = null,
-    supportingText: (@Composable () -> Unit)? = null,
-    isError: Boolean = false,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    keyboardActions: KeyboardActions = KeyboardActions.Default,
-    singleLine: Boolean = false,
-    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
-    minLines: Int = 1,
-) = ValueField(true, value, onValueChange, modifier, enabled, readOnly, textStyle, label, placeholder, leadingIcon, trailingIcon, prefix, suffix, supportingText, isError, visualTransformation, keyboardOptions, keyboardActions, singleLine, maxLines, minLines)
+fun rememberFieldState(value: String, onValueChange: (String) -> Unit): TextFieldState {
+    val state = rememberTextFieldState(value)
+    val change by rememberUpdatedState(onValueChange)
+    val current by rememberUpdatedState(value)
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { if (it != current) change(it) }
+    }
+    LaunchedEffect(value) {
+        if (value != state.text.toString()) state.setTextAndPlaceCursorAtEnd(value)
+    }
+    return state
+}
 
 /** A boxed field for a secret, its characters shown as dots unless [textObfuscationMode] says otherwise. */
 @Composable
 fun OutlinedSecureTextField(
     state: TextFieldState,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     label: (@Composable () -> Unit)? = null,
     placeholder: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
+    supportingText: (@Composable () -> Unit)? = null,
+    isError: Boolean = false,
     textObfuscationMode: TextObfuscationMode = TextObfuscationMode.RevealLastTyped,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     onKeyboardAction: KeyboardActionHandler? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val style = typed(AppTheme.typography.body, true)
+    val style = typed(AppTheme.typography.body, enabled)
     BasicSecureTextField(
         state,
         modifier,
+        enabled = enabled,
         textStyle = style,
         keyboardOptions = keyboardOptions,
         onKeyboardAction = onKeyboardAction,
@@ -302,7 +274,7 @@ fun OutlinedSecureTextField(
         interactionSource = interaction,
         cursorBrush = SolidColor(tokens.tx),
         decorator = TextFieldDecorator { inner ->
-            Decoration(inner, state.text.isEmpty(), focused, true, true, style, true, false, label, placeholder, null, trailingIcon, null, null, null)
+            Decoration(inner, state.text.isEmpty(), focused, true, true, style, enabled, isError, label, placeholder, null, trailingIcon, null, null, supportingText)
         },
     )
 }

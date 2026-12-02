@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -43,7 +42,6 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.Setting
@@ -138,8 +136,9 @@ private fun valid(text: String) = text.isBlank() || Setting.normalize(text).toHt
  */
 @Composable
 internal fun AddressDialog(setting: Setting, title: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
-    var field by remember { mutableStateOf(TextFieldValue(setting.value, TextRange(0, setting.value.length))) }
-    val ok = valid(field.text)
+    val field = rememberTextFieldState(setting.value, TextRange(0, setting.value.length))
+    val text = field.text.toString()
+    val ok = valid(text)
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
 
@@ -149,8 +148,7 @@ internal fun AddressDialog(setting: Setting, title: String, onDismiss: () -> Uni
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 OutlinedTextField(
-                    value = field,
-                    onValueChange = { field = it },
+                    field,
                     placeholder = { Text(setting.default.ifEmpty { "https://" }) },
                     isError = !ok,
                     // The error marked by an icon as well as the colour, as Material 3 asks of a field in error.
@@ -168,10 +166,10 @@ internal fun AddressDialog(setting: Setting, title: String, onDismiss: () -> Uni
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
                     // Done on the keyboard, or Enter on one plugged in, saves as confirm does.
-                    keyboardActions = KeyboardActions(onDone = { if (ok) onSave(field.text) }),
+                    onKeyboardAction = { if (ok) onSave(text) },
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
-                if (setting.default.isNotEmpty() && Setting.normalize(field.text) != setting.default) {
+                if (setting.default.isNotEmpty() && Setting.normalize(text) != setting.default) {
                     TextButton(onClick = { onSave(setting.default) }, modifier = Modifier.testTag("restore_default")) {
                         Text(stringResource(Res.string.action_restore_default))
                     }
@@ -179,7 +177,7 @@ internal fun AddressDialog(setting: Setting, title: String, onDismiss: () -> Uni
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(field.text) }, enabled = ok) { Text(stringResource(Res.string.action_confirm)) }
+            TextButton(onClick = { onSave(text) }, enabled = ok) { Text(stringResource(Res.string.action_confirm)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )

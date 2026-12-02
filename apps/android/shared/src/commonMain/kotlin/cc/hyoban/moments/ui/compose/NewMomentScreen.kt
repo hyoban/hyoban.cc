@@ -64,6 +64,7 @@ import androidx.compose.foundation.horizontalScroll
 import cc.hyoban.moments.ui.design.Sticker
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import cc.hyoban.moments.ui.design.AlertDialog
 import cc.hyoban.moments.ui.design.DropdownMenu
@@ -222,7 +223,10 @@ fun NewMomentScreen(
     val originalTime = remember(original) { original?.let { parseStamp(it.occurredAt) } }
     val originalPlace = remember(original) { original?.let { it.places.firstOrNull()?.let(PlaceChoice::Known) ?: PlaceChoice.None } }
 
-    var text by rememberSaveable { mutableStateOf(original?.text.orEmpty()) }
+    // The words as typed, the field's own state so the keyboard's composing and undo stay with it;
+    // read as plain text for everything else.
+    val words = rememberTextFieldState(original?.text.orEmpty())
+    val text = words.text.toString()
     var photos by remember { mutableStateOf(originalMedia.keys.toList()) }
     // The photos kept for the record, never picked for a cover: see MomentMedia.utility.
     val originalUtility = remember(originalMedia) { originalMedia.filterValues { !it.showcase }.keys }
@@ -595,10 +599,9 @@ fun NewMomentScreen(
             val focus = remember { FocusRequester() }
             // A new Moment starts at its words; one being changed waits to be told what to change.
             LaunchedEffect(Unit) { if (original == null && withMoment) focus.requestFocus() }
-            val words: @Composable () -> Unit = {
+            val wordsField: @Composable () -> Unit = {
                 TextField(
-                    value = text,
-                    onValueChange = { text = it },
+                    words,
                     placeholder = { Text(stringResource(Res.string.hint_moment_text)) },
                     textStyle = AppTheme.typography.bodyReading,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Default),
@@ -770,7 +773,7 @@ fun NewMomentScreen(
             if (sideways && withMoment && !keypad) {
                 Row(Modifier.fillMaxSize().imePadding().railPadding()) {
                     Column(Modifier.width(WORDS_COLUMN).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = LocalTopClearance.current, bottom = Space.xl)) {
-                        words()
+                        wordsField()
                     }
                     Box(Modifier.padding(top = LocalTopClearance.current).fillMaxHeight().width(1.dp).background(dividerColor()))
                     Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = LocalTopClearance.current, bottom = Space.xl)) {
@@ -786,7 +789,7 @@ fun NewMomentScreen(
                                 .verticalScroll(rememberScrollState())
                                 .padding(top = LocalTopClearance.current, bottom = if (keypad) Space.s else Space.xl),
                         ) {
-                            if (withMoment) words()
+                            if (withMoment) wordsField()
                             details()
                         }
                         aloneDraft?.Keypad(onSave = { if (!saving) save() })

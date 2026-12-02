@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
@@ -54,14 +55,15 @@ fun WebDavDialog(
     note: StringResource = Res.string.webdav_directory_note,
     onSave: (String, String, String) -> Unit,
 ) {
-    var url by remember { mutableStateOf(url) }
-    var user by remember { mutableStateOf(user) }
+    val urlField = rememberTextFieldState(url)
+    val userField = rememberTextFieldState(user)
+    val url = urlField.text.toString()
     val password = rememberTextFieldState()
     var hidden by remember { mutableStateOf(true) }
     val ok = url.isNotBlank() && Setting.normalize(url).toHttpUrlOrNull() != null
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val save = { if (ok) onSave(url, user, password.text.toString()) }
+    val save = { if (ok) onSave(url, userField.text.toString(), password.text.toString()) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -69,23 +71,21 @@ fun WebDavDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 OutlinedTextField(
-                    value = url,
-                    onValueChange = { url = it },
+                    urlField,
                     placeholder = { Text("https://") },
                     label = { Text(stringResource(Res.string.webdav_directory)) },
                     isError = url.isNotBlank() && !ok,
                     supportingText = {
                         Text(stringResource(if (url.isNotBlank() && !ok) Res.string.error_address else note))
                     },
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("webdav_url"),
                 )
                 OutlinedTextField(
-                    value = user,
-                    onValueChange = { user = it },
+                    userField,
                     label = { Text(stringResource(Res.string.webdav_user)) },
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth().testTag("webdav_user"),
                 )

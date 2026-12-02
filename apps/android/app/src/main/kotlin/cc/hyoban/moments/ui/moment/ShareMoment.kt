@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import cc.hyoban.moments.ui.design.AlertDialog
 import cc.hyoban.moments.ui.design.Icon
@@ -37,12 +39,14 @@ import androidx.compose.foundation.layout.height
 import cc.hyoban.moments.ui.design.SegmentedListItem
 import cc.hyoban.moments.ui.design.ListItemShapes
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -79,6 +83,7 @@ import cc.hyoban.moments.ui.components.FullScreenDialog
 import cc.hyoban.moments.ui.components.Thumbnail
 import cc.hyoban.moments.ui.theme.Space
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /** Menu order: complete text/photo composers, assisted sharing, manual captions, then manual albums. */
@@ -181,7 +186,8 @@ fun ShareMoment(moment: MomentRecord, urls: MediaUrls, initialTarget: ShareTarge
     var target by rememberSaveable(moment.uid, initialTarget) { mutableStateOf(initialTarget) }
     // The copy ends with when and where it was, its trip, each one's share of what it cost and how it was.
     val initialText = shareText(moment, place, trip)
-    var text by rememberSaveable(moment.uid, initialTarget) { mutableStateOf(initialText) }
+    val textState = rememberSaveable(moment.uid, initialTarget, saver = TextFieldState.Saver) { TextFieldState(initialText) }
+    val text = textState.text.toString()
     // Above the platform's limit, ask for an explicit choice instead of dropping photos.
     var selected by rememberSaveable(moment.uid, initialTarget) {
         mutableStateOf(if (photos.size <= target.limit) photos.map { it.uid } else emptyList())
@@ -205,6 +211,9 @@ fun ShareMoment(moment: MomentRecord, urls: MediaUrls, initialTarget: ShareTarge
     DisposableEffect(adapter) {
         adapter?.let { ShareAccessibilityService.resetStatus(it.id) }
         onDispose { adapter?.let { ShareAccessibilityService.cancel(it.id) } }
+    }
+    LaunchedEffect(textState, adapter) {
+        snapshotFlow { textState.text.toString() }.drop(1).collect { adapter?.let { ShareAccessibilityService.resetStatus(it.id) } }
     }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<StringResource?>(null) }
@@ -442,15 +451,10 @@ fun ShareMoment(moment: MomentRecord, urls: MediaUrls, initialTarget: ShareTarge
                 )
             }
             OutlinedTextField(
-                value = text,
-                onValueChange = { value ->
-                    text = value
-                    adapter?.let { ShareAccessibilityService.resetStatus(it.id) }
-                },
+                state = textState,
                 enabled = !busy && !assistRunning,
                 label = { Text(stringResource(Res.string.share_text)) },
-                minLines = 3,
-                maxLines = 6,
+                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 6),
                 modifier = Modifier.testTag("share_${target.tag}_text"),
             )
             if (photos.isNotEmpty()) {

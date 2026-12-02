@@ -54,6 +54,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import cc.hyoban.moments.ui.design.AlertDialog
 import cc.hyoban.moments.ui.design.ButtonDefaults
@@ -68,6 +70,7 @@ import cc.hyoban.moments.ui.design.ListItemDefaults
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.ModalBottomSheet
 import cc.hyoban.moments.ui.design.OutlinedTextField
+import cc.hyoban.moments.ui.design.rememberFieldState
 import cc.hyoban.moments.ui.design.SegmentedButton
 import cc.hyoban.moments.ui.design.SegmentedListItem
 import cc.hyoban.moments.ui.design.SingleChoiceSegmentedButtonRow
@@ -509,8 +512,7 @@ fun BillFields(
     if (!keypad) Box(Modifier.padding(horizontal = Space.gutter, vertical = Space.s)) {
         var currencies by remember { mutableStateOf(false) }
         OutlinedTextField(
-            value = draft.amount,
-            onValueChange = { draft.amount = it },
+            rememberFieldState(draft.amount) { draft.amount = it },
             label = { Text(stringResource(Res.string.ledger_amount)) },
             prefix = { Text(currencySymbol(shownCurrency)) },
             trailingIcon = {
@@ -519,7 +521,7 @@ fun BillFields(
             supportingText = cents?.takeIf { draft.amount.any { it == '+' || it == '-' } }?.let { { Text("= " + formatMoney(it, shownCurrency)) } },
             isError = draft.amount.isNotEmpty() && cents == null,
             textStyle = AppTheme.typography.titlePage,
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
             modifier = Modifier.fillMaxWidth().testTag("amount"),
         )
@@ -683,13 +685,12 @@ private fun PickRow(
 @Composable
 private fun AmountField(value: String, onChange: (String) -> Unit, label: String, currency: String, supporting: String?, tag: String) {
     OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
+        rememberFieldState(value, onChange),
         label = { Text(label) },
         prefix = { Text(currencySymbol(currency)) },
         supportingText = supporting?.let { { Text(it) } },
         isError = value.isNotEmpty() && parseAmount(value) == null,
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = Modifier.fillMaxWidth().testTag(tag),
     )
@@ -942,8 +943,7 @@ internal fun LinkChip(value: String?, label: String, icon: androidx.compose.ui.g
 private fun NoteField(draft: BillDraft) {
     Column(Modifier.padding(horizontal = Space.gutter, vertical = Space.s)) {
         OutlinedTextField(
-            value = draft.note,
-            onValueChange = { draft.note = it },
+            rememberFieldState(draft.note) { draft.note = it },
             label = { Text(stringResource(Res.string.ledger_note)) },
             leadingIcon = { Icon(AppIcons.Notes, contentDescription = null) },
             modifier = Modifier.fillMaxWidth().testTag("note"),
@@ -1017,10 +1017,9 @@ fun BillKeypad(
             // stands with the other fields instead, where there is height for it.
             if (withOptions) {
                 TextField(
-                    value = draft.note,
-                    onValueChange = { draft.note = it },
+                    rememberFieldState(draft.note) { draft.note = it },
                     placeholder = { Text(stringResource(Res.string.ledger_note_hint)) },
-                    maxLines = 3,
+                    lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 3),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     modifier = Modifier.fillMaxWidth().testTag("note"),
                 )
@@ -1109,11 +1108,10 @@ private fun SplitEditor(ledger: Ledger, splits: List<Pair<String, String>>, curr
         splits.forEachIndexed { index, (account, text) ->
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 OutlinedTextField(
-                    value = text,
-                    onValueChange = { value -> onChange(splits.mapIndexed { i, it -> if (i == index) it.first to value else it }) },
+                    rememberFieldState(text) { value -> onChange(splits.mapIndexed { i, it -> if (i == index) it.first to value else it }) },
                     label = { Text(ledger.accountsById[account]?.let { accountName(it) } ?: account) },
                     prefix = { Text(currencySymbol(currency)) },
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.weight(1f),
                 )
@@ -1192,7 +1190,7 @@ fun AccountSheet(ledger: Ledger, onDismiss: () -> Unit, onCreate: (Account) -> U
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun QuickAccountDialog(onDismiss: () -> Unit, onDone: (Account) -> Unit) {
-    var name by remember { mutableStateOf("") }
+    val name = rememberTextFieldState()
     var kind by remember { mutableStateOf(AccountKind.DEBIT) }
     var currency by remember { mutableStateOf("CNY") }
     AlertDialog(
@@ -1200,7 +1198,7 @@ private fun QuickAccountDialog(onDismiss: () -> Unit, onDone: (Account) -> Unit)
         title = { Text(stringResource(Res.string.ledger_add_account)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                OutlinedTextField(name, { name = it }, label = { Text(stringResource(Res.string.ledger_account_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(name, label = { Text(stringResource(Res.string.ledger_account_name)) }, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
                     AccountKind.entries.forEach { entry -> FilterChip(selected = kind == entry, onClick = { kind = entry }, label = { Text(accountKindLabel(entry)) }) }
                 }
@@ -1210,7 +1208,7 @@ private fun QuickAccountDialog(onDismiss: () -> Unit, onDone: (Account) -> Unit)
             }
         },
         confirmButton = {
-            TextButton(onClick = { onDone(Account(Ulid.next(), name.trim(), kind, currency, position = Int.MAX_VALUE / 2)) }, enabled = name.isNotBlank()) {
+            TextButton(onClick = { onDone(Account(Ulid.next(), name.text.trim().toString(), kind, currency, position = Int.MAX_VALUE / 2)) }, enabled = name.text.isNotBlank()) {
                 Text(stringResource(Res.string.action_add))
             }
         },
@@ -1240,12 +1238,12 @@ fun ChoiceSheet(options: List<Pair<String, String>>, onDismiss: () -> Unit, empt
 /** A name to give, a book's, a category's, as Material 3's basic dialog with a field. */
 @Composable
 fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onDone: (String) -> Unit) {
-    var name by remember { mutableStateOf(initial) }
+    val name = rememberTextFieldState(initial)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(name, { name = it }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("name_field")) },
-        confirmButton = { TextButton(onClick = { onDone(name.trim()) }, enabled = name.isNotBlank()) { Text(stringResource(Res.string.action_confirm)) } },
+        text = { OutlinedTextField(name, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth().testTag("name_field")) },
+        confirmButton = { TextButton(onClick = { onDone(name.text.trim().toString()) }, enabled = name.text.isNotBlank()) { Text(stringResource(Res.string.action_confirm)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
 }
