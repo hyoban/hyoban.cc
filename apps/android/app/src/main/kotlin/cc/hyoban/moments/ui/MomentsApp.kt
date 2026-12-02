@@ -53,12 +53,13 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -379,9 +380,8 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     }
     // A tab tapped twice, told to its page: back to its top, or the map to every place.
     val tabReselects = remember { MutableSharedFlow<Any>(extraBufferCapacity = 1) }
-    // 记录, the one button beside the tabs, on every tab alike, as iOS 27 keeps its prominent tab
-    // beside its tab bar: the bar keeps its length and place whichever tab is shown. Beside the
-    // floating bar, or under it down the rail.
+    // 记录, the one button over the tabs, on the timeline alone: on its own above the floating
+    // bar at the page's end, or under the bar down the rail.
     val currentOpenEditor by rememberUpdatedState(openEditor)
     val railedNow by rememberUpdatedState(railed)
     val tabAccessory: @Composable () -> Unit = remember {
@@ -505,10 +505,10 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
         }
     }
     val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    // The tab's button's room above the bar. Not animated: the pages lay their lists out with
-    // it, and a value changing every frame would lay out every list on the tab every frame; the
-    // snackbar, which moves with it, eases on its own.
-    val tabFab = if (!railed) fabHeight else 0.dp
+    // 记录 shows on the timeline alone, floating over its page, which keeps no room for it; only
+    // the snackbar rises above it.
+    val onTimeline = current == Feed
+    val shownFab = if (onTimeline && !railed) fabHeight else 0.dp
     val tabsHidden = remember { mutableStateOf(false) }
     val tabsHiddenNow = if (activeKept != null) activeKept.tabsHidden.value else tabsHidden.value
 
@@ -557,8 +557,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
         Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
             CompositionLocalProvider(
                 LocalBottomClearance provides clearance,
-                LocalFabClearance provides if (current != null) tabFab else 0.dp,
-                LocalTabClearance provides TabClearance(tabClearance, tabFab),
+                LocalTabClearance provides tabClearance,
                 LocalRailSpace provides rail,
                 LocalTabsHidden provides tabsHidden,
                 LocalMessages provides messages,
@@ -605,7 +604,6 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                             CompositionLocalProvider(
                                 LocalNavAnimatedScope provides atlasAnimatedScope,
                                 LocalBottomClearance provides tabClearance,
-                                LocalFabClearance provides tabFab,
                             ) {
                                 // Hidden from assistive technology from outside, as the map is given the same either way.
                                 Box(
@@ -645,7 +643,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                         }
                         // The other tabs' pages, kept composed once opened: a tab change shows one
                         // rather than building it again. The NavHost holds only their places.
-                        KeptTabsLayer(keptTabs, shown = owner.takeIf { it != Atlas }, active = current, clearance = TabClearance(tabClearance, tabFab), tabSlide)
+                        KeptTabsLayer(keptTabs, shown = owner.takeIf { it != Atlas }, active = current, clearance = tabClearance, tabSlide)
                         // The pages, made once, and a link's page put over its tab before the first
                         // frame, as the NavHost below would set them up: the app opens on it
                         // rather than sliding it in, and back, the top bar's and the system's, and
@@ -944,7 +942,9 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                     verticalArrangement = Arrangement.spacedBy(Space.m - GlassBar.HIT_SLOP.dp, Alignment.CenterVertically),
                 ) {
                     GlassTabBar(glassBar, barSlots, selectedSlot, menuRows, vertical = true, pageHaze, onSlot, onReselect)
-                    Box(Modifier.elasticPress()) { tabAccessory() }
+                    AnimatedVisibility(onTimeline, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
+                        Box(Modifier.elasticPress()) { tabAccessory() }
+                    }
                 }
             }
             AnimatedVisibility(
@@ -953,30 +953,37 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                 exit = slideOutVertically(transitions.defaultSpatialSpec()) { it },
                 modifier = navigation.align(Alignment.BottomCenter).fillMaxWidth(),
             ) {
-                // The tabs and the tab's button beside them, floating over the page together in the
-                // middle, over the scroll edge softening the page that passes under, which comes and
-                // goes with them.
-                Box(
-                    Modifier.fillMaxWidth()
-                        .edgeBlur(pageHaze, top = false)
-                        .onSizeChanged { barHeight = with(density) { it.height.toDp() } }
-                        // As iOS sets its tab bar, 21 from the screen's foot, the system's navigation
-                        // included, and never into it: a three-button bar is taller. The bar's hit
-                        // slop stands in for the room above and below it.
-                        .padding(
-                            start = Space.gutter - GlassBar.HIT_SLOP.dp,
-                            end = Space.gutter - GlassBar.HIT_SLOP.dp,
-                            bottom = maxOf(GlassBar.FOOT.dp, navBottom) - GlassBar.HIT_SLOP.dp,
-                            top = Space.s - GlassBar.HIT_SLOP.dp,
-                        ),
-                ) {
-                    // The bar takes what room the button leaves it, overlapping its slots more where
-                    // that is little; the same on every tab, so it never moves.
-                    BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        val barRoom = maxWidth - (56.dp + Space.m - GlassBar.HIT_SLOP.dp)
-                        Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
-                            GlassTabBar(glassBar, barSlots, selectedSlot, menuRows, vertical = false, pageHaze, onSlot, onReselect, maxLength = barRoom)
-                            Box(Modifier.padding(start = Space.m - GlassBar.HIT_SLOP.dp).elasticPress()) { tabAccessory() }
+                // 记录 on its own above the tabs at the page's end, then the tabs, floating over the
+                // page together, over the scroll edge softening the page that passes under, which
+                // comes and goes with them.
+                Column(Modifier.fillMaxWidth()) {
+                    // On the timeline alone, floating over the page rather than keeping a row of
+                    // its own, growing in and shrinking away as it is left. Its height lifts only
+                    // the snackbar.
+                    AnimatedVisibility(onTimeline, Modifier.align(Alignment.End), enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
+                        Box(
+                            Modifier.onSizeChanged { fabHeight = with(density) { it.height.toDp() } }
+                                .padding(end = Space.gutter)
+                                .elasticPress(),
+                        ) { tabAccessory() }
+                    }
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .edgeBlur(pageHaze, top = false)
+                            .onSizeChanged { barHeight = with(density) { it.height.toDp() } }
+                            // As iOS sets its tab bar, 21 from the screen's foot, the system's navigation
+                            // included, and never into it: a three-button bar is taller. The bar's hit
+                            // slop stands in for the room above and below it.
+                            .padding(
+                                start = Space.gutter - GlassBar.HIT_SLOP.dp,
+                                end = Space.gutter - GlassBar.HIT_SLOP.dp,
+                                bottom = maxOf(GlassBar.FOOT.dp, navBottom) - GlassBar.HIT_SLOP.dp,
+                                top = Space.s - GlassBar.HIT_SLOP.dp,
+                            ),
+                    ) {
+                        // The bar takes the width, the same on every tab, so it never moves.
+                        BoxWithConstraints(Modifier.fillMaxWidth()) {
+                            GlassTabBar(glassBar, barSlots, selectedSlot, menuRows, vertical = false, pageHaze, onSlot, onReselect, maxLength = maxWidth, modifier = Modifier.align(Alignment.Center))
                         }
                     }
                 }
@@ -991,7 +998,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
             // Moving with the bar as it comes and goes, on its spring, rather than ahead of it;
             // read as it is placed, so it moves without the app being composed again.
             val snackbarBottom = animateDpAsState(
-                if (viewer == null && current != null) clearance + tabFab else navBottom + if (viewer == null) (activeKept?.snackbarLift ?: snackbarLift).value else 0.dp,
+                if (viewer == null && current != null) clearance + shownFab else navBottom + if (viewer == null) (activeKept?.snackbarLift ?: snackbarLift).value else 0.dp,
                 transitions.defaultSpatialSpec(),
                 label = "snackbar",
             )
@@ -1095,12 +1102,10 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.switchesTab(forwar
 // and a fade would draw both pages offscreen, the page's blur with them, while the new one is
 // still being laid out.
 
-/** What a tab's page keeps clear of, the bar and the button over it, whichever page is shown. */
-data class TabClearance(val bottom: Dp, val fab: Dp)
-
-// Not static: they change as the bar and the button come and go, often as a page changes,
-// and only what reads them need be drawn again then, not every page under them.
-private val LocalTabClearance = compositionLocalOf { TabClearance(0.dp, 0.dp) }
+// What a tab's page keeps clear of, the bar, whichever page is shown. Not static: it changes as
+// the bar comes and goes, often as a page changes, and only what reads it need be drawn again
+// then, not every page under it.
+private val LocalTabClearance = compositionLocalOf { 0.dp }
 
 // Made once: a composable lambda that returns a value is not remembered for us, and a new
 // one given to its static local each time the app is composed would compose every page again.
@@ -1241,8 +1246,7 @@ internal fun ScreenFrame(scope: androidx.compose.animation.AnimatedContentScope,
     val gesture = LocalBackGesture.current
     CompositionLocalProvider(
         LocalNavAnimatedScope provides scope,
-        LocalBottomClearance provides if (tab) room.bottom else 0.dp,
-        LocalFabClearance provides if (tab) room.fab else 0.dp,
+        LocalBottomClearance provides if (tab) room else 0.dp,
     ) {
         if (gesture == null) {
             content(entry)
@@ -1299,7 +1303,7 @@ private val LocalKeptTabs = staticCompositionLocalOf<KeptTabs?> { null }
  * out. Only [active], the tab on top, has back.
  */
 @Composable
-private fun KeptTabsLayer(kept: KeptTabs, shown: Any?, active: Any?, clearance: TabClearance, slide: TabSlide) {
+private fun KeptTabsLayer(kept: KeptTabs, shown: Any?, active: Any?, clearance: Dp, slide: TabSlide) {
     val routes = kept.order.toList()
     Layout(
         content = {
@@ -1316,8 +1320,7 @@ private fun KeptTabsLayer(kept: KeptTabs, shown: Any?, active: Any?, clearance: 
                             CompositionLocalProvider(
                                 cc.hyoban.moments.ui.components.LocalTabRoot provides route.takeIf { r -> Tab.entries.none { it.route == r } },
                                 LocalNavAnimatedScope provides tab.scope,
-                                LocalBottomClearance provides clearance.bottom,
-                                LocalFabClearance provides clearance.fab,
+                                LocalBottomClearance provides clearance,
                                 LocalTabsHidden provides tab.tabsHidden,
                                 LocalSnackbarLift provides tab.snackbarLift,
                                 LocalNavigationEventDispatcherOwner provides back,

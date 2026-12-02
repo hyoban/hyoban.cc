@@ -62,7 +62,6 @@ import cc.hyoban.moments.ledger.runningTotals
 import cc.hyoban.moments.ledger.summarize
 import cc.hyoban.moments.ledger.weekdayAverages
 import cc.hyoban.moments.ui.LocalBottomClearance
-import cc.hyoban.moments.ui.LocalFabClearance
 import cc.hyoban.moments.ui.components.PageWidth
 import cc.hyoban.moments.ui.format.formatDate
 import cc.hyoban.moments.ui.format.formatMonth
@@ -154,7 +153,7 @@ fun StatsView(ledger: Ledger, books: Set<String>, currency: String, nav: LedgerN
     PageWidth(maxColumns = 1) { columns ->
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(start = columns.margin, top = LocalTopClearance.current, end = columns.margin, bottom = LocalBottomClearance.current + LocalFabClearance.current + Space.xl),
+                .padding(start = columns.margin, top = LocalTopClearance.current, end = columns.margin, bottom = LocalBottomClearance.current + Space.xl),
         ) {
             // One row for the stretch: the period between its arrows, and tapped, a menu of month,
             // year and all, rather than a segmented control over another row of the same.

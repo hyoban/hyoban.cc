@@ -65,9 +65,6 @@ fun OnTabReselect(route: Any?, action: suspend () -> Unit) {
 /** How much of the bottom the navigation bar covers on a tab screen, to leave clear under a list's last item. */
 val LocalBottomClearance = compositionLocalOf { 0.dp }
 
-/** How much more the tab's floating action button covers above the bar, for a list or a card to keep clear of. */
-val LocalFabClearance = compositionLocalOf { 0.dp }
-
 /**
  * How far a page's own controls at its foot lift the snackbar, which a page sets while it is
  * shown, as Material 3 nudges a snackbar above a toolbar rather than over it.

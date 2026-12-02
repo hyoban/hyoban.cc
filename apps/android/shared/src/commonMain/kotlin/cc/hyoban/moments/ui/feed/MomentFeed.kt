@@ -75,7 +75,6 @@ import cc.hyoban.moments.data.spec.Place
 import cc.hyoban.moments.data.spec.TripRecord
 import cc.hyoban.moments.data.trips.tripOf
 import cc.hyoban.moments.ui.LocalBottomClearance
-import cc.hyoban.moments.ui.LocalFabClearance
 import cc.hyoban.moments.ui.OnTabReselect
 import cc.hyoban.moments.ui.components.DayPill
 import cc.hyoban.moments.ui.components.MomentCard
@@ -187,7 +186,7 @@ fun MomentFeed(
             Triple(day, byDay[day].orEmpty(), items)
         }
     } }
-    val bottom = LocalBottomClearance.current + LocalFabClearance.current + Space.xl
+    val bottom = LocalBottomClearance.current + Space.xl
     val opened = remember { OpenedAtEnd() }
     val card: @Composable (MomentRecord, Modifier, Boolean) -> Unit = { moment, cardModifier, showDate ->
         MomentCard(

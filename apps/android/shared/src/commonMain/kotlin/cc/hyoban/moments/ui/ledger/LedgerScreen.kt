@@ -70,7 +70,6 @@ import cc.hyoban.moments.ledger.TxnKind
 import cc.hyoban.moments.ledger.assetsOf
 import cc.hyoban.moments.ledger.summarize
 import cc.hyoban.moments.ui.LocalBottomClearance
-import cc.hyoban.moments.ui.LocalFabClearance
 import cc.hyoban.moments.ui.components.PageWidth
 import cc.hyoban.moments.ui.components.railPadding
 import cc.hyoban.moments.ui.components.TitleMenu
@@ -371,7 +370,7 @@ fun BillList(
         LazyColumn(
             Modifier.fillMaxSize(),
             state = state,
-            contentPadding = PaddingValues(start = columns.margin, top = LocalTopClearance.current, end = columns.margin, bottom = LocalBottomClearance.current + LocalFabClearance.current + Space.xl),
+            contentPadding = PaddingValues(start = columns.margin, top = LocalTopClearance.current, end = columns.margin, bottom = LocalBottomClearance.current + Space.xl),
         ) {
             if (header != null) item(key = "header") { header() }
             items(lines, key = { it.key }, contentType = { it::class }) { line ->
@@ -484,7 +483,7 @@ private fun AssetsView(ledger: Ledger, currency: String, nav: LedgerNav, writabl
     PageWidth(maxColumns = 1) { columns ->
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(start = columns.margin, top = LocalTopClearance.current, end = columns.margin, bottom = LocalBottomClearance.current + LocalFabClearance.current + Space.xl),
+                .padding(start = columns.margin, top = LocalTopClearance.current, end = columns.margin, bottom = LocalBottomClearance.current + Space.xl),
         ) {
             Column(Modifier.padding(start = Space.gutter + Space.l, end = Space.gutter, top = Space.xl).semantics(mergeDescendants = true) {}) {
                 Text(stringResource(Res.string.ledger_net_assets), style = AppTheme.typography.label, color = tokens.tx2)
