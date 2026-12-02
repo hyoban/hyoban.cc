@@ -7,7 +7,6 @@ import cc.hyoban.moments.ui.design.AlertDialog
 import cc.hyoban.moments.ui.design.TextButton
 import android.Manifest
 import android.content.Intent
-import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -105,7 +104,7 @@ fun ConnectionAutomationSettings(container: PhoneContainer) {
     }
     // Bluetooth's Nearby devices is said first (35); location and notifications go on as they did.
     val nearby = rememberPermissionAsk(
-        if (Build.VERSION.SDK_INT >= 31) arrayOf(Manifest.permission.BLUETOOTH_CONNECT) else emptyArray(),
+        arrayOf(Manifest.permission.BLUETOOTH_CONNECT),
         PermissionWords(
             AppIcons.Bluetooth,
             stringResource(Res.string.permission_bluetooth_title),
@@ -127,7 +126,7 @@ fun ConnectionAutomationSettings(container: PhoneContainer) {
         if ((action == "bluetooth" || (action == "enable" && rules.bluetooth.isNotEmpty())) && !context.bluetoothAllowed()) {
             needed += Manifest.permission.BLUETOOTH_CONNECT
         }
-        if (action == "enable" && Build.VERSION.SDK_INT >= 33 && !context.granted(Manifest.permission.POST_NOTIFICATIONS)) {
+        if (action == "enable" && !context.granted(Manifest.permission.POST_NOTIFICATIONS)) {
             needed += Manifest.permission.POST_NOTIFICATIONS
         }
         if (needed.isEmpty()) afterPermission(action)

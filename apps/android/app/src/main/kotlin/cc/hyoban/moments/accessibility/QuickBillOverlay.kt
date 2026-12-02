@@ -3,7 +3,6 @@ package cc.hyoban.moments.accessibility
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.graphics.PixelFormat
-import android.os.Build
 import android.view.KeyEvent
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -64,7 +63,7 @@ internal class QuickBillOverlay(private val service: AccessibilityService) {
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             // Under the system bars, the sheet keeping clear of them by their insets.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setFitInsetsTypes(0)
+            setFitInsetsTypes(0)
         }
         owner.start()
         manager.addView(frame, params)

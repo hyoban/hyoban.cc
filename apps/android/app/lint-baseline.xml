@@ -46,244 +46,13 @@
     </issue>
 
     <issue
-        id="InlinedApi"
-        message="Field requires API level 33 (current min is 31): `android.Manifest.permission#NEARBY_WIFI_DEVICES`"
-        errorLine1="        add(Manifest.permission.NEARBY_WIFI_DEVICES)"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/cc/hyoban/moments/camera/CameraLink.kt"
-            line="53"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="InlinedApi"
-        message="Field requires API level 33 (current min is 31): `SAVED_NAME`"
-        errorLine1="        stringResource(Res.string.camera_saving, CameraTransfer.SAVED_NAME, at, of),"
-        errorLine2="                                                                ~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/cc/hyoban/moments/ui/picker/CameraSource.kt"
-            line="368"
-            column="65"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="`&lt;cc.hyoban.moments.camera.CameraLocationService>` requires API level 33 (current min is 31)"
-        errorLine1="        &lt;service android:name=&quot;.camera.CameraLocationService&quot; android:foregroundServiceType=&quot;location&quot; android:exported=&quot;false&quot; />"
-        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/AndroidManifest.xml"
-            line="84"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Call requires API level 33 (current min is 31): `stop`"
-        errorLine1="        CameraLocationService.stop(context)"
-        errorLine2="                              ~~~~">
-        <location
-            file="src/main/kotlin/cc/hyoban/moments/camera/CameraLink.kt"
-            line="110"
-            column="31"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Field requires API level 33 (current min is 31): `Companion`"
-        errorLine1="        CameraLocationService.stop(context)"
-        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/cc/hyoban/moments/camera/CameraLink.kt"
-            line="110"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Call requires API level 33 (current min is 31): `stop`"
-        errorLine1="        if (!on) CameraLocationService.stop(context)"
-        errorLine2="                                       ~~~~">
-        <location
-            file="src/main/kotlin/cc/hyoban/moments/camera/CameraLink.kt"
-            line="126"
-            column="40"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Field requires API level 33 (current min is 31): `Companion`"
-        errorLine1="        if (!on) CameraLocationService.stop(context)"
-        errorLine2="                 ~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/cc/hyoban/moments/camera/CameraLink.kt"
-            line="126"
-            column="18"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Call requires API level 33 (current min is 31): `start`"
-        errorLine1="        else if (CameraStore.status.value.near) CameraLocationService.start(context)"
-        errorLine2="                                                                      ~~~~~">
-        <location
-            file="src/main/kotlin/cc/hyoban/moments/camera/CameraLink.kt"
-            line="127"
-            column="71"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Field requires API level 33 (current min is 31): `Companion`"
-        errorLine1="        else if (CameraStore.status.value.near) CameraLocationService.start(context)"
-        errorLine2="                                                ~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/cc/hyoban/moments/camera/CameraLink.kt"
-            line="127"
-            column="49"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Field requires API level 33 (current min is 31): `WIFI_ON`"
-        errorLine1="                Steps((s as? CameraTransfer.State.Connecting)?.step ?: CameraTransfer.Step.WIFI_ON)"
-        errorLine2="                                                                                           ~~~~~~~">
-        <location
-            file="src/main/kotlin/cc/hyoban/moments/ui/picker/CameraSource.kt"
-            line="202"
-            column="92"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Field requires API level 33 (current min is 31): `getFile`"
-        errorLine1="        val file = albumCopy() ?: original?.file"
-        errorLine2="                                            ~~~~">
-        <location
-            file="src/main/kotlin/cc/hyoban/moments/ui/picker/CameraSource.kt"
-            line="324"
-            column="45"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Field requires API level 33 (current min is 31): `getDone`"
-        errorLine1="        val loading = original?.takeIf { file == null &amp;&amp; !it.failed &amp;&amp; photo.photo }?.let { if (it.size > 0) it.done.toFloat() / it.size else 0f }"
-        errorLine2="                                                                                                                ~~~~">
-        <location
-            file="src/main/kotlin/cc/hyoban/moments/ui/picker/CameraSource.kt"
-            line="325"
-            column="113"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Field requires API level 33 (current min is 31): `getFailed`"
-        errorLine1="        val loading = original?.takeIf { file == null &amp;&amp; !it.failed &amp;&amp; photo.photo }?.let { if (it.size > 0) it.done.toFloat() / it.size else 0f }"
-        errorLine2="                                                             ~~~~~~">
-        <location
-            file="src/main/kotlin/cc/hyoban/moments/ui/picker/CameraSource.kt"
-            line="325"
-            column="62"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Field requires API level 33 (current min is 31): `WIFI_ON`"
-        errorLine1="            CameraTransfer.Step.WIFI_ON to Res.string.camera_step_wifi_on,"
-        errorLine2="                                ~~~~~~~">
-        <location
-            file="src/main/kotlin/cc/hyoban/moments/ui/picker/CameraSource.kt"
-            line="343"
-            column="33"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Field requires API level 33 (current min is 31): `JOINING`"
-        errorLine1="            CameraTransfer.Step.JOINING to Res.string.camera_step_joining,"
-        errorLine2="                                ~~~~~~~">
-        <location
-            file="src/main/kotlin/cc/hyoban/moments/ui/picker/CameraSource.kt"
-            line="344"
-            column="33"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Field requires API level 33 (current min is 31): `READING`"
-        errorLine1="            CameraTransfer.Step.READING to Res.string.camera_step_reading,"
-        errorLine2="                                ~~~~~~~">
-        <location
-            file="src/main/kotlin/cc/hyoban/moments/ui/picker/CameraSource.kt"
-            line="345"
-            column="33"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Field requires API level 33 (current min is 31): `Companion`"
-        errorLine1="        stringResource(Res.string.camera_saving, CameraTransfer.SAVED_NAME, at, of),"
-        errorLine2="                                                 ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/cc/hyoban/moments/ui/picker/CameraSource.kt"
-            line="368"
-            column="50"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Call requires API level 33 (current min is 31): `android.content.Intent#getParcelableExtra`"
-        errorLine1="                val confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java) ?: return"
-        errorLine2="                                     ~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/cc/hyoban/moments/update/InstallReceiver.kt"
-            line="18"
-            column="38"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Call requires API level 33 (current min is 31): `android.content.pm.PackageManager.PackageInfoFlags#of`"
-        errorLine1="        val flags = PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())"
-        errorLine2="                                                    ~~">
-        <location
-            file="src/main/kotlin/cc/hyoban/moments/update/Updates.kt"
-            line="167"
-            column="53"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Call requires API level 33 (current min is 31): `android.content.pm.PackageManager#getPackageArchiveInfo`"
-        errorLine1="        val archive = manager.getPackageArchiveInfo(apk.path, flags) ?: return false"
-        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/cc/hyoban/moments/update/Updates.kt"
-            line="168"
-            column="31"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Call requires API level 33 (current min is 31): `android.content.pm.PackageManager#getPackageInfo`"
-        errorLine1="        val installed = manager.getPackageInfo(context.packageName, flags)"
-        errorLine2="                                ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/cc/hyoban/moments/update/Updates.kt"
-            line="169"
-            column="33"/>
-    </issue>
-
-    <issue
         id="WrongConstant"
         message="Must be one of: BluetoothStatusCodes.SUCCESS, BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION, BluetoothStatusCodes.ERROR_PROFILE_SERVICE_NOT_BOUND, BluetoothStatusCodes.ERROR_GATT_WRITE_NOT_ALLOWED, BluetoothStatusCodes.ERROR_GATT_WRITE_REQUEST_BUSY, BluetoothStatusCodes.ERROR_UNKNOWN"
         errorLine1="        op(timeoutMs) { gatt.writeCharacteristic(c, value, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == BluetoothGatt.GATT_SUCCESS }"
         errorLine2="                                                                                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/kotlin/cc/hyoban/moments/camera/Gatt.kt"
-            line="115"
+            line="112"
             column="111"/>
     </issue>
 
@@ -294,30 +63,8 @@
         errorLine2="                                                                                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/kotlin/cc/hyoban/moments/camera/Gatt.kt"
-            line="123"
+            line="120"
             column="116"/>
-    </issue>
-
-    <issue
-        id="ObsoleteSdkInt"
-        message="Unnecessary; `SDK_INT` is always >= 31"
-        errorLine1="        if (Build.VERSION.SDK_INT >= 31) arrayOf(Manifest.permission.BLUETOOTH_CONNECT) else emptyArray(),"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/cc/hyoban/moments/footprints/ConnectionAutomationSettings.kt"
-            line="108"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="ObsoleteSdkInt"
-        message="Unnecessary; `SDK_INT` is always >= 31"
-        errorLine1="            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setFitInsetsTypes(0)"
-        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/cc/hyoban/moments/accessibility/QuickBillOverlay.kt"
-            line="67"
-            column="17"/>
     </issue>
 
     <issue
@@ -360,7 +107,7 @@
         errorLine2="                                                                               ~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/kotlin/cc/hyoban/moments/camera/CameraTransfer.kt"
-            line="365"
+            line="363"
             column="80"/>
     </issue>
 

@@ -25,7 +25,6 @@ import android.provider.MediaStore
 import android.util.Log
 import android.util.LruCache
 import cc.hyoban.moments.data.media.MediaCache
-import androidx.annotation.RequiresApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -80,7 +79,6 @@ data class CameraPhoto(internal val content: Ptp.Content, internal val file: Ptp
  * ([saving]), and what the album has that the card no longer does goes to the phone's bin, so the
  * album follows the card. [close] leaves the camera's network.
  */
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 class CameraTransfer(private val context: Context) {
     enum class Step { WIFI_ON, JOINING, READING }
 

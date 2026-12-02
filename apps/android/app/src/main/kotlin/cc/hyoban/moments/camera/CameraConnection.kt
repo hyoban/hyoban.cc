@@ -4,9 +4,7 @@ import cc.hyoban.moments.container
 import android.app.Activity
 import android.app.Application
 import android.content.Context
-import android.os.Build
 import android.os.Bundle
-import androidx.annotation.RequiresApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -21,7 +19,6 @@ import kotlinx.coroutines.launch
  * Once no screen of Here is started (not a rotation) it is released and the phone leaves the
  * camera's network; the card asks again when it is next shown.
  */
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 object CameraConnection {
     var transfer by mutableStateOf<CameraTransfer?>(null)
         private set

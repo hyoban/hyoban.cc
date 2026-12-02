@@ -15,12 +15,10 @@ import android.content.pm.ServiceInfo
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
-import android.os.Build
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
-import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -45,7 +43,6 @@ import java.time.ZoneId
  * so the photos it takes carry their place: a foreground service, started by the system's
  * companion presence (the camera's Bluetooth seen) and stopped when it goes.
  */
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 class CameraLocationService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null

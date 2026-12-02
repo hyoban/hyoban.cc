@@ -10,7 +10,6 @@ import cc.hyoban.moments.res.*
 import android.content.Context
 import androidx.compose.ui.graphics.ImageBitmap
 import android.net.Uri
-import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -76,7 +75,7 @@ internal fun rememberCamera(deletion: Deletion, onRefused: () -> Unit): CameraSo
     val context = LocalContext.current
     val paired = CameraStore.camera.collectAsStateWithLifecycle()
     val camera = remember {
-        val supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && CameraLink.supported(context)
+        val supported = CameraLink.supported(context)
         CameraSource(context.applicationContext, deletion, paired, supported)
     }
     val ask = rememberCameraPermissionAsk(
@@ -96,19 +95,19 @@ internal class CameraSource(
 ) : PhotoSource {
     val paired get() = pairedState.value
     val transfer: CameraTransfer?
-        get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) CameraConnection.transfer else null
+        get() = CameraConnection.transfer
     var ask: () -> Unit = {}
     val listing = CameraListing(this)
     override val home get() = listing
 
     /** Connects unless connected or on the way; [again] starts over, as after a failure. */
     fun connect(again: Boolean = true) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) CameraConnection.connect(context, again)
+        CameraConnection.connect(context, again)
     }
 
     @Composable
     fun state(): CameraTransfer.State? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) transfer?.state?.collectAsStateWithLifecycle()?.value else null
+        transfer?.state?.collectAsStateWithLifecycle()?.value
 
     @Composable
     override fun choices(): List<Choice> =
@@ -117,7 +116,7 @@ internal class CameraSource(
     override val fetches = true
 
     override suspend fun fetch(picks: List<Pick>, progress: (Int, Float) -> Unit): List<Uri> =
-        if (picks.isEmpty() || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) emptyList()
+        if (picks.isEmpty()) emptyList()
         else transfer!!.download(picks.map { (it as CameraPick).photo }, progress)
 
     // The chosen ones from the bar, or the one in the viewer: the dialog asks first.
@@ -134,7 +133,7 @@ internal class CameraSource(
 
     /** The keys of what goes with [photo]: the camera deletes its JPEG and its RAW together. */
     private fun withIt(photo: CameraPhoto): Set<String> {
-        val listed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) (transfer?.state?.value as? CameraTransfer.State.Ready)?.photos.orEmpty() else emptyList()
+        val listed = (transfer?.state?.value as? CameraTransfer.State.Ready)?.photos.orEmpty()
         return (listed.filter { it.content == photo.content } + photo).map { cameraKey(it) }.toSet()
     }
 
@@ -151,7 +150,6 @@ internal class CameraSource(
                 TextButton(onClick = {
                     deleting = null
                     val camera = transfer ?: return@TextButton
-                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@TextButton
                     if (one != null && fromViewer) deletion.one {
                         val gone = withIt(one)
                         if (camera.delete(one)) deletion.gone(gone)
@@ -203,7 +201,7 @@ internal data class CameraListing(val camera: CameraSource) : Listing {
             }
             is CameraTransfer.State.Failed -> Failed(AppIcons.CameraBody, s.reason, Res.string.camera_failed_note) { camera.connect() }
             is CameraTransfer.State.Ready -> {
-                val saving = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) camera.transfer?.saving else null
+                val saving = camera.transfer?.saving
                 grid(saving?.let { { Saving(it.at, it.of) } }, null)
             }
         }
@@ -217,7 +215,7 @@ internal data class CameraPick(val photo: CameraPhoto, override val source: Came
 
     /** As the camera sent it, whatever the size. */
     override suspend fun thumbnail(size: Int): ImageBitmap? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) source.transfer?.thumbnail(photo)?.asImageBitmap() else null
+        source.transfer?.thumbnail(photo)?.asImageBitmap()
 
     override val type get() = MediaType.IMAGE
 
@@ -238,7 +236,6 @@ internal data class CameraPick(val photo: CameraPhoto, override val source: Came
 
     /** Whether it is being saved to the camera's album, or is there. */
     private fun saveState(): SaveState? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
         val transfer = source.transfer ?: return null
         return when {
             transfer.savingNow?.key == photo.key -> SaveState.SAVING
@@ -254,7 +251,7 @@ internal data class CameraPick(val photo: CameraPhoto, override val source: Came
         Box(modifier.size(20.dp).background(MediaOverlay.control, CircleShape), contentAlignment = Alignment.Center) {
             if (state == SaveState.SAVED) {
                 Icon(AppIcons.Check, contentDescription = null, tint = MediaOverlay.content, modifier = Modifier.size(14.dp))
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            } else {
                 val done = source.transfer?.savingDone ?: 0L
                 val color = MediaOverlay.content
                 Canvas(Modifier.size(14.dp)) {
@@ -279,7 +276,7 @@ internal data class CameraPick(val photo: CameraPhoto, override val source: Came
         val cardName = stringResource(Res.string.picker_camera_card)
         val context = LocalContext.current
         val saved = albumCopy()
-        val original = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) source.transfer?.originalOf(photo)?.file else null
+        val original = source.transfer?.originalOf(photo)?.file
         return produceState<PhotoDetails?>(null, key, saved, original) {
             val base = PhotoDetails(
                 takenAt = photo.captured?.atZone(ZoneId.systemDefault())?.toOffsetDateTime(),
@@ -297,18 +294,16 @@ internal data class CameraPick(val photo: CameraPhoto, override val source: Came
         Res.string.picker_info_camera_note.takeIf { details?.make == null && details?.focal == null }
 
     /** Its copy in the camera's album on the phone, once saved there. */
-    private fun albumCopy(): Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) source.transfer?.inAlbum(photo) else null
+    private fun albumCopy(): Uri? = source.transfer?.inAlbum(photo)
 
     /** Its original, once the viewer is still on it, so swiping past doesn't queue downloads; none while the album has it. */
     override fun settled(reading: ReadAhead) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val transfer = source.transfer ?: return
         if (photo.photo && albumCopy() == null) transfer.loadOriginal(photo)
     }
 
     /** Then those either side of the one rested on. */
     override fun ahead(from: ViewedMedia, reading: ReadAhead) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val transfer = source.transfer ?: return
         if (albumCopy() == null) (from as? CameraPick)?.let { transfer.prefetch(photo, after = it.photo) }
     }
@@ -320,7 +315,7 @@ internal data class CameraPick(val photo: CameraPhoto, override val source: Came
     @Composable
     override fun rememberStill(active: Boolean): ViewedStill {
         val thumb by rememberThumb(this)
-        val original = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) source.transfer?.originalOf(photo) else null
+        val original = source.transfer?.originalOf(photo)
         val file = albumCopy() ?: original?.file
         val loading = original?.takeIf { file == null && !it.failed && photo.photo }?.let { if (it.size > 0) it.done.toFloat() / it.size else 0f }
         return ViewedStill(thumb?.let { it.width.toFloat() / it.height } ?: 1.5f, thumb = thumb, model = file, loading = loading)
@@ -329,7 +324,6 @@ internal data class CameraPick(val photo: CameraPhoto, override val source: Came
     /** Its original that couldn't be had, over it, to try again. */
     @Composable
     override fun Decor() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val transfer = source.transfer ?: return
         val original = transfer.originalOf(photo)
         if (photo.photo && albumCopy() == null && original != null && original.failed) Failed { transfer.loadOriginal(photo) }

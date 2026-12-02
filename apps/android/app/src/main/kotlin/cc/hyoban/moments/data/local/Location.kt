@@ -6,11 +6,8 @@ import android.location.Geocoder
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
-import android.os.Build
 import android.os.Looper
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import kotlin.coroutines.resume
@@ -57,23 +54,16 @@ suspend fun placeName(context: Context, fix: Fix, locale: Locale = Locale.getDef
     if (!Geocoder.isPresent()) return null
     val geocoder = Geocoder(context, locale)
     val address = withTimeoutOrNull(GEOCODE_TIMEOUT_MS) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            suspendCancellableCoroutine { continuation ->
-                geocoder.getFromLocation(fix.latitude, fix.longitude, 1, object : Geocoder.GeocodeListener {
-                    override fun onGeocode(addresses: MutableList<Address>) {
-                        if (continuation.isActive) continuation.resume(addresses.firstOrNull())
-                    }
+        suspendCancellableCoroutine<Address?> { continuation ->
+            geocoder.getFromLocation(fix.latitude, fix.longitude, 1, object : Geocoder.GeocodeListener {
+                override fun onGeocode(addresses: MutableList<Address>) {
+                    if (continuation.isActive) continuation.resume(addresses.firstOrNull())
+                }
 
-                    override fun onError(errorMessage: String?) {
-                        if (continuation.isActive) continuation.resume(null)
-                    }
-                })
-            }
-        } else {
-            withContext(Dispatchers.IO) {
-                @Suppress("DEPRECATION")
-                runCatching { geocoder.getFromLocation(fix.latitude, fix.longitude, 1)?.firstOrNull() }.getOrNull()
-            }
+                override fun onError(errorMessage: String?) {
+                    if (continuation.isActive) continuation.resume(null)
+                }
+            })
         }
     } ?: return null
     return listOf(address.subLocality, address.locality, address.subAdminArea, address.adminArea).firstOrNull { !it.isNullOrBlank() }

@@ -1,7 +1,6 @@
 package cc.hyoban.moments.ui
 
 import android.graphics.RuntimeShader
-import android.os.Build
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.asComposeRenderEffect
@@ -114,21 +113,16 @@ half4 main(float2 p) {
 }
 """
 
-/** One shader each for the lens over the bar and for what it shows of the icons: their uniforms differ. Android 13 on. */
+/** One shader each for the lens over the bar and for what it shows of the icons: their uniforms differ. */
 internal val refractionShaders: Pair<RuntimeShader, RuntimeShader>? by lazy {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-        null
-    } else {
-        // A shader the device can't compile leaves the lens to the pane drawn without one.
-        runCatching { RuntimeShader(LENS_GLASS) to RuntimeShader(LENS_GLASS) }
-            .onFailure { Log.w("Moments", "The tab bar's glass shader didn't compile", it) }
-            .getOrNull()
-    }
+    // A shader the device can't compile leaves the lens to the pane drawn without one.
+    runCatching { RuntimeShader(LENS_GLASS) to RuntimeShader(LENS_GLASS) }
+        .onFailure { Log.w("Moments", "The tab bar's glass shader didn't compile", it) }
+        .getOrNull()
 }
 
 /** The lens's glass over this layer, which holds the bar [room] in from its edges; [backdrop] what lies beyond the bar, or null to leave it clear. */
 internal fun GraphicsLayerScope.lensRenderEffect(state: GlassTabBarState, g: BarGeometry, optics: LensOptics, backdrop: Color?, room: Float): RenderEffect? {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
     val up = state.lift.value
     if (up <= 0.001f) return null
     val shaders = refractionShaders ?: return null

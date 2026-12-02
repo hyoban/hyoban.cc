@@ -2,7 +2,6 @@ package cc.hyoban.moments
 
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
@@ -58,30 +57,15 @@ class ShareActivity : ComponentActivity() {
     private fun sharedSheet(): Uri? {
         if (sharedMedia) return null
         if (intent.action == Intent.ACTION_VIEW) return intent.data
-        @Suppress("DEPRECATION")
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-        } else {
-            intent.getParcelableExtra(Intent.EXTRA_STREAM)
-        }
+        return intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
     }
 
     /** The photos and videos shared, one or several. */
     private fun sharedStreams(): List<Uri> = if (sharedMedia) streams() else emptyList()
 
-    private fun streams(): List<Uri> {
-        @Suppress("DEPRECATION")
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            when (intent.action) {
-                Intent.ACTION_SEND_MULTIPLE -> intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
-                else -> listOfNotNull(intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java))
-            }
-        } else {
-            when (intent.action) {
-                Intent.ACTION_SEND_MULTIPLE -> intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
-                else -> listOfNotNull(intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
-            }
-        }
+    private fun streams(): List<Uri> = when (intent.action) {
+        Intent.ACTION_SEND_MULTIPLE -> intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+        else -> listOfNotNull(intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java))
     }
 
     private fun openMoment() {

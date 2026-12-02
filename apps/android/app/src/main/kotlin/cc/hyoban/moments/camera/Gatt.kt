@@ -8,8 +8,6 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothProfile
 import android.content.Context
-import android.os.Build
-import androidx.annotation.RequiresApi
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
@@ -32,7 +30,6 @@ internal class GattException(val status: Int, what: String) : IOException("$what
  * waited for. Called once the app holds Nearby devices.
  */
 @SuppressLint("MissingPermission")
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 internal class Gatt private constructor(context: Context, device: BluetoothDevice) : Closeable {
     private val lock = Mutex()
     private var pending: CompletableDeferred<ByteArray>? = null

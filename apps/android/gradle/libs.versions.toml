@@ -2,7 +2,7 @@
 # The Android SDK levels of the phone app and :shared. Compose 1.13 needs compile SDK 37.1 or later.
 android-compileSdk = "37"
 android-compileSdkMinor = "2"
-android-minSdk = "31"
+android-minSdk = "33"
 android-targetSdk = "37"
 # Exposes the shell user service used to read the physical side key, without root.
 shizuku = "13.1.5"

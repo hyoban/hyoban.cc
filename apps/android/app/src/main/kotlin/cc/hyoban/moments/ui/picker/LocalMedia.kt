@@ -64,15 +64,13 @@ enum class GalleryAccess { ALL, CHOSEN, NONE }
 
 object LocalMedia {
     /** What is asked for: photos and videos, and on Android 14 and later what the system offers to choose a few. */
-    val permissions: Array<String> = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE) else buildList {
+    val permissions: Array<String> = buildList {
         add(Manifest.permission.READ_MEDIA_IMAGES)
         add(Manifest.permission.READ_MEDIA_VIDEO)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) add(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
     }.toTypedArray()
 
     fun access(context: Context): GalleryAccess = when {
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ->
-            if (context.hasPermission(Manifest.permission.READ_EXTERNAL_STORAGE)) GalleryAccess.ALL else GalleryAccess.NONE
         context.hasPermission(Manifest.permission.READ_MEDIA_IMAGES) -> GalleryAccess.ALL
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
             context.hasPermission(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) -> GalleryAccess.CHOSEN

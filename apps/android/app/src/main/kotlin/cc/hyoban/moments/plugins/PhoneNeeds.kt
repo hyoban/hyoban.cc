@@ -3,7 +3,6 @@ package cc.hyoban.moments.plugins
 import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -61,8 +60,7 @@ class PhoneNeed(
     fun open(context: Context) = opens(context)
 }
 
-private fun notificationPermissions(): List<String> =
-    if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()
+private fun notificationPermissions(): List<String> = listOf(Manifest.permission.POST_NOTIFICATIONS)
 
 private fun Context.openAppNotifications() =
     startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))

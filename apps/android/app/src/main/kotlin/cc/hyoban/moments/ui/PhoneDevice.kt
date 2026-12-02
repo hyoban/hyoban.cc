@@ -5,7 +5,6 @@ import android.content.ClipboardManager
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -154,14 +153,13 @@ class PhoneDevice(private val context: Context) : Device, AutoCloseable {
     override fun EditPlace(container: AppContainer, id: String, onDismiss: () -> Unit) =
         cc.hyoban.moments.ui.compose.EditPlace(container, id, onDismiss)
 
-    // The notification that keeps publishing going in the background asks once, on Android 13
-    // and later; it publishes whatever the answer.
+    // The notification that keeps publishing going in the background asks once; it publishes
+    // whatever the answer.
     @Composable
     override fun beforePublishing(publish: () -> Unit): () -> Unit {
         val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { publish() }
         return {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
             ) {
                 notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
             } else {
