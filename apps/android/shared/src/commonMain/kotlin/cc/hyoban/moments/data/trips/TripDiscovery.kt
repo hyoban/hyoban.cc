@@ -1,5 +1,6 @@
 package cc.hyoban.moments.data.trips
 
+import cc.hyoban.moments.data.spec.entryParts
 import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.data.spec.Place
 import cc.hyoban.moments.data.spec.TripRecord
@@ -169,7 +170,7 @@ object TripDiscovery {
             val placeId = (entry["place"] as? JsonPrimitive)?.content
             val place = placeId?.let(places::get)
             val (lat, lng) = pointOf(entry) ?: place?.let { it.latitude to it.longitude } ?: return@mapNotNull null
-            val isCheckin = (entry["parts"] as? JsonObject)?.containsKey("checkin") == true
+            val isCheckin = entry.entryParts?.containsKey("checkin") == true
             Sighting(
                 at, time.take(10), lat, lng, place,
                 placeId = placeId,

@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.publish
 
+import cc.hyoban.moments.data.spec.entryParts
 import androidx.compose.runtime.Composable
 import cc.hyoban.moments.data.spec.Entries
 import cc.hyoban.moments.data.spec.MomentRecord
@@ -29,7 +30,7 @@ interface PartDiff {
 internal val partDiffs: List<PartDiff> get() = Plugins.registry.all(Points.partDiffs)
 
 /** The parts of an entry, as its `parts` keys them. */
-private fun partsOf(entry: JsonObject): Set<String> = (entry["parts"] as? JsonObject)?.keys.orEmpty()
+private fun partsOf(entry: JsonObject): Set<String> = entry.entryParts?.keys.orEmpty()
 
 /** What a change to an entry, not a Moment, changed of each part it has, before or after. */
 @Composable

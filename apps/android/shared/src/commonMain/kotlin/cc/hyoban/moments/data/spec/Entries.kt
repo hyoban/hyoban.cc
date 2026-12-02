@@ -20,6 +20,12 @@ import java.time.OffsetDateTime
 // them as entries when it publishes (`POST /v2/changes`); these are the same mappings as the
 // spec's, kept as JSON so a part or a field this version doesn't know goes through as it came.
 
+/** An entry's parts, by the plugin that gave each; none when it has none. */
+val JsonObject.entryParts: JsonObject? get() = this["parts"] as? JsonObject
+
+/** The part [plugin] gave this entry, if it gave one. */
+fun JsonObject.entryPart(plugin: String): JsonObject? = entryParts?.get(plugin) as? JsonObject
+
 /** Who sees something. Two for now; written as the spec's `visibility`, to widen to an audience. */
 enum class Visibility(val value: String) {
     PUBLIC("public"),
@@ -279,7 +285,7 @@ object Entries {
 
     /** The uids of an entry's photos and videos. */
     fun mediaUidsOf(entry: JsonObject): Set<String> =
-        (((entry["parts"] as? JsonObject)?.get("media") as? JsonObject)?.get("items") as? JsonArray).orEmpty()
+        (entry.entryPart("media")?.get("items") as? JsonArray).orEmpty()
             .mapNotNullTo(HashSet()) { ((it as? JsonObject)?.get("uid") as? JsonPrimitive)?.contentOrNull }
 
     /**
@@ -363,7 +369,7 @@ object Entries {
      * not private, nor its check-in by its own say.
      */
     fun isPublicCheckin(entry: JsonObject): Boolean {
-        val checkin = (entry["parts"] as? JsonObject)?.get("checkin") as? JsonObject ?: return false
+        val checkin = entry.entryPart("checkin") ?: return false
         return entry.visibility() != Visibility.PRIVATE && checkin.visibility() != Visibility.PRIVATE
     }
 
@@ -375,7 +381,7 @@ object Entries {
     }
 
     /** Whether an entry is a mark: no parts at all, as the spec's `isMarkEntry`. */
-    fun isMark(entry: JsonObject): Boolean = (entry["parts"] as? JsonObject)?.isEmpty() ?: true
+    fun isMark(entry: JsonObject): Boolean = entry.entryParts?.isEmpty() ?: true
 
     private val collectionKeys = setOf(
         "uid", "slug", "kind", "title", "span", "include", "exclude", "covers", "visibility",

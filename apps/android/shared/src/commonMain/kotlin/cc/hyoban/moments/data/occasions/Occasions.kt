@@ -1,5 +1,6 @@
 package cc.hyoban.moments.data.occasions
 
+import cc.hyoban.moments.data.spec.entryPart
 import cc.hyoban.moments.data.spec.Entries
 import cc.hyoban.moments.data.spec.Visibility
 import cc.hyoban.moments.data.spec.entryUid
@@ -92,7 +93,7 @@ object Occasions {
         )
 
     fun occasion(entry: JsonObject): Occasion? {
-        val part = entry.part("occasion") ?: return null
+        val part = entry.entryPart("occasion") ?: return null
         return Occasion(
             entry = entry,
             name = part.text("name") ?: return null,
@@ -112,7 +113,7 @@ object Occasions {
     /** An occasion as an entry: [base]'s, with what the page edits written over it; a new one gets its uid from its first day and name. */
     fun occasionEntry(base: JsonObject?, edit: OccasionEdit, now: String): JsonObject {
         val part = buildJsonObject {
-            (base?.part("occasion") ?: JsonObject(emptyMap())).forEach { (key, value) -> put(key, value) }
+            (base?.entryPart("occasion") ?: JsonObject(emptyMap())).forEach { (key, value) -> put(key, value) }
             put("v", 1)
             put("name", edit.name)
             if (edit.repeat) put("repeat", "year")
@@ -145,7 +146,6 @@ object Occasions {
 
     private fun JsonObject.withoutAbsent(vararg keys: String?): JsonObject = JsonObject(this - keys.filterNotNull().toSet())
 
-    private fun JsonObject.part(plugin: String): JsonObject? = (this["parts"] as? JsonObject)?.get(plugin) as? JsonObject
 
     private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 }

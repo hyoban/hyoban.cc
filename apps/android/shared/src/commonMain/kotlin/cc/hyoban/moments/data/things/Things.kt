@@ -1,5 +1,6 @@
 package cc.hyoban.moments.data.things
 
+import cc.hyoban.moments.data.spec.entryPart
 import cc.hyoban.moments.data.spec.Entries
 import cc.hyoban.moments.data.spec.Visibility
 import cc.hyoban.moments.data.spec.entryUid
@@ -103,7 +104,7 @@ object Things {
     }
 
     fun device(entry: JsonObject): Device? {
-        val part = entry.part("device") ?: return null
+        val part = entry.entryPart("device") ?: return null
         return Device(
             entry = entry,
             id = part.text("id") ?: return null,
@@ -121,7 +122,7 @@ object Things {
     }
 
     fun subscription(entry: JsonObject): Subscription? {
-        val part = entry.part("subscription") ?: return null
+        val part = entry.entryPart("subscription") ?: return null
         return Subscription(
             entry = entry,
             name = part.text("name") ?: return null,
@@ -143,7 +144,7 @@ object Things {
     fun deviceEntry(base: JsonObject?, edit: DeviceEdit, now: String): JsonObject {
         val id = edit.id
         val part = buildJsonObject {
-            (base?.part("device") ?: JsonObject(emptyMap())).forEach { (key, value) -> put(key, value) }
+            (base?.entryPart("device") ?: JsonObject(emptyMap())).forEach { (key, value) -> put(key, value) }
             put("v", 1)
             put("id", id)
             put("name", edit.name)
@@ -169,7 +170,7 @@ object Things {
     /** A subscription as an entry, as [deviceEntry] does a device. */
     fun subscriptionEntry(base: JsonObject?, edit: SubscriptionEdit, now: String): JsonObject {
         val part = buildJsonObject {
-            (base?.part("subscription") ?: JsonObject(emptyMap())).forEach { (key, value) -> put(key, value) }
+            (base?.entryPart("subscription") ?: JsonObject(emptyMap())).forEach { (key, value) -> put(key, value) }
             put("v", 1)
             put("name", edit.name)
             put("price", edit.price)
@@ -212,7 +213,6 @@ object Things {
 
     private fun JsonObject.withoutAbsent(vararg keys: String?): JsonObject = JsonObject(this - keys.filterNotNull().toSet())
 
-    private fun JsonObject.part(plugin: String): JsonObject? = (this["parts"] as? JsonObject)?.get(plugin) as? JsonObject
 
     private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 

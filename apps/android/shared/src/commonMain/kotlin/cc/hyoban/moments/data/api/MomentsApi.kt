@@ -1,5 +1,6 @@
 package cc.hyoban.moments.data.api
 
+import cc.hyoban.moments.data.spec.entryPart
 import cc.hyoban.moments.data.await
 import cc.hyoban.moments.data.Http
 import cc.hyoban.moments.data.HttpException
@@ -184,7 +185,7 @@ class MomentsApi(
         val applied = decode(text, AppliedEntryChanges.serializer())
         val bills = applied.entries.mapNotNull { entry ->
             val uid = (entry["uid"] as? JsonPrimitive)?.content ?: return@mapNotNull null
-            val bill = (entry["parts"] as? JsonObject)?.get("bill") as? JsonObject ?: return@mapNotNull null
+            val bill = entry.entryPart("bill") ?: return@mapNotNull null
             uid to bill
         }.toMap()
         return AppliedChanges(applied.places, applied.entries.mapNotNull(Entries::toMoment), applied.deleted, applied.revision, bills)

@@ -1,5 +1,6 @@
 package cc.hyoban.moments.data.things
 
+import cc.hyoban.moments.data.spec.entryPart
 import cc.hyoban.moments.data.spec.Entries
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -60,7 +61,7 @@ object Vehicle {
     /** The car's charges among the entries, newest first. */
     fun charges(entries: Collection<JsonObject>, deviceId: String): List<VehicleCharge> =
         entries.mapNotNull { entry ->
-            val part = (entry["parts"] as? JsonObject)?.get("charge") as? JsonObject ?: return@mapNotNull null
+            val part = entry.entryPart("charge") ?: return@mapNotNull null
             if (part.text("vehicle") != deviceId) return@mapNotNull null
             val at = entry.text("at")?.takeIf { it.length > 10 }?.let(OffsetDateTime::parse) ?: return@mapNotNull null
             VehicleCharge(entry.text("uid").orEmpty(), at, part.text("type"), part.long("energyWh"), Entries.chargeMinutes(part)?.toLong())

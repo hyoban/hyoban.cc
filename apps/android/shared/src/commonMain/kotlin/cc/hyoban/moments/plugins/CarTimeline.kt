@@ -1,5 +1,6 @@
 package cc.hyoban.moments.plugins
 
+import cc.hyoban.moments.data.spec.entryPart
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -47,7 +48,7 @@ data class DriveDay(val date: String, val km: Double, val minutes: Int?, val kwh
 
 /** The car's charges among the API's [entries], on the days [keep] takes. */
 fun chargesOf(entries: Collection<JsonObject>, keep: (String) -> Boolean): List<Charge> = entries.mapNotNull { entry ->
-    val charge = (entry["parts"] as? JsonObject)?.get("charge") as? JsonObject
+    val charge = entry.entryPart("charge")
         ?: return@mapNotNull null
     val at = (entry["at"] as? JsonPrimitive)?.content ?: return@mapNotNull null
     if (!keep(at.take(10))) return@mapNotNull null

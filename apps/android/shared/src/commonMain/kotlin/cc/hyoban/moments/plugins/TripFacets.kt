@@ -1,5 +1,6 @@
 package cc.hyoban.moments.plugins
 
+import cc.hyoban.moments.data.spec.entryPart
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -11,7 +12,6 @@ import cc.hyoban.moments.ui.ledger.SpendingOf
 import cc.hyoban.moments.ui.trips.TripFacet
 import cc.hyoban.moments.ui.trips.TripFacetScope
 import cc.hyoban.moments.ui.trips.TripFigure
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -30,7 +30,7 @@ internal object ChargingFacet : TripFacet {
         val charges = remember(records, trip) {
             records.entries.values.mapNotNull { entry ->
                 val at = (entry["at"] as? JsonPrimitive)?.content ?: return@mapNotNull null
-                val charge = (entry["parts"] as? JsonObject)?.get("charge") as? JsonObject
+                val charge = entry.entryPart("charge")
                 if (charge == null || !isInTrip(trip, at)) null
                 else (charge["energyWh"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: 0.0
             }

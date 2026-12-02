@@ -1,5 +1,7 @@
 package cc.hyoban.moments.data.things
 
+import cc.hyoban.moments.data.spec.entryParts
+import cc.hyoban.moments.data.spec.entryPart
 import cc.hyoban.moments.data.spec.Entries
 import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.data.spec.entryUid
@@ -76,7 +78,7 @@ class Checkins(val all: List<Checkin> = emptyList()) {
 /** An entry's check-in when it is one alone: no words, so no Moment. */
 fun checkinOf(entry: JsonObject): Checkin? {
     if (Entries.isMoment(entry)) return null
-    val checkin = (entry["parts"] as? JsonObject)?.get("checkin") as? JsonObject ?: return null
+    val checkin = entry.entryPart("checkin") ?: return null
     val text = { key: String -> (entry[key] as? JsonPrimitive)?.content }
     return Checkin(entry.entryUid, text("at") ?: return null, Entries.checkinName(checkin) ?: return null, text("place"), text("end"), Entries.isPrivate(entry), locked = text("locked") == "true", reachedBy = text("reachedBy"), planned = text("planned") == "true")
 }
@@ -87,7 +89,7 @@ fun checkinOf(entry: JsonObject): Checkin? {
  */
 fun checkinAsMoment(entry: JsonObject): MomentRecord? {
     if (checkinOf(entry) == null) return null
-    val parts = entry["parts"] as? JsonObject ?: return null
+    val parts = entry.entryParts ?: return null
     val text = buildJsonObject {
         put("v", 1)
         put("text", "")
@@ -103,7 +105,7 @@ fun checkinAsMoment(entry: JsonObject): MomentRecord? {
  */
 fun editedEntry(moment: MomentRecord, venue: String?, placeChanged: Boolean): JsonObject {
     val entry = Entries.fromMoment(moment)
-    val parts = entry["parts"] as? JsonObject ?: JsonObject(emptyMap())
+    val parts = entry.entryParts ?: JsonObject(emptyMap())
     val written = moment.text.isNotBlank() || moment.media.isNotEmpty() || moment.cost != null
     val had = parts["checkin"] as? JsonObject
     val checkin = when {

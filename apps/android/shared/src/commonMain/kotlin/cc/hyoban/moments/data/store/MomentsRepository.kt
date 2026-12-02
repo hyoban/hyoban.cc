@@ -1,5 +1,7 @@
 package cc.hyoban.moments.data.store
 
+import cc.hyoban.moments.data.spec.entryParts
+import cc.hyoban.moments.data.spec.entryPart
 import cc.hyoban.moments.core.rethrowIfCancellation
 import cc.hyoban.moments.data.api.RowsPage
 import cc.hyoban.moments.data.things.checkinOf
@@ -256,7 +258,7 @@ class MomentsRepository(
     /** The bills the site has, as the copy holds them, alone or carried by a Moment or a check-in. */
     suspend fun siteBills(): List<SiteBill> = lock.withLock {
         copyEntries.values.mapNotNull { entry ->
-            val bill = ((entry["parts"] as? JsonObject)?.get("bill") as? JsonObject) ?: return@mapNotNull null
+            val bill = entry.entryPart("bill") ?: return@mapNotNull null
             val uid = (entry["uid"] as? JsonPrimitive)?.content ?: return@mapNotNull null
             val at = (entry["at"] as? JsonPrimitive)?.content ?: return@mapNotNull null
             SiteBill(uid, at, bill, momentOf(entry) != null || checkinOf(entry) != null)
@@ -268,7 +270,7 @@ class MomentsRepository(
      * here is told against for a time or place changed since it was published.
      */
     private fun siteSpots(): Map<String, SiteSpot> = copyEntries.values.mapNotNull { entry ->
-        val parts = entry["parts"] as? JsonObject ?: return@mapNotNull null
+        val parts = entry.entryParts ?: return@mapNotNull null
         if (parts["bill"] == null || momentOf(entry) != null || checkinOf(entry) != null) return@mapNotNull null
         val uid = (entry["uid"] as? JsonPrimitive)?.content ?: return@mapNotNull null
         val at = (entry["at"] as? JsonPrimitive)?.content ?: return@mapNotNull null
@@ -431,7 +433,7 @@ class MomentsRepository(
 
     private fun keepBill(entry: JsonObject, was: JsonObject?): JsonObject {
         if (checkinOf(entry) == null) return entry
-        val parts = entry["parts"] as? JsonObject ?: return entry
+        val parts = entry.entryParts ?: return entry
         if ("bill" in parts) return entry
         val bill = (was?.get("parts") as? JsonObject)?.get("bill") ?: return entry
         return JsonObject(entry + ("parts" to JsonObject(parts + ("bill" to bill))))
@@ -462,7 +464,7 @@ class MomentsRepository(
 
     /** Whether an entry holds what the first shape's Moment of it doesn't: it is none, or has other parts. */
     private fun isMoreThanMoment(entry: JsonObject): Boolean {
-        val parts = entry["parts"] as? JsonObject ?: return true
+        val parts = entry.entryParts ?: return true
         return !Entries.isMoment(entry) || parts.keys.any { it !in MOMENT_PARTS }
     }
 
@@ -777,7 +779,7 @@ class MomentsRepository(
         val carriers = carried.mapNotNull { uid -> snapshot.moments[uid]?.takeIf { moment -> written.none { it.uid == moment.uid } } }
         val checkinCarriers = carried.filter { uid -> uid !in snapshot.moments }.mapNotNull { uid ->
             val entry = things[uid] ?: snapshot.entries[uid]?.takeIf { checkinOf(it) != null } ?: return@mapNotNull null
-            val parts = (entry["parts"] as? JsonObject).orEmpty() - "bill"
+            val parts = entry.entryParts.orEmpty() - "bill"
             uid to JsonObject(entry + ("parts" to JsonObject(parts)))
         }.toMap()
         val sentThings = things + checkinCarriers
