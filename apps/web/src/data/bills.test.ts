@@ -7,7 +7,7 @@ const fixtures = fileURLToPath(
   new URL('../../../../packages/data-spec/test/fixtures/data', import.meta.url),
 )
 
-test('the site reads the public bills alone, down to their public fields', () => {
+test('the site reads the public bills alone, down to their public fields, notes left out', () => {
   expect(readBills(fixtures)).toEqual([
     {
       v: 1,
@@ -16,10 +16,30 @@ test('the site reads the public bills alone, down to their public fields', () =>
       amount: 86,
       currency: 'CNY',
       category: '餐饮 › 晚餐',
-      note: '面馆',
       uid: '01KNC1KQ00WZ3M8E5R7T2Y4B6N',
       at: '2026-04-04T18:50:00+08:00',
       place: 'hangzhou',
+    },
+    {
+      v: 1,
+      visibility: 'public',
+      kind: 'expense',
+      amount: 13.5,
+      currency: 'CNY',
+      category: '过路费',
+      uid: '01KNCB7E00T9MQ2XG4H6J8K0M2',
+      at: '2026-04-04T21:10:00+08:00',
+    },
+    {
+      v: 1,
+      visibility: 'public',
+      kind: 'expense',
+      amount: 42.8,
+      currency: 'CNY',
+      category: '充电 › 快充',
+      refunded: 2.8,
+      uid: '01KNDX3R00B5N7Q9S1V3X5Z7C9',
+      at: '2026-04-05T08:20:00+08:00',
     },
     {
       v: 1,

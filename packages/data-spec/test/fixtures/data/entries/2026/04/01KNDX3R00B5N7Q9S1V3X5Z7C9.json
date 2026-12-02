@@ -1,0 +1,18 @@
+{
+  "uid": "01KNDX3R00B5N7Q9S1V3X5Z7C9",
+  "at": "2026-04-05T08:20:00+08:00",
+  "parts": {
+    "bill": {
+      "v": 1,
+      "visibility": "public",
+      "kind": "expense",
+      "amount": 42.8,
+      "currency": "CNY",
+      "category": "充电 › 快充",
+      "note": "超充站",
+      "refunded": 2.8
+    }
+  },
+  "createdAt": "2026-04-05T08:20:00+08:00",
+  "updatedAt": "2026-04-05T08:20:00+08:00"
+}

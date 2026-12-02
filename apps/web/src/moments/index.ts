@@ -218,7 +218,6 @@ export type PublicBill = {
   kind: 'expense' | 'income'
   /** Where it was paid, when the ledger says and the site has the place. */
   locations: ResolvedMomentLocation[]
-  note?: string
   occurredAt: string
   /** When what it paid for ended (a parking, a stay, a ride). */
   endedAt?: string
@@ -245,7 +244,6 @@ export function getBills() {
         bill.place && bill.place in locations
           ? [{ id: bill.place as LocationId, ...getLocation(locations, bill.place) }]
           : [],
-      ...(bill.note ? { note: bill.note } : {}),
       occurredAt: bill.at,
       ...(bill.end ? { endedAt: bill.end } : {}),
       ...(bill.at.length > 10 ? { occurredLabel: bill.at.slice(11, 16) } : {}),

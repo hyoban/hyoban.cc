@@ -5,9 +5,10 @@ keeps this directory. Schemas live in `packages/data-spec/src/vehicle.ts`.
 
 - The months, assisted-driving observations and captures are also in the API's D1;
   `vp run data:export` writes them back here.
-- The expenses, sources and validation live only in the repository.
-- Only an import changes the statistics; nothing edits them by hand, the app included. The
-  expenses are edited by hand.
+- The sources and validation live only in the repository.
+- Only an import changes the statistics; nothing edits them by hand, the app included.
+- What the car cost isn't here: the site reads the ledger's public bills in the car's
+  categories (`apps/web/src/data/vehicle-costs.ts`).
 
 ## Public and private data
 
@@ -36,7 +37,6 @@ data/zeekr/
 ├─ captures/<sha256>.json          source references and capture times
 ├─ months/zeekr-007gt/YYYY-MM.json  monthly records
 ├─ assisted-driving/zeekr-007gt/    cumulative observations
-├─ expenses/zeekr-007gt.json       expense ledger exported from iCost
 └─ model-validation.json           check counts, differences and missing coverage
 ```
 
@@ -75,21 +75,6 @@ on charge counts in January, February, April, May and June 2026.
 
 November 6, 2025 uses legacy `ecy` for 24.8 kWh while other days use dynamic/static
 fields. The total is preserved without inventing a split.
-
-## Expenses
-
-`expenses/zeekr-007gt.json` is the car's spending from the iCost bookkeeping app, from the
-deposit on, converted once from an export. The zeekr conversion doesn't touch it; edit it by
-hand.
-
-- Each expense has its time (`+08:00`), `amount` in yuan, an English `category`, an
-  optional `subcategory`, and a note of what was bought or serviced.
-- `refunds` lists what later came back of it (a refund, subsidy or cashback), each with its
-  time. The refund lines themselves are not kept.
-- Also left out: the workbook, income, financing (the down payment and loan are one 购车款
-  line; repayments are dropped), accounts, tags, discounts, and one unexplained USD payment.
-- No location: parking, toll and charging lines have no note, and no note names a shop's
-  city, so payment times are the only trace.
 
 ## Prepare, convert and verify
 

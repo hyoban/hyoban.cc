@@ -60,7 +60,7 @@ export async function fetchSnapshot(url: string, token: string): Promise<Snapsho
 /**
  * Writes the snapshot under `root` as data/ keeps it, in its canonical JSON, and removes
  * the records no longer in it, and those of the other shape; anything else there, like the
- * car's expenses and the sources its statistics were captured from, stays.
+ * sources the car's statistics were captured from, stays.
  * Returns the files it changed, relative to `root`. The store validates each record when
  * it reads it.
  */

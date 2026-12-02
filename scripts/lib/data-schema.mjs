@@ -10,7 +10,6 @@ import {
   vehicleCaptureSchema,
   vehicleMonthSchema,
   vehicleAssistedDrivingCaptureSchema,
-  vehicleExpensesSchema,
 } from '@hyoban/data-spec'
 import { collectionSchema, entrySchema } from '@hyoban/data-spec/entry'
 
@@ -27,7 +26,6 @@ export function getDataSchemas() {
     'vehicle-capture': vehicleCaptureSchema,
     'vehicle-month': vehicleMonthSchema,
     'vehicle-assisted-driving': vehicleAssistedDrivingCaptureSchema,
-    'vehicle-expenses': vehicleExpensesSchema,
   }
 }
 

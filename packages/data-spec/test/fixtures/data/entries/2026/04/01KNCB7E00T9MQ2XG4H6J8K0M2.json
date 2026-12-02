@@ -1,0 +1,16 @@
+{
+  "uid": "01KNCB7E00T9MQ2XG4H6J8K0M2",
+  "at": "2026-04-04T21:10:00+08:00",
+  "parts": {
+    "bill": {
+      "v": 1,
+      "visibility": "public",
+      "kind": "expense",
+      "amount": 13.5,
+      "currency": "CNY",
+      "category": "过路费"
+    }
+  },
+  "createdAt": "2026-04-04T21:10:00+08:00",
+  "updatedAt": "2026-04-04T21:10:00+08:00"
+}

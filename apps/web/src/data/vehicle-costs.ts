@@ -1,15 +1,52 @@
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
-import { vehicleExpensesSchema, type VehicleCharge, type VehicleExpense } from '@hyoban/data-spec'
-import { dataRoot, readJson } from './store.ts'
-import { VEHICLE_ID } from './vehicle.ts'
+import type { VehicleCharge } from '@hyoban/data-spec'
+import { getDataRoot, readBills } from './store.ts'
 
-// The site's view of the car's ledger in data/zeekr/expenses: what each line finally
-// cost, what a stretch of days cost by category, and what fast charging cost a kWh, by
-// pairing each DC session with the payment made for it. Amounts are summed in fen, so
-// yuan with two decimals add up exactly.
+// The site's view of what the car cost, from the ledger's public bills in its categories:
+// what each line finally cost, what a stretch of days cost by category, and what fast
+// charging cost a kWh, by pairing each DC session with the payment made for it. Amounts are
+// summed in fen, so yuan with two decimals add up exactly.
 
-export type ExpenseCategory = VehicleExpense['category']
+export type ExpenseCategory =
+  | 'accessories'
+  | 'car-wash'
+  | 'charging'
+  | 'fine'
+  | 'inspection'
+  | 'insurance'
+  | 'maintenance'
+  | 'parking'
+  | 'purchase'
+  | 'repair'
+  | 'toll'
+
+/** A payment for the car, in yuan. */
+export interface VehicleExpense {
+  at: string
+  amount: number
+  category: ExpenseCategory
+  /** The ledger's own subcategory, `快充` in `充电 › 快充`. */
+  subcategory?: string
+  /** What its refunds brought back of `amount`. */
+  refunded?: number
+}
+
+/** The ledger's top-level categories that are the car's, and what each is here. */
+const LEDGER_CATEGORIES: Record<string, ExpenseCategory> = {
+  修车: 'repair',
+  停车: 'parking',
+  保养: 'maintenance',
+  充电: 'charging',
+  洗车: 'car-wash',
+  罚单: 'fine',
+  车品: 'accessories',
+  车检: 'inspection',
+  车险: 'insurance',
+  购车: 'purchase',
+  过路费: 'toll',
+}
+
+/** The ledger's subcategory of charging paid at a public charger. */
+const FAST_CHARGING = '快充'
 
 export const CATEGORY_LABELS: Record<ExpenseCategory, string> = {
   accessories: '车品',
@@ -44,31 +81,40 @@ export const HOME_KWH_YUAN = 0.3353
 
 const ledgers = new Map<string, VehicleExpense[]>()
 
-/** The ledger, from the car's first payment on, oldest first; read once per root. */
-export function readVehicleExpenses(root = dataRoot): VehicleExpense[] {
-  let entries = ledgers.get(root)
-  if (!entries) {
-    const file = `zeekr/expenses/${VEHICLE_ID}.json`
-    // A site without a car keeps no ledger for it.
-    entries = existsSync(join(root, file))
-      ? vehicleExpensesSchema.parse(readJson(file, root)).entries
-      : []
-    ledgers.set(root, entries)
+/**
+ * The public bills in yuan the car's categories hold, oldest first; read once per root. A
+ * site whose ledger has none of them shows no costs.
+ */
+export function readVehicleExpenses(root = getDataRoot()): VehicleExpense[] {
+  let expenses = ledgers.get(root)
+  if (!expenses) {
+    expenses = readBills(root)
+      .flatMap((bill) => {
+        const [top, subcategory] = (bill.category ?? '').split(' › ')
+        const category = LEDGER_CATEGORIES[top ?? '']
+        return bill.kind === 'expense' && bill.currency === 'CNY' && category
+          ? [
+              {
+                amount: bill.amount,
+                at: bill.at,
+                category,
+                ...(subcategory ? { subcategory } : {}),
+                ...(bill.refunded ? { refunded: bill.refunded } : {}),
+              },
+            ]
+          : []
+      })
+      .sort((first, second) => Date.parse(first.at) - Date.parse(second.at))
+    ledgers.set(root, expenses)
   }
-  return entries
+  return expenses
 }
 
 const toFen = (yuan: number) => Math.round(yuan * 100)
 
-/**
- * What an expense cost in fen: what was paid less what came back for it, by the end of
- * `until` (`YYYY-MM-DD`) when given, else all that ever did.
- */
-export function getExpenseFen(expense: VehicleExpense, until?: string) {
-  const refunded = (expense.refunds ?? [])
-    .filter((refund) => !until || refund.at.slice(0, 10) <= until)
-    .reduce((total, refund) => total + toFen(refund.amount), 0)
-  return toFen(expense.amount) - refunded
+/** What an expense cost in fen: what was paid less what came back for it. */
+export function getExpenseFen(expense: VehicleExpense) {
+  return toFen(expense.amount) - toFen(expense.refunded ?? 0)
 }
 
 export interface CostBreakdown {
@@ -78,20 +124,16 @@ export interface CostBreakdown {
   categories: { category: ExpenseCategory; fen: number }[]
 }
 
-/**
- * The cost of the lines in `categories`, or of every line, by category; with `until`,
- * less only what had come back by then.
- */
+/** The cost of the lines in `categories`, or of every line, by category. */
 export function getCostBreakdown(
   expenses: readonly VehicleExpense[],
   categories?: readonly ExpenseCategory[],
-  until?: string,
 ): CostBreakdown {
   const byCategory = new Map<ExpenseCategory, number>()
 
   for (const expense of expenses) {
     if (categories && !categories.includes(expense.category)) continue
-    const fen = getExpenseFen(expense, until)
+    const fen = getExpenseFen(expense)
     if (fen !== 0) byCategory.set(expense.category, (byCategory.get(expense.category) ?? 0) + fen)
   }
 
@@ -136,7 +178,7 @@ export function pairChargePayments(
   charges: readonly VehicleCharge[],
   expenses: readonly VehicleExpense[],
 ): ChargePayment[] {
-  const payments = expenses.filter((expense) => expense.subcategory === 'fast-charging')
+  const payments = expenses.filter((expense) => expense.subcategory === FAST_CHARGING)
   const candidates: (ChargePayment & { gap: number })[] = []
 
   for (const charge of charges) {

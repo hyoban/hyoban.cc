@@ -23,9 +23,10 @@ import { getActiveDateKeys, getMomentPath, getMoments } from '@/moments'
 // records don't cover, before the car or after the latest capture, is left hollow. Then
 // what it charged, when the records have it: how often and how much, with what a kWh cost,
 // and the hours the charges started on the clock face the review's rhythm is drawn on
-// (src/components/YearClock.astro), fast ones over those at home. Then the ledger: what
-// the year spent on the car besides buying it, by kind, and a kilometre's running cost;
-// and on a life's page, what owning it has cost from the first payment on.
+// (src/components/YearClock.astro), fast ones over those at home. Then the car's public bills
+// (src/data/vehicle-costs.ts): what the year spent on the car besides buying it, by kind, and
+// a kilometre's running cost; and on a life's page, what owning it has cost from the first
+// payment on.
 
 interface Props {
   /** The year, or none for every year the car's records reach into. */
@@ -93,13 +94,13 @@ const bands = [
 ]
 
 // Owning it so far, on a life's page only: everything paid up to the latest capture, less
-// what had come back by then, counted from the day it was handed over.
+// what came back of it, counted from the day it was handed over.
 const ownedUntil = span.end
 const owned =
   year === undefined && DELIVERED_ON <= ownedUntil
     ? car.expenses.filter((expense) => expense.at.slice(0, 10) <= ownedUntil)
     : []
-const ownedCost = getCostBreakdown(owned, undefined, ownedUntil)
+const ownedCost = getCostBreakdown(owned)
 const ownedDays = Math.round((Date.parse(ownedUntil) - Date.parse(DELIVERED_ON)) / 86_400_000) + 1
 const ownedDriving = [...car.days].filter(([date]) => date <= ownedUntil)
 const ownedMeters = ownedDriving.reduce((total, [, meters]) => total + meters, 0)

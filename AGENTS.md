@@ -126,7 +126,7 @@ in `apps/android`, also read [its guide](apps/android/AGENTS.md).
 - A book can make its bills public from a given date (by bill date); each bill can
   override that. A public bill publishes only its kind, amount, currency, category and
   note, never its account or balance. An expense also publishes what its refunds returned
-  (`refunded`).
+  (`refunded`). The site never shows a bill's note.
 - Refunds are published only through their expense: public with it unless marked private.
   Everywhere, a refund is shown and counted with its expense, which shows its net cost
   with the original amount struck through.

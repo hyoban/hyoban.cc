@@ -169,7 +169,7 @@ export type BillPart = NonNullable<EntryParts['bill']>
 
 /**
  * The bills the public sees, the ledger's expenses and incomes the phone made public, each down
- * to its kind, amount, currency, category and note, with its entry's uid, time and place.
+ * to its kind, amount, currency, category and refunds, with its entry's uid, time and place.
  */
 export function readBills(
   root = getDataRoot(),

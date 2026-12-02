@@ -8,8 +8,8 @@ shape `packages/data-spec` defines. Git ignores it, so edit records through the 
 here. Two parts of `data/` are in git:
 
 - `data/zeekr/`, the car's statistics ([its README](../data/zeekr/README.md)). The
-  statistics are in the API too; the car's expenses and the redacted sources live only in
-  the repository.
+  statistics are in the API too; the redacted sources live only in the repository. What the
+  car cost comes from the ledger's public bills.
 - `data/schema/`.
 
 Tests read a made-up copy in the same layout, `packages/data-spec/test/fixtures/data/`.
@@ -21,7 +21,7 @@ data/
 ├─ collections/<slug>.json       a collection, such as a trip
 ├─ places.json                   places by id
 ├─ routes.json                   each trip leg's route by its key, as the API fetched it
-├─ zeekr/                        the car's statistics, expenses and sources
+├─ zeekr/                        the car's statistics and sources
 └─ schema/*.schema.json          generated from the spec by `vp run data:schema`
 ```
 

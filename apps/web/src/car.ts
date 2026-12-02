@@ -6,19 +6,19 @@ import {
   readVehicleMonths,
   type Outing,
 } from '@/data/vehicle'
-import { pairChargePayments, readVehicleExpenses, type ChargePayment } from '@/data/vehicle-costs'
+import {
+  pairChargePayments,
+  readVehicleExpenses,
+  type ChargePayment,
+  type VehicleExpense,
+} from '@/data/vehicle-costs'
 import { readPlaces, readTripIds, readTripRecords } from '@/data/store'
 import { getMoments } from '@/moments'
-import {
-  getPlaceKindGroup,
-  type Place,
-  type VehicleCharge,
-  type VehicleExpense,
-} from '@hyoban/data-spec'
+import { getPlaceKindGroup, type Place, type VehicleCharge } from '@hyoban/data-spec'
 
 // What the car recorded, for the year review's driving and the trip list's outings: the
 // days driven, from the records in data/zeekr, and the outings found in them against the
-// trips and the shown Moments; and the ledger of what it cost.
+// trips and the shown Moments; and what it cost, from the ledger's public bills.
 
 export interface CarSummary {
   days: Map<string, number>
@@ -26,7 +26,7 @@ export interface CarSummary {
   span: { start: string; end: string } | undefined
   /** Every charge, oldest first. */
   charges: VehicleCharge[]
-  /** The ledger from the car's first payment on, oldest first. */
+  /** The car's public bills, oldest first. */
   expenses: VehicleExpense[]
   /** Each fast charge paired with its payment over the whole ledger, oldest first. */
   chargePayments: ChargePayment[]

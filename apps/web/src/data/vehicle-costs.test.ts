@@ -1,4 +1,5 @@
-import type { VehicleCharge, VehicleExpense } from '@hyoban/data-spec'
+import { fileURLToPath } from 'node:url'
+import type { VehicleCharge } from '@hyoban/data-spec'
 import { describe, expect, test } from 'vite-plus/test'
 import {
   TRIP_CATEGORIES,
@@ -8,7 +9,12 @@ import {
   getExpensesBetween,
   pairChargePayments,
   readVehicleExpenses,
+  type VehicleExpense,
 } from './vehicle-costs.ts'
+
+const fixtures = fileURLToPath(
+  new URL('../../../../packages/data-spec/test/fixtures/data', import.meta.url),
+)
 
 const line = (
   at: string,
@@ -18,7 +24,7 @@ const line = (
 ): VehicleExpense => ({ amount, at, category, ...extra })
 
 const fastCharge = (at: string, amount: number) =>
-  line(at, amount, 'charging', { subcategory: 'fast-charging' })
+  line(at, amount, 'charging', { subcategory: '快充' })
 
 const charge = (startedAt: string, energyWh: number, minutes = 30): VehicleCharge => ({
   durationSeconds: minutes * 60,
@@ -28,29 +34,23 @@ const charge = (startedAt: string, energyWh: number, minutes = 30): VehicleCharg
   type: 'DC',
 })
 
-test('the ledger starts at the first payment for the car', () => {
-  const expenses = readVehicleExpenses()
-
-  expect(expenses[0]?.category).toBe('purchase')
-  expect(expenses.every((expense) => expense.at >= expenses[0]!.at)).toBe(true)
+test('the car’s costs are the public bills in its categories, oldest first', () => {
+  expect(readVehicleExpenses(fixtures)).toEqual([
+    { amount: 13.5, at: '2026-04-04T21:10:00+08:00', category: 'toll' },
+    {
+      amount: 42.8,
+      at: '2026-04-05T08:20:00+08:00',
+      category: 'charging',
+      refunded: 2.8,
+      subcategory: '快充',
+    },
+  ])
 })
 
-describe('getExpenseFen', () => {
-  const insurance = line('2026-07-19T19:03+08:00', 5239.42, 'insurance', {
-    refunds: [
-      { amount: 400, at: '2026-07-20T11:16+08:00' },
-      { amount: 275, at: '2026-07-24T09:47+08:00' },
-    ],
-  })
-
-  test('takes off what came back, in exact fen', () => {
-    expect(getExpenseFen(insurance)).toBe(456_442)
-  })
-
-  test('takes off only what had come back by a day', () => {
-    expect(getExpenseFen(insurance, '2026-07-19')).toBe(523_942)
-    expect(getExpenseFen(insurance, '2026-07-20')).toBe(483_942)
-  })
+test('an expense costs what was paid less what came back, in exact fen', () => {
+  expect(
+    getExpenseFen(line('2026-07-19T19:03+08:00', 5239.42, 'insurance', { refunded: 675 })),
+  ).toBe(456_442)
 })
 
 test('breaks costs down by category, leaving out what came back in full', () => {
@@ -59,9 +59,7 @@ test('breaks costs down by category, leaving out what came back in full', () => 
       line('2026-01-01T10:00+08:00', 0.1, 'toll'),
       line('2026-01-01T11:00+08:00', 0.2, 'toll'),
       line('2026-01-01T12:00+08:00', 20, 'parking'),
-      line('2026-01-01T13:00+08:00', 288, 'accessories', {
-        refunds: [{ amount: 288, at: '2026-01-04T18:38+08:00' }],
-      }),
+      line('2026-01-01T13:00+08:00', 288, 'accessories', { refunded: 288 }),
       line('2026-01-01T14:00+08:00', 99, 'fine'),
     ],
     [...TRIP_CATEGORIES, 'accessories'],
@@ -96,7 +94,7 @@ describe('pairChargePayments', () => {
       ],
       [
         fastCharge('2026-06-19T10:40+08:00', 36),
-        line('2026-06-19T20:30+08:00', 20, 'charging', { subcategory: 'home-charging' }),
+        line('2026-06-19T20:30+08:00', 20, 'charging', { subcategory: '家充' }),
         fastCharge('2026-06-20T10:40+08:00', 15),
       ],
     )

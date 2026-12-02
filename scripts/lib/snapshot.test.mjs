@@ -28,8 +28,8 @@ async function copyOfData() {
   const root = await mkdtemp(join(tmpdir(), 'hyoban-snapshot-test-'))
 
   await cp(fixtureRoot, root, { recursive: true })
-  await mkdir(join(root, 'zeekr/expenses'), { recursive: true })
-  await writeFile(join(root, 'zeekr/expenses/zeekr-007gt.json'), '{ "expenses": [] }\n')
+  await mkdir(join(root, 'zeekr/sources'), { recursive: true })
+  await writeFile(join(root, 'zeekr/sources/capture.json'), '{}\n')
 
   return root
 }
@@ -38,7 +38,7 @@ test('writing the export back over itself changes nothing', async () => {
   assert.deepEqual(await writeSnapshot(snapshot, await copyOfData()), [])
 })
 
-test("what the API no longer has is removed, and the car's expenses are left alone", async () => {
+test("what the API no longer has is removed, and the car's sources are left alone", async () => {
   const root = await copyOfData()
   const moments = snapshot.entries.filter((entry) => entry.parts.text)
   const [gone, edited] = moments
@@ -46,7 +46,7 @@ test("what the API no longer has is removed, and the car's expenses are left alo
     ...edited,
     parts: { ...edited.parts, text: { ...edited.parts.text, text: `${edited.parts.text.text}!` } },
   }
-  const expenses = await readFile(join(root, 'zeekr/expenses/zeekr-007gt.json'), 'utf8')
+  const sources = await readFile(join(root, 'zeekr/sources/capture.json'), 'utf8')
   const fileOf = (uid) =>
     listJsonFiles('entries', root).find((file) => file.endsWith(`${uid}.json`))
   const goneFile = fileOf(gone.uid)
@@ -73,6 +73,6 @@ test("what the API no longer has is removed, and the car's expenses are left alo
     ),
   )
   assert.deepEqual(readJson(editedFile, root), changed)
-  assert.equal(await readFile(join(root, 'zeekr/expenses/zeekr-007gt.json'), 'utf8'), expenses)
+  assert.equal(await readFile(join(root, 'zeekr/sources/capture.json'), 'utf8'), sources)
   assert.equal(await readFile(join(root, 'stray.txt'), 'utf8'), 'not a record')
 })
