@@ -402,7 +402,7 @@ private fun MapContent(
     val clearance = LocalBottomClearance.current
     val toggleFog: () -> Unit = {
         fogSweep++
-        settings.changeMapFog(!settings.mapFog)
+        settings.mapFog = !settings.mapFog
     }
     val openFootprints: () -> Unit = { selected = null; highlighted = null; footprints?.open?.invoke() }
     val shownFog = fog.takeIf { settings.mapFog }

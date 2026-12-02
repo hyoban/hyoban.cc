@@ -141,7 +141,7 @@ fun GeneralSettingsScreen(container: AppContainer, onBack: () -> Unit, about: St
                             "map" to Res.string.settings_start_map,
                             "last" to Res.string.settings_start_last,
                         ).forEach { (key, label) ->
-                            SegmentedButton(settings.startPage == key, onClick = { settings.changeStartPage(key) }) { Text(stringResource(label)) }
+                            SegmentedButton(settings.startPage == key, onClick = { settings.startPage = key }) { Text(stringResource(label)) }
                         }
                     }
                 }

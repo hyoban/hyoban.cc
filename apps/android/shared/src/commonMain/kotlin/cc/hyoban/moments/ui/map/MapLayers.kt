@@ -65,9 +65,9 @@ fun atlasLayers(settings: Settings, footprints: Boolean, toggleFog: () -> Unit):
     val own = Plugins.registry.on(Points.mapLayers, settings::isOn).mapNotNull { it.layer(settings, footprints) }
     fun at(slot: LayerSlot) = own.filter { it.first == slot }.map { it.second }
     return listOf(
-        MapLayer(Res.string.map_layer_places, AppIcons.Map, settings.mapPlaces, "layer_places", TimedLayer.PLACES) { settings.changeMapPlaces(!settings.mapPlaces) },
+        MapLayer(Res.string.map_layer_places, AppIcons.Map, settings.mapPlaces, "layer_places", TimedLayer.PLACES) { settings.mapPlaces = !settings.mapPlaces },
     ) + at(LayerSlot.AFTER_PLACES) + listOf(
-        MapLayer(Res.string.legend_trips, AppIcons.Route, settings.mapRoutes, "layer_routes", TimedLayer.ROUTES) { settings.changeMapRoutes(!settings.mapRoutes) },
+        MapLayer(Res.string.legend_trips, AppIcons.Route, settings.mapRoutes, "layer_routes", TimedLayer.ROUTES) { settings.mapRoutes = !settings.mapRoutes },
     ) + at(LayerSlot.AFTER_ROUTES) + at(LayerSlot.AFTER_PHOTOS) + listOf(
         MapLayer(Res.string.map_layer_fog, AppIcons.Fog, settings.mapFog, "layer_fog", TimedLayer.FOG, toggle = toggleFog),
     )
@@ -75,8 +75,8 @@ fun atlasLayers(settings: Settings, footprints: Boolean, toggleFog: () -> Unit):
 
 /** The layers 选照片's map draws besides its photos: the places and the routes, the same switches and times as 地图's. */
 fun pickerLayers(settings: Settings): List<MapLayer> = listOf(
-    MapLayer(Res.string.map_layer_places, AppIcons.Map, settings.mapPlaces, "layer_places", TimedLayer.PLACES) { settings.changeMapPlaces(!settings.mapPlaces) },
-    MapLayer(Res.string.legend_trips, AppIcons.Route, settings.mapRoutes, "layer_routes", TimedLayer.ROUTES) { settings.changeMapRoutes(!settings.mapRoutes) },
+    MapLayer(Res.string.map_layer_places, AppIcons.Map, settings.mapPlaces, "layer_places", TimedLayer.PLACES) { settings.mapPlaces = !settings.mapPlaces },
+    MapLayer(Res.string.legend_trips, AppIcons.Route, settings.mapRoutes, "layer_routes", TimedLayer.ROUTES) { settings.mapRoutes = !settings.mapRoutes },
 )
 
 /** Whose time a sheet is choosing: every layer's, or one layer's own. */

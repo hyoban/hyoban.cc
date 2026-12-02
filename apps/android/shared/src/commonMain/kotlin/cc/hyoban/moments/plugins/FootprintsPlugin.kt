@@ -46,7 +46,7 @@ object FootprintsPlugin : Plugin, MapOverlay {
         add(Points.mapLayers, MapLayers { settings, footprints ->
             if (!footprints) null else LayerSlot.AFTER_PHOTOS to
                 MapLayer(Res.string.footprints_title, icon, settings.mapFootprints, "layer_footprints", TimedLayer.TRACK) {
-                    settings.changeMapFootprints(!settings.mapFootprints)
+                    settings.mapFootprints = !settings.mapFootprints
                 }
         })
         add(Points.mapOverlays, this@FootprintsPlugin)

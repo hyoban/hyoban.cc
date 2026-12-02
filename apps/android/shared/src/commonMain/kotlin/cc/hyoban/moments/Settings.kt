@@ -6,6 +6,9 @@ import androidx.compose.runtime.setValue
 import cc.hyoban.moments.core.Prefs
 import cc.hyoban.moments.core.Setting
 import cc.hyoban.moments.core.Token
+import cc.hyoban.moments.core.boolean
+import cc.hyoban.moments.core.string
+import cc.hyoban.moments.core.stringSet
 import cc.hyoban.moments.data.spec.Module
 import java.io.File
 
@@ -69,49 +72,19 @@ class Settings(private val prefs: Prefs, secrets: File) {
         set(value) = prefs.edit { putBoolean("onboarded", value) }
 
     /** Whether the map is under its fog of war, every city not been to veiled. */
-    var mapFog: Boolean by mutableStateOf(prefs.getBoolean("map_fog", false))
-        private set
-
-    fun changeMapFog(on: Boolean) {
-        mapFog = on
-        prefs.edit { putBoolean("map_fog", on) }
-    }
+    var mapFog: Boolean by prefs.boolean("map_fog", false)
 
     /** Whether every trip's route is on the map, or only the one lifted. */
-    var mapRoutes: Boolean by mutableStateOf(prefs.getBoolean("map_routes", true))
-        private set
-
-    fun changeMapRoutes(on: Boolean) {
-        mapRoutes = on
-        prefs.edit { putBoolean("map_routes", on) }
-    }
+    var mapRoutes: Boolean by prefs.boolean("map_routes", true)
 
     /** Whether the maps draw the places' pins; off, only an open place's stays. */
-    var mapPlaces: Boolean by mutableStateOf(prefs.getBoolean("map_places", true))
-        private set
-
-    fun changeMapPlaces(on: Boolean) {
-        mapPlaces = on
-        prefs.edit { putBoolean("map_places", on) }
-    }
+    var mapPlaces: Boolean by prefs.boolean("map_places", true)
 
     /** Whether 地图 counts the check-ins' places among its places, while 签到 is on. */
-    var mapCheckins: Boolean by mutableStateOf(prefs.getBoolean("map_checkins", true))
-        private set
-
-    fun changeMapCheckins(on: Boolean) {
-        mapCheckins = on
-        prefs.edit { putBoolean("map_checkins", on) }
-    }
+    var mapCheckins: Boolean by prefs.boolean("map_checkins", true)
 
     /** Whether 地图 draws today's footprints, while 足迹 is on; off, only those its panel is looking at. */
-    var mapFootprints: Boolean by mutableStateOf(prefs.getBoolean("map_footprints", true))
-        private set
-
-    fun changeMapFootprints(on: Boolean) {
-        mapFootprints = on
-        prefs.edit { putBoolean("map_footprints", on) }
-    }
+    var mapFootprints: Boolean by prefs.boolean("map_footprints", true)
 
     /**
      * The maps' times (09 地图的时间), each as `MapTime` encodes it, by layer, `all` for every
@@ -131,13 +104,7 @@ class Settings(private val prefs: Prefs, secrets: File) {
     }
 
     /** Whether 地图 shows the photos of 相册 that know where they were taken (09 地图的照片); off at first. */
-    var mapPhotos: Boolean by mutableStateOf(prefs.getBoolean("map_photos", false))
-        private set
-
-    fun changeMapPhotos(on: Boolean) {
-        mapPhotos = on
-        prefs.edit { putBoolean("map_photos", on) }
-    }
+    var mapPhotos: Boolean by prefs.boolean("map_photos", false)
 
     /** How close 选照片's grid is: 0 the largest photos, 2 the smallest, by month. */
     var pickerDensity: Int by mutableStateOf(prefs.getInt("picker_density", 1).coerceIn(0, 2))
@@ -149,22 +116,10 @@ class Settings(private val prefs: Prefs, secrets: File) {
     }
 
     /** 相册's and 选照片's filter, kept on the phone as the picker writes it (`ui/picker/PhotoFilter`); empty for none. */
-    var photoFilter: String by mutableStateOf(prefs.getString("photo_filter", null).orEmpty())
-        private set
-
-    fun changePhotoFilter(filter: String) {
-        photoFilter = filter
-        prefs.edit { putString("photo_filter", filter) }
-    }
+    var photoFilter: String by prefs.string("photo_filter")
 
     /** What 相册 and 选照片 list when opened, by the title menu's tag (`ui/picker/Choice`) last picked; empty for the first. */
-    var photoSource: String by mutableStateOf(prefs.getString("photo_source", null).orEmpty())
-        private set
-
-    fun changePhotoSource(tag: String) {
-        photoSource = tag
-        prefs.edit { putString("photo_source", tag) }
-    }
+    var photoSource: String by prefs.string("photo_source")
 
     /**
      * The gallery's albums hidden from 相册, 选照片 and 地图's photos, by the gallery's id: those
@@ -204,13 +159,7 @@ class Settings(private val prefs: Prefs, secrets: File) {
      * 家: the saved places, by id, that count as home. A check-in at one leaving and another
      * coming back mark out the map's 可能的旅程.
      */
-    var homes: Set<String> by mutableStateOf(prefs.getStringSet("home_places", null).orEmpty().toSet())
-        private set
-
-    fun changeHomes(homes: Set<String>) {
-        this.homes = homes
-        prefs.edit { putStringSet("home_places", homes) }
-    }
+    var homes: Set<String> by prefs.stringSet("home_places")
 
     /**
      * Demo mode, for opening the app with others looking on: the ledger's amounts, its accounts'
@@ -226,13 +175,7 @@ class Settings(private val prefs: Prefs, secrets: File) {
     }
 
     /** Where a desktop's window opens: `timeline`, `map`, or `last`, the section it was left on. */
-    var startPage: String by mutableStateOf(prefs.getString("start_page", "timeline") ?: "timeline")
-        private set
-
-    fun changeStartPage(page: String) {
-        startPage = page
-        prefs.edit { putString("start_page", page) }
-    }
+    var startPage: String by prefs.string("start_page", "timeline")
 
     /** The section a desktop's window was last left on, for [startPage] `last`. */
     var lastSection: String

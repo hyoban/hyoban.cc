@@ -104,7 +104,7 @@ private fun PhotoBrowser(container: AppContainer, limit: Int, album: AlbumAction
     // to when another is given up on.
     val settings = container.settings
     var picked by remember { mutableStateOf<Listing?>(null) }
-    val onRefused = { picked = null; settings.changePhotoSource("") }
+    val onRefused = { picked = null; settings.photoSource = "" }
     val own = photoSources(settings).flatMap { it.sources(container, choice.deletion, onFallback, onRefused) }
     val published = if (album != null) rememberPublished(container) else null
     val sources = listOfNotNull(own.first(), published) + own.drop(1)
@@ -115,7 +115,7 @@ private fun PhotoBrowser(container: AppContainer, limit: Int, album: AlbumAction
     LaunchedEffect(remembered) { remembered?.opened() }
     // The filter, one for 相册 and 选照片, kept on the phone; each listing narrowed by what it can tell.
     val filter = remember(container.settings.photoFilter) { PhotoFilter.decode(container.settings.photoFilter) }
-    val setFilter: (PhotoFilter) -> Unit = { container.settings.changePhotoFilter(it.encode()) }
+    val setFilter: (PhotoFilter) -> Unit = { container.settings.photoFilter = it.encode() }
     val facets = listing.facets
     val filtered = remember(filter, facets) { filter.within(facets) }
     var filtering by remember { mutableStateOf(false) }
@@ -157,7 +157,7 @@ private fun PhotoBrowser(container: AppContainer, limit: Int, album: AlbumAction
                             if (item.listing == listing) Icon(AppIcons.Check, contentDescription = null)
                         }
                     },
-                    onClick = { close(); picked = item.listing; settings.changePhotoSource(item.tag); item.listing.opened() },
+                    onClick = { close(); picked = item.listing; settings.photoSource = item.tag; item.listing.opened() },
                     modifier = Modifier.testTag(item.tag),
                 )
             }

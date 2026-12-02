@@ -72,7 +72,7 @@ object CheckinPlugin : Plugin {
         add(Points.mapLayers, MapLayers { settings, _ ->
             LayerSlot.AFTER_PLACES to
                 MapLayer(Res.string.module_checkin, AppIcons.Pin, settings.mapCheckins, "layer_checkins", TimedLayer.STOPS) {
-                    settings.changeMapCheckins(!settings.mapCheckins)
+                    settings.mapCheckins = !settings.mapCheckins
                 }
         })
         add(Points.legStops, CheckinLegStops)

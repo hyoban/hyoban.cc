@@ -16,7 +16,7 @@ object MapPhotosPlugin : Plugin {
         add(Points.mapLayers, MapLayers { settings, _ ->
             if (Plugins.registry.all(Points.photoSources).none { it.placesPhotos }) null else LayerSlot.AFTER_ROUTES to
                 MapLayer(Res.string.map_photos, AppIcons.Photos, settings.mapPhotos, "layer_photos", TimedLayer.PHOTOS) {
-                    settings.changeMapPhotos(!settings.mapPhotos)
+                    settings.mapPhotos = !settings.mapPhotos
                 }
         })
     }

@@ -71,7 +71,7 @@ fun HomesScreen(container: AppContainer, onBack: () -> Unit) {
     var picking by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = picking) { picking = false }
     val toggle = { id: String ->
-        settings.changeHomes(if (id in settings.homes) settings.homes - id else settings.homes + id)
+        settings.homes = if (id in settings.homes) settings.homes - id else settings.homes + id
         picking = false
     }
     // When each place was last at, for the most lately used first.

@@ -308,7 +308,7 @@ fun FootprintsOnMap(
                         { shapes ->
                             // What is chosen, and a tap shows the whole of it on the map.
                             SegmentedListItem(
-                                onClick = { settings.changeMapFootprints(true); frame = emptyList(); focus = null; framed = true; frameRequested = true; expanded = false },
+                                onClick = { settings.mapFootprints = true; frame = emptyList(); focus = null; framed = true; frameRequested = true; expanded = false },
                                 shapes = shapes,
                                 enabled = view.points.isNotEmpty(),
                                 colors = segmentColors(),
@@ -392,7 +392,7 @@ fun FootprintsOnMap(
                                     }).joinToString("\n"))
                             }
                             SegmentedListItem(
-                                onClick = { settings.changeMapFootprints(true); frame = part.points; focus = part.start..part.end; framed = true; frameRequested = true; expanded = false },
+                                onClick = { settings.mapFootprints = true; frame = part.points; focus = part.start..part.end; framed = true; frameRequested = true; expanded = false },
                                 shapes = shapes,
                                 colors = segmentColors(),
                                 leadingContent = { Icon(icon, contentDescription = null) },
