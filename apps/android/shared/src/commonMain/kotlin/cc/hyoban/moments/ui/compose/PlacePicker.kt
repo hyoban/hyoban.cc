@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.compose
 
+import cc.hyoban.moments.core.runSuspendCatching
 import cc.hyoban.moments.ui.components.BackHandler
 import cc.hyoban.moments.ui.components.predictiveBackScale
 import cc.hyoban.moments.ui.components.rememberPredictiveBack
@@ -305,7 +306,7 @@ fun PlacePicker(
             if (results.isNullOrEmpty()) results = null
             delay(400)
             val near = searchFrom
-            results = if (near == null) emptyList() else runCatching { search.search(text, near) }.getOrDefault(emptyList())
+            results = if (near == null) emptyList() else runSuspendCatching { search.search(text, near) }.getOrDefault(emptyList())
         }
     }
 

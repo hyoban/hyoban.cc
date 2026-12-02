@@ -21,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import cc.hyoban.moments.AppContainer
+import cc.hyoban.moments.core.rethrowIfCancellation
+import cc.hyoban.moments.core.runSuspendCatching
 import cc.hyoban.moments.data.local.TimeFix
 import cc.hyoban.moments.data.local.checkinFix
 import cc.hyoban.moments.data.local.momentFix
@@ -58,7 +60,6 @@ import org.jetbrains.compose.resources.stringResource
 import java.time.LocalDate
 import java.time.ZoneId
 import cc.hyoban.moments.logWarning
-import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.StringResource
 
 /**
@@ -162,8 +163,8 @@ suspend fun timeFixes(container: AppContainer, progress: (NasMatch.Stage, Int, I
     val settings = container.settings
     val shown = container.shownMoments.value.filter { it.planned != true }
     val nas = container.nas.takeIf { it.configured }?.let { nas ->
-        runCatching { nas.takenTimes(shown, container::smallStill, progress) }
-            .onFailure { if (it is CancellationException) throw it; logWarning("Moments", "nas: photo times not read", it) }
+        runSuspendCatching { nas.takenTimes(shown, container::smallStill, progress) }
+            .onFailure { it.rethrowIfCancellation(); logWarning("Moments", "nas: photo times not read", it) }
             .getOrNull()
     }.orEmpty()
     val moments = shown.mapNotNull { momentFix(it, nas[it.uid].orEmpty()) }

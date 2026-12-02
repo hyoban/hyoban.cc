@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.ledger
 
+import cc.hyoban.moments.core.runSuspendCatching
 import cc.hyoban.moments.plugins.ledger
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.components.LocalTopClearance
@@ -124,7 +125,7 @@ fun LedgerSettingsScreen(container: PhoneContainer, nav: LedgerNav, startImport:
     }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
-            runCatching { withContext(Dispatchers.IO) { LedgerBackup.decode(context.contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() }) } }
+            runSuspendCatching { withContext(Dispatchers.IO) { LedgerBackup.decode(context.contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() }) } }
                 .onSuccess { restoring = it }
                 .onFailure { show(textOf(Res.string.ledger_error_backup)) }
         }

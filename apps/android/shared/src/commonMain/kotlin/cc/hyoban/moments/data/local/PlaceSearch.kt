@@ -1,5 +1,7 @@
 package cc.hyoban.moments.data.local
 
+import cc.hyoban.moments.core.rethrowIfCancellation
+import cc.hyoban.moments.core.runSuspendCatching
 import cc.hyoban.moments.data.Http
 import cc.hyoban.moments.data.spec.PlaceKind
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +24,6 @@ import cc.hyoban.moments.data.trips.Routers
 import cc.hyoban.moments.logWarning
 import java.time.LocalDate
 import java.time.ZoneId
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.json.JsonPrimitive
@@ -188,9 +189,8 @@ class PlaceSearch(
             kept[id]?.let { return it }
             if (spent[endpoint] == today()) return null
         }
-        val found = runCatching { parse(get(url.newBuilder().addQueryParameter("key", key).build().toString())) }
+        val found = runSuspendCatching { parse(get(url.newBuilder().addQueryParameter("key", key).build().toString())) }
             .onFailure {
-                if (it is CancellationException) return@onFailure
                 if (it is CallsUsedUp) synchronized(kept) { spent[endpoint] = today() }
                 // Not said off the phone, in a unit test, where Log is a stub.
                 runCatching { logWarning("Moments", "Asking $service for places failed: ${it.message?.replace(key, "…")}") }
@@ -209,7 +209,7 @@ class PlaceSearch(
      * Photon knows, else the street; where neither can be reached, the town the device's own geocoder gives.
      */
     suspend fun around(fix: Fix): Around {
-        val found = china(fix)?.takeIf { it.isNotEmpty() } ?: runCatching { nearby(fix) }.getOrNull()
+        val found = china(fix)?.takeIf { it.isNotEmpty() } ?: runSuspendCatching { nearby(fix) }.getOrNull()
         if (found != null) {
             val name = nameAt(found)
             if (name != null) return Around(name, landmarks(found), landmarks(found).firstOrNull()?.let(::kindOf))
@@ -275,9 +275,9 @@ class PlaceSearch(
             if (since < apart) delay(apart - since)
             routed[service] = System.currentTimeMillis()
         }
-        return runCatching { parse(get(url.newBuilder().addQueryParameter("key", key).build().toString())) }
+        return runSuspendCatching { parse(get(url.newBuilder().addQueryParameter("key", key).build().toString())) }
             .onFailure {
-                if (it is CancellationException) throw it
+                it.rethrowIfCancellation()
                 if (it is CallsUsedUp) synchronized(kept) { spent[endpoint] = today() }
                 runCatching { logWarning("Moments", "Asking $service for a way failed: ${it.message?.replace(key, "…")}") }
             }

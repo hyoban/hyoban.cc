@@ -1,5 +1,7 @@
 package cc.hyoban.moments.camera
 
+import cc.hyoban.moments.core.rethrowIfCancellation
+import cc.hyoban.moments.core.runSuspendCatching
 import org.jetbrains.compose.resources.StringResource
 import cc.hyoban.moments.res.*
 import android.content.ContentUris
@@ -24,7 +26,6 @@ import android.util.Log
 import android.util.LruCache
 import cc.hyoban.moments.data.media.MediaCache
 import androidx.annotation.RequiresApi
-import kotlinx.coroutines.CancellationException
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -122,16 +123,16 @@ class CameraTransfer(private val context: Context) {
             val opened = withContext(Dispatchers.IO) {
                 val hosts = hosts(network)
                 val ptp = hosts.firstNotNullOfOrNull { host ->
-                    runCatching { PtpIpConnection.open(network.socketFactory, host, CameraStore.guid(context), Build.MODEL ?: "Here", timeoutMs = HOST_TIMEOUT_MS) }.getOrNull()
+                    runSuspendCatching { PtpIpConnection.open(network.socketFactory, host, CameraStore.guid(context), Build.MODEL ?: "Here", timeoutMs = HOST_TIMEOUT_MS) }.getOrNull()
                 } ?: throw IOException("the camera answered at none of $hosts")
-                SonySession(ptp).also { runCatching { it.open() }.onFailure { e -> it.close(); throw e } }
+                SonySession(ptp).also { runSuspendCatching { it.open() }.onFailure { e -> it.close(); throw e } }
             }
             // A photo taken (or deleted on the camera) while the page is open shows at once.
             opened.onContentsChanged = { scope.launch { relist() } }
             session = opened
             relist()
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
+            e.rethrowIfCancellation()
             Log.w(TAG, "camera not connected", e)
             fail(Res.string.camera_failed)
         }
@@ -151,7 +152,7 @@ class CameraTransfer(private val context: Context) {
             val ssid = withTimeoutOrNull(WIFI_ON_TIMEOUT_MS) {
                 var name: String? = null
                 while (name == null) {
-                    name = SonyBle.credential(runCatching { gatt.read(SonyBle.CONTROL_SERVICE, SonyBle.WIFI_SSID) }.getOrNull())
+                    name = SonyBle.credential(runSuspendCatching { gatt.read(SonyBle.CONTROL_SERVICE, SonyBle.WIFI_SSID) }.getOrNull())
                     if (name == null) delay(500)
                 }
                 name
@@ -220,7 +221,7 @@ class CameraTransfer(private val context: Context) {
         relisting = scope.launch {
             val contents = camera.withLock {
                 val session = session ?: return@withLock null
-                withContext(Dispatchers.IO) { runCatching { session.contents() }.onFailure { Log.w(TAG, "camera: contents not read", it) }.getOrNull() }
+                withContext(Dispatchers.IO) { runSuspendCatching { session.contents() }.onFailure { Log.w(TAG, "camera: contents not read", it) }.getOrNull() }
             } ?: return@launch
             _state.value = State.Ready(
                 contents.flatMap { c -> c.files.filter { it.photo || it.raw }.map { CameraPhoto(c, it) } }
@@ -310,7 +311,7 @@ class CameraTransfer(private val context: Context) {
                         try {
                             inAlbum[photo.kept] = withContext(Dispatchers.IO) { saveTo(photo, SAVED) { savingDone = it } }
                         } catch (e: Exception) {
-                            if (e is CancellationException) throw e
+                            e.rethrowIfCancellation()
                             Log.w(TAG, "camera: not saved to the album", e)
                         } finally {
                             savingNow = null
@@ -331,7 +332,7 @@ class CameraTransfer(private val context: Context) {
         try {
             val bytes = withContext(Dispatchers.IO) { keptThumbs.file(photo.kept)?.readBytes() } ?: camera.withLock {
                 val session = session ?: return@withLock null
-                withContext(Dispatchers.IO) { runCatching { session.thumb(photo.content, photo.file) }.getOrNull()?.also { keptThumbs.put(photo.kept, it) } }
+                withContext(Dispatchers.IO) { runSuspendCatching { session.thumb(photo.content, photo.file) }.getOrNull()?.also { keptThumbs.put(photo.kept, it) } }
             }
             val bitmap = bytes?.let { withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(it, 0, it.size)?.let(::withoutBars)?.let { b -> upright(b, it) } } }
             bitmap?.let { thumbs.put(photo.key, it) }
@@ -410,7 +411,7 @@ class CameraTransfer(private val context: Context) {
                                 session.download(photo.content, photo.file, out, { original.done = it }) { !job.isActive }
                             }
                         } catch (e: Exception) {
-                            if (e is CancellationException) throw e
+                            e.rethrowIfCancellation()
                             Log.w(TAG, "camera: original not read", e)
                             null
                         }
@@ -511,7 +512,7 @@ class CameraTransfer(private val context: Context) {
         val gone = camera.withLock {
             val session = session ?: return@withLock false
             withContext(Dispatchers.IO) {
-                runCatching { session.delete(photo.content) }.onFailure { Log.w(TAG, "camera: not deleted", it) }.getOrDefault(false)
+                runSuspendCatching { session.delete(photo.content) }.onFailure { Log.w(TAG, "camera: not deleted", it) }.getOrDefault(false)
             }
         }
         if (!gone) return false

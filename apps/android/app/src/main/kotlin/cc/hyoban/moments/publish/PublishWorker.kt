@@ -1,5 +1,6 @@
 package cc.hyoban.moments.publish
 
+import cc.hyoban.moments.core.runSuspendCatching
 import cc.hyoban.moments.plugins.HostChannels
 
 import cc.hyoban.moments.res.*
@@ -63,11 +64,11 @@ class PublishWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         NotificationManagerCompat.from(context).cancel(RESULT_ID)
         // Asked while the app is on screen, as it is when publishing is tapped; a retry the
         // system starts in the background may not be let in, and runs as plain work instead.
-        runCatching { setForeground(getForegroundInfo()) }
+        runSuspendCatching { setForeground(getForegroundInfo()) }
         // The same figures as the pages, from the one run that may say how far it has got.
         // The system takes a few updates a second at most; one a second says as much.
         val shown = launch {
-            container.publishing.filterNotNull().sample(NOTIFICATION_EVERY_MS).collect { runCatching { setForeground(foregroundInfo(context, it, cancelIntent())) } }
+            container.publishing.filterNotNull().sample(NOTIFICATION_EVERY_MS).collect { runSuspendCatching { setForeground(foregroundInfo(context, it, cancelIntent())) } }
         }
         val retried = { error: Exception -> isNetwork(error) && runAttemptCount + 1 < TRIES }
         try {

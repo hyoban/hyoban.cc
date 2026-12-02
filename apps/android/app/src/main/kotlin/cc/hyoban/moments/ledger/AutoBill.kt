@@ -7,13 +7,13 @@ import android.net.Uri
 import android.util.Log
 import cc.hyoban.moments.MainActivity
 import cc.hyoban.moments.MomentsApplication
+import cc.hyoban.moments.core.rethrowIfCancellation
 import cc.hyoban.moments.data.ai.BillAssistant
 import cc.hyoban.moments.data.ai.BillReading
 import cc.hyoban.moments.plugins.ledger
 import cc.hyoban.moments.ui.ledger.BillDraft
 import cc.hyoban.moments.ui.ledger.parseAmount
 import java.time.OffsetDateTime
-import kotlinx.coroutines.CancellationException
 
 /**
  * 自动记账: the page the side key read, in any app, given to the owner's model, for the sheet over
@@ -48,7 +48,7 @@ object AutoBill {
                         "${usage.reasoningTokens} reasoning tokens, ${usage.reasoningChars} reasoning chars, asked not to think: ${usage.thinkingOff}")
                 }
         } catch (error: Exception) {
-            if (error is CancellationException) throw error
+            error.rethrowIfCancellation()
             // What failed, and nothing of the page.
             Log.w(TAG, "payment page not read: ${error.javaClass.simpleName}")
             return Outcome.Failed

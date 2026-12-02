@@ -1,5 +1,6 @@
 package cc.hyoban.moments.sidekey
 
+import cc.hyoban.moments.core.rethrowIfCancellation
 import org.jetbrains.compose.resources.StringResource
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.BuildConfig
@@ -273,7 +274,8 @@ internal object SideKeys {
                                 disconnect()
                                 showPhase(desiredPhase())
                             }
-                        } catch (_: Exception) {
+                        } catch (e: Exception) {
+                            e.rethrowIfCancellation()
                             fail()
                             disconnect()
                             showPhase(SideKeyPhase.ERROR)
@@ -324,7 +326,8 @@ internal object SideKeys {
                     check(prefs.edit().remove(ORIGINAL).commit())
                 }
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            e.rethrowIfCancellation()
             runtime.value = runtime.value.copy(message = textOf(Res.string.side_key_restore_pending))
         } finally {
             if (oldConnection != null) runCatching { Shizuku.unbindUserService(args, oldConnection, true) }

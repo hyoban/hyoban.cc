@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.settings
 
+import cc.hyoban.moments.core.rethrowIfCancellation
 import cc.hyoban.moments.res.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,7 +28,6 @@ import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.logWarning
 import cc.hyoban.moments.nas.Nas
 import cc.hyoban.moments.nas.NasMatch
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import cc.hyoban.moments.ui.components.Tooltip
@@ -104,7 +104,7 @@ class NasLinking(private val container: AppContainer, private val scope: Corouti
             state = try {
                 State.Done(container.linkNas { stage, done, total -> state = State.Reading(stage, done, total) })
             } catch (e: Exception) {
-                if (e is CancellationException) throw e
+                e.rethrowIfCancellation()
                 logWarning("Moments", "nas: photos not linked", e)
                 State.Failed
             }

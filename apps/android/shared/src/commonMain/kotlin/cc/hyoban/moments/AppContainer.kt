@@ -1,5 +1,6 @@
 package cc.hyoban.moments
 
+import cc.hyoban.moments.core.runSuspendCatching
 import cc.hyoban.moments.res.*
 import androidx.compose.runtime.snapshotFlow
 import androidx.sqlite.SQLiteDriver
@@ -357,7 +358,7 @@ abstract class AppContainer(
     @OptIn(ExperimentalResourceApi::class)
     suspend fun smallStill(media: MomentMedia): ImageBitmap? {
         val url = mediaUrls.still(media, 320)?.takeIf { it.startsWith("https://") || it.startsWith("http://") } ?: return null
-        return runCatching {
+        return runSuspendCatching {
             withContext(Dispatchers.IO) {
                 Http.client.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { response ->
                     if (!response.isSuccessful) null
@@ -567,7 +568,7 @@ abstract class AppContainer(
 
     /** Where the API says its photos and videos are served from; kept as it was when it can't be asked or doesn't say. */
     private suspend fun readAssetOrigin() {
-        runCatching { api.site() }
+        runSuspendCatching { api.site() }
             .onSuccess { site -> site.assets?.let(settings.assetOrigin::set) }
             .onFailure { logWarning("Moments", "Couldn't read where the photos are served from", it) }
     }

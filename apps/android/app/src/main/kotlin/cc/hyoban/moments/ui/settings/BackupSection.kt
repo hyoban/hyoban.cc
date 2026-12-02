@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.settings
 
+import cc.hyoban.moments.core.rethrowIfCancellation
 import cc.hyoban.moments.res.*
 import android.content.Context
 import android.text.format.Formatter
@@ -46,7 +47,6 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.CancellationException
 
 // 备份, its own page under 我: the WebDAV directory, backing up once a day, backing up now with
 // how the last one went, and restoring one of the backups there.
@@ -126,7 +126,7 @@ fun RestoreDialog(backup: Backup, onDismiss: () -> Unit) {
         try {
             backups = backup.backups().also { picked = it.firstOrNull()?.name }
         } catch (error: Exception) {
-            if (error is CancellationException) throw error
+            error.rethrowIfCancellation()
             backups = emptyList()
             failure = textOf(Res.string.restore_list_failed, textOf(reasonOf(Backup.failureOf(error))))
         }
@@ -177,7 +177,7 @@ fun RestoreDialog(backup: Backup, onDismiss: () -> Unit) {
                         try {
                             backup.restore(name)
                         } catch (error: Exception) {
-                            if (error is CancellationException) throw error
+                            error.rethrowIfCancellation()
                             failure = textOf(Res.string.restore_failed, textOf(reasonOf(Backup.failureOf(error))))
                         } finally {
                             restoring = false

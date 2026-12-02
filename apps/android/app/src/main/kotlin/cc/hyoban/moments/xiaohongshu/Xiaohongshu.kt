@@ -9,6 +9,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
+import cc.hyoban.moments.core.runSuspendCatching
 import cc.hyoban.moments.data.ai.FoundNote
 import cc.hyoban.moments.data.ai.NoteSearch
 import cc.hyoban.moments.data.ai.NoteSignInNeeded
@@ -23,7 +24,6 @@ import java.io.IOException
 import kotlin.coroutines.resume
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
-import kotlinx.coroutines.CancellationException
 
 /**
  * Xiaohongshu's website, read in a WebView no one sees, in the session the owner signed in to on
@@ -69,11 +69,11 @@ class Xiaohongshu(context: Context) : NoteSearch {
                     if (index >= OPENED) return@mapIndexed XiaohongshuPage.noteFound(card, null)
                     // A pause between pages, as someone reading would.
                     delay(PAUSE_MS)
-                    val note = runCatching {
+                    val note = runSuspendCatching {
                         load(view, XiaohongshuPage.noteUrl(card)) {
                             XiaohongshuPage.noteOf(evaluate(view, XiaohongshuPage.noteScript(card.id)))?.takeIf { it.text != null }
                         }
-                    }.onFailure { if (it is CancellationException) throw it; Log.w(TAG, "Couldn't read a Xiaohongshu note", it) }.getOrNull()
+                    }.onFailure { Log.w(TAG, "Couldn't read a Xiaohongshu note", it) }.getOrNull()
                     XiaohongshuPage.noteFound(card, note)
                 }
             } finally {

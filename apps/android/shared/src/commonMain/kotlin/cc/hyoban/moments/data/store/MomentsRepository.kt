@@ -1,5 +1,6 @@
 package cc.hyoban.moments.data.store
 
+import cc.hyoban.moments.core.rethrowIfCancellation
 import cc.hyoban.moments.data.HttpException
 import cc.hyoban.moments.data.things.checkinOf
 import cc.hyoban.moments.data.api.ChangeSet
@@ -230,6 +231,7 @@ class MomentsRepository(
             _error.value = null
             Result.success(revision)
         } catch (error: Exception) {
+            error.rethrowIfCancellation()
             _error.value = error
             Result.failure(error)
         } finally {

@@ -1,6 +1,7 @@
 package cc.hyoban.moments.data.ai
 
 import cc.hyoban.moments.AppContainer
+import cc.hyoban.moments.core.rethrowIfCancellation
 import cc.hyoban.moments.data.Http
 import cc.hyoban.moments.data.HttpException
 import cc.hyoban.moments.data.local.Fix
@@ -25,7 +26,6 @@ import kotlinx.serialization.json.putJsonObject
 import okhttp3.OkHttpClient
 import kotlin.coroutines.ContinuationInterceptor
 import java.util.Locale
-import kotlinx.coroutines.CancellationException
 
 // Planning a trip by talking it over with a model the owner chose: any service that speaks
 // OpenAI's chat completions, at the address, with the key and the model set in 服务,
@@ -307,7 +307,7 @@ class PlanAssistant(
         return try {
             tool.look(lookup, needs)
         } catch (error: Exception) {
-            if (error is CancellationException) throw error
+            error.rethrowIfCancellation()
             tool.failed(lookup, error)
         }
     }

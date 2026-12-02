@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.contentDescription
+import cc.hyoban.moments.core.rethrowIfCancellation
+import cc.hyoban.moments.core.runSuspendCatching
 import cc.hyoban.moments.ui.design.IconButton
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.layout.PaddingValues
@@ -544,7 +546,7 @@ suspend fun findSpot(item: PlanItem, places: Map<String, Place>, search: PlaceSe
     // A place already kept by that very name where the model put it is that place, as the plan's records name it, not what a map calls the spot.
     places.entries.firstOrNull { (_, it) -> it.name == place.name && distance(it.fix(), near) <= KEPT_BY_NAME_METRES }
         ?.let { (id, it) -> return PlanSpot.At(PlaceChoice.Known(id), it.name) }
-    val found = runCatching { search.search(place.name, near) }.getOrNull().orEmpty()
+    val found = runSuspendCatching { search.search(place.name, near) }.getOrNull().orEmpty()
         .firstOrNull { distance(it.fix, near) <= FOUND_WITHIN_METRES } ?: return PlanSpot.Missing
     // A place already kept: the same one a map service knows, or one of that name just there.
     val kept = found.source?.let { bySource(places)[it] }
@@ -780,6 +782,7 @@ fun PlanChatScreen(container: AppContainer, id: String, onBack: () -> Unit, onMo
         try {
             suggestion.added = withContext(NonCancellable) { applyToPlan(container, trip, suggestion) }
         } catch (error: Exception) {
+            error.rethrowIfCancellation()
             val failed = when (suggestion.kind) {
                 PlanChange.Add -> Res.string.plan_add_failed
                 PlanChange.Change -> Res.string.plan_change_failed

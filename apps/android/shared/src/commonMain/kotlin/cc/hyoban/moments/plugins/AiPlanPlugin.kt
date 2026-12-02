@@ -27,6 +27,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cc.hyoban.moments.AppContainer
+import cc.hyoban.moments.core.rethrowIfCancellation
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.NoteSignIn
 import cc.hyoban.moments.ui.design.AlertDialog
@@ -53,7 +54,6 @@ import androidx.compose.ui.Alignment
 import cc.hyoban.moments.PLAN_CHATS_FILE
 import cc.hyoban.moments.data.ai.ChatClient
 import cc.hyoban.moments.ui.format.failureReason
-import kotlinx.coroutines.CancellationException
 
 /**
  * Planning with AI, on every device: its group on 服务, the model a plan is talked over with
@@ -165,7 +165,7 @@ fun ModelDialog(
         try {
             models = ChatClient.models(url, key)
         } catch (error: Exception) {
-            if (error is CancellationException) throw error
+            error.rethrowIfCancellation()
             failure = textOf(Res.string.ai_models_failed, failureReason(error))
         }
     }

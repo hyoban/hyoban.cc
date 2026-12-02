@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.compose
 
+import cc.hyoban.moments.core.rethrowIfCancellation
 import cc.hyoban.moments.plugins.nas
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.key
@@ -186,7 +187,6 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
-import kotlinx.coroutines.CancellationException
 
 /**
  * A Moment written on the phone: its words, the photos picked for it, and when and where,
@@ -364,7 +364,7 @@ fun NewMomentScreen(
             try {
                 nasDetails[ref] = container.mediaDetails.read(media, original?.occurredAt)
             } catch (e: Exception) {
-                if (e is CancellationException) throw e
+                e.rethrowIfCancellation()
                 logWarning("Moments", "nas: details not read", e)
             }
         }
@@ -543,6 +543,7 @@ fun NewMomentScreen(
                 }
                 onSaved()
             } catch (error: Exception) {
+                error.rethrowIfCancellation()
                 saving = false
                 saveError = textOf(Res.string.error_save, failureReason(error))
             }
@@ -900,7 +901,7 @@ fun NewMomentScreen(
                         if (ref in utility) utility = utility - ref + fresh
                         replaced = replaced + (fresh to old)
                     } catch (e: Exception) {
-                        if (e is CancellationException) throw e
+                        e.rethrowIfCancellation()
                         logWarning("Moments", "nas: original not put in", e)
                         showMessage(textOf(Res.string.message_replace_failed))
                     } finally { replacing = null }

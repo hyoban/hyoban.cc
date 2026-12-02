@@ -1,6 +1,7 @@
 package cc.hyoban.moments.ui.viewer
 
 import androidx.compose.foundation.layout.heightIn
+import cc.hyoban.moments.core.runSuspendCatching
 import org.jetbrains.compose.resources.StringResource
 import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.withTimeoutOrNull
@@ -186,7 +187,7 @@ fun PhotoInfoPanel(container: AppContainer, details: PhotoDetails?, modifier: Mo
         val d = details ?: return@produceState
         if (value?.details == d) return@produceState
         val name = d.fix?.let { fix ->
-            PlaceNames.cached(fix) ?: withTimeoutOrNull(PLACE_WAIT_MS) { runCatching { container.placeSearch.around(fix).name }.getOrNull() }
+            PlaceNames.cached(fix) ?: withTimeoutOrNull(PLACE_WAIT_MS) { runSuspendCatching { container.placeSearch.around(fix).name }.getOrNull() }
                 ?.also { PlaceNames.keep(fix, it) }
         }
         value = Shown(d, name, noteOf(d))

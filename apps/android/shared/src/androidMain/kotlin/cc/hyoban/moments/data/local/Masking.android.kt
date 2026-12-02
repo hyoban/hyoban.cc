@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.PathParser
 import androidx.exifinterface.media.ExifInterface
+import cc.hyoban.moments.core.rethrowIfCancellation
 import cc.hyoban.moments.ui.design.Sticker
 import cc.hyoban.moments.AndroidApp
 import cc.hyoban.moments.logWarning
@@ -137,6 +138,7 @@ actual object Masking {
             val bitmap = small(ref)
             masks.filter { Sticker.of(it.sticker) == null }.associateWith { mask -> mosaic(bitmap, rectOf(mask, bitmap)).asImageBitmap() }
         } catch (e: Exception) {
+            e.rethrowIfCancellation()
             logWarning(TAG, "Couldn't read $ref for its patches", e)
             null
         }

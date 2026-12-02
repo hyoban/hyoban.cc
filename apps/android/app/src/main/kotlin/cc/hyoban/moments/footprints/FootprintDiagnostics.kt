@@ -1,5 +1,6 @@
 package cc.hyoban.moments.footprints
 
+import cc.hyoban.moments.core.rethrowIfCancellation
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -42,7 +43,7 @@ class FootprintDiagnostics(
                         }
                     }
                 } catch (e: Exception) {
-                    if (e is CancellationException) throw e
+                    e.rethrowIfCancellation()
                     dropped.addAndGet(lost + if (command is Command.Event) 1 else 0)
                     if (command is Command.Export) command.done.completeExceptionally(e)
                     // Full/unavailable storage must never stop the recorder or its event loop.

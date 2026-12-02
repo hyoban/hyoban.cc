@@ -1,5 +1,7 @@
 package cc.hyoban.moments.camera
 
+import cc.hyoban.moments.core.rethrowIfCancellation
+import cc.hyoban.moments.core.runSuspendCatching
 import cc.hyoban.moments.plugins.CameraChannels
 
 import cc.hyoban.moments.res.*
@@ -25,7 +27,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import cc.hyoban.moments.MainActivity
 import cc.hyoban.moments.R
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -79,18 +80,18 @@ class CameraLocationService : Service() {
         try {
             val device = CameraLink.device(this, camera.address) ?: return
             while (scope.isActive) {
-                val gatt = runCatching { Gatt.connect(this, device) }.getOrElse {
+                val gatt = runSuspendCatching { Gatt.connect(this, device) }.getOrElse {
                     Log.w(TAG, "camera not reached", it); delay(RETRY_MS); continue
                 }
                 try { stream(gatt) }
                 catch (e: Exception) {
-                    if (e is CancellationException) throw e
+                    e.rethrowIfCancellation()
                     Log.w(TAG, "location stream ended", e)
                 }
                 finally {
                     withTimeoutOrNull(3_000) {
-                        runCatching { gatt.write(SonyBle.LOCATION_SERVICE, SonyBle.LOCATION_ENABLE, byteArrayOf(0)) }
-                        runCatching { gatt.write(SonyBle.LOCATION_SERVICE, SonyBle.LOCATION_LOCK, byteArrayOf(0)) }
+                        runSuspendCatching { gatt.write(SonyBle.LOCATION_SERVICE, SonyBle.LOCATION_ENABLE, byteArrayOf(0)) }
+                        runSuspendCatching { gatt.write(SonyBle.LOCATION_SERVICE, SonyBle.LOCATION_LOCK, byteArrayOf(0)) }
                     }
                     gatt.close()
                     CameraStore.update { it.copy(sending = false) }
@@ -119,7 +120,7 @@ class CameraLocationService : Service() {
             throw e
         }
         gatt.write(SonyBle.LOCATION_SERVICE, SonyBle.LOCATION_ENABLE, byteArrayOf(1))
-        val withZone = SonyBle.takesTimeZone(runCatching { gatt.read(SonyBle.LOCATION_SERVICE, SonyBle.LOCATION_INFO) }.getOrNull())
+        val withZone = SonyBle.takesTimeZone(runSuspendCatching { gatt.read(SonyBle.LOCATION_SERVICE, SonyBle.LOCATION_INFO) }.getOrNull())
         val stopped = scope.launch {
             // The camera says on DD01 when it stops taking locations (位置信息链接 turned off on it).
             gatt.notifications.first { it.first == SonyBle.LOCATION_STATUS }

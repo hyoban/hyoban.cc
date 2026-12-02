@@ -1,5 +1,7 @@
 package cc.hyoban.moments.ui.picker
 
+import cc.hyoban.moments.core.rethrowIfCancellation
+import cc.hyoban.moments.core.runSuspendCatching
 import cc.hyoban.moments.plugins.nas
 import cc.hyoban.moments.data.spec.MediaType
 import cc.hyoban.moments.ui.components.BadgeKind
@@ -166,7 +168,7 @@ class NasSource(
         }
         if (!shown.started) shown.start()
         if (album == null && shown.allDays.isNotEmpty()) timelineDays[filter.nasQuery] = shown.allDays
-        if (albums.isEmpty()) albums = try { nas.albums() } catch (e: Exception) { if (e is CancellationException) throw e; emptyList() }
+        if (albums.isEmpty()) albums = try { nas.albums() } catch (e: Exception) { e.rethrowIfCancellation(); emptyList() }
     }
 
     /**
@@ -212,7 +214,7 @@ class NasSource(
         val these = picks.map { (it as NasPick).photo }
         scope.launch {
             try { deleting = these to nas.deleteKind(these) } catch (e: Exception) {
-                if (e is CancellationException) throw e
+                e.rethrowIfCancellation()
                 toast(textOf(Res.string.camera_delete_failed))
             }
         }
@@ -252,7 +254,7 @@ class NasSource(
                                 deletion.gone(these.map { it.key }.toSet())
                             } else toast(textOf(Res.string.camera_delete_missed, missed))
                         } catch (e: Exception) {
-                            if (e is CancellationException) throw e
+                            e.rethrowIfCancellation()
                             toast(textOf(Res.string.camera_delete_failed))
                         }
                     }
@@ -322,7 +324,7 @@ data class NasListing(val nas: NasSource, val album: NasAlbum?) : Listing {
         val query = filter.nasQuery
         return produceState<Map<String, List<NasOption>>?>(null, query) {
             value = try { nas.nas.options(query) } catch (e: Exception) {
-                if (e is CancellationException) throw e
+                e.rethrowIfCancellation()
                 logWarning("Moments", "nas: filter options not read", e)
                 null
             }
@@ -409,7 +411,7 @@ data class NasPick(val photo: NasPhoto, override val source: NasSource, val list
         produceState<MotionSource?>(null, key, active) {
             if (!active || value != null) return@produceState
             value = when {
-                photo.video -> if (playable) runCatching { source.nas.original(photo) }.getOrNull()
+                photo.video -> if (playable) runSuspendCatching { source.nas.original(photo) }.getOrNull()
                     ?.let { (url, headers) -> MotionSource(url, headers = headers) } else null
                 // Not read at all is tried again next time rather than taken for a still.
                 photo.live -> try {
@@ -551,7 +553,7 @@ class NasPlaces(private val source: NasSource, private val scope: CoroutineScope
             // The same as kept, the heaps stay as they are.
             if (spots != this.read) this.read = spots
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
+            e.rethrowIfCancellation()
             logWarning("Moments", "nas: places not read", e)
             // Away from the NAS, what was kept stays without a word.
             if (this.read == null) failure = (e as? NasException)?.failure ?: if (e is IOException) NasFailure.UNREACHABLE else NasFailure.OTHER
@@ -559,7 +561,7 @@ class NasPlaces(private val source: NasSource, private val scope: CoroutineScope
         if (failure == null) try {
             timeline = nas.everyPhoto().associateBy { it.id }
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
+            e.rethrowIfCancellation()
             // Without it, the photos without a place stay off the map.
             logWarning("Moments", "nas: timeline not read for the map", e)
         }
@@ -607,7 +609,7 @@ class NasPlaces(private val source: NasSource, private val scope: CoroutineScope
                 ended = page.size < Nas.PAGE || photos.size >= mapped.size
                 if (ended) photos.addAll(own)
             } catch (e: Exception) {
-                if (e is CancellationException) throw e
+                e.rethrowIfCancellation()
                 logWarning("Moments", "nas: a heap's photos not read", e)
                 ended = true
                 source.toast(textOf(nasReason((e as? NasException)?.failure ?: NasFailure.UNREACHABLE)))
@@ -688,7 +690,7 @@ class NasList(
         if (started) return
         started = true
         if (album == null) allDays = known ?: try { nas.timelineDays(query) } catch (e: Exception) {
-            if (e is CancellationException) throw e
+            e.rethrowIfCancellation()
             // Without them it reads on a page at a time, as an album does.
             logWarning("Moments", "nas: timeline days not read", e)
             sifted = true
@@ -745,7 +747,7 @@ class NasList(
                 else -> null
             }
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
+            e.rethrowIfCancellation()
             logWarning("Moments", "nas: photos not read", e)
             // Only a listing with nothing read says so; a page further on is asked for again when it is come to.
             if (photos.none { it != null }) failure = (e as? NasException)?.failure ?: if (e is IOException) NasFailure.UNREACHABLE else NasFailure.OTHER
@@ -778,7 +780,7 @@ class NasList(
                 if (got.size < limit || past) total = photos.size
             }
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
+            e.rethrowIfCancellation()
             logWarning("Moments", "nas: photos not read", e)
             if (photos.isEmpty()) failure = (e as? NasException)?.failure ?: if (e is IOException) NasFailure.UNREACHABLE else NasFailure.OTHER
         } finally { reading -= SIFTING }

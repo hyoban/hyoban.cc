@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cc.hyoban.moments.core.runSuspendCatching
 import cc.hyoban.moments.data.local.Fix
 import cc.hyoban.moments.data.local.PlaceSearch
 import cc.hyoban.moments.data.local.distance
@@ -78,7 +79,7 @@ class BillPlaces(
         // One question at a time, so a list of bills doesn't flood Photon.
         asking.withLock {
             names[cell]?.let { return@withLock it.ifEmpty { null } }
-            val found = runCatching { search.nearby(point) }.getOrElse {
+            val found = runSuspendCatching { search.nearby(point) }.getOrElse {
                 unreachable += cell
                 return@withLock null
             }

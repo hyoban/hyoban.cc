@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.window.Dialog
 import cc.hyoban.moments.AppContainer
+import cc.hyoban.moments.core.rethrowIfCancellation
 import cc.hyoban.moments.data.local.PhotoRef
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.LocalTabsHidden
@@ -54,7 +55,6 @@ import cc.hyoban.moments.ui.design.rememberHaptics
 import cc.hyoban.moments.ui.theme.MediaOverlay
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.tokens
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -200,7 +200,7 @@ class PhotoChoice internal constructor(
                 }
                 then(picks.mapNotNull { byKey[it.key] })
             } catch (e: Exception) {
-                if (e is CancellationException) throw e
+                e.rethrowIfCancellation()
                 retry = { run(picks, words, then) }
                 if (viewerRun != null) notice = Res.string.camera_download_failed
             } finally {
@@ -253,7 +253,7 @@ class PhotoChoice internal constructor(
                 val start = try {
                     nas.nas.clipStart(sized)
                 } catch (e: Exception) {
-                    if (e is CancellationException) throw e
+                    e.rethrowIfCancellation()
                     null
                 }
                 sized.copy(live = start != null || nas.nas.probeClip(sized) != null)
@@ -261,7 +261,7 @@ class PhotoChoice internal constructor(
             save(listOf(NasPick(photo, nas)))
             viewerJob = running
           } catch (e: Exception) {
-            if (e is CancellationException) throw e
+            e.rethrowIfCancellation()
             notice = Res.string.camera_download_failed
           } finally {
             // Once saving has started, it clears the ring itself when done.
@@ -277,7 +277,7 @@ class PhotoChoice internal constructor(
             try {
                 pick.shareOwn { ring = it }
             } catch (e: Exception) {
-                if (e is CancellationException) throw e
+                e.rethrowIfCancellation()
                 notice = Res.string.error_share
             } finally {
                 viewerRun = null

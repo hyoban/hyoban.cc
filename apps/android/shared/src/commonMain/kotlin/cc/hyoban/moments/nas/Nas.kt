@@ -3,6 +3,8 @@ package cc.hyoban.moments.nas
 import androidx.compose.ui.graphics.ImageBitmap
 import cc.hyoban.moments.Prefs
 import cc.hyoban.moments.Setting
+import cc.hyoban.moments.core.rethrowIfCancellation
+import cc.hyoban.moments.core.runSuspendCatching
 import cc.hyoban.moments.data.local.PhotoRef
 import cc.hyoban.moments.data.spec.NasLink
 import cc.hyoban.moments.logWarning
@@ -149,7 +151,7 @@ class Nas(
         val value = link.value
         val byId = !(value.contains("://") || value.contains('.') || value.contains(':'))
         // None known yet (a link set up before they were kept): asked for once.
-        if (byId && near.isEmpty()) runCatching { lookup(value) }
+        if (byId && near.isEmpty()) runSuspendCatching { lookup(value) }
         val tried = mutableSetOf<String>()
         suspend fun answering(bases: List<String>, seconds: Long): String? =
             firstAlive(bases.filter { tried.add(it) }, seconds)
@@ -457,7 +459,7 @@ class Nas(
         val key = "${photo.key}@$size"
         synchronized(thumbs) { thumbs[key] }?.let { return it }
         val kept = "${kept(photo)}@$size"
-        return runCatching {
+        return runSuspendCatching {
             withContext(Dispatchers.IO) { keptThumbs.bitmap(kept) } ?: run {
                 val request = stream(photo, size)
                 withContext(Dispatchers.IO) {
@@ -532,7 +534,7 @@ class Nas(
                     }
                 }
             } catch (e: Exception) {
-                if (e is CancellationException) throw e
+                e.rethrowIfCancellation()
                 logWarning(TAG, "nas: original not read", e)
                 null
             }
@@ -564,7 +566,7 @@ class Nas(
     }
 
     /** The bytes of [photo]'s original from [from] up to [until], or null. */
-    private suspend fun readRange(photo: NasPhoto, from: Long, until: Long): ByteArray? = runCatching {
+    private suspend fun readRange(photo: NasPhoto, from: Long, until: Long): ByteArray? = runSuspendCatching {
         val request = stream(photo, NasProtocol.ORIGINAL).newBuilder().header("Range", "bytes=$from-${until - 1}").build()
         withContext(Dispatchers.IO) {
             client.newCall(request).execute().use { response ->
@@ -667,7 +669,7 @@ class Nas(
             keptData.bytes(key)?.takeIf { it.size == 8 }?.let { ByteBuffer.wrap(it).long }
                 ?: cached(photo)?.length()?.takeIf { it > 0 }
         }
-        val size = known ?: runCatching {
+        val size = known ?: runSuspendCatching {
             val request = stream(photo, NasProtocol.ORIGINAL).newBuilder().header("Range", "bytes=0-0").build()
             withContext(Dispatchers.IO) {
                 client.newCall(request).execute().use { response ->
@@ -724,7 +726,7 @@ class Nas(
                     }
                 }
             } catch (e: Exception) {
-                if (e is CancellationException) throw e
+                e.rethrowIfCancellation()
                 logWarning(TAG, "nas: live clip not read", e)
                 null
             }

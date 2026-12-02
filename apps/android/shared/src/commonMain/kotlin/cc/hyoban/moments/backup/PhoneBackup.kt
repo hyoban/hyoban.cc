@@ -6,6 +6,7 @@ import androidx.sqlite.SQLiteStatement
 import cc.hyoban.moments.Prefs
 import cc.hyoban.moments.Setting
 import cc.hyoban.moments.Token
+import cc.hyoban.moments.core.rethrowIfCancellation
 import cc.hyoban.moments.data.Http
 import cc.hyoban.moments.footprints.FixExtras
 import cc.hyoban.moments.footprints.FootprintHistory
@@ -40,7 +41,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import cc.hyoban.moments.plugins.FOOTPRINTS_DATABASE
 import cc.hyoban.moments.plugins.LEDGER_DATABASE
-import kotlinx.coroutines.CancellationException
 
 /** The last backup read, when the phone made it; or why it couldn't be read. */
 data class BackupRead(val madeAt: LocalDateTime?, val failure: String? = null)
@@ -97,7 +97,7 @@ class PhoneBackup(prefs: Prefs, secrets: File, private val folder: File, private
             ledger.reload()
             footprints.reload()
         } catch (error: Exception) {
-            if (error is CancellationException) throw error
+            error.rethrowIfCancellation()
             _read.value = BackupRead(_read.value?.madeAt, error.message ?: error::class.simpleName)
         } finally {
             _busy.value = false
