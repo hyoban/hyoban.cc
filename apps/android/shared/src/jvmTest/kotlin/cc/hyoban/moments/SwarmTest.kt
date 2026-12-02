@@ -6,8 +6,8 @@ import cc.hyoban.moments.data.spec.Entries
 import cc.hyoban.moments.data.store.DataStore
 import cc.hyoban.moments.data.store.MomentsRepository
 import cc.hyoban.moments.data.swarm.Swarm
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import java.io.ByteArrayOutputStream
@@ -135,7 +135,7 @@ class SwarmTest {
     }
 
     @Test
-    fun `importing again adds nothing, and the places go with the check-ins when published`() = runBlocking {
+    fun `importing again adds nothing, and the places go with the check-ins when published`() = runTest {
         val root = Files.createTempDirectory("swarm-local").toFile()
         val writer = MomentsRepositoryTest.FakeWriter()
         fun repository() = MomentsRepository(

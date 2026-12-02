@@ -49,7 +49,7 @@ import cc.hyoban.moments.data.ai.FoundNote
 import cc.hyoban.moments.data.local.PlaceSearch
 import cc.hyoban.moments.data.spec.Spec
 import java.time.Instant
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 
 /** A plan's conversation kept on the device and read back as it was. */
 class PlanChatsTest {
@@ -281,7 +281,7 @@ class PlanChatsTest {
     }
 
     @Test
-    fun takesAPlaceKeptByThatNameBeforeAMap() = runBlocking {
+    fun takesAPlaceKeptByThatNameBeforeAMap() = runTest {
         val places = mapOf("home" to Place("老家", 35.6812, 139.7671), "station" to Place("东站", 35.6900, 139.7700))
         // Nothing asked of the map: the search would fail if it were.
         val search = PlaceSearch({ "https://photon.invalid" })

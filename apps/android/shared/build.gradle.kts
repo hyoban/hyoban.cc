@@ -63,6 +63,8 @@ kotlin {
         jvmTest.dependencies {
             // The bundled SQLite, which the stores' tests open their databases with.
             implementation(libs.sqlite.bundled.jvm)
+            // runTest: suspending tests on virtual time, failing on a coroutine left running.
+            implementation(libs.kotlinx.coroutines.test)
         }
         // Where China's shifted coordinates apply, the file the phone and the Mac carry in their resources.
         jvmTest.get().resources.srcDir(rootProject.file("app/src/main/resources"))

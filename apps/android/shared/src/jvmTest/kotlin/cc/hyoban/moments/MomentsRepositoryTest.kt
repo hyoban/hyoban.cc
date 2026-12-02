@@ -23,9 +23,9 @@ import cc.hyoban.moments.data.spec.Spec
 import cc.hyoban.moments.data.store.DataStore
 import cc.hyoban.moments.data.store.MomentsRepository
 import cc.hyoban.moments.data.store.PublishProgress
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -172,7 +172,7 @@ class MomentsRepositoryTest {
     private fun repository() = MomentsRepository(copy(), api, Dispatchers.Unconfined, local = DataStore(localDirectory))
 
     @Test
-    fun `the first refresh reads every page, later ones only what changed`() = runBlocking {
+    fun `the first refresh reads every page, later ones only what changed`() = runTest {
         listOf("A", "B", "C", "D", "E").forEach { api.put(moment(it, "2026-10-0${it[0] - 'A' + 1}")) }
         val repository = repository()
 
@@ -204,7 +204,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `a sync takes only the rows it brought, and ends where reading the whole copy would`() = runBlocking {
+    fun `a sync takes only the rows it brought, and ends where reading the whole copy would`() = runTest {
         listOf("A", "B", "C").forEach { api.put(moment(it, "2026-10-0${it[0] - 'A' + 1}")) }
         val repository = repository()
         repository.load()
@@ -241,7 +241,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `every published Moment is shown, private ones to the phone alone`() = runBlocking {
+    fun `every published Moment is shown, private ones to the phone alone`() = runTest {
         api.put(moment("A", "2026-10-01"))
         api.put(moment("B", "2026-10-02", hidden = true))
         api.put(moment("C", "2026-10-03", published = false))
@@ -253,7 +253,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `the places come whole with the first refresh, then only those that changed`() = runBlocking {
+    fun `the places come whole with the first refresh, then only those that changed`() = runTest {
         api.put(moment("A", "2026-10-01"))
         val repository = repository()
         repository.load()
@@ -278,7 +278,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `a database restored to an earlier revision is read again from the start`() = runBlocking {
+    fun `a database restored to an earlier revision is read again from the start`() = runTest {
         listOf("A", "B", "C").forEach { api.put(moment(it, "2026-10-01")) }
         val repository = repository()
         repository.load()
@@ -293,7 +293,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `another database is read again from the start, even past the copy's revision`() = runBlocking {
+    fun `another database is read again from the start, even past the copy's revision`() = runTest {
         listOf("A", "B").forEach { api.put(moment(it, "2026-10-01")) }
         val repository = repository()
         repository.load()
@@ -310,7 +310,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `a copy from before the API said which database it is keeps the one it says`() = runBlocking {
+    fun `a copy from before the API said which database it is keeps the one it says`() = runTest {
         api.database = null
         api.put(moment("A", "2026-10-01"))
         val repository = repository()
@@ -326,7 +326,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `a failed refresh keeps the copy and says why`() = runBlocking {
+    fun `a failed refresh keeps the copy and says why`() = runTest {
         api.put(moment("A", "2026-10-01"))
         val repository = repository()
         repository.load()
@@ -343,7 +343,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `the phone's own Moments sit among the API's and outlast a sync, a restart and another API`() = runBlocking {
+    fun `the phone's own Moments sit among the API's and outlast a sync, a restart and another API`() = runTest {
         api.put(moment("A", "2026-10-01"))
         val repository = repository()
         repository.load()
@@ -381,7 +381,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `a Moment of the phone's changed keeps its photos and places in step`() = runBlocking {
+    fun `a Moment of the phone's changed keeps its photos and places in step`() = runTest {
         val repository = repository()
         repository.load()
         val kept = File(localDirectory, "media/K.jpg").apply { parentFile.mkdirs(); writeText("kept") }
@@ -411,7 +411,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `the Moments and deletions an older app kept as files of their own come in as entries`() = runBlocking {
+    fun `the Moments and deletions an older app kept as files of their own come in as entries`() = runTest {
         api.put(moment("S", "2026-10-01"))
         repository().apply { load(); refresh() }
         val old = moment("L", "2026-10-02", text = "written before", published = false)
@@ -434,7 +434,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `a Moment cleared of its words is a check-in, and one given words again a Moment`() = runBlocking {
+    fun `a Moment cleared of its words is a check-in, and one given words again a Moment`() = runTest {
         val repository = repository()
         repository.load()
         val mine = moment("L", "2026-10-02", text = "湖边", published = false).copy(places = listOf("p-made"))
@@ -463,7 +463,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `nothing reaches the API until the changes are published, all of them at once`() = runBlocking {
+    fun `nothing reaches the API until the changes are published, all of them at once`() = runTest {
         val writer = FakeWriter(api)
         fun repository() = MomentsRepository(copy(), api, Dispatchers.Unconfined, local = DataStore(localDirectory), writer = writer)
         val repository = repository()
@@ -533,7 +533,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `a site's place's kind changes on the phone and goes with the changes, under its own id`() = runBlocking {
+    fun `a site's place's kind changes on the phone and goes with the changes, under its own id`() = runTest {
         val writer = FakeWriter()
         fun repository() = MomentsRepository(copy(), api, Dispatchers.Unconfined, local = DataStore(localDirectory), writer = writer)
         val repository = repository()
@@ -564,7 +564,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `a site's place is renamed and moved on the phone under its own id, its Moments still at it`() = runBlocking {
+    fun `a site's place is renamed and moved on the phone under its own id, its Moments still at it`() = runTest {
         val writer = FakeWriter()
         val repository = MomentsRepository(copy(), api, Dispatchers.Unconfined, local = DataStore(localDirectory), writer = writer)
         api.put(moment("S", "2026-10-01").copy(places = listOf("nanjing")))
@@ -592,7 +592,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `clearing the changes deletes what was written here and takes back the rest`() = runBlocking {
+    fun `clearing the changes deletes what was written here and takes back the rest`() = runTest {
         val repository = repository()
         api.put(moment("S", "2026-10-01", text = "the site's"))
         api.put(moment("T", "2026-10-02", text = "to delete"))
@@ -627,7 +627,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `a publish cancelled as its change set goes still notes what the site took`() = runBlocking {
+    fun `a publish cancelled as its change set goes still notes what the site took`() = runTest {
         val writer = FakeWriter()
         val repository = MomentsRepository(copy(), api, Dispatchers.Unconfined, local = DataStore(localDirectory), writer = writer)
         repository.load()
@@ -647,7 +647,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `a deletion or a take-back still undoable when the app is closed is done when it starts again`() = runBlocking {
+    fun `a deletion or a take-back still undoable when the app is closed is done when it starts again`() = runTest {
         api.put(moment("S", "2026-10-01", text = "the site's"))
         val repository = repository()
         repository.load()
@@ -680,7 +680,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `a write leaves the copy at its revision, for the next sync to bring what it changed`() = runBlocking {
+    fun `a write leaves the copy at its revision, for the next sync to bring what it changed`() = runTest {
         val writer = FakeWriter()
         val store = copy()
         val repository = MomentsRepository(store, api, Dispatchers.Unconfined, local = DataStore(localDirectory), writer = writer)
@@ -700,7 +700,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `a photo the API already has, as after a publish that failed, isn't sent again`() = runBlocking {
+    fun `a photo the API already has, as after a publish that failed, isn't sent again`() = runTest {
         val writer = FakeWriter()
         val repository = MomentsRepository(copy(), api, Dispatchers.Unconfined, local = DataStore(localDirectory), writer = writer)
         api.put(moment("A", "2026-10-01"))
@@ -726,7 +726,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `an upload whose connection drops is tried again, its bytes counted once`() = runBlocking {
+    fun `an upload whose connection drops is tried again, its bytes counted once`() = runTest {
         val writer = FakeWriter().apply { drops = 1 }
         val repository = MomentsRepository(copy(), api, Dispatchers.Unconfined, local = DataStore(localDirectory), writer = writer)
         repository.load()
@@ -746,7 +746,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `a live photo sends its still and its motion, and both copies go once published`() = runBlocking {
+    fun `a live photo sends its still and its motion, and both copies go once published`() = runTest {
         val writer = FakeWriter()
         val repository = MomentsRepository(copy(), api, Dispatchers.Unconfined, local = DataStore(localDirectory), writer = writer)
         repository.load()
@@ -771,7 +771,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `a video sends only itself, its poster staying on the phone until it goes`() = runBlocking {
+    fun `a video sends only itself, its poster staying on the phone until it goes`() = runTest {
         val writer = FakeWriter()
         val repository = MomentsRepository(copy(), api, Dispatchers.Unconfined, local = DataStore(localDirectory), writer = writer)
         repository.load()
@@ -796,7 +796,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `a bill a check-in still carries goes out of it into its own entry, and an edit of a check-in keeps a bill the site has on it`() = runBlocking {
+    fun `a bill a check-in still carries goes out of it into its own entry, and an edit of a check-in keeps a bill the site has on it`() = runTest {
         val writer = FakeWriter()
         val part = Entries.billPart("expense", 32.0, "CNY", "餐饮", null)
         val stop = """{"uid":"STOP","at":"2026-10-02T12:00:00+08:00","place":"nanjing","parts":{"checkin":{"v":1,"venue":"Noodles","source":{"app":"phone"}},"bill":$part},"createdAt":"2026-10-02T04:00:00Z","updatedAt":"2026-10-02T04:00:00Z"}"""
@@ -829,7 +829,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `a deletion the API no longer has the Moment for is done already`() = runBlocking {
+    fun `a deletion the API no longer has the Moment for is done already`() = runTest {
         val writer = FakeWriter()
         val repository = MomentsRepository(copy(), api, Dispatchers.Unconfined, local = DataStore(localDirectory), writer = writer)
         api.put(moment("GONE", "2026-10-01"))
@@ -846,7 +846,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `a trip made on the phone shows as the API's do, until it is deleted or published as a new collection`() = runBlocking {
+    fun `a trip made on the phone shows as the API's do, until it is deleted or published as a new collection`() = runTest {
         val writer = FakeWriter()
         fun repository() = MomentsRepository(copy(), api, Dispatchers.Unconfined, local = DataStore(localDirectory), writer = writer)
         val repository = repository()
@@ -886,7 +886,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `a trip between check-ins follows their times until its days are set by hand`() = runBlocking {
+    fun `a trip between check-ins follows their times until its days are set by hand`() = runTest {
         val repository = MomentsRepository(copy(), api, Dispatchers.Unconfined, local = DataStore(localDirectory), writer = FakeWriter())
         repository.load()
         fun checkin(uid: String, at: String) = buildJsonObject {
@@ -941,7 +941,7 @@ class MomentsRepositoryTest {
     }
 
     @Test
-    fun `a trip's cover goes with its photo when the Moment drops it or picks it again`() = runBlocking {
+    fun `a trip's cover goes with its photo when the Moment drops it or picks it again`() = runTest {
         val repository = MomentsRepository(copy(), api, Dispatchers.Unconfined, local = DataStore(localDirectory), writer = FakeWriter())
         repository.load()
         val sea = MomentMedia("sea", MediaType.IMAGE)

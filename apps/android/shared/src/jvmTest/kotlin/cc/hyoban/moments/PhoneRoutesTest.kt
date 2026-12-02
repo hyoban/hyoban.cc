@@ -13,8 +13,8 @@ import cc.hyoban.moments.data.trips.legKey
 import cc.hyoban.moments.data.trips.legsOf
 import cc.hyoban.moments.data.trips.requestOf
 import cc.hyoban.moments.data.trips.segmentsOf
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -61,7 +61,7 @@ class PhoneRoutesTest {
     }
 
     @Test
-    fun `each leg is asked for once, a line kept, no way kept as none, and a failure asked again`() = runBlocking {
+    fun `each leg is asked for once, a line kept, no way kept as none, and a failure asked again`() = runTest {
         val file = File(Files.createTempDirectory("routes").toFile(), "phone-routes.json")
         val asked = mutableListOf<String>()
         var failing = true

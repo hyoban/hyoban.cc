@@ -4,7 +4,7 @@ import cc.hyoban.moments.data.local.Fix
 import cc.hyoban.moments.data.trips.KnownTravel
 import cc.hyoban.moments.data.trips.Routers
 import cc.hyoban.moments.data.trips.TravelCache
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -13,7 +13,7 @@ import kotlin.io.path.createTempFile
 /** The routers' answers kept past a restart, a way asked once. */
 class TravelCacheTest {
     @Test
-    fun aWayIsKeptPastARestart() = runBlocking {
+    fun aWayIsKeptPastARestart() = runTest {
         val file = createTempFile("travel", ".json").toFile().also { it.delete() }
         val a = Fix(35.6895, 139.6917)
         val b = Fix(35.6586, 139.7454)

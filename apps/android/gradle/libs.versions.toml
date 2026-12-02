@@ -116,6 +116,7 @@ work-runtime = { group = "androidx.work", name = "work-runtime-ktx", version.ref
 zip4j = { group = "net.lingala.zip4j", name = "zip4j", version.ref = "zip4j" }
 sqlite = { group = "androidx.sqlite", name = "sqlite", version.ref = "sqlite" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
+kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 # SQLite itself for the Mac, where the system's isn't the app's to open through androidx.sqlite.
 sqlite-bundled = { group = "androidx.sqlite", name = "sqlite-bundled", version.ref = "sqlite" }
 # The bundled SQLite built for the JVM, which the phone's tests open the app's databases with.
