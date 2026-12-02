@@ -5,7 +5,6 @@ import org.jetbrains.compose.resources.StringResource
 import cc.hyoban.moments.ui.design.edgeBlur
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
-import android.annotation.SuppressLint
 import cc.hyoban.moments.ui.design.AppIcons
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -83,7 +82,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -113,20 +111,21 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavController
-import kotlinx.coroutines.flow.StateFlow
-import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavGraph
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.dialog
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.createGraph
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
-import androidx.navigation.toRoute
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.SaveableStateHolderNavEntryDecorator
+import androidx.navigation3.runtime.rememberDecoratedNavEntries
+import androidx.navigation3.scene.DialogSceneStrategy
+import androidx.navigation3.scene.NavigationBackHandler
+import androidx.navigation3.scene.Scene
+import androidx.navigation3.scene.SinglePaneSceneStrategy
+import androidx.navigation3.scene.rememberNavigationEventState
+import androidx.navigation3.scene.rememberSceneState
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
+import androidx.navigation3.ui.NavDisplay
 import cc.hyoban.moments.PhoneContainer
 import cc.hyoban.moments.MainActivity
 import cc.hyoban.moments.plugins.AppLink
@@ -197,35 +196,23 @@ private val menuTabs: List<cc.hyoban.moments.plugins.MenuTabItem>
     get() = Plugins.registry.all(cc.hyoban.moments.plugins.PhonePoints.menuTabs)
 
 /**
- * The tab [entry] is the page of, by its route: a tab's own page, or a module's page from the
- * menu when it is the page at the foot of the stack, [root], rather than one pushed over a page.
+ * The tab [page] is the page of, by its route: a tab's own page, or a module's page from the
+ * menu when it is the page at the foot of its stack, [root], rather than one pushed over a page.
  */
-private fun tabRouteOf(entry: NavBackStackEntry, root: String?): Any? {
-    Tab.entries.firstOrNull { entry.destination.hasRoute(it.type) }?.let { return it.route }
-    if (entry.id != root) return null
-    return menuTabs.firstOrNull { entry.destination.hasRoute(it.type) }?.route
+private fun tabRouteOf(page: Page, root: Boolean): Any? {
+    Tab.entries.firstOrNull { it.type.isInstance(page.route) }?.let { return it.route }
+    if (!root) return null
+    return menuTabs.firstOrNull { it.type.isInstance(page.route) }?.route
 }
-
-/** The id of the page at the foot of the stack, which a menu page is a tab's when it is. */
-private val NavController.rootId: String?
-    get() = backStack.value.firstOrNull { it.destination !is NavGraph }?.id
 
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
-    val navController = rememberNavController()
     val activity = LocalActivity.current as? MainActivity
     // 初次打开 (34), over everything until it is through: once, on a phone with nothing set up,
     // or again from moments://onboarding.
     var onboarding by rememberSaveable { mutableStateOf(!container.settings.onboarded || activity?.intent?.data?.host == ONBOARDING_HOST) }
-    // The page shown, under a dialog over it, as the editor is on a wide window: the tabs stay
-    // with that page rather than going as the dialog opens.
-    val stack by navController.backStack.collectAsStateWithLifecycle()
-    val entry = stack.lastOrNull { it.destination !is NavGraph && it.destination.navigatorName != DIALOG_NAVIGATOR }
-    val rootId = stack.firstOrNull { it.destination !is NavGraph }?.id
-    // The tab whose page is shown, by its route: one of Tab's, or a menu page's.
-    val current: Any? = entry?.let { tabRouteOf(it, rootId) }
     // Writing or changing a Moment: a page on a compact window, a dialog from the medium breakpoint on;
     // a page again on a phone on its side, too short for a dialog to hold the keyboard and the words (H07).
     val wide by rememberUpdatedState(isMediumWidth() && !cc.hyoban.moments.ui.components.isPhoneLandscape())
@@ -237,76 +224,85 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
             else -> route
         }
     }
+    // The tabs' back stacks, a link's page put over its tab before the first frame: the app opens
+    // on it rather than sliding it in, and back and the tabs lead on from there as they would
+    // had it been opened in the app.
+    val nav = rememberSaveable(saver = AppNav.Saver) { AppNav.of(listOf(pages.first()) + pages.drop(1).map(opened)) }
+    // The page shown, under a dialog over it, as the editor is on a wide window: the tabs stay
+    // with that page rather than going as the dialog opens.
+    val stack = nav.stack
+    val entry = stack.lastOrNull { it.route !is EditorDialog }
+    // The tab whose page is shown, by its route: one of Tab's, or a menu page's.
+    val current: Any? = entry?.let { tabRouteOf(it, it === stack.first()) }
     val openEditor: (String?, Boolean) -> Unit = { uid, bill ->
-        navController.navigate(opened(if (uid != null) EditMoment(uid) else NewMoment(bill)))
+        nav.navigate(opened(if (uid != null) EditMoment(uid) else NewMoment(bill)))
     }
     // Back from a page with none under it, the one a widget opened over the app, closes it as
     // the system's back does, rather than leaving nothing on screen.
     val back: () -> Unit = {
-        if (navController.previousBackStackEntry == null) activity?.finish() else navController.popBackStack()
+        if (!nav.pop()) activity?.finish()
     }
     // A Moment deleted from its edit page leaves its own page too, when it is there.
     val leaveMoment: () -> Unit = {
-        val pages = navController.backStack.value.filter { it.destination !is NavGraph }
-        when (pages.indexOfLast { it.destination.hasRoute(Moment::class) }) {
+        when (nav.stack.indexOfLast { it.route is Moment }) {
             -1 -> back()
             0 -> activity?.finish()
-            else -> navController.popBackStack<Moment>(inclusive = true)
+            else -> nav.popTo(Moment::class, inclusive = true)
         }
     }
-    val openMoment: (String) -> Unit = { navController.goTo(Moment(it)) }
+    val openMoment: (String) -> Unit = { nav.goTo(Moment(it)) }
     // The viewer opens over the page it was opened from rather than as a page of its own,
     // so the page stays under it: a drag down to close shows it through the thinning black.
     var viewer by rememberSaveable(stateSaver = ViewerSaver) { mutableStateOf<Viewer?>(null) }
     val openMedia: (String, Int) -> Unit = { uid, index -> viewer = Viewer(uid, index) }
     val closeViewer = { viewer = null }
-    val openTrip: (String) -> Unit = { navController.goTo(Trip(it)) }
+    val openTrip: (String) -> Unit = { nav.goTo(Trip(it)) }
     // Editing from a card's menu, where its page would offer it: the phone's own Moments, the
     // site's with the API's token, and none while publishing;
     // and where it leads, its places, its trip and its day, from any card's menu.
-    val momentActions = remember(container, navController) {
+    val momentActions = remember(container, nav) {
         MomentActions(
             canEdit = { uid -> container.publishing.value == null && (container.repository.isLocal(uid) || container.canPublish) },
             onEdit = { openEditor(it, false) },
             places = { container.repository.places.value },
             tripOf = { tripOf(it, container.repository.trips.value) },
-            onPlace = { navController.goTo(PlaceMoments(it)) },
-            onTrip = { navController.goTo(Trip(it)) },
-            onDay = { navController.goTo(Day(it)) },
-            isHere = { route -> navController.currentBackStackEntry?.isOf(route) == true },
+            onPlace = { nav.goTo(PlaceMoments(it)) },
+            onTrip = { nav.goTo(Trip(it)) },
+            onDay = { nav.goTo(Day(it)) },
+            isHere = { route -> nav.top.isOf(route) },
         )
     }
-    val openPlace: (String) -> Unit = { navController.goTo(PlaceMoments(it)) }
-    val openDay: (String) -> Unit = { navController.goTo(Day(it)) }
+    val openPlace: (String) -> Unit = { nav.goTo(PlaceMoments(it)) }
+    val openDay: (String) -> Unit = { nav.goTo(Day(it)) }
 
     // Where the ledger's pages lead, to each other and to the Moments' own.
     // A device's or a subscription's record on the timeline opens its sheet on its page.
-    val thingNav: (String) -> Unit = remember(navController) {
+    val thingNav: (String) -> Unit = remember(nav) {
         { uid ->
             val parts = container.repository.entries.value[uid]?.get("parts") as? kotlinx.serialization.json.JsonObject
             when {
-                parts?.containsKey("device") == true -> navController.navigate(Things(ThingKind.DEVICES.key, open = uid))
-                parts?.containsKey("subscription") == true -> navController.navigate(Things(ThingKind.SUBSCRIPTIONS.key, open = uid))
+                parts?.containsKey("device") == true -> nav.navigate(Things(ThingKind.DEVICES.key, open = uid))
+                parts?.containsKey("subscription") == true -> nav.navigate(Things(ThingKind.SUBSCRIPTIONS.key, open = uid))
             }
         }
     }
     // A check-in's record, on the timeline, a day or a place, opens it in the editor, as a Moment with nothing but its place.
     val checkinNav: (String) -> Unit = { uid -> openEditor(uid, false) }
-    val ledgerNav = remember(navController) {
+    val ledgerNav = remember(nav) {
         LedgerNav(
-            bill = { navController.goTo(LedgerBill(it)) },
+            bill = { nav.goTo(LedgerBill(it)) },
             entry = { args ->
                 // A bill of its own is written where a Moment can be written with it.
-                if (args == LedgerEntryArgs()) openEditor(null, true) else navController.navigate(args.route())
+                if (args == LedgerEntryArgs()) openEditor(null, true) else nav.navigate(args.route())
             },
-            account = { navController.goTo(LedgerAccount(it)) },
-            editAccount = { navController.navigate(LedgerAccountEdit(it)) },
-            list = { f -> navController.navigate(LedgerList(f.title, f.book, f.account, f.category, f.categoryName, f.trip, f.place, f.day, f.period, f.search)) },
-            moment = { navController.goTo(Moment(it)) },
-            place = { navController.goTo(PlaceMoments(it)) },
-            trip = { navController.goTo(Trip(it)) },
-            day = { navController.goTo(Day(it)) },
-            settings = { navController.navigate(LedgerSettings()) },
+            account = { nav.goTo(LedgerAccount(it)) },
+            editAccount = { nav.navigate(LedgerAccountEdit(it)) },
+            list = { f -> nav.navigate(LedgerList(f.title, f.book, f.account, f.category, f.categoryName, f.trip, f.place, f.day, f.period, f.search)) },
+            moment = { nav.goTo(Moment(it)) },
+            place = { nav.goTo(PlaceMoments(it)) },
+            trip = { nav.goTo(Trip(it)) },
+            day = { nav.goTo(Day(it)) },
+            settings = { nav.navigate(LedgerSettings()) },
             back = back,
         )
     }
@@ -318,17 +314,9 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     var atlasMounted by rememberSaveable { mutableStateOf(pages.any { it == Atlas }) }
     val selectRoute: (Any) -> Unit = { route ->
         if (route == Atlas) atlasMounted = true
-        navController.navigate(route) {
-            // The tab takes the place of the one before rather than going on top of it; each
-            // keeps its state.
-            val bottom = navController.backStack.value.firstOrNull { it.destination !is NavGraph }?.destination
-            popUpTo((bottom ?: navController.graph.findStartDestination()).id) {
-                inclusive = true
-                saveState = true
-            }
-            launchSingleTop = true
-            restoreState = true
-        }
+        // The tab takes the place of the one before rather than going on top of it; each
+        // keeps its pages.
+        nav.select(route)
     }
     val selectTab: (Int) -> Unit = { index -> selectRoute(Tab.entries[index].route) }
     // A tapped tab's page slides in from its side as Telegram's do (TabSlide).
@@ -344,9 +332,8 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
         mapFocus = focus
         // From a page pushed on the map tab itself, back down to the map: switching to the tab
         // would only bring its pages back as they were, this one on top.
-        val bottom = navController.backStack.value.firstOrNull { it.destination !is NavGraph }
-        if (bottom?.destination?.hasRoute(Atlas::class) == true) {
-            navController.popBackStack<Atlas>(inclusive = false)
+        if (nav.stack.first().route == Atlas) {
+            nav.popTo(Atlas::class, inclusive = false)
         } else {
             selectTab(Tab.MAP.ordinal)
         }
@@ -399,7 +386,8 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     val motion = AppTheme.motionScheme
     val transitions = TransitionMotion
     // Back for the pages, the system's gesture or a swipe across the page, as Telegram has it
-    // (BackPreview): navigation hears of back only from it, on a dispatcher of its own.
+    // (BackPreview): navigation hears of back only from it, on a dispatcher of its own, and the
+    // pages' own backs before it, at the app's.
     val backScope = rememberCoroutineScope()
     val windowWidth by rememberUpdatedState(LocalWindowInfo.current.containerSize.width.toFloat())
     val navEvents = remember {
@@ -415,15 +403,35 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
             navEvents.navigationEventDispatcher.dispose()
         }
     }
-    val backGesture = remember(density) { BackGesture(backScope, backInput, width = { windowWidth }, density = density.density) }
-    // The system's gesture, while a page is pushed: registered first, so the pages' others above
-    // it (the viewer, the tab menu, a kept tab's own) still come first.
     val appEvents = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
+    // A swipe across a pushed page, at the app's dispatcher, where a page's own back takes it first.
+    val swipeInput = remember { DirectNavigationEventInput() }
+    DisposableEffect(appEvents) {
+        appEvents?.addInput(swipeInput)
+        onDispose { appEvents?.removeInput(swipeInput) }
+    }
+    val backGesture = remember(density) {
+        BackGesture(
+            backScope,
+            backInput,
+            swipeInput,
+            pages = {
+                // The page going and the one coming back, unless navigation plays it: a Moment into its card.
+                val leaving = nav.top
+                val arriving = nav.previous
+                if (arriving == null || opens(leaving, arriving)) null else leaving.id to arriving.id
+            },
+            width = { windowWidth },
+            density = density.density,
+        )
+    }
+    // The system's gesture, while a page is pushed: registered first, so the pages' others above
+    // it (a page's draft, the viewer, the tab menu, a kept tab's own) still come first.
     DisposableEffect(appEvents, backGesture) {
         appEvents?.addHandler(backGesture.handler)
         onDispose { backGesture.handler.remove() }
     }
-    val pushed = stack.count { it.destination !is NavGraph } > 1
+    val pushed = stack.size > 1
     SideEffect { backGesture.handler.isBackEnabled = pushed }
     // Back on a tab other than the first goes to the first, as Telegram's tabs do, the first's page
     // coming in under the system's gesture (TabSlide); on the first it leaves the app. Registered
@@ -468,13 +476,13 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     val gestureEdges = WindowInsets.systemGestures
     val layoutDirection = LocalLayoutDirection.current
     // Swiped back from anywhere on a pushed page, the page follows the finger. On the pages
-    // themselves: over the whole NavHost it would take every touch from the tabs' kept pages under it.
+    // themselves: over the whole of navigation it would take every touch from the tabs' kept pages under it.
     // Read as the swipe starts, so the remembered modifier keeps up with them.
     val edgesNow by rememberUpdatedState(gestureEdges)
     val densityNow by rememberUpdatedState(density)
     val directionNow by rememberUpdatedState(layoutDirection)
     val pushedNow by rememberUpdatedState(pushed)
-    val backSwipe = remember(backGesture, navController) {
+    val backSwipe = remember(backGesture, nav) {
         Modifier.swipeBack(
             backGesture,
             edges = {
@@ -514,8 +522,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
 
     // The Moment whose card grows into its page, or its page shrinks back, while that page and
     // the one its card is on are both in sight; none between any other two pages.
-    val visibleEntries = navController.visibleEntries.collectAsState()
-    val cardOpening = remember { derivedStateOf { openingCard(visibleEntries.value) } }
+    val cardOpening = remember { derivedStateOf { openingCard(nav.visible) } }
 
     AdaptiveStatusBarIcons()
     LandscapeSystemBars()
@@ -524,26 +531,24 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     // A link opened while the app is already open, `adb shell am start -d moments://…` among
     // them, goes to its page over the one shown, so back leads to that one; the viewer, if
     // open, closes first. The app's links are all read by [routeOf], none by the navigation.
-    LaunchedEffect(activity, navController) {
+    LaunchedEffect(activity, nav) {
         activity?.newIntents?.receiveAsFlow()?.collect { intent ->
             if (intent.action == MainActivity.ACTION_NEW_MOMENT) {
                 // A place shared in goes to the Moment being written, or a new one.
                 viewer = null
-                val writing = navController.currentBackStackEntry?.let { shown ->
-                    shown.destination.hasRoute(NewMoment::class) || (shown.destination.hasRoute(EditorDialog::class) && shown.toRoute<EditorDialog>().uid == null)
-                } == true
+                val writing = nav.top.route.let { shown -> shown is NewMoment || (shown is EditorDialog && shown.uid == null) }
                 if (!writing) openEditor(null, false)
             } else if (intent.action == MainActivity.ACTION_LEDGER_IMPORT) {
                 // An iCost export shared in, imported from the ledger's settings, which take it from the container.
                 viewer = null
-                if (navController.currentBackStackEntry?.destination?.hasRoute(LedgerSettings::class) != true) navController.navigate(LedgerSettings())
+                if (nav.top.route !is LedgerSettings) nav.navigate(LedgerSettings())
             } else if (intent.data?.host == ONBOARDING_HOST) {
                 onboarding = true
             } else {
                 val route = intent.data?.let(::routeOf)?.let { Plugins.allowedRoute(it, container.settings::isOn) } ?: return@collect
                 viewer = null
                 val tab = Tab.entries.indexOfFirst { it.route == route }
-                if (tab >= 0) selectTab(tab) else navController.goTo(opened(route))
+                if (tab >= 0) selectTab(tab) else nav.goTo(opened(route))
             }
         }
     }
@@ -580,7 +585,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                         LocalTabReselects provides tabReselects,
                         LocalInPictureInPicture provides inPictureInPicture,
                         LocalMomentActions provides momentActions,
-                        LocalNavController provides navController,
+                        LocalAppNav provides nav,
                         LocalKeptTabs provides keptTabs,
                         LocalBackGesture provides backGesture,
                         LocalBackSwipe provides backSwipe,
@@ -597,7 +602,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                         // Read by the map only where it needs it: a tab change composes none of it again.
                         val atlasActive by rememberUpdatedState(atlasShown)
                         if (atlasMounted) {
-                            // What the tabs cover of it, as a tab's page in the NavHost below keeps, with a
+                            // What the tabs cover of it, as a tab's page in navigation below keeps, with a
                             // page over it too: the map is the map tab's page. With what it is given the
                             // same as pages come and go, the map, covered, is left as it is rather than
                             // composed again under locals that changed.
@@ -615,18 +620,18 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                         onMoment = openMoment,
                                         onPlace = openPlace,
                                         onTrip = openTrip,
-                                        onPlay = { navController.navigate(TripPlay(it)) },
-                                        onSearch = { navController.navigate(Search) },
+                                        onPlay = { nav.navigate(TripPlay(it)) },
+                                        onSearch = { nav.navigate(Search) },
                                         focus = mapFocus,
                                         onFocused = { mapFocus = null },
                                         overlay = cc.hyoban.moments.ui.map.MapOverlayActions(
-                                            navigate = { navController.navigate(it) },
-                                            writeAt = { navController.navigate(opened(NewMoment(stay = it.encoded))) },
+                                            navigate = { nav.navigate(it) },
+                                            writeAt = { nav.navigate(opened(NewMoment(stay = it.encoded))) },
                                             openStop = checkinNav,
                                         ),
-                                        onWrite = { navController.navigate(opened(NewMoment())) },
-                                        onNewTrip = { navController.navigate(TripEdit()) },
-                                        onSuggestedTrip = { navController.navigate(TripEdit(start = it.startAt, end = it.endAt, title = it.name, from = it.from, to = it.to)) },
+                                        onWrite = { nav.navigate(opened(NewMoment())) },
+                                        onNewTrip = { nav.navigate(TripEdit()) },
+                                        onSuggestedTrip = { nav.navigate(TripEdit(start = it.startAt, end = it.endAt, title = it.name, from = it.from, to = it.to)) },
                                         active = { atlasActive },
                                     )
                                 }
@@ -635,28 +640,25 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                         // Another tab, and every page pushed on it, covers the retained Surface, so
                         // the map never shows through while such a page slides in or out. Pages
                         // pushed on the atlas do not: they need it underneath their shared-card transition.
-                        val owner = stack.asReversed().firstNotNullOfOrNull { e -> tabRouteOf(e, rootId) }
+                        val owner = stack.asReversed().firstNotNullOfOrNull { e -> tabRouteOf(e, e === stack.first()) }
                         // While the map slides in or out beside another tab's page, the cover goes with that page.
                         val besideMap = tabSlide.from.takeIf { tabSlide.to == Atlas } ?: tabSlide.to.takeIf { tabSlide.from == Atlas }
                         if (atlasMounted && owner != null && (owner != Atlas || besideMap != null)) {
                             Box(Modifier.fillMaxSize().graphicsLayer { translationX = tabSlide.offset(besideMap, size.width) }.background(AppColors.page))
                         }
                         // The other tabs' pages, kept composed once opened: a tab change shows one
-                        // rather than building it again. The NavHost holds only their places.
+                        // rather than building it again. Navigation holds only their places.
                         KeptTabsLayer(keptTabs, shown = owner.takeIf { it != Atlas }, active = current, clearance = tabClearance, tabSlide)
-                        // The pages, made once, and a link's page put over its tab before the first
-                        // frame, as the NavHost below would set them up: the app opens on it
-                        // rather than sliding it in, and back, the top bar's and the system's, and
-                        // the tabs lead on from there as they would had it been opened in the app.
-                        val graph = remember(navController) {
-                            navController.createGraph(startDestination = pages.first()) {
+                        // The pages, made once, each by its route.
+                        val graph = remember(nav) {
+                            PageBuilder().apply {
                                 screen<Feed> {
                                     FeedScreen(
                                         container,
                                         onMoment = openMoment,
                                         onDay = openDay,
-                                        onChanges = { navController.navigate(Changes) },
-                                        onSearch = { navController.navigate(Search) },
+                                        onChanges = { nav.navigate(Changes) },
+                                        onSearch = { nav.navigate(Search) },
                                         onMedia = openMedia,
                                         onPlace = openPlace,
                                         onTrip = openTrip,
@@ -673,38 +675,38 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                     }
                                     Box(Modifier.fillMaxSize())
                                 }
-                                screen<Moment> { entry ->
+                                screen<Moment> { route ->
                                     MomentScreen(
                                         container,
-                                        entry.toRoute<Moment>().uid,
+                                        route.uid,
                                         onMedia = openMedia,
                                         onPlace = openPlace,
                                         onTrip = openTrip,
                                         onBack = back,
                                         onEdit = { openEditor(it, false) },
                                         onDay = openDay,
-                                        onChanges = { navController.navigate(Changes) },
+                                        onChanges = { nav.navigate(Changes) },
                                     )
                                 }
-                                screen<Trip> { entry ->
+                                screen<Trip> { route ->
                                     TripScreen(
                                         container,
-                                        entry.toRoute<Trip>().id,
+                                        route.id,
                                         onMoment = openMoment,
-                                        onPlay = { navController.navigate(TripPlay(it)) },
+                                        onPlay = { nav.navigate(TripPlay(it)) },
                                         onBack = back,
                                         onDay = openDay,
                                         onMap = { showOnMap(MapFocus.Trip(it)) },
-                                        onEdit = { navController.navigate(TripEdit(it)) },
-                                        onWritePlan = { navController.navigate(opened(NewMoment(plan = it))) },
-                                        onPlanChat = { navController.navigate(TripPlanChat(it)) },
+                                        onEdit = { nav.navigate(TripEdit(it)) },
+                                        onWritePlan = { nav.navigate(opened(NewMoment(plan = it))) },
+                                        onPlanChat = { nav.navigate(TripPlanChat(it)) },
                                     )
                                 }
-                                screen<TripPlanChat> { entry ->
-                                    cc.hyoban.moments.ui.trips.PlanChatScreen(container, entry.toRoute<TripPlanChat>().id, onBack = back, onMoment = openMoment)
+                                screen<TripPlanChat> { route ->
+                                    cc.hyoban.moments.ui.trips.PlanChatScreen(container, route.id, onBack = back, onMoment = openMoment)
                                 }
-                                screen<TripEdit> { entry ->
-                                    val edit = entry.toRoute<TripEdit>()
+                                screen<TripEdit> { route ->
+                                    val edit = route
                                     cc.hyoban.moments.ui.trips.TripEditScreen(
                                         container,
                                         edit.id,
@@ -715,22 +717,22 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                         toRecord = edit.to,
                                         onBack = back,
                                         // A trip made opens in place of the page that made it.
-                                        onMade = { id -> navController.popBackStack(); openTrip(id) },
+                                        onMade = { id -> nav.pop(); openTrip(id) },
                                         // Its own page goes with it, when it was opened from there.
-                                        onDeleted = { if (!navController.popBackStack<Trip>(inclusive = true)) navController.popBackStack() },
+                                        onDeleted = { if (!nav.popTo(Trip::class, inclusive = true)) nav.pop() },
                                     )
                                 }
-                                screen<TripPlay> { entry ->
-                                    TripPlayerScreen(container, entry.toRoute<TripPlay>().id, onMoment = openMoment, onBack = back)
+                                screen<TripPlay> { route ->
+                                    TripPlayerScreen(container, route.id, onMoment = openMoment, onBack = back)
                                 }
-                                screen<Day> { entry ->
-                                    val day = entry.toRoute<Day>()
+                                screen<Day> { route ->
+                                    val day = route
                                     DayScreen(container, day.date, onMoment = openMoment, onBack = back, onTrip = openTrip)
                                 }
-                                screen<PlaceMoments> { entry ->
+                                screen<PlaceMoments> { route ->
                                     PlaceScreen(
                                         container,
-                                        entry.toRoute<PlaceMoments>().id,
+                                        route.id,
                                         onMoment = openMoment,
                                         onBack = back,
                                         onDay = openDay,
@@ -740,7 +742,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                 screen<Album> {
                                     cc.hyoban.moments.ui.picker.AlbumScreen(
                                         container,
-                                        onWrite = { navController.navigate(opened(NewMoment())) },
+                                        onWrite = { nav.navigate(opened(NewMoment())) },
                                         onMoment = openMoment,
                                         onEdit = { openEditor(it, false) },
                                     )
@@ -749,17 +751,17 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                     MeScreen(
                                         container,
                                         MeRoutes(
-                                            changes = { navController.navigate(Changes) },
+                                            changes = { nav.navigate(Changes) },
                                             modules = cc.hyoban.moments.plugins.MeNav(
-                                                navigate = { navController.navigate(it) },
-                                                goTo = { navController.goTo(it) },
+                                                navigate = { nav.navigate(it) },
+                                                goTo = { nav.goTo(it) },
                                             ),
-                                            items = { navController.navigate(Items) },
-                                            homes = { navController.navigate(Homes) },
-                                            alignTimes = { navController.navigate(AlignTimes) },
-                                            sync = { navController.navigate(SyncSettings) },
-                                            services = { navController.navigate(ServiceSettings) },
-                                            imports = { navController.navigate(Imports) },
+                                            items = { nav.navigate(Items) },
+                                            homes = { nav.navigate(Homes) },
+                                            alignTimes = { nav.navigate(AlignTimes) },
+                                            sync = { nav.navigate(SyncSettings) },
+                                            services = { nav.navigate(ServiceSettings) },
+                                            imports = { nav.navigate(Imports) },
                                         ),
                                     )
                                 }
@@ -767,7 +769,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                     SyncScreen(container, onBack = back)
                                 }
                                 screen<ServiceSettings> {
-                                    cc.hyoban.moments.ui.settings.GroupsScreen(container, cc.hyoban.moments.plugins.SettingsPage.SERVICES, onBack = back, navigate = { navController.navigate(it) })
+                                    cc.hyoban.moments.ui.settings.GroupsScreen(container, cc.hyoban.moments.plugins.SettingsPage.SERVICES, onBack = back, navigate = { nav.navigate(it) })
                                 }
                                 screen<Imports> {
                                     cc.hyoban.moments.ui.settings.ImportScreen(container, onBack = back)
@@ -781,20 +783,18 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                 screen<AlignTimes> {
                                     cc.hyoban.moments.ui.settings.AlignTimesScreen(container, onBack = back)
                                 }
-                                screen<Things> { entry ->
-                                    val route = entry.toRoute<Things>()
+                                screen<Things> { route ->
                                     cc.hyoban.moments.ui.things.ThingsScreen(container, onBack = back, onDay = openDay, kind = ThingKind.of(route.kind), open = route.open)
                                 }
-                                screen<NewMoment> { entry ->
-                                    val route = entry.toRoute<NewMoment>()
+                                screen<NewMoment> { route ->
                                     NewMomentScreen(container, onBack = back, onSaved = back, alone = cc.hyoban.moments.plugins.LedgerPlugin.BILL_PART.takeIf { route.bill }, stay = StayAt.of(route.stay), plan = route.plan)
                                 }
-                                screen<EditMoment> { entry ->
+                                screen<EditMoment> { route ->
                                     NewMomentScreen(
                                         container,
                                         onBack = back,
                                         onSaved = back,
-                                        edit = entry.toRoute<EditMoment>().uid,
+                                        edit = route.uid,
                                         // Deleted, the Moment's page under the edit page goes too, when it is there.
                                         onDeleted = leaveMoment,
                                     )
@@ -802,9 +802,8 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                 dialog<EditorDialog>(
                                     // Its window edge to edge, as the pages are; a tap on the scrim doesn't throw away
                                     // what is written, which only its X or back, with their question, do.
-                                    dialogProperties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false),
-                                ) { entry ->
-                                    val route = entry.toRoute<EditorDialog>()
+                                    DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false),
+                                ) { route ->
                                     val edit = route.uid
                                     CompositionLocalProvider(LocalRailSpace provides RailSpace(0.dp, 0.dp, clearOfInsets = isMediumWidth())) {
                                         DialogPane {
@@ -832,29 +831,45 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                 cc.hyoban.moments.plugins.Plugins.registry.all(cc.hyoban.moments.plugins.PhonePoints.pages).forEach { set -> with(set) { pages(modulePages) } }
                             }
                         }
-                        val viewModelStore = checkNotNull(LocalViewModelStoreOwner.current).viewModelStore
-                        remember(graph) {
-                            navController.setViewModelStore(viewModelStore)
-                            navController.graph = graph
-                            pages.drop(1).forEach { navController.navigate(opened(it)) }
+                        // Each tab's pages, as navigation keeps them while another tab is shown: the
+                        // state of what is written and scrolled on them, and their view models, go
+                        // only once a page leaves its stack.
+                        val saveableHolder = rememberSaveableStateHolder()
+                        val saveablePages = remember(saveableHolder) { SaveableStateHolderNavEntryDecorator<Page>(saveableHolder) }
+                        val viewModels = rememberViewModelStoreNavEntryDecorator<Page>()
+                        val decorators = listOf(saveablePages, viewModels)
+                        val provider: (Page) -> NavEntry<Page> = remember(graph) { { page -> graph.entryOf(page) } }
+                        var shownEntries: List<NavEntry<Page>> = emptyList()
+                        nav.stacks.toList().forEach { (tab, pages) ->
+                            key(tab) {
+                                val entries = rememberDecoratedNavEntries(pages.toList(), decorators, provider)
+                                if (tab == nav.tab) shownEntries = entries
+                            }
                         }
+                        val sceneState = rememberSceneState(shownEntries, remember { listOf(DialogSceneStrategy(), SinglePaneSceneStrategy()) }, onBack = back)
+                        val navState = rememberNavigationEventState(sceneState)
                         // Navigation's back only from BackGesture, on a dispatcher of its own.
                         CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides navEvents) {
-                            NavHost(
-                                navController = navController,
-                                graph = graph,
-                                // A back gesture previews going back under the finger: a Moment shrinks
-                                // into its card; a pushed page moves as Telegram's (BackPreview), the
-                                // pages' own transitions only holding meanwhile.
-                                predictivePopEnterTransition = { _ -> backEnter(transitions, navController.rootId, backGesture) },
-                                predictivePopExitTransition = { _ -> backExit(transitions, navController.rootId) },
-                                // From tab to tab the pages fade through; anything else as [enter] and [exit] say.
-                                enterTransition = { backGesture.clear(); enter(forward = true, transitions, navController.rootId) },
-                                exitTransition = { exit(forward = true, transitions, navController.rootId) },
-                                popEnterTransition = { backGesture.clear(); enter(forward = false, transitions, navController.rootId) },
-                                popExitTransition = { exit(forward = false, transitions, navController.rootId) },
-                            )
+                            NavigationBackHandler(sceneState, navState, onBackCompleted = { nav.pop() })
                         }
+                        val root = { nav.stack.first() }
+                        NavDisplay(
+                            sceneState,
+                            navState,
+                            // From tab to tab the pages change at once; anything else as [enter] and [exit] say.
+                            transitionSpec = {
+                                backGesture.clear()
+                                enter(forward = true, transitions, root()) togetherWith exit(forward = true, transitions, root())
+                            },
+                            popTransitionSpec = {
+                                backGesture.clear()
+                                enter(forward = false, transitions, root()) togetherWith exit(forward = false, transitions, root())
+                            },
+                            // A back gesture previews going back under the finger: a Moment shrinks
+                            // into its card; a pushed page moves as Telegram's (BackPreview), the
+                            // pages' own transitions only holding meanwhile.
+                            predictivePopTransitionSpec = { _ -> backTransform(transitions, root()) },
+                        )
                         // Kept while it fades out.
                         var shown by remember { mutableStateOf(viewer) }
                         if (viewer != null) shown = viewer
@@ -867,7 +882,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                     container,
                                     route.uid,
                                     route.index,
-                                    onDay = { closeViewer(); navController.goTo(Day(it)) },
+                                    onDay = { closeViewer(); nav.goTo(Day(it)) },
                                     onBack = closeViewer,
                                 )
                             }
@@ -1028,42 +1043,39 @@ private const val CARD_HOLD_MS = 600
 private val CARD_HOLD_IN = fadeIn(tween(CARD_HOLD_MS), initialAlpha = 1f)
 private val CARD_HOLD_OUT = fadeOut(tween(CARD_HOLD_MS), targetAlpha = 1f)
 
+/** The page a scene shows: its last, the one on top. */
+private val Scene<Page>.page: Page get() = entries.last().metadata.getValue(PAGE) as Page
+
 /**
  * A page coming in: out of its card or, going back, into it, else sliding; across tabs at
  * once, as the iOS tab bar changes them. Going back plays it as the page came.
  */
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.enter(forward: Boolean, motion: MotionScheme, root: String?): EnterTransition =
+private fun AnimatedContentTransitionScope<Scene<Page>>.enter(forward: Boolean, motion: MotionScheme, root: Page): EnterTransition =
     if (holdsForCard(forward)) CARD_HOLD_IN
     else if (switchesTab(forward, root)) EnterTransition.None
     else pageIn(forward, motion)
 
 /** The page going out, as [enter] brings the other in. */
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.exit(forward: Boolean, motion: MotionScheme, root: String?): ExitTransition =
+private fun AnimatedContentTransitionScope<Scene<Page>>.exit(forward: Boolean, motion: MotionScheme, root: Page): ExitTransition =
     if (holdsForCard(forward)) CARD_HOLD_OUT
     else if (switchesTab(forward, root)) ExitTransition.None
     else pageOut(forward, motion)
 
 /**
- * A page coming back under a back gesture: as [enter] has it into a Moment's card or across
- * tabs; else held where it is, dimmed, while the page going leaves it (BackPreview).
+ * The pages under a back gesture: as going back has it into a Moment's card or across tabs;
+ * else both held where they are while the pages draw themselves, the one going leaving the one
+ * coming back, dimmed (BackPreview).
  */
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.backEnter(motion: MotionScheme, root: String?, gesture: BackGesture): EnterTransition =
+private fun AnimatedContentTransitionScope<Scene<Page>>.backTransform(motion: MotionScheme, root: Page): ContentTransform =
     if (holdsForCard(false) || switchesTab(false, root)) {
-        gesture.clear()
-        enter(forward = false, motion, root)
+        enter(forward = false, motion, root) togetherWith exit(forward = false, motion, root)
     } else {
-        gesture.leaving = initialState.id
-        gesture.arriving = targetState.id
-        BackGesture.HOLD_IN
+        BackGesture.HOLD_IN togetherWith BackGesture.HOLD_OUT
     }
 
-/** The page going under a back gesture, as [backEnter] brings the other back: it draws itself (BackPreview). */
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.backExit(motion: MotionScheme, root: String?): ExitTransition =
-    if (holdsForCard(false) || switchesTab(false, root)) exit(forward = false, motion, root) else BackGesture.HOLD_OUT
-
 /** Whether both pages hold while a Moment's card grows into its page or the page shrinks back. */
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.holdsForCard(forward: Boolean): Boolean =
-    if (forward) opensCard() else closesCard()
+private fun AnimatedContentTransitionScope<Scene<Page>>.holdsForCard(forward: Boolean): Boolean =
+    if (forward) opens(targetState.page, initialState.page) else opens(initialState.page, targetState.page)
 
 /**
  * Where a page grows out of a card: only a Moment's, from a list of Moments, the calendar,
@@ -1072,29 +1084,24 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.holdsForCard(forwa
 private val CARD_ORIGINS: List<KClass<*>> =
     listOf(Feed::class, Day::class, PlaceMoments::class, Trip::class, TripPlay::class, Atlas::class, Search::class)
 
-private fun opens(page: NavBackStackEntry, from: NavBackStackEntry): Boolean =
-    page.destination.hasRoute(Moment::class) && CARD_ORIGINS.any { from.destination.hasRoute(it) }
+/** Whether [page] is a Moment's opening from a card on [from]. */
+private fun opens(page: Page, from: Page): Boolean =
+    page.route is Moment && CARD_ORIGINS.any { it.isInstance(from.route) }
 
 /** The uid of the Moment whose page opens from, or closes into, a card on the other page in sight. */
-private fun openingCard(entries: List<NavBackStackEntry>): String? {
-    val page = entries.firstOrNull { it.destination.hasRoute(Moment::class) } ?: return null
-    return if (entries.any { it !== page && opens(page, it) }) page.toRoute<Moment>().uid else null
+private fun openingCard(pages: List<Page>): String? {
+    val page = pages.firstOrNull { it.route is Moment } ?: return null
+    return if (pages.any { it !== page && opens(page, it) }) (page.route as Moment).uid else null
 }
-
-/** Whether a page opens from a card on the one before: the card grows into it while that page stays put. */
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.opensCard(): Boolean = opens(targetState, initialState)
-
-/** Whether a page closes back into its card on the page under it. */
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.closesCard(): Boolean = opens(initialState, targetState)
 
 /**
  * Whether the page changes from one tab to another: from one tab's page to another's, or,
  * [forward], from a page pushed on a tab to another tab, as a place's page to the map.
  */
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.switchesTab(forward: Boolean, root: String?): Boolean {
+private fun AnimatedContentTransitionScope<Scene<Page>>.switchesTab(forward: Boolean, root: Page): Boolean {
     // The page going was the foot of the stack before the tab took its place.
-    val from = tabRouteOf(initialState, initialState.id)?.takeIf { Tab.entries.any { tab -> tab.route == it } || forward }
-    val to = tabRouteOf(targetState, root) ?: return false
+    val from = tabRouteOf(initialState.page, true)?.takeIf { Tab.entries.any { tab -> tab.route == it } || forward }
+    val to = targetState.page.let { tabRouteOf(it, it === root) } ?: return false
     return from != to && (from != null || forward)
 }
 
@@ -1116,25 +1123,20 @@ private val footprintPlaceName: @Composable (cc.hyoban.moments.ledger.Txn) -> St
  * to that, a Moment's trip from the trip's page closing into its card there rather than
  * opening the trip again on top; and nowhere when it is the page shown, from the viewer over it.
  */
-private fun NavController.goTo(route: Any) {
+private fun AppNav.goTo(route: Any) {
     when {
-        currentBackStackEntry?.isOf(route) == true -> Unit
-        previousBackStackEntry?.isOf(route) == true -> popBackStack()
+        top.isOf(route) -> Unit
+        previous?.isOf(route) == true -> pop()
         else -> navigate(route)
     }
 }
 
 /** Whether this is the page of [route]: the same Moment, trip, place or day, whatever card a day grew from. */
-private fun NavBackStackEntry.isOf(route: Any): Boolean = when (route) {
-    is Moment -> destination.hasRoute(Moment::class) && toRoute<Moment>() == route
-    is Trip -> destination.hasRoute(Trip::class) && toRoute<Trip>() == route
-    is PlaceMoments -> destination.hasRoute(PlaceMoments::class) && toRoute<PlaceMoments>() == route
-    is Day -> destination.hasRoute(Day::class) && toRoute<Day>().date == route.date
+private fun Page.isOf(route: Any): Boolean = when (route) {
+    is Moment, is Trip, is PlaceMoments -> this.route == route
+    is Day -> (this.route as? Day)?.date == route.date
     else -> false
 }
-
-/** The navigator name of a dialog destination, which shows over the page under it rather than in its place. */
-private const val DIALOG_NAVIGATOR = "dialog"
 
 /**
  * The scheme of the app's links, `moments://moment/{uid}` and the like, opened with
@@ -1208,37 +1210,56 @@ fun routeOf(link: Uri): Any? {
 }
 
 /** The app's navigation, for a page to tell what it was opened from. */
-private val LocalNavController = staticCompositionLocalOf<NavController?> { null }
+private val LocalAppNav = staticCompositionLocalOf<AppNav?> { null }
 
-/** The whole back stack, which navigation keeps to itself: no public API lists the entries under the one shown. */
-private val NavController.backStack: StateFlow<List<NavBackStackEntry>>
-    @SuppressLint("RestrictedApi") get() = currentBackStack
+/** The page a [NavEntry] shows, in its metadata, for the transitions to tell the pages apart. */
+private const val PAGE = "page"
 
-/** A page, with what the tabs cover of it when it is a tab's. */
-internal inline fun <reified T : Any> NavGraphBuilder.screen(noinline content: @Composable (NavBackStackEntry) -> Unit) {
-    composable<T> { entry -> ScreenFrame(this, entry, content) }
+/** [page] as navigation shows it: a page in its frame, or a dialog over the page under it. */
+private fun PageBuilder.entryOf(page: Page): NavEntry<Page> {
+    val spec = spec(page.route)
+    val dialog = spec?.dialog
+    return NavEntry(
+        page,
+        contentKey = page.id,
+        metadata = mapOf(PAGE to page) + (dialog?.let { DialogSceneStrategy.dialog(it) } ?: emptyMap()),
+    ) {
+        when {
+            // A module's page left on a stack after it was turned off.
+            spec == null -> Box(Modifier.fillMaxSize())
+            dialog != null -> spec.content(page.route)
+            else -> ScreenFrame(page, spec.content)
+        }
+    }
 }
 
-/** A page as [screen] draws it: clear of the tabs when it is a tab's, in its navigation's motion. */
+/** A page as navigation draws it: clear of the tabs when it is a tab's, in its navigation's motion. */
 @Composable
-internal fun ScreenFrame(scope: androidx.compose.animation.AnimatedContentScope, entry: NavBackStackEntry, content: @Composable (NavBackStackEntry) -> Unit) {
-    // The foot of the stack as navigation holds it now: the stack the app collects catches up a
-    // frame later, and a menu page just chosen would be drawn for that frame as a pushed one.
-    val tabRoute = tabRouteOf(entry, LocalNavController.current?.rootId)
+internal fun ScreenFrame(page: Page, content: @Composable (Any) -> Unit) {
+    val scope = LocalNavAnimatedContentScope.current
+    val nav = LocalAppNav.current
+    // In sight while navigation draws it, the page it opened from or goes back to with it.
+    if (nav != null) {
+        DisposableEffect(nav, page) {
+            nav.visible += page
+            onDispose { nav.visible -= page }
+        }
+    }
+    val tabRoute = tabRouteOf(page, nav?.isRoot(page) == true)
     val kept = LocalKeptTabs.current
     if (kept != null && tabRoute != null && tabRoute != Atlas) {
-        // A tab's page is drawn by the kept layer behind the NavHost: its place here hands it
+        // A tab's page is drawn by the kept layer behind the pages: its place here hands it
         // what it was opened for, and the motion its cards grow out of while it is in sight.
-        DisposableEffect(kept, tabRoute, entry, scope) {
+        DisposableEffect(kept, tabRoute, page, scope) {
             val tab = kept.of(tabRoute)
-            tab.entry = entry
+            tab.page = page
             tab.content = content
             tab.scope = scope
             onDispose { if (tab.scope === scope) tab.scope = null }
         }
         // Its place dims the kept page under it while back is previewed over it.
         val gesture = LocalBackGesture.current
-        if (gesture != null) Box(Modifier.fillMaxSize().backPreview(gesture, entry.id))
+        if (gesture != null) Box(Modifier.fillMaxSize().backPreview(gesture, page.id))
         return
     }
     val tab = tabRoute != null
@@ -1249,11 +1270,11 @@ internal fun ScreenFrame(scope: androidx.compose.animation.AnimatedContentScope,
         LocalBottomClearance provides if (tab) room else 0.dp,
     ) {
         if (gesture == null) {
-            content(entry)
+            content(page.route)
         } else {
             // A tab's own page has no back of its own to swipe to: back leaves the app.
             val swipe = if (tab) Modifier else LocalBackSwipe.current
-            Box(Modifier.fillMaxSize().backPreview(gesture, entry.id).then(swipe)) { content(entry) }
+            Box(Modifier.fillMaxSize().backPreview(gesture, page.id).then(swipe)) { content(page.route) }
         }
     }
 }
@@ -1265,14 +1286,14 @@ private val LocalBackSwipe = staticCompositionLocalOf<Modifier> { Modifier }
 private val LocalBackGesture = staticCompositionLocalOf<BackGesture?> { null }
 
 /**
- * A tab's page kept composed behind navigation: the entry it was last opened for, how it draws,
- * the motion of its place in the NavHost while that is in sight, and its own tabs-hidden and
+ * A tab's page kept composed behind navigation: the page it was last opened as, how it draws,
+ * the motion of its place in navigation while that is in sight, and its own tabs-hidden and
  * snackbar lift, which the app takes only while it is the tab shown.
  */
 @Stable
 private class KeptTab {
-    var entry by mutableStateOf<NavBackStackEntry?>(null)
-    var content by mutableStateOf<(@Composable (NavBackStackEntry) -> Unit)?>(null)
+    var page by mutableStateOf<Page?>(null)
+    var content by mutableStateOf<(@Composable (Any) -> Unit)?>(null)
     var scope by mutableStateOf<AnimatedVisibilityScope?>(null)
     val tabsHidden = mutableStateOf(false)
     val snackbarLift = mutableStateOf(0.dp)
@@ -1311,12 +1332,12 @@ private fun KeptTabsLayer(kept: KeptTabs, shown: Any?, active: Any?, clearance: 
                 key(route) {
                     Box(Modifier.fillMaxSize()) {
                         val tab = kept.byRoute[route]
-                        val entry = tab?.entry
+                        val page = tab?.page
                         val content = tab?.content
                         // Back for the tab on top only: the pages out of sight, or under a pushed
                         // page, keep what they would take back for, muted by a dispatcher of their own.
                         val back = rememberNavigationEventDispatcherOwner(enabled = route == active)
-                        if (tab != null && entry != null && content != null) {
+                        if (tab != null && page != null && content != null) {
                             CompositionLocalProvider(
                                 cc.hyoban.moments.ui.components.LocalTabRoot provides route.takeIf { r -> Tab.entries.none { it.route == r } },
                                 LocalNavAnimatedScope provides tab.scope,
@@ -1324,7 +1345,7 @@ private fun KeptTabsLayer(kept: KeptTabs, shown: Any?, active: Any?, clearance: 
                                 LocalTabsHidden provides tab.tabsHidden,
                                 LocalSnackbarLift provides tab.snackbarLift,
                                 LocalNavigationEventDispatcherOwner provides back,
-                            ) { content(entry) }
+                            ) { content(page.route) }
                         }
                     }
                 }

@@ -10,8 +10,6 @@ import cc.hyoban.moments.footprints.ConnectionReminderService
 import cc.hyoban.moments.footprints.RecordingService
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.LedgerHome
-import cc.hyoban.moments.ui.screen
-import androidx.navigation.toRoute
 import cc.hyoban.moments.ui.Occasions
 import cc.hyoban.moments.ui.Things
 import cc.hyoban.moments.ui.settings.SettingsRow
@@ -116,7 +114,7 @@ interface SideKeyActions {
 }
 
 interface PhonePageSet {
-    fun androidx.navigation.NavGraphBuilder.pages(pages: PhonePages)
+    fun cc.hyoban.moments.ui.PageBuilder.pages(pages: PhonePages)
 }
 
 /**
@@ -170,15 +168,14 @@ private object LedgerPhone : Plugin, PhonePageSet, MenuTabItem {
         add(PhonePoints.menuTabs, this@LedgerPhone)
     }
 
-    override fun androidx.navigation.NavGraphBuilder.pages(pages: PhonePages) {
+    override fun cc.hyoban.moments.ui.PageBuilder.pages(pages: PhonePages) {
         val container = pages.container
         val ledgerNav = pages.ledgerNav
-        screen<LedgerHome> { entry ->
-            cc.hyoban.moments.ui.ledger.LedgerScreen(container, ledgerNav, startTab = entry.toRoute<LedgerHome>().tab)
+        screen<LedgerHome> { route ->
+            cc.hyoban.moments.ui.ledger.LedgerScreen(container, ledgerNav, startTab = route.tab)
         }
         // A payment's from 自动记账's notification opening the app, with what it read.
-        screen<cc.hyoban.moments.ui.LedgerEntry> { entry ->
-            val route = entry.toRoute<cc.hyoban.moments.ui.LedgerEntry>()
+        screen<cc.hyoban.moments.ui.LedgerEntry> { route ->
             cc.hyoban.moments.ui.ledger.EntryScreen(
                 container,
                 cc.hyoban.moments.ui.ledger.LedgerEntryArgs(
@@ -188,20 +185,19 @@ private object LedgerPhone : Plugin, PhonePageSet, MenuTabItem {
                 ledgerNav,
             )
         }
-        screen<cc.hyoban.moments.ui.LedgerBill> { entry ->
-            cc.hyoban.moments.ui.ledger.BillScreen(container, entry.toRoute<cc.hyoban.moments.ui.LedgerBill>().id, ledgerNav)
+        screen<cc.hyoban.moments.ui.LedgerBill> { route ->
+            cc.hyoban.moments.ui.ledger.BillScreen(container, route.id, ledgerNav)
         }
-        screen<cc.hyoban.moments.ui.LedgerAccount> { entry ->
-            cc.hyoban.moments.ui.ledger.AccountScreen(container, entry.toRoute<cc.hyoban.moments.ui.LedgerAccount>().id, ledgerNav)
+        screen<cc.hyoban.moments.ui.LedgerAccount> { route ->
+            cc.hyoban.moments.ui.ledger.AccountScreen(container, route.id, ledgerNav)
         }
-        screen<cc.hyoban.moments.ui.LedgerAccountEdit> { entry ->
-            cc.hyoban.moments.ui.ledger.AccountEditScreen(container, entry.toRoute<cc.hyoban.moments.ui.LedgerAccountEdit>().id, ledgerNav)
+        screen<cc.hyoban.moments.ui.LedgerAccountEdit> { route ->
+            cc.hyoban.moments.ui.ledger.AccountEditScreen(container, route.id, ledgerNav)
         }
-        screen<cc.hyoban.moments.ui.LedgerSettings> { entry ->
-            cc.hyoban.moments.ui.ledger.LedgerSettingsScreen(container, ledgerNav, startImport = entry.toRoute<cc.hyoban.moments.ui.LedgerSettings>().import)
+        screen<cc.hyoban.moments.ui.LedgerSettings> { route ->
+            cc.hyoban.moments.ui.ledger.LedgerSettingsScreen(container, ledgerNav, startImport = route.import)
         }
-        screen<cc.hyoban.moments.ui.LedgerList> { entry ->
-            val route = entry.toRoute<cc.hyoban.moments.ui.LedgerList>()
+        screen<cc.hyoban.moments.ui.LedgerList> { route ->
             cc.hyoban.moments.ui.ledger.LedgerListScreen(
                 container,
                 cc.hyoban.moments.ui.ledger.LedgerFilter(route.title, route.book, route.account, route.category, route.categoryName, route.trip, route.place, route.day, route.period, route.search),
@@ -239,7 +235,7 @@ internal object FootprintsPhone : Plugin, BackgroundWork, PhonePageSet, Onboardi
         add(PhonePoints.channels, *FootprintChannels.all.toTypedArray())
     }
 
-    override fun androidx.navigation.NavGraphBuilder.pages(pages: PhonePages) {
+    override fun cc.hyoban.moments.ui.PageBuilder.pages(pages: PhonePages) {
         screen<cc.hyoban.moments.ui.FootprintSettings> { cc.hyoban.moments.footprints.FootprintSettingsScreen(pages.container, onBack = pages.back) }
     }
 
@@ -297,9 +293,9 @@ private object OccasionsPhone : Plugin, PhonePageSet, MenuTabItem {
         add(PhonePoints.menuTabs, this@OccasionsPhone)
     }
 
-    override fun androidx.navigation.NavGraphBuilder.pages(pages: PhonePages) {
-        screen<Occasions> { entry ->
-            cc.hyoban.moments.ui.occasions.OccasionsScreen(pages.container, onBack = pages.back, open = entry.toRoute<Occasions>().open)
+    override fun cc.hyoban.moments.ui.PageBuilder.pages(pages: PhonePages) {
+        screen<Occasions> { route ->
+            cc.hyoban.moments.ui.occasions.OccasionsScreen(pages.container, onBack = pages.back, open = route.open)
         }
     }
 }

@@ -34,7 +34,6 @@ import cc.hyoban.moments.ui.settings.GroupsScreen
 import cc.hyoban.moments.ui.GalleryAlbums
 import cc.hyoban.moments.ui.SideKeySettings
 import cc.hyoban.moments.ui.design.AppIcons
-import cc.hyoban.moments.ui.screen
 import cc.hyoban.moments.ui.settings.RestoreDialog
 import cc.hyoban.moments.ui.settings.SettingsGroupSpec
 import cc.hyoban.moments.ui.settings.SettingsRow
@@ -143,7 +142,7 @@ internal object BackupPlugin : Plugin, SettingsGroup, StartWork, MeRowItem, Phon
         ) { nav.navigate(BackupSettings) }
     }
 
-    override fun androidx.navigation.NavGraphBuilder.pages(pages: PhonePages) {
+    override fun cc.hyoban.moments.ui.PageBuilder.pages(pages: PhonePages) {
         screen<BackupSettings> { GroupsScreen(pages.container, SettingsPage.BACKUP, onBack = pages.back) }
     }
 
@@ -187,7 +186,7 @@ internal object UpdatePlugin : Plugin, SettingsGroup, StartWork, MeRowItem, Phon
         ) { nav.navigate(UpdateSettings) }
     }
 
-    override fun androidx.navigation.NavGraphBuilder.pages(pages: PhonePages) {
+    override fun cc.hyoban.moments.ui.PageBuilder.pages(pages: PhonePages) {
         screen<UpdateSettings> { GroupsScreen(pages.container, SettingsPage.UPDATES, onBack = pages.back) }
     }
 
@@ -220,7 +219,7 @@ internal object GalleryPlugin : Plugin, MeRowItem, PhonePageSet {
         ) { nav.navigate(GalleryAlbums) }
     }
 
-    override fun androidx.navigation.NavGraphBuilder.pages(pages: PhonePages) {
+    override fun cc.hyoban.moments.ui.PageBuilder.pages(pages: PhonePages) {
         screen<GalleryAlbums> { cc.hyoban.moments.ui.settings.GalleryAlbumsScreen(onBack = pages.back) }
     }
 }
@@ -247,7 +246,7 @@ internal object SideKeyPlugin : Plugin, MeRowItem, PhonePageSet, StartWork {
         ) { nav.navigate(SideKeySettings) }
     }
 
-    override fun androidx.navigation.NavGraphBuilder.pages(pages: PhonePages) {
+    override fun cc.hyoban.moments.ui.PageBuilder.pages(pages: PhonePages) {
         screen<SideKeySettings> { cc.hyoban.moments.sidekey.SideKeySettingsScreen(onBack = pages.back) }
     }
 
@@ -292,7 +291,7 @@ object CameraPlugin : Plugin, MeRowItem, PhonePageSet, StartWork {
         ) { nav.navigate(CameraSettings) }
     }
 
-    override fun androidx.navigation.NavGraphBuilder.pages(pages: PhonePages) {
+    override fun cc.hyoban.moments.ui.PageBuilder.pages(pages: PhonePages) {
         screen<CameraSettings> { cc.hyoban.moments.camera.CameraSettingsScreen(onBack = pages.back) }
     }
 

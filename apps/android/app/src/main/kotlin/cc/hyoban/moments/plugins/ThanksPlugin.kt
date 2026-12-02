@@ -18,7 +18,6 @@ import cc.hyoban.moments.ui.components.LocalTopClearance
 import cc.hyoban.moments.ui.components.PageWidth
 import cc.hyoban.moments.ui.components.SubPage
 import cc.hyoban.moments.ui.design.AppIcons
-import cc.hyoban.moments.ui.screen
 import cc.hyoban.moments.ui.settings.SettingsGroupSpec
 import cc.hyoban.moments.ui.settings.SettingsGroupView
 import cc.hyoban.moments.ui.settings.SettingsRow
@@ -45,7 +44,7 @@ internal object ThanksPlugin : Plugin, MeRowItem, PhonePageSet {
             nav.navigate(Thanks)
         }
 
-    override fun androidx.navigation.NavGraphBuilder.pages(pages: PhonePages) {
+    override fun cc.hyoban.moments.ui.PageBuilder.pages(pages: PhonePages) {
         screen<Thanks> { ThanksScreen(onBack = pages.back) }
     }
 }

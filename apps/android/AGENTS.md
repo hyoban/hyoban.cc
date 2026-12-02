@@ -289,10 +289,16 @@ passed on a copy.
   system's own preview. It must not fight predictive back; check entering, leaving and
   in-between frames on the phone. Check animations frame by frame (`adb shell screenrecord`,
   frames extracted with ffmpeg), not from a few screenshots.
-- Tab pages stay composed behind the NavHost once opened (`KeptTabsLayer`), which holds only
+- Navigation is Navigation 3 over the app's own back stacks (`ui/Navigation.kt`: `AppNav`, one
+  stack per tab by its first page's class, each page a `Page` with an id of its own). Every tab's
+  entries are decorated with `rememberDecoratedNavEntries` whether shown or not, so a tab's pushed
+  pages keep their state and view models until they leave its stack; `NavDisplay` shows the
+  current tab's. Pages register in a `PageBuilder` (`screen`, `dialog`), plugins' through
+  `PhonePageSet`.
+- Tab pages stay composed behind navigation once opened (`KeptTabsLayer`), which holds only
   their places; only the tab shown is measured and placed. A kept page writes its own
   tabs-hidden and snackbar-lift slots, which the app reads only while it is the tab on top, and
-  gets back only then. Never put pointer input on the NavHost itself: it sits over the kept
+  gets back only then. Never put pointer input on `NavDisplay` itself: it sits over the kept
   pages and would take every touch from them; put it on the pages.
 - Back for pushed pages copies Telegram's `ActionBarLayout` (`BackPreview.kt`); keep its numbers.
   The system's gesture: past 1.5% the page shrinks to 90% toward 82dp from the far side as its
@@ -304,9 +310,11 @@ passed on a copy.
   3500px/s it goes back in 200ms a screen (50ms at least), else returns in 320ms a screen (120ms
   at least), accelerate-decelerate. The page under stays put, dimmed 120/255 of its covered share
   (at most 80%). A Moment still shrinks into its card.
-- Navigation hears of back only from `BackGesture`: the NavHost has a dispatcher of its own, fed
-  by `BackGesture` after the page has left, as navigation drops a popped page at once. The
-  system's gesture comes to `BackGesture.handler` at the app's dispatcher while a page is pushed.
+- Navigation hears of back only from `BackGesture`: `NavDisplay`'s back handler sits on a
+  dispatcher of its own, fed by `BackGesture` after the page has left, as navigation drops a
+  popped page at once. The system's gesture and the swipe across the page come to
+  `BackGesture.handler` at the app's dispatcher while a page is pushed, where pages' own back
+  handlers, registered after it, take them first.
   Draw the pages from snapshot state only: a draw that returns before reading state never runs
   again.
 - Back handlers listen to the navigation event dispatcher (`LocalNavigationEventDispatcherOwner`);

@@ -19,7 +19,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
@@ -63,16 +62,21 @@ import kotlin.math.max
  * view and its `innerTranslationX` to different ends on one curve.
  *
  * Navigation's back comes only through here, by [input] on a dispatcher of its own: the system's
- * gesture is taken by [handler] at the app's. Navigation holds both pages while the gesture is
- * under way ([HOLD_IN], [HOLD_OUT]) and the pages draw themselves; back is taken only once the
- * page has gone, as navigation drops a page the moment it is popped. A page's own back (a draft
- * to confirm) is handed the gesture as it comes.
+ * gesture, and a swipe across the page by [swipeInput], come to [handler] at the app's, where a
+ * page's own back (a draft to confirm), registered after it, takes them first. The pages a
+ * gesture moves are known as it starts ([pages]); navigation holds both while it is under way
+ * ([HOLD_IN], [HOLD_OUT]) and the pages draw themselves. Back is taken only once the page has
+ * gone, as navigation drops a page the moment it is popped.
  */
 @Stable
 internal class BackGesture(
     private val scope: CoroutineScope,
     /** Navigation's own way back. */
     private val input: DirectNavigationEventInput,
+    /** A swipe across the page, at the app's dispatcher, where a page's own back can take it. */
+    private val swipeInput: DirectNavigationEventInput,
+    /** The ids of the pages a back now moves, the one leaving and the one coming back; null when navigation plays it, as a Moment closing into its card. */
+    private val pages: () -> Pair<String, String>?,
     /** The screen's width, in px. */
     private val width: () -> Float,
     private val density: Float,
@@ -102,28 +106,52 @@ internal class BackGesture(
     private var running: Job? = null
     private var startX = 0f
 
-    /**
-     * The ids of the pages the running back moves: the one leaving and the one coming back. State,
-     * as navigation names them a frame after the gesture starts, and the pages draw from them.
-     */
+    /** The ids of the pages the running back moves: the one leaving and the one coming back. */
     var leaving by mutableStateOf<String?>(null)
+        private set
     var arriving by mutableStateOf<String?>(null)
+        private set
+
+    /** Whether the gesture coming to [handler] is a swipe across the page. */
+    private var swiping = false
 
     /** Whether a back gesture is under way, or its page still on its way. */
     val active: Boolean get() = phase == Phase.Under || running?.isActive == true
 
     private val shift get() = SHIFT * density
 
-    /** The system's back gesture, at the app's dispatcher, enabled while a page is pushed. */
+    /**
+     * Back at the app's dispatcher, enabled while a page is pushed: the system's gesture, or a
+     * swipe across the page, which is let go from [swipeEnd].
+     */
     val handler: NavigationEventHandler<PagesInfo> = object : NavigationEventHandler<PagesInfo>(PagesInfo, false) {
-        override fun onBackStarted(event: NavigationEvent) = start(page = false, event)
+        override fun onBackStarted(event: NavigationEvent) = start(page = swiping, event)
         override fun onBackProgressed(event: NavigationEvent) = move(event)
-        override fun onBackCompleted() = if (phase == Phase.Under && !onPage) release(back = true) else input.backCompleted()
-        override fun onBackCancelled() = release(back = false)
+        override fun onBackCompleted() {
+            if (phase == Phase.Under && !onPage) release(back = true)
+        }
+        override fun onBackCancelled() {
+            if (phase == Phase.Under && !onPage) release(back = false)
+        }
     }
 
-    /** A gesture starting: the system's, or a swipe across the page, [page]. */
-    fun start(page: Boolean, event: NavigationEvent) {
+    /** A swipe across the page starting, to back or to a page's own. */
+    fun swipeStart(event: NavigationEvent) {
+        swiping = true
+        swipeInput.backStarted(event)
+        swiping = false
+    }
+
+    fun swipeMove(event: NavigationEvent) = swipeInput.backProgressed(event)
+
+    /** The swipe let go, [back]: the page on or back here, or a page's own back told. */
+    fun swipeEnd(back: Boolean) {
+        val ours = phase == Phase.Under && onPage
+        if (back) swipeInput.backCompleted() else swipeInput.backCancelled()
+        if (ours) release(back)
+    }
+
+    private fun start(page: Boolean, event: NavigationEvent) {
         if (active) running?.cancel()
         onPage = page
         fromLeft = page || event.swipeEdge != NavigationEvent.EDGE_RIGHT
@@ -131,10 +159,13 @@ internal class BackGesture(
         startX = event.touchX
         translation = 0f
         phase = Phase.Under
+        val moved = pages()
+        leaving = moved?.first
+        arriving = moved?.second
         input.backStarted(event)
     }
 
-    fun move(event: NavigationEvent) {
+    private fun move(event: NavigationEvent) {
         if (phase != Phase.Under) return
         translation = if (onPage) {
             max(0f, event.touchX - startX)
@@ -151,19 +182,17 @@ internal class BackGesture(
      * page has gone, so navigation drops it with nothing left to play; called off, navigation is
      * told at once and only the page settles. A page's own back takes it at once.
      */
-    fun release(back: Boolean) {
+    private fun release(back: Boolean) {
         if (phase != Phase.Under) return
+        if (leaving == null) {
+            // Not pages this moves: navigation plays it, as a Moment closing into its card.
+            if (back) input.backCompleted() else input.backCancelled()
+            phase = Phase.Idle
+            return
+        }
         // Started at once, so the page is drawn from where the finger left it in this very frame,
         // not where the last one ended.
         running = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            // A fling can be let go before navigation has named the pages it moves.
-            repeat(2) { if (leaving == null) withFrameNanos {} }
-            if (leaving == null) {
-                // Not a page this moves: a Moment closing into its card, or a page's own back.
-                if (back) input.backCompleted() else input.backCancelled()
-                phase = Phase.Idle
-                return@launch
-            }
             if (!back) {
                 input.backProgressed(NavigationEvent(progress = 0f))
                 input.backCancelled()
@@ -198,7 +227,7 @@ internal class BackGesture(
         }
     }
 
-    /** Back is no longer previewed: a page pushed, or popped by a tap or key. */
+    /** Back is no longer previewed: a page pushed, or popped by a tap or key, once the last has gone. */
     fun clear() {
         if (active) return
         leaving = null
@@ -330,7 +359,7 @@ internal fun Modifier.swipeBack(
             fun begin(x: Float, y: Float) {
                 tracking = true
                 from = x
-                gesture.start(page = true, event(x, y))
+                gesture.swipeStart(event(x, y))
             }
             try {
                 while (true) {
@@ -344,7 +373,7 @@ internal fun Modifier.swipeBack(
                         if (!tracking && v.x >= fling && v.x > abs(v.y) && !change.isConsumed && !gesture.active) begin(x, change.position.y)
                         if (tracking) {
                             finished = true
-                            gesture.release(back = !((x - from) < size.width / 3f && (v.x < fling || abs(v.x) < abs(v.y))))
+                            gesture.swipeEnd(back = !((x - from) < size.width / 3f && (v.x < fling || abs(v.x) < abs(v.y))))
                         }
                         break
                     }
@@ -356,10 +385,10 @@ internal fun Modifier.swipeBack(
                         if (dx >= start && dx / 3f > abs(dy)) begin(x, change.position.y) else continue
                     }
                     change.consume()
-                    gesture.move(event(x, change.position.y))
+                    gesture.swipeMove(event(x, change.position.y))
                 }
             } finally {
-                if (tracking && !finished) gesture.release(back = false)
+                if (tracking && !finished) gesture.swipeEnd(back = false)
             }
         }
     }

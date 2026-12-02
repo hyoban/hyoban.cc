@@ -8,7 +8,6 @@ import cc.hyoban.moments.data.ai.PlanLookup
 import cc.hyoban.moments.data.ai.PlanNeeds
 import cc.hyoban.moments.data.ai.PlanTool
 import cc.hyoban.moments.ui.NoteSignIn
-import cc.hyoban.moments.ui.screen
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
@@ -35,7 +34,7 @@ object XiaohongshuPlugin : Plugin, PhonePageSet {
         add(PhonePoints.pages, this@XiaohongshuPlugin)
     }
 
-    override fun androidx.navigation.NavGraphBuilder.pages(pages: PhonePages) {
+    override fun cc.hyoban.moments.ui.PageBuilder.pages(pages: PhonePages) {
         screen<NoteSignIn> { cc.hyoban.moments.xiaohongshu.XiaohongshuSignInScreen(pages.container.noteSearch, onBack = pages.back) }
     }
 }
