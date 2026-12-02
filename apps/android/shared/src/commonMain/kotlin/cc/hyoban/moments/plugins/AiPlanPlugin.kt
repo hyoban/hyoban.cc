@@ -156,7 +156,7 @@ fun ModelDialog(
     LaunchedEffect(url, key) {
         if (!canAsk) return@LaunchedEffect
         try {
-            models = cc.hyoban.moments.data.ai.PlanAssistant.models(url, key)
+            models = cc.hyoban.moments.data.ai.ChatClient.models(url, key)
         } catch (error: Exception) {
             if (error is kotlinx.coroutines.CancellationException) throw error
             failure = textOf(Res.string.ai_models_failed, cc.hyoban.moments.ui.format.failureReason(error))

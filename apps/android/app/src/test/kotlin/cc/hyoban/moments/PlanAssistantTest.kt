@@ -1,7 +1,8 @@
 package cc.hyoban.moments
 
 import cc.hyoban.moments.plugins.keptStop
-import cc.hyoban.moments.data.ai.PlanAnswerException
+import cc.hyoban.moments.data.ai.ChatAnswerException
+import cc.hyoban.moments.data.ai.ChatClient
 import cc.hyoban.moments.data.ai.FoundPlace
 import cc.hyoban.moments.data.ai.PlanAssistant
 import cc.hyoban.moments.data.ai.PlanContext
@@ -104,7 +105,7 @@ class PlanAssistantTest {
 
     @Test
     fun refusesAnEmptyAnswer() {
-        assertFailsWith<PlanAnswerException> { PlanAssistant.read(message("""{"role":"assistant","content":""}""")) }
+        assertFailsWith<ChatAnswerException> { PlanAssistant.read(message("""{"role":"assistant","content":""}""")) }
     }
 
     @Test
@@ -320,7 +321,7 @@ class PlanAssistantTest {
         val failed = runCatching {
             scripted(sent) { stillLooking }.ask("规划下充电", PlanContext("东京", "2026-12-24", "2026-12-29"), counting)
         }.exceptionOrNull()
-        assertEquals(true, failed is cc.hyoban.moments.data.ai.PlanAnswerException)
+        assertEquals(true, failed is cc.hyoban.moments.data.ai.ChatAnswerException)
         // Told once it may look no more, and asked once more after that, then given up on.
         assertEquals(PlanAssistant.MAX_LOOKUP_ROUNDS + 2, sent.size)
     }
@@ -438,14 +439,14 @@ class PlanAssistantTest {
 
     @Test
     fun failsOnAStreamedError() {
-        assertFailsWith<PlanAnswerException> { PlanStream().take("""{"error":{"message":"quota"}}""") }
+        assertFailsWith<ChatAnswerException> { PlanStream().take("""{"error":{"message":"quota"}}""") }
     }
 
     @Test
     fun readsTheModelsOffered() {
         val answer = """{"object":"list","data":[{"id":"model-b","object":"model"},{"id":"model-a"},{"id":"model-b"},{"object":"model"}]}"""
-        assertEquals(listOf("model-a", "model-b"), PlanAssistant.modelsOf(answer))
-        assertFailsWith<PlanAnswerException> { PlanAssistant.modelsOf("""{"error":"no"}""") }
+        assertEquals(listOf("model-a", "model-b"), ChatClient.modelsOf(answer))
+        assertFailsWith<ChatAnswerException> { ChatClient.modelsOf("""{"error":"no"}""") }
     }
 
     @Test

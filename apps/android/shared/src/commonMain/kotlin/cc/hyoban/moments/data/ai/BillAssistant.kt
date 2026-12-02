@@ -19,16 +19,12 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import java.util.concurrent.TimeUnit
 
 // 自动记账 by the owner's model: the words of the page in front, in any app, read when the side
 // key asks, sent with the app's name, the names of the ledger's books, expense categories and open
@@ -60,12 +56,12 @@ data class BillUsage(
 )
 
 class BillAssistant(
-    private val url: String,
-    private val key: String,
+    url: String,
+    key: String,
     private val model: String,
     client: OkHttpClient = Http.client,
 ) {
-    private val client = client.newBuilder().readTimeout(60, TimeUnit.SECONDS).build()
+    private val chat = ChatClient(url, key, client, readSeconds = 60)
 
     /**
      * Asks the model what [words], the page of the app called [app] in reading order, shows,
@@ -85,30 +81,17 @@ class BillAssistant(
         val started = System.nanoTime()
         val quiet = !thinkingRefused
         val reply = try {
-            post(request(model, app, words, ledger, notes, now, quiet))
+            chat.whole(request(model, app, words, ledger, notes, now, quiet))
         } catch (error: HttpException) {
             if (!quiet || error.code !in REFUSED) throw error
             thinkingRefused = true
-            post(request(model, app, words, ledger, notes, now, quiet = false))
+            chat.whole(request(model, app, words, ledger, notes, now, quiet = false))
         }
-        val message = runCatching { PlanAssistant.messageOf(reply) }.getOrNull()
+        val message = runCatching { ChatClient.messageOf(reply) }.getOrNull()
         onUsage(usageOf(reply, message, (System.nanoTime() - started) / 1_000_000, !thinkingRefused))
         val content = message?.get("content")?.jsonPrimitive?.contentOrNull
             ?: throw BillAnswerException("The model's answer had no content")
         answer(content, ledger, zone)
-    }
-
-    private fun post(body: JsonObject): String {
-        val request = Request.Builder()
-            .url("${url.trimEnd('/')}/chat/completions")
-            .header("Authorization", "Bearer $key")
-            .post(json.encodeToString(JsonObject.serializer(), body).toRequestBody("application/json".toMediaType()))
-            .build()
-        return client.newCall(request).execute().use { response ->
-            val text = response.body?.string().orEmpty()
-            if (!response.isSuccessful) throw HttpException(response.code, "POST chat/completions answered ${response.code}: ${text.take(300)}")
-            text
-        }
     }
 
     companion object {

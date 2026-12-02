@@ -8,9 +8,7 @@ import cc.hyoban.moments.data.trips.Routers
 import cc.hyoban.moments.plugins.Plugins
 import cc.hyoban.moments.plugins.Points
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -24,12 +22,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import java.io.IOException
-import java.util.concurrent.TimeUnit
 import kotlin.coroutines.ContinuationInterceptor
 
 // Planning a trip by talking it over with a model the owner chose: any service that speaks
@@ -142,16 +135,6 @@ data class PlanAnswer(val text: String, val items: List<PlanItem>, val thinking:
  */
 data class PlanRead(val answer: PlanAnswer, val kept: List<JsonObject>, val lookups: List<PlanLookup>)
 
-/**
- * What a model thought before answering, as the services that show it put it beside the words:
- * `reasoning_content` (DeepSeek, Qwen and most) or `reasoning` (OpenRouter).
- */
-private fun thoughtOf(message: JsonObject): String? =
-    listOf("reasoning_content", "reasoning").firstNotNullOfOrNull { (message[it] as? JsonPrimitive)?.contentOrNull?.takeIf { text -> text.isNotEmpty() } }
-
-/** A model's answer that couldn't be read. */
-class PlanAnswerException(message: String) : IOException(message)
-
 /** A step of an answer as it streams in: what it has said so far, or a suggestion written in full. */
 sealed interface PlanProgress {
     data class Said(val text: String) : PlanProgress
@@ -172,68 +155,24 @@ sealed interface PlanProgress {
  * order, its words and tool calls' pieces put together, and the message they make at the end.
  */
 class PlanStream {
-    private val said = StringBuilder()
-    private val thought = StringBuilder()
-    private val calls = sortedMapOf<Int, Call>()
+    private val chat = ChatStream()
     private var suggested = 0
-
-    private class Call(var id: String = "", var name: String = "", val arguments: StringBuilder = StringBuilder())
 
     /** What [data], one event's, adds: the words so far when it adds words, and each suggestion it completes. */
     fun take(data: String): List<PlanProgress> {
-        val event = runCatching { Json.parseToJsonElement(data).jsonObject }.getOrNull() ?: return emptyList()
-        (event["error"] as? JsonObject)?.let { error ->
-            throw PlanAnswerException((error["message"] as? JsonPrimitive)?.contentOrNull ?: "The model's stream failed")
-        }
-        val delta = ((event["choices"] as? JsonArray)?.firstOrNull() as? JsonObject)?.get("delta") as? JsonObject ?: return emptyList()
+        val took = chat.take(data)
         val progress = mutableListOf<PlanProgress>()
-        thoughtOf(delta)?.let {
-            thought.append(it)
-            progress += PlanProgress.Thought(thought.toString().trim())
-        }
-        (delta["content"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotEmpty() }?.let {
-            said.append(it)
-            progress += PlanProgress.Said(said.toString().trim())
-        }
-        (delta["tool_calls"] as? JsonArray).orEmpty().forEach { piece ->
-            val part = piece as? JsonObject ?: return@forEach
-            val index = (part["index"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 0
-            val call = calls.getOrPut(index) { Call() }
-            (part["id"] as? JsonPrimitive)?.contentOrNull?.let { call.id = it }
-            val function = part["function"] as? JsonObject
-            (function?.get("name") as? JsonPrimitive)?.contentOrNull?.let { call.name += it }
-            (function?.get("arguments") as? JsonPrimitive)?.contentOrNull?.let { call.arguments.append(it) }
-        }
+        if (took.thought) progress += PlanProgress.Thought(chat.thought.trim())
+        if (took.said) progress += PlanProgress.Said(chat.said.trim())
         // Suggestions completed by this event, in order across the calls.
-        val items = calls.values.filter { it.name == "suggest_plan" }.flatMap { PlanAssistant.itemsSoFar(it.arguments.toString()) }
+        val items = chat.calls.filter { it.name == "suggest_plan" }.flatMap { PlanAssistant.itemsSoFar(it.arguments) }
         items.drop(suggested).forEach { progress += PlanProgress.Suggested(it) }
         suggested = maxOf(suggested, items.size)
         return progress
     }
 
     /** The message the stream made, in the shape a whole answer's message has. */
-    fun message(): JsonObject = buildJsonObject {
-        put("role", "assistant")
-        put("content", said.toString())
-        if (thought.isNotEmpty()) put("reasoning_content", thought.toString())
-        if (calls.isNotEmpty()) {
-            put(
-                "tool_calls",
-                JsonArray(
-                    calls.values.map { call ->
-                        buildJsonObject {
-                            put("id", call.id)
-                            put("type", "function")
-                            putJsonObject("function") {
-                                put("name", call.name)
-                                put("arguments", call.arguments.toString())
-                            }
-                        }
-                    },
-                ),
-            )
-        }
-    }
+    fun message(): JsonObject = chat.message()
 }
 
 /**
@@ -242,8 +181,8 @@ class PlanStream {
  * carries what came before.
  */
 class PlanAssistant(
-    private val url: String,
-    private val key: String,
+    url: String,
+    key: String,
     private val model: String,
     client: OkHttpClient = Http.client,
     /** What the model remembers: each answered turn's messages, the question and all that answered it; kept by whoever keeps the conversation. */
@@ -252,7 +191,7 @@ class PlanAssistant(
     private val tools: () -> List<PlanTool> = { Plugins.registry.all(Points.planTools) },
 ) {
     // A model may think for a while before it answers.
-    private val client = client.newBuilder().readTimeout(150, TimeUnit.SECONDS).build()
+    private val chat = ChatClient(url, key, client, readSeconds = 150)
 
     /**
      * Asks [text] of the model, with [context], and gives what it answered, telling [onProgress]
@@ -308,7 +247,7 @@ class PlanAssistant(
                     }
                 } catch (refused: HttpException) {
                     // Streaming refused as asked for: the whole answer at once instead.
-                    if (refused.code !in STREAM_REFUSED) throw refused
+                    if (refused.code !in ChatClient.STREAM_REFUSED) throw refused
                     whole(conversation, tools)
                 }
             }
@@ -355,7 +294,7 @@ class PlanAssistant(
                 JsonObject(kept + ("content" to JsonPrimitive(result)))
             }
         }
-        if (said.isEmpty() && items.isEmpty()) throw PlanAnswerException("The model answered nothing")
+        if (said.isEmpty() && items.isEmpty()) throw ChatAnswerException("The model answered nothing")
         synchronized(turns) { turns += listOf(asked) + turn }
         return PlanAnswer(said, items, thought)
     }
@@ -371,26 +310,15 @@ class PlanAssistant(
         }
     }
 
-    private fun request(conversation: JsonArray, tools: List<JsonObject>, stream: Boolean): Request {
-        val body = buildJsonObject {
-            put("model", model)
-            put("messages", conversation)
-            put("tools", JsonArray(tools))
-            if (stream) put("stream", true)
-        }
-        return Request.Builder()
-            .url("$url/chat/completions")
-            .header("Authorization", "Bearer $key")
-            .header("Accept", if (stream) "text/event-stream" else "application/json")
-            .post(json.encodeToString(JsonObject.serializer(), body).toRequestBody("application/json".toMediaType()))
-            .build()
+    private fun body(conversation: JsonArray, tools: List<JsonObject>) = buildJsonObject {
+        put("model", model)
+        put("messages", conversation)
+        put("tools", JsonArray(tools))
     }
 
     /** The answer's message, asked for whole. */
-    private suspend fun whole(conversation: JsonArray, tools: List<JsonObject>): JsonObject {
-        val reply = execute(request(conversation, tools, stream = false)) { response -> response.body?.string().orEmpty() }
-        return messageOf(reply)
-    }
+    private suspend fun whole(conversation: JsonArray, tools: List<JsonObject>): JsonObject =
+        ChatClient.messageOf(chat.whole(body(conversation, tools)))
 
     /**
      * The answer's message, read from its server-sent events as they come, each step told to
@@ -398,53 +326,8 @@ class PlanAssistant(
      */
     private suspend fun stream(conversation: JsonArray, tools: List<JsonObject>, progress: suspend (PlanProgress) -> Unit): JsonObject {
         val reader = PlanStream()
-        var whole: JsonObject? = null
-        execute(request(conversation, tools, stream = true)) { response ->
-            val source = response.body?.source() ?: throw PlanAnswerException("The model answered without a body")
-            val type = response.body?.contentType()?.toString() ?: response.header("Content-Type").orEmpty()
-            if (type.contains("json")) {
-                whole = messageOf(source.readUtf8())
-                return@execute
-            }
-            // An event is its data lines up to a blank one, joined by newlines (the SSE format's own rule);
-            // comments and its other fields say nothing here.
-            val data = StringBuilder()
-            var lines = 0
-            while (true) {
-                currentCoroutineContext().ensureActive()
-                val line = source.readUtf8Line()
-                if (line.isNullOrEmpty()) {
-                    val event = data.toString().trim()
-                    data.setLength(0)
-                    lines = 0
-                    if (event == "[DONE]") break
-                    if (event.isNotEmpty()) reader.take(event).forEach { progress(it) }
-                    if (line == null) break
-                    continue
-                }
-                if (!line.startsWith("data:")) continue
-                if (lines++ > 0) data.append('\n')
-                data.append(line.removePrefix("data:").removePrefix(" "))
-            }
-        }
+        val whole = chat.stream(body(conversation, tools)) { event -> reader.take(event).forEach { progress(it) } }
         return whole ?: reader.message()
-    }
-
-    /** Runs [request], cancelled with the coroutine, and gives what [read] makes of a 2xx answer. */
-    private suspend fun <T> execute(request: Request, read: suspend (okhttp3.Response) -> T): T {
-        val call = client.newCall(request)
-        val cancelling = currentCoroutineContext()[Job]?.invokeOnCompletion { if (it != null) call.cancel() }
-        try {
-            return call.execute().use { response ->
-                if (!response.isSuccessful) {
-                    val said = response.body?.string().orEmpty()
-                    throw HttpException(response.code, "POST chat/completions answered ${response.code}: ${said.take(300)}")
-                }
-                read(response)
-            }
-        } finally {
-            cancelling?.dispose()
-        }
     }
 
     companion object {
@@ -524,14 +407,6 @@ class PlanAssistant(
         /** Two pieces of an answer, one after the other. */
         private fun joined(before: String, after: String) = listOf(before, after).filter { it.isNotBlank() }.joinToString("\n\n")
 
-        /** What a service answers when it won't stream as asked. */
-        private val STREAM_REFUSED = setOf(400, 404, 405, 415, 422, 501)
-
-        /** The message of a whole answer, `{"choices":[{"message":…}]}`. */
-        fun messageOf(reply: String): JsonObject = runCatching {
-            (json.parseToJsonElement(reply).jsonObject["choices"] as JsonArray).first().jsonObject["message"]!!.jsonObject
-        }.getOrElse { throw PlanAnswerException("The model's answer had no message") }
-
         /**
          * The suggestions written in full so far in a tool call's [arguments], still arriving:
          * each item of its `items` array whose object has closed, read as [read] reads it.
@@ -570,28 +445,6 @@ class PlanAssistant(
                 }
             }
             return found
-        }
-
-        /** The models the service at [url] offers with [key] (`GET /models`), by their ids, in order. */
-        suspend fun models(url: String, key: String, client: OkHttpClient = Http.client): List<String> = withContext(Dispatchers.IO) {
-            val request = Request.Builder()
-                .url("$url/models")
-                .header("Authorization", "Bearer $key")
-                .header("Accept", "application/json")
-                .build()
-            val answer = client.newCall(request).execute().use { response ->
-                val body = response.body?.string().orEmpty()
-                if (!response.isSuccessful) throw HttpException(response.code, "GET models answered ${response.code}: ${body.take(300)}")
-                body
-            }
-            modelsOf(answer)
-        }
-
-        /** The ids in a `/models` answer, `{"data":[{"id":…}]}`, without repeats, sorted. */
-        fun modelsOf(answer: String): List<String> {
-            val data = runCatching { json.parseToJsonElement(answer).jsonObject["data"] as? JsonArray }.getOrNull()
-                ?: throw PlanAnswerException("The service's model list had no data")
-            return data.mapNotNull { (it as? JsonObject)?.let { model -> text(model["id"]) } }.distinct().sorted()
         }
 
         /** What the model is told it is doing, and of the plan; in English, the model answering in the owner's words. */
@@ -769,8 +622,8 @@ class PlanAssistant(
             }
             // Words in the call only when it said none besides: the same said twice otherwise.
             val text = said.ifEmpty { replies.filter { it.isNotBlank() }.distinct().joinToString("\n\n") }
-            if (text.isEmpty() && items.isEmpty() && lookups.isEmpty()) throw PlanAnswerException("The model answered nothing")
-            return PlanRead(PlanAnswer(text, items, thoughtOf(message).orEmpty().trim()), kept, lookups)
+            if (text.isEmpty() && items.isEmpty() && lookups.isEmpty()) throw ChatAnswerException("The model answered nothing")
+            return PlanRead(PlanAnswer(text, items, ChatClient.thoughtOf(message).orEmpty().trim()), kept, lookups)
         }
 
         /** A way's mode as the model names it, `drive`, `walk`, `bike` or `train`; null for anything else. */
