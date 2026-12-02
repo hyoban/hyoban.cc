@@ -57,7 +57,8 @@ class FogOfWarTest {
 
     @Test
     fun `the site's cities light Nanjing`() {
-        val file = File("../../../src/data/boundaries/cities.json").takeIf { it.exists() } ?: return
+        val file = File("../../web/src/data/boundaries/cities.json")
+        assertTrue(file.isFile, "the site's boundaries are at ${file.absolutePath}")
         val fog = buildFogOfWar(parseFogRegions(file.readText()), listOf(118.7969 to 32.0603))
         assertEquals(listOf("320100"), fog.lit)
         assertTrue(parseFogRegions(file.readText()).any { it.fogged })
