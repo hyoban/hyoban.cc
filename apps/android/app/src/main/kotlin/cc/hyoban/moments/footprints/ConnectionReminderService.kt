@@ -63,7 +63,7 @@ class ConnectionReminderService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        live = this
+        running = inbox
         FootprintChannels.connectionWatch.create(this)
         notifications.cancel(2302) // Remove any pre-upgrade confirmation notification.
         scope.launch {
@@ -125,6 +125,17 @@ class ConnectionReminderService : Service() {
 
     private fun post(block: suspend () -> Unit) { events.trySend(block) }
     private fun post(generation: Int, block: suspend () -> Unit) = post { if (generation == epoch) block() }
+
+    /** What the companion functions may ask of the running service; each joins its event queue. */
+    private val inbox = object : ConnectionInbox {
+        override fun companionSignal(signal: ConnectionSignal, previous: Boolean?) =
+            this@ConnectionReminderService.companionSignal(signal, previous, cold = false)
+
+        override fun rulesChanged(rules: ConnectionRules, apply: Boolean) = post {
+            if (permissionState != applicationContext.connectionAutomationAllowed(rules)) configure(rules)
+            if (apply) applyNow()
+        }
+    }
 
     @Suppress("DEPRECATION") // Initial network identities distinguish callback snapshots from new connections.
     private suspend fun configure(value: ConnectionRules) {
@@ -427,8 +438,13 @@ class ConnectionReminderService : Service() {
         releaseListeners()
         events.close()
         scope.cancel()
-        if (live === this) { live = null; _status.value = null }
+        if (running === inbox) { running = null; _status.value = null }
         super.onDestroy()
+    }
+
+    private interface ConnectionInbox {
+        fun companionSignal(signal: ConnectionSignal, previous: Boolean?)
+        fun rulesChanged(rules: ConnectionRules, apply: Boolean)
     }
 
     companion object {
@@ -437,14 +453,17 @@ class ConnectionReminderService : Service() {
         private const val WARMUP_OVERLAP_MS = 10_000L
         private const val IDENTITY_TIMEOUT_MS = 10_000L
         private const val WATCH_ID = 2301
-        private var live: ConnectionReminderService? = null
+        /** The running service's way in for companion events and rule changes, which must join its
+         *  event queue in order with its own events; cleared when it is destroyed. Only this handle is
+         *  kept, never the service. */
+        @Volatile private var running: ConnectionInbox? = null
         private val _status = MutableStateFlow<StringResource?>(null)
         val status = _status.asStateFlow()
 
         internal fun companionEvent(context: Context, signal: ConnectionSignal, previous: Boolean?) {
-            val service = live
+            val service = running
             if (service != null) {
-                service.companionSignal(signal, previous, cold = false)
+                service.companionSignal(signal, previous)
                 return
             }
             val intent = Intent(context, ConnectionReminderService::class.java)
@@ -468,14 +487,11 @@ class ConnectionReminderService : Service() {
             if (!rules.enabled || !rules.hasTargets || !(app as MomentsApplication).container.settings.isOn(Module.FOOTPRINTS)) {
                 app.stopService(Intent(app, ConnectionReminderService::class.java))
             } else {
-                val service = live
+                val service = running
                 if (service == null) {
                     try { ContextCompat.startForegroundService(app, Intent(app, ConnectionReminderService::class.java).putExtra(EXTRA_APPLY, apply)) }
                     catch (_: Exception) { _status.value = Res.string.connection_automation_error }
-                } else service.post {
-                    if (service.permissionState != app.connectionAutomationAllowed(rules)) service.configure(rules)
-                    if (apply) service.applyNow()
-                }
+                } else service.rulesChanged(rules, apply)
             }
         }
     }

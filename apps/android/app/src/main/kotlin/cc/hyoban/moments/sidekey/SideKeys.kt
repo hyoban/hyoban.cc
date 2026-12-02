@@ -20,6 +20,8 @@ import cc.hyoban.moments.accessibility.ShareAccessibilityService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.job
+import cc.hyoban.moments.PhoneContainer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -89,9 +91,11 @@ internal object SideKeys {
 
     val gestures = listOf("single", "double", "long")
     private const val ORIGINAL = "original"
-    private lateinit var context: Context
+    /** The application context, never an activity's or a service's. */
+    private lateinit var app: Context
     private lateinit var prefs: SharedPreferences
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    /** A child of the app container's scope, set by [initialize] before anything is launched. */
+    private lateinit var scope: CoroutineScope
     private val mutex = Mutex()
     private val handler = Handler(Looper.getMainLooper())
     private val configState = MutableStateFlow(SideKeyConfig())
@@ -106,7 +110,7 @@ internal object SideKeys {
     private val args = Shizuku.UserServiceArgs(ComponentName(BuildConfig.APPLICATION_ID, KeyBridge::class.java.name))
         .daemon(false).processNameSuffix("sidekey").tag("side-key").version(1)
     private val detector = GestureDetector(::execute)
-    private val torch by lazy { SideKeyTorch(context) }
+    private val torch by lazy { SideKeyTorch(app) }
     private val tick = Runnable {
         detector.tick(SystemClock.uptimeMillis())
         scheduleTick()
@@ -120,10 +124,11 @@ internal object SideKeys {
         }
     }
 
-    fun initialize(base: Context) {
-        if (::context.isInitialized) return
-        context = base.applicationContext
-        prefs = context.getSharedPreferences("side-key", Context.MODE_PRIVATE)
+    fun initialize(base: Context, container: PhoneContainer) {
+        if (::app.isInitialized) return
+        app = base.applicationContext
+        scope = CoroutineScope(container.scope.coroutineContext + SupervisorJob(container.scope.coroutineContext.job))
+        prefs = app.getSharedPreferences("side-key", Context.MODE_PRIVATE)
         // The scene once kept for WeChat's and Alipay's paid pages, gone now that 记账 reads any app.
         prefs.all.keys.filter { it.startsWith("payment/") }.takeIf { it.isNotEmpty() }?.let { stale ->
             prefs.edit().apply { stale.forEach(::remove) }.apply()
@@ -343,7 +348,7 @@ internal object SideKeys {
 
     private fun report(message: String, toast: Boolean = false) {
         runtime.value = runtime.value.copy(message = message)
-        if (toast) Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        if (toast) Toast.makeText(app, message, Toast.LENGTH_LONG).show()
     }
 
     private fun execute(gesture: String) {
@@ -371,7 +376,7 @@ internal object SideKeys {
                 PhonePlugins.sideKeyOwner(action) != null -> {
                     // A module's own, bound still while it is off, so it is there again when it is turned back on.
                     val owner = PhonePlugins.sideKeyOwner(action)!!
-                    val settings = (context.applicationContext as MomentsApplication).container.settings
+                    val settings = (app as MomentsApplication).container.settings
                     val (message, toast) = owner.item.run(action, owner.shownWith(settings::isOn))
                     report(message, toast)
                 }
@@ -384,7 +389,7 @@ internal object SideKeys {
                 }
                 action.startsWith("nav:") -> check(ShareAccessibilityService.sideKeyNavigation(action.substringAfter(':').toInt()))
                 action.startsWith("app:") -> {
-                    val intent = context.packageManager.getLaunchIntentForPackage(action.substringAfter(':'))
+                    val intent = app.packageManager.getLaunchIntentForPackage(action.substringAfter(':'))
                     check(intent != null && ShareAccessibilityService.sideKeyOpen(intent))
                 }
                 action.startsWith("uri:") && SideKeyActions.validLink(action.substringAfter(':')) ->

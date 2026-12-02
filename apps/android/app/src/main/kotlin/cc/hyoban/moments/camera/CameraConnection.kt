@@ -10,9 +10,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import cc.hyoban.moments.MomentsApplication
 
 /**
  * The one connection to the paired camera: made when its card in 选照片 asks, then kept while Here
@@ -25,8 +26,9 @@ object CameraConnection {
     var transfer by mutableStateOf<CameraTransfer?>(null)
         private set
 
-    /** Connecting outlives the page that asked. */
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    /** Connecting outlives the page that asked: a child of the app container's scope, made on the
+     *  first connection. */
+    private var scope: CoroutineScope? = null
     private var watching = false
     private var started = 0
 
@@ -36,6 +38,9 @@ object CameraConnection {
         val current = transfer
         if (current != null && !again && current.state.value !is CameraTransfer.State.Failed) return
         current?.close()
+        val scope = scope ?: (context.applicationContext as MomentsApplication).container.scope.let { parent ->
+            CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext.job))
+        }.also { scope = it }
         transfer = CameraTransfer(context.applicationContext).also { scope.launch { it.connect() } }
     }
 

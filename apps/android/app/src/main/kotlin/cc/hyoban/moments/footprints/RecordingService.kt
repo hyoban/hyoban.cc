@@ -98,9 +98,29 @@ class RecordingService : Service() {
         }
     }
 
+    /** Delivers an activity transition through the event queue, waiting until it has been handled. */
+    private val inbox = ActivityInbox { motion ->
+        val (elapsedNanos, moving, activity) = motion
+        val done = CompletableDeferred<Unit>()
+        if (events.trySend {
+            try {
+                val policy = daily ?: return@trySend
+                if (!ActivityTransitions.enabled(this@RecordingService) || elapsedNanos <= lastActivityNanos) return@trySend
+                val state = withContext(Dispatchers.IO) { store.state() }
+                if (!state.recording || state.session != null) return@trySend
+                lastActivityNanos = elapsedNanos
+                diagnostic("activity_transition", "moving" to moving, "activity" to activity)
+                // STILL is advisory: only locations confirm a stop, so a traffic light cannot pause a trip.
+                if (moving) wakeSource = "activity"
+                policy.activity(moving, SystemClock.elapsedRealtime())
+                applyDailyPolicy()
+            } finally { done.complete(Unit) }
+        }.isSuccess) done.await()
+    }
+
     override fun onCreate() {
         super.onCreate()
-        live = this
+        activityInbox = inbox
         diagnostic("service_start", "app_version" to BuildConfig.VERSION_NAME, "app_version_code" to BuildConfig.VERSION_CODE,
             "policy" to "daily-v5", "track_filter" to TrackRefiner.VERSION, "track_diagnostics" to 1,
             "sdk" to Build.VERSION.SDK_INT, "os" to Build.VERSION.RELEASE, "os_build" to Build.DISPLAY,
@@ -518,7 +538,7 @@ class RecordingService : Service() {
 
     override fun onDestroy() {
         diagnostic("service_destroy")
-        if (live === this) live = null
+        if (activityInbox === inbox) activityInbox = null
         (application as MomentsApplication).container.scope.launch { yield(); ActivityTransitions.sync(this@RecordingService) }
         stopUpdates()
         fallback.stop()
@@ -532,9 +552,16 @@ class RecordingService : Service() {
         super.onDestroy()
     }
 
+    private fun interface ActivityInbox {
+        suspend fun deliver(motion: ActivityMotion)
+    }
+
     companion object {
         private const val ACTIVITY_WAKE = "cc.hyoban.moments.ACTIVITY_WAKE"
-        private var live: RecordingService? = null
+        /** The running service's way in for activity transitions, which must join its event queue in
+         *  order with its own events and read its policy; cleared when it is destroyed. Only this
+         *  handle is kept, never the service. */
+        @Volatile private var activityInbox: ActivityInbox? = null
 
         internal fun refreshActivityRecognition(context: Context) {
             val app = context.applicationContext as MomentsApplication
@@ -547,8 +574,8 @@ class RecordingService : Service() {
 
         internal suspend fun activityTransition(context: Context, motion: ActivityMotion) {
             val (elapsedNanos, moving, activity) = motion
-            val service = live
-            if (service == null) {
+            val inbox = activityInbox
+            if (inbox == null) {
                 val container = (context.applicationContext as MomentsApplication).container
                 val state = withContext(Dispatchers.IO) { container.footprints.state() }
                 if (!ActivityWakePolicy.shouldRecover(state, moving, elapsedNanos, SystemClock.elapsedRealtimeNanos()) ||
@@ -568,21 +595,7 @@ class RecordingService : Service() {
                 }
                 return
             }
-            val done = CompletableDeferred<Unit>()
-            if (service.events.trySend {
-                try {
-                    val policy = service.daily ?: return@trySend
-                    if (!ActivityTransitions.enabled(service) || elapsedNanos <= service.lastActivityNanos) return@trySend
-                    val state = withContext(Dispatchers.IO) { service.store.state() }
-                    if (!state.recording || state.session != null) return@trySend
-                    service.lastActivityNanos = elapsedNanos
-                    service.diagnostic("activity_transition", "moving" to moving, "activity" to activity)
-                    // STILL is advisory: only locations confirm a stop, so a traffic light cannot pause a trip.
-                    if (moving) service.wakeSource = "activity"
-                    policy.activity(moving, SystemClock.elapsedRealtime())
-                    service.applyDailyPolicy()
-                } finally { done.complete(Unit) }
-            }.isSuccess) done.await()
+            inbox.deliver(motion)
         }
 
         private val _status = MutableStateFlow<StringResource?>(null)

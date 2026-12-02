@@ -270,7 +270,7 @@ internal object SideKeyPlugin : Plugin, MeRowItem, PhonePageSet, StartWork {
         screen<SideKeySettings> { SideKeySettingsScreen(onBack = pages.back) }
     }
 
-    override fun started(context: Context, container: PhoneContainer) = SideKeys.initialize(context)
+    override fun started(context: Context, container: PhoneContainer) = SideKeys.initialize(context, container)
 }
 
 /**
