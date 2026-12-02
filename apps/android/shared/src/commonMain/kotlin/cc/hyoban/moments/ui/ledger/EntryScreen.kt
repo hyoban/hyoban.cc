@@ -210,6 +210,7 @@ fun EntryScreen(container: AppContainer, args: LedgerEntryArgs, nav: LedgerNav) 
                     BillFields(container, ledger, draft, at, fixedKind, related, keypad = true)
                     // Its options' chips under the fields here, leaving the end half to the amount and the keys.
                     BillOptions(container, ledger, draft, at, fixedKind, withMoment = false, keypad = true)
+                    NoteField(draft)
                 }
                 Column(Modifier.weight(1f).fillMaxHeight().padding(top = Space.s), verticalArrangement = Arrangement.Bottom) {
                     BillKeypad(container, ledger, draft, at, fixedKind, onSave = ::save, keyHeight = SIDEWAYS_KEY_HEIGHT, withOptions = false)
@@ -561,17 +562,7 @@ fun BillFields(
         SplitEditor(ledger, splitList, shownCurrency, cents, onChange = { list -> draft.splits = list.joinToString("\n") { "${it.first}\t${it.second}" } }, onAdd = { sheet = Sheet.Split })
     }
 
-    if (!keypad) {
-        Column(Modifier.padding(horizontal = Space.gutter, vertical = Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
-            OutlinedTextField(
-                value = draft.note,
-                onValueChange = { draft.note = it },
-                label = { Text(stringResource(Res.string.ledger_note)) },
-                leadingIcon = { Icon(AppIcons.Notes, contentDescription = null) },
-                modifier = Modifier.fillMaxWidth().testTag("note"),
-            )
-        }
-    }
+    if (!keypad) NoteField(draft)
 
     if (discountOpen) {
         var value by remember { mutableStateOf(draft.discount) }
@@ -946,6 +937,20 @@ internal fun LinkChip(value: String?, label: String, icon: androidx.compose.ui.g
     )
 }
 
+/** The bill's note in a box of its own, with the fields when the keypad doesn't hold it. */
+@Composable
+private fun NoteField(draft: BillDraft) {
+    Column(Modifier.padding(horizontal = Space.gutter, vertical = Space.s)) {
+        OutlinedTextField(
+            value = draft.note,
+            onValueChange = { draft.note = it },
+            label = { Text(stringResource(Res.string.ledger_note)) },
+            leadingIcon = { Icon(AppIcons.Notes, contentDescription = null) },
+            modifier = Modifier.fillMaxWidth().testTag("note"),
+        )
+    }
+}
+
 /** Whether the keypad fits: a bill page of its own on a window tall enough for the keys and what is above them. */
 @Composable
 fun keypadFits(): Boolean = windowHeight() >= 600.dp
@@ -1000,20 +1005,24 @@ fun BillKeypad(
                     modifier = Modifier.weight(1f).padding(start = Space.s).semantics { contentDescription = cents?.let { formatMoney(it, currency) } ?: shown }.testTag("amount"),
                 )
             }
-            Row(Modifier.fillMaxWidth().padding(start = Space.m, end = Space.s, bottom = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = Space.m, end = Space.s, bottom = if (withOptions) 0.dp else Space.xs), verticalAlignment = Alignment.CenterVertically) {
                 AssistChip(
                     onClick = { draft.timeOpen = true },
                     label = { Text(formatDay(at.toLocalDate().toString()) + " " + at.format(DateTimeFormatter.ofPattern("HH:mm"))) },
                     leadingIcon = { Icon(AppIcons.Clock, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
                     modifier = Modifier.testTag("time"),
                 )
+            }
+            // The note across the whole width, wrapping so all of it stays in sight; on its side it
+            // stands with the other fields instead, where there is height for it.
+            if (withOptions) {
                 TextField(
                     value = draft.note,
                     onValueChange = { draft.note = it },
                     placeholder = { Text(stringResource(Res.string.ledger_note_hint)) },
-                    singleLine = true,
+                    maxLines = 3,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    modifier = Modifier.weight(1f).testTag("note"),
+                    modifier = Modifier.fillMaxWidth().testTag("note"),
                 )
             }
         }
