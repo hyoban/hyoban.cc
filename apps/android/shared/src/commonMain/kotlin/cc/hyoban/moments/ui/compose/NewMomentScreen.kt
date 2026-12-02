@@ -492,7 +492,11 @@ fun NewMomentScreen(
         chosenTime != originalTime || end != originalEnd || ((chosenPlace as? PlaceChoice.Known)?.copy(kind = null) ?: chosenPlace) != originalPlace || drafts.any { it.changed } ||
         private != original.hidden || planned != (original.planned == true) || keptLocked != (original.locked == true) || reachedBy.takeIf { planned } != original.reachedBy
     // What leaving would lose: anything written, or, for a Moment being changed, any change.
-    val changed = if (original == null) (withMoment && (written || drafts.any { it.holds })) || drafts.any { it.written } else momentChanged || newKind != null
+    val changed = losesOnLeave(
+        editing = original != null, withMoment = withMoment, written = written,
+        partsHold = drafts.any { it.holds }, partsWritten = drafts.any { it.written },
+        momentChanged = momentChanged, kindChanged = newKind != null,
+    )
     val leave = { if (changed) confirmingDiscard = true else onBack() }
     BackHandler(enabled = changed && !saving) { confirmingDiscard = true }
 
@@ -550,6 +554,15 @@ fun NewMomentScreen(
         }
     }
 
+    // 保存 tapped: says what is missing, closes one unchanged, or saves.
+    val tapSave: () -> Unit = {
+        when (saveTap(withMoment, written, keptAlone, editing = original != null, changed = changed)) {
+            SaveTap.EMPTY -> emptyError = true
+            SaveTap.LEAVE -> onBack()
+            SaveTap.SAVE -> save()
+        }
+    }
+
     LaunchedEffect(written, keptAlone) { if (written || keptAlone) emptyError = false }
     // A full-screen dialog: an X to leave, whether it is public in the middle of the bar, and
     // the ink 保存, never greyed out, telling what is missing rather than refusing to be tapped.
@@ -576,11 +589,7 @@ fun NewMomentScreen(
                     if (event.type != KeyEventType.KeyDown || !event.isMetaPressed) return@onPreviewKeyEvent false
                     when (event.key) {
                         Key.Enter -> {
-                            if (!saving && !keypad) when {
-                                withMoment && !written && !keptAlone -> emptyError = true
-                                original != null && !changed -> onBack()
-                                else -> save()
-                            }
+                            if (!saving && !keypad) tapSave()
                             true
                         }
                         Key.V -> {
@@ -601,13 +610,7 @@ fun NewMomentScreen(
             // A bill on the keypad has its 保存 at the keypad's foot, the page's one main action: none up here.
             actions = {
                 if (!keypad) Button(
-                    onClick = {
-                        when {
-                            withMoment && !written && !keptAlone -> emptyError = true
-                            original != null && !changed -> onBack()
-                            else -> save()
-                        }
-                    },
+                    onClick = tapSave,
                     enabled = !saving,
                     contentPadding = PaddingValues(horizontal = Space.l, vertical = Space.s),
                     modifier = Modifier.padding(end = Space.xs).testTag("save"),
