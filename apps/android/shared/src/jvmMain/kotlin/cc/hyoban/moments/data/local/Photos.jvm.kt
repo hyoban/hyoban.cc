@@ -1,5 +1,6 @@
 package cc.hyoban.moments.data.local
 
+import cc.hyoban.moments.data.media.mediaTypeOf
 import com.drew.imaging.ImageMetadataReader
 import com.drew.metadata.Metadata
 import com.drew.metadata.exif.ExifDirectoryBase
@@ -84,17 +85,7 @@ actual object Photos {
     }
 
     /** The file's type, as the system tells it from its name, else as its extension says. */
-    private fun typeOf(file: File): String? = runCatching { Files.probeContentType(file.toPath()) }.getOrNull() ?: when (file.extension.lowercase()) {
-        "jpg", "jpeg" -> "image/jpeg"
-        "png" -> "image/png"
-        "webp" -> "image/webp"
-        "heic", "heif" -> "image/heic"
-        "gif" -> "image/gif"
-        "mp4" -> "video/mp4"
-        "mov" -> "video/quicktime"
-        "webm" -> "video/webm"
-        else -> null
-    }
+    private fun typeOf(file: File): String? = runCatching { Files.probeContentType(file.toPath()) }.getOrNull() ?: mediaTypeOf(file.extension)
 
     /** The picture's width and height as stored: as an image reader sees them, else as its metadata says. */
     private fun sizeOf(file: File, metadata: Metadata?): Pair<Int, Int>? {

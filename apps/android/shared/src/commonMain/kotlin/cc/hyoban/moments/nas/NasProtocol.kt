@@ -1,5 +1,6 @@
 package cc.hyoban.moments.nas
 
+import cc.hyoban.moments.data.media.mediaTypeOf
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.add
@@ -61,16 +62,7 @@ data class NasPhoto(
     /** What a Moment's photo kept from it keeps of it ([NasLink]). */
     val link get() = NasLink(id, uploaded, name)
     val extension get() = name.substringAfterLast('.', "").lowercase()
-    val mime: String get() = when (extension) {
-        "jpg", "jpeg" -> "image/jpeg"
-        "heic", "heif" -> "image/heic"
-        "png" -> "image/png"
-        "gif" -> "image/gif"
-        "webp" -> "image/webp"
-        "mp4" -> "video/mp4"
-        "mov" -> "video/quicktime"
-        else -> if (video) "video/*" else "image/*"
-    }
+    val mime: String get() = mediaTypeOf(extension) ?: if (video) "video/*" else "image/*"
 }
 
 /** Where a photo was taken, as the NAS's map lists it: the photo by its id, and what its stream wants of it. */
