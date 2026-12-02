@@ -48,6 +48,11 @@ Run commands from `apps/android` with JDK 25+ and the Android SDK set in `local.
 - A shared page that needs something only the phone has takes it through `Device` or a
   plugin service's read-only interface (`LedgerSource`, `Footprints`) rather than staying in
   `:app`.
+- Work that must finish once started (an answer, a save, applying suggestions) runs on
+  `container.scope` or its state holder's scope, never a page's `rememberCoroutineScope`, which
+  is only for the page's own motion and messages. Suspending work catches with
+  `runSuspendCatching` or `rethrowIfCancellation()` (`core/Catching.kt`), so a cancellation is
+  never read as a failure, and HTTP calls `await()` rather than blocking on `execute()`.
 - On the Mac and tablets, the ledger and footprints are read from the phone's latest WebDAV
   backup (`backup/PhoneBackup`) and are read-only (`LedgerSource.writable` false; boards
   D17–D20, T17–T20). Pages gate every write on `writable`.

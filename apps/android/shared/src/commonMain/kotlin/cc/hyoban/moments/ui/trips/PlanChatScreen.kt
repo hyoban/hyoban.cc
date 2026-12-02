@@ -1,10 +1,10 @@
 package cc.hyoban.moments.ui.trips
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.contentDescription
-import cc.hyoban.moments.core.rethrowIfCancellation
 import cc.hyoban.moments.core.runSuspendCatching
 import cc.hyoban.moments.ui.design.IconButton
 import androidx.compose.foundation.text.appendInlineContent
@@ -74,13 +74,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.data.ai.PlanAssistant
-import cc.hyoban.moments.data.ai.PlanContext
 import cc.hyoban.moments.data.ai.FoundPlace
 import cc.hyoban.moments.data.ai.PlanItem
 import cc.hyoban.moments.data.ai.PlanPlace
 import cc.hyoban.moments.data.ai.PlanLookup
 import cc.hyoban.moments.data.ai.PlanLookups
-import cc.hyoban.moments.data.ai.PlanProgress
 import cc.hyoban.moments.data.ai.PlanRecord
 import cc.hyoban.moments.data.local.Fix
 import cc.hyoban.moments.data.local.PlaceSearch
@@ -111,13 +109,11 @@ import cc.hyoban.moments.ui.design.Text
 import cc.hyoban.moments.ui.feed.BubbleShape
 import cc.hyoban.moments.ui.feed.TAIL
 import cc.hyoban.moments.ui.feed.bubbleWidth
-import cc.hyoban.moments.ui.format.failureReason
 import cc.hyoban.moments.ui.format.daysBetween
 import cc.hyoban.moments.ui.format.formatDay
 import cc.hyoban.moments.ui.format.formatTime
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.tokens
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -127,7 +123,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.isSecondaryPressed
-import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import java.time.LocalDate
 import java.time.LocalTime
@@ -197,7 +192,6 @@ import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
-import java.time.ZonedDateTime
 import java.util.Collections
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
@@ -263,7 +257,7 @@ class PlanSuggestion(
 }
 
 /** Suggestions in order of their day and time. */
-private val BY_TIME = compareBy<PlanSuggestion>({ it.day }, { it.time.orEmpty() })
+internal val BY_TIME = compareBy<PlanSuggestion>({ it.day }, { it.time.orEmpty() })
 
 /** What a suggestion does: add a planned record, change one, or delete one. */
 enum class PlanChange { Add, Change, Delete }
@@ -606,230 +600,22 @@ fun PlanChatScreen(container: AppContainer, id: String, onBack: () -> Unit, onMo
         Unit
     }
 
-    lateinit var send: () -> Unit
-    send = send@{
-        val text = chat.draft.trim()
-        if (text.isEmpty() || chat.thinking || !settings.aiReady) return@send
-        messages.currentSnackbarData?.dismiss()
-        val stops = Plugins.keptStops(container) { settings.isOn(it) }
-        val records = planRecords(trip, container.repository.moments.value, stops, trips, places)
-        val now = ZonedDateTime.now()
-        val context = PlanContext(trip.title, trip.start, trip.end, records, now = "${now.toOffsetDateTime().withNano(0)} ${now.zone.id}", notes = settings.aiNotes.value)
-        // What came of each earlier list, told to the model in its memory of it.
-        chat.noteOutcomes { outcomeOf(it.suggestions.toList()) }
-        // The ways the model looked up in this conversation, to reuse for each day's driving.
-        val looked = chat.lookedUpWays
-        val days = planDays(emptyList(), trip, container.repository.moments.value, stops, trips, places)
-        val assistant = chat.assistant(settings.aiUrl.value, settings.aiKey.value, settings.aiModel.value)
-        // The question and its answer's bubble come at once, the answer saying it thinks until anything comes.
-        val asked = PlanTurn.Asked(text)
-        val answered = PlanTurn.Answered()
-        chat.turns += asked
-        chat.turns += answered
-        chat.draft = ""
-        chat.changed()
-        chat.thinking = true
-        following = true
-        val askedAt = System.currentTimeMillis()
-        // Each suggestion's place looked for as soon as it is written in full.
-        // What the plan holds now that may be changed: its planned Moments, by uid.
-        val plannedNow = momentsOf(trip, container.repository.moments.value, trips)
-            .filter { it.planned == true && it.locked != true }.associateBy { it.uid }
-        // And the modules' own stops still to come (the check-ins), as the Moments the editor opens them as: those to change, and those locked.
-        val ahead = stops.mapNotNull { stop ->
-            if (!isAhead(stop.at) || !isInTrip(trip, stop.at)) return@mapNotNull null
-            Plugins.stopAsMoment(container, stop.uid)?.let { stop.uid to it }
-        }.toMap()
-        val checkinsAhead = ahead.filterValues { it.locked != true }
-        // Those records as what the model lists is matched against them.
-        // Locked ones among them, so what the model still lists against one is let go rather than added again.
-        val lockedNow = momentsOf(trip, container.repository.moments.value, trips)
-            .filter { it.planned == true && it.locked == true }.associateBy { it.uid } + ahead.filterValues { it.locked == true }
-        val targets = (plannedNow + checkinsAhead + lockedNow).values.map { moment ->
-            val place = moment.places.firstOrNull()?.let { places[it] }
-            PlanTarget(
-                moment.uid,
-                moment.occurredAt.take(10),
-                formatTime(moment.occurredAt),
-                moment.text,
-                place?.name,
-                place?.let { it.fix() },
-                stop = moment.uid in ahead,
-                locked = moment.uid in lockedNow,
-            )
-        }
-        // What this answer listed so far, and the records its items stand for.
-        val seen = mutableListOf<PlanItem>()
-        val claimed = HashSet<String>()
-        val suggest = suggest@{ given: PlanItem ->
-            seen += given
-            // One the plan already holds as it is goes unshown; one added again where a record is, a change of it.
-            var item = when (val match = matchPlan(given, targets, claimed)) {
-                is PlanMatch.Same -> {
-                    claimed += match.uid
-                    return@suggest
-                }
-                is PlanMatch.Settled -> {
-                    claimed += match.uid
-                    return@suggest
-                }
-                is PlanMatch.Edits -> {
-                    claimed += match.uid
-                    given.copy(edits = match.uid)
-                }
-                PlanMatch.AsWritten -> given.also { it.edits?.let(claimed::add) }
-            }
-            // One that names a record this plan doesn't hold as planned is passed over.
-            val target = item.edits?.let { plannedNow[it] ?: checkinsAhead[it] ?: return@suggest }
-            // A change that leaves the words out keeps the record's.
-            if (target != null && !item.delete && item.text.isBlank()) item = item.copy(text = target.text.trim())
-            val kept = target?.places?.firstOrNull()
-            val suggestion = PlanSuggestion(item, target, kept?.let { places[it]?.name }, stop = target != null && target.uid in checkinsAhead)
-            // This answer's list stands for every earlier one's.
-            if (answered.suggestions.isEmpty()) chat.turns.forEach { if (it is PlanTurn.Answered && it !== answered) it.retired = true }
-            answered.suggestions += suggestion
-            // A deletion, or a change that keeps the place, stays where the record is.
-            val keeps = target != null && (item.delete || item.place == null || item.place.name == suggestion.targetPlace)
-            if (keeps) {
-                suggestion.spot = if (kept != null) PlanSpot.At(PlaceChoice.Known(kept), suggestion.targetPlace ?: "") else PlanSpot.Nowhere
-            } else {
-                scope.launch {
-                    suggestion.spot = findSpot(item, places, container.placeSearch)
-                    // A change whose place came to the one it has, and that changes nothing else, is nothing to do.
-                    if (target != null && changesNothing(suggestion)) answered.suggestions.remove(suggestion)
-                    chat.changed()
-                }
-            }
-        }
-        chat.asking = scope.launch {
-            try {
-                // Each day's driving as the plan stands, the days worked out in time, for the model to see a day too full.
-                val driving = drivingByDay(days, looked, container.placeSearch)
-                val answer = assistant.ask(text, context.copy(driving = driving), PhoneLookups(container.placeSearch), container) { progress ->
-                    chat.changed()
-                    when (progress) {
-                        is PlanProgress.Thought -> {
-                            if (answered.thoughtFor != null) answered.working()
-                            answered.thought(progress.round, progress.text)
-                        }
-                        is PlanProgress.Looked -> {
-                            if (answered.thoughtFor != null) answered.working()
-                            answered.looked(progress.lookup)
-                        }
-                        is PlanProgress.Said -> {
-                            answered.doneThinking(askedAt)
-                            answered.text = progress.text
-                        }
-                        is PlanProgress.Suggested -> {
-                            answered.doneThinking(askedAt)
-                            suggest(progress.item)
-                        }
-                        // Listed again in full: what it listed before in this answer goes, unless already applied.
-                        PlanProgress.Replanned -> {
-                            answered.suggestions.removeAll { it.added == null && !it.adding }
-                            seen.clear()
-                            claimed.clear()
-                            answered.suggestions.forEach { it.item.edits?.let(claimed::add) }
-                        }
-                    }
-                }
-                // As read in full: the words the reply carried too, and any suggestion the stream didn't finish.
-                answered.doneThinking(askedAt)
-                answered.text = answer.text
-                answer.items.filter { it !in seen }.forEach(suggest)
-            } catch (stopped: CancellationException) {
-                // What came stays, said to be stopped; the model remembers only the question, left
-                // unanswered, so what the owner writes next reads as about it.
-                answered.doneThinking(askedAt)
-                answered.stopped = true
-                synchronized(chat.memory) { chat.memory += PlanAssistant.unanswered(text) }
-                answered.stoppedKept = true
-                throw stopped
-            } catch (error: Exception) {
-                // Why, as the service said it, for the log; the owner is told in words.
-                logWarning("Moments", "Plan chat failed", error)
-                answered.doneThinking(askedAt)
-                val retry = if (answered.worked || answered.text.isNotEmpty() || answered.suggestions.isNotEmpty()) {
-                    // What it did stays, said to have come to no answer; trying again asks the same anew, in its place.
-                    answered.failed = true
-                    {
-                        val typed = chat.draft
-                        chat.turns.remove(answered)
-                        chat.turns.remove(asked)
-                        chat.draft = text
-                        send()
-                        if (typed.isNotBlank()) chat.draft = typed
-                    }
-                } else {
-                    // Nothing came: the turn goes, and what was asked back into the field, to send again.
-                    chat.turns.remove(answered)
-                    chat.turns.remove(asked)
-                    if (chat.draft.isBlank()) chat.draft = text
-                    send
-                }
-                tell(textOf(Res.string.plan_chat_failed, failureReason(error))) { retry() }
-            } finally {
-                chat.thinking = false
-                chat.changed()
-                chat.asking = null
-            }
+    val send = {
+        if (chat.ask(container) { text, retry -> tell(text, retry) }) {
+            messages.currentSnackbarData?.dismiss()
+            following = true
         }
     }
-    // A suggestion taking effect, when it can: not yet, or already.
-    val apply: suspend (PlanSuggestion) -> Unit = apply@{ suggestion ->
-        if (suggestion.added != null || suggestion.adding || suggestion.spot == PlanSpot.Finding) return@apply
-        suggestion.adding = true
-        try {
-            suggestion.added = withContext(NonCancellable) { applyToPlan(container, trip, suggestion) }
-        } catch (error: Exception) {
-            error.rethrowIfCancellation()
-            val failed = when (suggestion.kind) {
-                PlanChange.Add -> Res.string.plan_add_failed
-                PlanChange.Change -> Res.string.plan_change_failed
-                PlanChange.Delete -> Res.string.plan_delete_failed
-            }
-            tell(textOf(failed, failureReason(error)), null)
-        } finally {
-            suggestion.adding = false
-            chat.changed()
-        }
-    }
-    val add = { suggestion: PlanSuggestion ->
-        scope.launch { apply(suggestion) }
-        Unit
-    }
-    // 全部加入: each in order of time, one after another, each once its place is found.
-    val addAll = { suggestions: List<PlanSuggestion> ->
-        scope.launch {
-            suggestions.filter { it.added == null && !it.adding }.sortedWith(BY_TIME).forEach { suggestion ->
-                snapshotFlow { suggestion.spot }.first { it != PlanSpot.Finding }
-                apply(suggestion)
-            }
-        }
-        Unit
-    }
+    val add = { suggestion: PlanSuggestion -> chat.apply(container, trip, suggestion) { tell(it, null) } }
+    val addAll = { suggestions: List<PlanSuggestion> -> chat.applyAll(container, trip, suggestions) { tell(it, null) } }
     // Keeping to the foot as the answer grows, while the reader is there: asked of the list's
     // next measure, in the frame the words grew in, so they never show a frame out of place, and
     // never as a scroll of its own, which would cut short the reader's fling.
-    val last = chat.turns.lastOrNull() as? PlanTurn.Answered
-    // How far the last answer has grown, by lengths alone, its thinking not joined to measure it.
-    val growth = last?.let { turn ->
-        turn.text.length + turn.steps.sumOf { (it as? PlanStep.Thought)?.text?.length ?: 1 } + turn.suggestions.size + (if (turn.workingsOpen) 1 else 0)
-    } ?: 0
-    SideEffect {
-        // The note first, then the turns, the last of them the list's last item.
-        if (following && chat.turns.isNotEmpty() && !list.isScrollInProgress) list.requestScrollToItem(chat.turns.size, FOLD_ALL.toInt())
-    }
     // Scrolled from here, not by a finger, the list tells the top bar as a finger's scroll would:
     // its large title folds away once the conversation passes under it, so nothing shows behind it.
     val nested = remember { NestedScrollDispatcher() }
-    LaunchedEffect(chat.turns.size, growth) {
-        if (following && list.canScrollBackward) {
-            val source = NestedScrollSource.UserInput
-            nested.dispatchPreScroll(Offset(0f, -FOLD_ALL), source)
-            nested.dispatchPostScroll(Offset(0f, -1f), Offset.Zero, source)
-        }
-    }
+    // Read in a composable of its own, so each streamed word recomposes it alone, not the page.
+    KeepToFoot(chat, list, nested) { following }
     // The reader's finger scrolling or flinging up lets go of the foot at once; back at the foot
     // once their scroll ends there.
     val reader = remember {
@@ -1431,7 +1217,7 @@ suspend fun travelBetween(search: PlaceSearch, from: Fix, to: Fix, by: Routers.B
 }
 
 /** The device's lookups for the model: its place search and the routers. */
-private class PhoneLookups(private val search: PlaceSearch) : PlanLookups {
+internal class PhoneLookups(private val search: PlaceSearch) : PlanLookups {
     override suspend fun places(name: String, near: Fix): List<FoundPlace> =
         search.search(name, near).filter { distance(it.fix, near) <= FOUND_WITHIN_METRES }.map { FoundPlace(it.name, it.address, it.fix) }
 
@@ -1716,7 +1502,7 @@ fun totalOf(travels: List<Routers.Travel?>): Routers.Travel? =
     else Routers.Travel(travels.sumOf { it!!.seconds }, travels.sumOf { it!!.metres })
 
 /** How long and far each of [days] is driven, by its drives, those [ways] the model looked up taken as they came; a day not worked out in time left out. */
-private suspend fun drivingByDay(days: List<Pair<String, List<DayEntry>>>, ways: List<PlanLookup.Way>, search: PlaceSearch): Map<String, Routers.Travel> =
+internal suspend fun drivingByDay(days: List<Pair<String, List<DayEntry>>>, ways: List<PlanLookup.Way>, search: PlaceSearch): Map<String, Routers.Travel> =
     coroutineScope {
         days.zip(dayStarts(days)).map { (dayEntries, start) ->
             val (day, entries) = dayEntries
@@ -2107,7 +1893,7 @@ private fun ChatComposer(
  * its place; the record it names changed so; or that record deleted, as deleting one by hand does,
  * its undo in the message saying so. Gives the Moment's uid.
  */
-private suspend fun applyToPlan(container: AppContainer, trip: TripRecord, suggestion: PlanSuggestion): String {
+internal suspend fun applyToPlan(container: AppContainer, trip: TripRecord, suggestion: PlanSuggestion): String {
     val item = suggestion.item
     val target = suggestion.target
     if (target != null && item.delete) {
@@ -2151,4 +1937,30 @@ private suspend fun applyToPlan(container: AppContainer, trip: TripRecord, sugge
     )
     container.saveEntry(keptEntry(moment, spot?.name, placeChanged = target == null || placeIds != target.places), newPlace)
     return moment.uid
+}
+
+/**
+ * Keeps [list] at its foot as the last answer grows while [following]: asked of the list's next
+ * measure, in the frame the words grew in, so they never show a frame out of place, and never as a
+ * scroll of its own, which would cut short the reader's fling. [nested] tells the top bar.
+ */
+@Composable
+private fun KeepToFoot(chat: PlanChat, list: LazyListState, nested: NestedScrollDispatcher, following: () -> Boolean) {
+    val follow = following()
+    val last = chat.turns.lastOrNull() as? PlanTurn.Answered
+    // How far the last answer has grown, by lengths alone, its thinking not joined to measure it.
+    val growth = last?.let { turn ->
+        turn.text.length + turn.steps.sumOf { (it as? PlanStep.Thought)?.text?.length ?: 1 } + turn.suggestions.size + (if (turn.workingsOpen) 1 else 0)
+    } ?: 0
+    SideEffect {
+        // The note first, then the turns, the last of them the list's last item.
+        if (follow && chat.turns.isNotEmpty() && !list.isScrollInProgress) list.requestScrollToItem(chat.turns.size, FOLD_ALL.toInt())
+    }
+    LaunchedEffect(chat.turns.size, growth) {
+        if (following() && list.canScrollBackward) {
+            val source = NestedScrollSource.UserInput
+            nested.dispatchPreScroll(Offset(0f, -FOLD_ALL), source)
+            nested.dispatchPostScroll(Offset(0f, -1f), Offset.Zero, source)
+        }
+    }
 }
