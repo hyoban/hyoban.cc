@@ -43,7 +43,7 @@ import java.time.YearMonth
 
 /**
  * The time a map layer shows (09 地图的时间): every time, one that moves with today (today,
- * yesterday, the last 30 days, this year, last year), one fixed (a year, a month, a range of
+ * yesterday, the last week, the last 30 days, this year, last year), one fixed (a year, a month, a range of
  * days), or for the footprints one of the trips they recorded.
  */
 sealed interface MapTime {
@@ -52,6 +52,7 @@ sealed interface MapTime {
     data object Yesterday : MapTime
     data object ThisYear : MapTime
     data object LastYear : MapTime
+    data object Week : MapTime
     data object Recent : MapTime
     data class Year(val year: Int) : MapTime
     data class Month(val year: Int, val month: Int) : MapTime
@@ -67,6 +68,7 @@ sealed interface MapTime {
         Yesterday -> today.minusDays(1)..today.minusDays(1)
         ThisYear -> LocalDate.of(today.year, 1, 1)..LocalDate.of(today.year, 12, 31)
         LastYear -> LocalDate.of(today.year - 1, 1, 1)..LocalDate.of(today.year - 1, 12, 31)
+        Week -> today.minusDays(6)..today
         Recent -> today.minusDays(29)..today
         is Year -> LocalDate.of(year, 1, 1)..LocalDate.of(year, 12, 31)
         is Month -> YearMonth.of(year, month).let { it.atDay(1)..it.atEndOfMonth() }
@@ -80,6 +82,7 @@ sealed interface MapTime {
         is Trip -> "t:$id"
         ThisYear -> "this-year"
         LastYear -> "last-year"
+        Week -> "week"
         Recent -> "recent"
         is Year -> "y:$year"
         is Month -> "m:$year-$month"
@@ -96,6 +99,7 @@ sealed interface MapTime {
                 value.startsWith("t:") -> Trip(value.drop(2))
                 value == "this-year" -> ThisYear
                 value == "last-year" -> LastYear
+                value == "week" -> Week
                 value == "recent" -> Recent
                 value.startsWith("y:") -> Year(value.drop(2).toInt())
                 value.startsWith("m:") -> value.drop(2).split("-").let { Month(it[0].toInt(), it[1].toInt()) }
@@ -141,6 +145,7 @@ fun timeWords(time: MapTime): String = when (time) {
     is MapTime.Trip -> stringResource(Res.string.footprints_trip)
     MapTime.ThisYear -> stringResource(Res.string.map_time_this_year)
     MapTime.LastYear -> stringResource(Res.string.map_time_last_year)
+    MapTime.Week -> stringResource(Res.string.map_time_week)
     MapTime.Recent -> stringResource(Res.string.map_time_recent)
     is MapTime.Year -> stringResource(Res.string.filter_year, time.year)
     is MapTime.Month -> formatYearMonth(YearMonth.of(time.year, time.month))
@@ -192,6 +197,7 @@ fun MapTimeSheet(
             TimeChoice(stringResource(Res.string.filter_all), time == MapTime.All && !custom, "time_all") { pick(MapTime.All) }
             TimeChoice(stringResource(Res.string.footprints_today), time == MapTime.Today, "time_today") { pick(MapTime.Today) }
             TimeChoice(stringResource(Res.string.footprints_yesterday), time == MapTime.Yesterday, "time_yesterday") { pick(MapTime.Yesterday) }
+            TimeChoice(stringResource(Res.string.map_time_week), time == MapTime.Week, "time_week") { pick(MapTime.Week) }
             TimeChoice(stringResource(Res.string.map_time_recent), time == MapTime.Recent, "time_recent") { pick(MapTime.Recent) }
             TimeChoice(stringResource(Res.string.map_time_this_year), time == MapTime.ThisYear, "time_this_year") { pick(MapTime.ThisYear) }
             TimeChoice(stringResource(Res.string.map_time_last_year), time == MapTime.LastYear, "time_last_year") { pick(MapTime.LastYear) }

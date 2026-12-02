@@ -132,6 +132,7 @@
     <string name="map_time">时间</string>
     <string name="map_time_this_year">今年</string>
     <string name="map_time_last_year">去年</string>
+    <string name="map_time_week">近一周</string>
     <string name="map_time_recent">近 30 天</string>
     <string name="map_time_day">选一天</string>
     <string name="map_time_follow">跟随全部图层</string>

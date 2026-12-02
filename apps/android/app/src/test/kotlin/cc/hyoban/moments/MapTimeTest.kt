@@ -36,12 +36,13 @@ class MapTimeTest {
     @Test
     fun timesKeepTheirWordsAndDays() {
         listOf(
-            MapTime.All, MapTime.ThisYear, MapTime.LastYear, MapTime.Recent,
+            MapTime.All, MapTime.ThisYear, MapTime.LastYear, MapTime.Week, MapTime.Recent,
             MapTime.Year(2024), MapTime.Month(2024, 5), MapTime.Days(LocalDate.of(2025, 3, 1), LocalDate.of(2025, 5, 20)),
         ).forEach { assertEquals(it, MapTime.decode(it.encode())) }
         assertNull(MapTime.decode("nonsense"))
         assertNull(MapTime.All.days(today))
         assertEquals(LocalDate.of(2026, 2, 9)..today, MapTime.Recent.days(today))
+        assertEquals(today.minusDays(6)..today, MapTime.Week.days(today))
         assertEquals(LocalDate.of(2025, 1, 1)..LocalDate.of(2025, 12, 31), MapTime.LastYear.days(today))
         assertEquals(LocalDate.of(2024, 5, 1)..LocalDate.of(2024, 5, 31), MapTime.Month(2024, 5).days(today))
     }
