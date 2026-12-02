@@ -115,8 +115,8 @@ export function foodToCost(food: z.output<typeof foodPartSchema>): CostPart {
 }
 
 /**
- * A bill from the ledger. The phone publishes its `kind`, `amount`, `currency`, `category`,
- * `note` and `refunded`; the site shows them all but the note.
+ * A bill from the ledger. Only `kind`, `amount`, `currency`, `category`, `note` and `refunded`
+ * leave the phone, and the site leaves the note out (`readBills` in apps/web).
  */
 export const billPartSchema = z.looseObject({
   ...partBase,
@@ -400,7 +400,7 @@ export const plugins = {
     id: 'bill',
     version: 1,
     defaultVisibility: 'private',
-    publicFields: ['kind', 'amount', 'currency', 'category', 'refunded'],
+    publicFields: ['kind', 'amount', 'currency', 'category', 'note', 'refunded'],
     staysOnDevice: true,
   }),
   charge: definePlugin({

@@ -174,7 +174,8 @@ export type BillPart = NonNullable<EntryParts['bill']>
 export function readBills(
   root = getDataRoot(),
 ): (BillPart & { uid: string; at: string; end?: string; place?: string })[] {
-  return readPublicParts('bill', root).flatMap(({ entry, part }) =>
+  // The phone publishes a bill's note too, but the site never shows it.
+  return readPublicParts('bill', root).flatMap(({ entry, part: { note: _note, ...part } }) =>
     part.kind === 'transfer'
       ? []
       : [

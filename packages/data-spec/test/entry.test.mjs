@@ -176,7 +176,7 @@ test('a part follows its own say, then its container, then its plugin', () => {
   )
 })
 
-test('the public sees public parts, a bill only by its amount and category', () => {
+test('the public sees public parts, a bill only by its amount, category and note', () => {
   const entry = entrySchema.parse({
     ...base,
     parts: {
@@ -198,7 +198,7 @@ test('the public sees public parts, a bill only by its amount and category', () 
   assert.deepEqual(Object.keys(shown.parts).toSorted(), ['bill', 'text'])
   assert.equal(shown.parts.bill.account, undefined)
   assert.equal(shown.parts.bill.book, undefined)
-  assert.equal(shown.parts.bill.note, undefined)
+  assert.equal(shown.parts.bill.note, '面馆')
   assert.equal(shown.parts.bill.amount, 32)
 
   const billOnly = entrySchema.parse({
