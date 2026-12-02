@@ -6,7 +6,7 @@ playLocation = "21.4.0"
 # by Google Play services rather than the APK.
 mlkitFaces = "17.1.0"
 mlkitTextChinese = "16.0.2"
-agp = "9.5.0"
+agp = "9.5.3"
 # Newer than the Kotlin the Android Gradle plugin bundles, so the root build file pins it;
 # the compiler plugins and kotlin-test must match it.
 kotlin = "2.4.21"
@@ -18,7 +18,7 @@ coreKtx = "1.19.1"
 coroutines = "1.11.0"
 lifecycle = "2.11.0"
 navigation3 = "1.2.2"
-serialization = "1.12.0"
+serialization = "1.13.0"
 coil = "3.6.3"
 # No longer moved by the Compose BOM, so pinned to its last release.
 # Ahead of the BOM's 1.4 for the flexible top app bars, whose subtitle a pushed page's bar
@@ -32,31 +32,32 @@ okhttp = "4.12.0"
 telephoto = "0.19.0"
 capsule = "2.1.3"
 # Marks what 发布更改 shows changed in a text, token by token (Myers' diff, in linear space).
-javaDiffUtils = "4.16"
+javaDiffUtils = "4.18"
 # Puts the photos of a Moment being written in order, held and dragged, the row scrolling near its ends.
 reorderable = "3.1.0"
 # Blurs the page under the top bar and the tab bar, more toward the screen's edge.
-haze = "2.0.1"
+haze = "2.2.0"
 glance = "1.2.0"
 # Glance asks for WorkManager 2.7, whose Room R8 strips the database class from; a current one keeps it.
 work = "2.12.0"
 # Reads a photo's time and place when a Moment is written on the phone.
 exifinterface = "1.4.2"
-# Streams the fog's regions in; the one MapLibre already brings, so the APK carries no more.
-gson = "2.10.1"
+# Streams the fog's regions straight into flat arrays, which kotlinx.serialization can't: it has no
+# token reader to peek with. MapLibre no longer brings it, so it is the app's own.
+gson = "2.15.0"
 # Opens iCost's backup, a zip sealed with WinZip's AES, which the platform's zip can't read.
-zip4j = "2.11.5"
+zip4j = "2.11.6"
 # Lets the ledger's tests read an iCost backup's database on the JVM, where Android's SQLite isn't.
-sqliteJdbc = "3.46.1.3"
+sqliteJdbc = "3.54.1.0"
 # The copy of the API's records reads the platform's SQLite through androidx.sqlite's driver;
 # 2.5.0 is the androidx.sqlite WorkManager's Room brings.
 sqlite = "2.5.0"
 
 [libraries]
 # Reads a photo's time and place from its file on the Mac, as ExifInterface does on the phone.
-metadata-extractor = { group = "com.drewnoakes", name = "metadata-extractor", version = "2.19.0" }
+metadata-extractor = { group = "com.drewnoakes", name = "metadata-extractor", version = "2.22.0" }
 # The lunar calendar on the Mac, as Android's own ICU gives it on the phone.
-icu4j = { group = "com.ibm.icu", name = "icu4j", version = "76.1" }
+icu4j = { group = "com.ibm.icu", name = "icu4j", version = "79.1" }
 shizuku-api = { group = "dev.rikka.shizuku", name = "api", version.ref = "shizuku" }
 shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref = "shizuku" }
 play-services-location = { group = "com.google.android.gms", name = "play-services-location", version.ref = "playLocation" }
