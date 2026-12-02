@@ -14,10 +14,11 @@ kotlin {
     android {
         namespace = "cc.hyoban.moments.shared"
         compileSdk {
-            // Compose 1.13 needs 37.1 or later.
-            version = release(37) { minorApiLevel = 2 }
+            version = release(libs.versions.android.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            }
         }
-        minSdk = 31
+        minSdk = libs.versions.android.minSdk.get().toInt()
         // The words both apps show are Compose resources, which an Android library packs as assets.
         androidResources { enable = true }
         // The phone's own code is Java 17 bytecode and inlines this module's functions, so the

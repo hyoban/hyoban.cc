@@ -1,5 +1,4 @@
 import java.util.Properties
-import groovy.json.JsonSlurper
 
 plugins {
     alias(libs.plugins.android.application)
@@ -7,13 +6,11 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// Whose app this is, from the repository's site.config.json, which a fork changes to make the
-// app its own: its application id, and the GitHub repository whose releases it updates from.
-// The code keeps its package, cc.hyoban.moments, whatever the id.
-@Suppress("UNCHECKED_CAST")
-val siteConfig = JsonSlurper().parse(rootProject.file("../../site.config.json")) as Map<String, Any?>
-val appId = (siteConfig["android"] as Map<String, Any?>)["applicationId"] as String
-val githubRepo = siteConfig["github"] as String
+// Whose app this is (site.config.json, read by the root build). The code keeps its package,
+// cc.hyoban.moments, whatever the id.
+val appId = rootProject.extra["applicationId"] as String
+val githubRepo: String by rootProject.extra
+val releaseVersion: (String, String) -> String by rootProject.extra
 
 val localProperties: Properties? = rootProject.file("local.properties").takeIf { it.exists() }
     ?.let { file -> Properties().apply { file.inputStream().use(::load) } }
@@ -26,14 +23,9 @@ fun releaseSetting(name: String): String? =
             "ANDROID_RELEASE_" + name.replace(Regex("([A-Z])"), "_\$1").uppercase(),
         ).orNull?.takeIf { it.isNotBlank() }
 
-// The version is the release's tag, `android-v1.2.3`: the release workflow passes it as
-// `-PappVersion`, and other builds take the newest such tag, so a build from here installs over
-// the release on the phone. Each part stays under 100 to keep the code growing with the name.
-val appVersion: String = providers.gradleProperty("appVersion").orNull
-    ?: providers.exec {
-        commandLine("git", "describe", "--tags", "--abbrev=0", "--match", "android-v*")
-        isIgnoreExitValue = true
-    }.standardOutput.asText.get().trim().removePrefix("android-v").ifEmpty { "0.1.0" }
+// The version is the release's tag, `android-v1.2.3`, so a build from here installs over the
+// release on the phone. Each part stays under 100 to keep the code growing with the name.
+val appVersion: String = releaseVersion("android-v", "0.1.0")
 val appVersionCode: Int = appVersion.split(".").map(String::toInt)
     .also { parts -> require(parts.size == 3 && parts.all { it in 0..99 }) { "appVersion must be x.y.z, each under 100: $appVersion" } }
     .let { (major, minor, patch) -> major * 10000 + minor * 100 + patch }
@@ -41,14 +33,15 @@ val appVersionCode: Int = appVersion.split(".").map(String::toInt)
 android {
     namespace = "cc.hyoban.moments"
     compileSdk {
-        // Compose 1.13 needs 37.1 or later.
-        version = release(37) { minorApiLevel = 2 }
+        version = release(libs.versions.android.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+        }
     }
 
     defaultConfig {
         applicationId = appId
-        minSdk = 31
-        targetSdk = 37
+        minSdk = libs.versions.android.minSdk.get().toInt()
+        targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = appVersionCode
         versionName = appVersion
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -148,26 +141,19 @@ dependencies {
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
-    implementation(libs.coil.compose)
-    implementation(libs.coil.network.okhttp)
     implementation(libs.coil.video)
     implementation(libs.kotlinx.coroutines.android)
     runtimeOnly(libs.maplibre.compose.runtime.opengl.android)
-    implementation(libs.okhttp)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.datasource.okhttp)
     implementation(libs.media3.ui.compose)
     implementation(libs.media3.session)
-    implementation(libs.telephoto.zoomable)
     // A picked photo's original read in tiles as it is zoomed, through Coil.
     implementation(libs.telephoto.zoomable.image.coil3)
     implementation(libs.capsule)
-    implementation(libs.haze)
-    implementation(libs.haze.blur)
     implementation(libs.glance.appwidget)
     implementation(libs.work.runtime)
     implementation(libs.exifinterface)
-    implementation(libs.kotlinx.serialization.json)
     implementation(libs.gson)
     implementation(libs.zip4j)
     implementation(libs.sqlite.framework)

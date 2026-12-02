@@ -4,7 +4,6 @@ import java.nio.file.Files
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
-import groovy.json.JsonSlurper
 import org.jetbrains.compose.desktop.application.dsl.AotMode
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
@@ -42,18 +41,12 @@ dependencies {
     runtimeOnly(libs.maplibre.compose.runtime.metal.macos.arm64)
 }
 
-// Whose app this is, from the repository's site.config.json, as the phone's build reads it.
-@Suppress("UNCHECKED_CAST")
-val siteConfig = JsonSlurper().parse(rootProject.file("../../site.config.json")) as Map<String, Any?>
-val applicationId = (siteConfig["android"] as Map<String, Any?>)["applicationId"] as String
+// Whose app this is (site.config.json, read by the root build), as the phone's build has it.
+val applicationId: String by rootProject.extra
+val releaseVersion: (String, String) -> String by rootProject.extra
 
-// The version is the release's tag, `mac-v1.2.3`: the release workflow passes it as
-// `-PappVersion`, and other builds take the newest such tag. A Mac bundle's version can't start at 0.
-val appVersion: String = providers.gradleProperty("appVersion").orNull
-    ?: providers.exec {
-        commandLine("git", "describe", "--tags", "--abbrev=0", "--match", "mac-v*")
-        isIgnoreExitValue = true
-    }.standardOutput.asText.get().trim().removePrefix("mac-v").ifEmpty { "1.0.0" }
+// The version is the release's tag, `mac-v1.2.3`. A Mac bundle's version can't start at 0.
+val appVersion: String = releaseVersion("mac-v", "1.0.0")
 
 // The JDK's classes, for ProGuard to resolve the app's against. Compose gives it the JDK's jmods,
 // which a JDK since 24 needn't carry (Temurin's doesn't), so they are read here from the running
@@ -136,7 +129,7 @@ compose.desktop {
             packageName = "Here"
             packageVersion = appVersion
             description = "Moments, places and trips"
-            vendor = siteConfig["site"].let { (it as Map<String, Any?>)["author"] as String }
+            vendor = rootProject.extra["author"] as String
             // What the app runs on: the JDK's own modules it needs, nothing more.
             modules("java.instrument", "java.sql", "jdk.unsupported")
             macOS {
@@ -167,12 +160,20 @@ tasks.matching {
     .configureEach { dependsOn(renderIcon) }
 
 // The runtime's modules compressed, as Compose's jlink can but doesn't offer to set: it halves what
-// the JDK takes on disk.
+// the JDK takes on disk. It reaches into Compose's internals, so a Compose that renames them stops
+// the build here, saying what to look at, rather than packaging a runtime twice the size.
 tasks.matching { it.javaClass.name.startsWith("org.jetbrains.compose.desktop.application.tasks.AbstractJLinkTask") }.configureEach {
+    val internals = "Compose's jlink task changed; update the compression setting in desktop/build.gradle.kts"
+    val getter = javaClass.methods.firstOrNull { it.name.startsWith("getCompressionLevel") }
+        ?: throw GradleException("$internals: no compressionLevel on ${javaClass.name}")
     @Suppress("UNCHECKED_CAST")
-    val level = javaClass.methods.first { it.name.startsWith("getCompressionLevel") }.invoke(this) as Property<Any>
-    val zip = Class.forName("org.jetbrains.compose.desktop.application.internal.RuntimeCompressionLevel", true, javaClass.classLoader)
-    level.set(zip.enumConstants.first { (it as Enum<*>).name == "ZIP" })
+    val level = getter.invoke(this) as? Property<Any> ?: throw GradleException("$internals: compressionLevel is not a property")
+    val levels = runCatching {
+        Class.forName("org.jetbrains.compose.desktop.application.internal.RuntimeCompressionLevel", true, javaClass.classLoader)
+    }.getOrElse { throw GradleException("$internals: RuntimeCompressionLevel is gone", it) }
+    val zip = levels.enumConstants?.firstOrNull { (it as Enum<*>).name == "ZIP" }
+        ?: throw GradleException("$internals: RuntimeCompressionLevel has no ZIP")
+    level.set(zip)
 }
 
 // What the packaged app's jars carry that it never reads, taken out of the app image as jpackage makes
