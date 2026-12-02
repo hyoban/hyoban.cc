@@ -170,7 +170,7 @@ fun ModelDialog(
             Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 OutlinedTextField(
                     field,
-                    placeholder = { Text(stringResource(hint)) },
+                    placeholder = stringResource(hint),
                     lineLimits = TextFieldLineLimits.SingleLine,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
                     onKeyboardAction = { onSave(field.text.toString()) },
@@ -240,7 +240,7 @@ fun NotesDialog(
             Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 OutlinedTextField(
                     field,
-                    placeholder = { Text(stringResource(hint)) },
+                    placeholder = stringResource(hint),
                     lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 4, maxHeightInLines = 10),
                     modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("${tag}_field"),
                 )

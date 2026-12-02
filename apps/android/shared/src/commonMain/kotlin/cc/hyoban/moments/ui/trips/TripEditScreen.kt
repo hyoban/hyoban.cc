@@ -497,7 +497,7 @@ private fun EndPicker(container: AppContainer, around: String, chosen: String?, 
                     cc.hyoban.moments.ui.design.SearchField(
                         state = query,
                         onSearch = {},
-                        placeholder = { Text(stringResource(Res.string.trip_edit_search_records), maxLines = 1) },
+                        placeholder = stringResource(Res.string.trip_edit_search_records),
                         leadingIcon = {
                             androidx.compose.foundation.layout.Box(Modifier.size(48.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
                                 Icon(AppIcons.Search, contentDescription = null)

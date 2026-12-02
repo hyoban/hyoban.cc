@@ -96,7 +96,7 @@ fun LedgerListScreen(container: AppContainer, filter: LedgerFilter, nav: LedgerN
                 if (filter.search) {
                     OutlinedTextField(
                         query,
-                        placeholder = { Text(stringResource(Res.string.ledger_search_hint)) },
+                        placeholder = stringResource(Res.string.ledger_search_hint),
                         leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
                         lineLimits = TextFieldLineLimits.SingleLine,
                         modifier = Modifier.fillMaxWidth().testTag("ledger_query"),

@@ -1018,7 +1018,7 @@ fun BillKeypad(
             if (withOptions) {
                 TextField(
                     rememberFieldState(draft.note) { draft.note = it },
-                    placeholder = { Text(stringResource(Res.string.ledger_note_hint)) },
+                    placeholder = stringResource(Res.string.ledger_note_hint),
                     lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 3),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     modifier = Modifier.fillMaxWidth().testTag("note"),

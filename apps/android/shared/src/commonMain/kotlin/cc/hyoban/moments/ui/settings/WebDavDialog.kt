@@ -72,7 +72,7 @@ fun WebDavDialog(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 OutlinedTextField(
                     urlField,
-                    placeholder = { Text("https://") },
+                    placeholder = "https://",
                     label = { Text(stringResource(Res.string.webdav_directory)) },
                     isError = url.isNotBlank() && !ok,
                     supportingText = {
@@ -92,11 +92,7 @@ fun WebDavDialog(
                 OutlinedSecureTextField(
                     state = password,
                     label = { Text(stringResource(Res.string.webdav_password)) },
-                    placeholder = if (passwordSet) {
-                        { Text(stringResource(Res.string.webdav_password_set)) }
-                    } else {
-                        null
-                    },
+                    placeholder = if (passwordSet) stringResource(Res.string.webdav_password_set) else null,
                     textObfuscationMode = if (hidden) TextObfuscationMode.RevealLastTyped else TextObfuscationMode.Visible,
                     trailingIcon = {
                         val label = stringResource(if (hidden) Res.string.action_show_password else Res.string.action_hide_password)

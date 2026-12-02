@@ -43,6 +43,9 @@ import androidx.compose.ui.unit.dp
 import cc.hyoban.moments.data.spec.MomentCost
 import cc.hyoban.moments.data.spec.FoodVerdict
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.hintText
+import androidx.compose.ui.semantics.semantics
 import cc.hyoban.moments.ui.design.MultiChoiceSegmentedButtonRow
 import cc.hyoban.moments.ui.design.SegmentedButton
 import cc.hyoban.moments.ui.format.formatAmount
@@ -168,14 +171,14 @@ private fun RowField(value: String, onValueChange: (String) -> Unit, hint: Strin
     val width = if (fit) with(LocalDensity.current) { measurer.measure(value.ifEmpty { hint }, style).size.width.toDp() + CURSOR_ROOM } else null
     BasicTextField(
         cc.hyoban.moments.ui.design.rememberFieldState(value, onValueChange),
-        if (width != null) modifier.width(width) else modifier,
+        (if (width != null) modifier.width(width) else modifier).semantics { hintText = hint },
         textStyle = style.merge(TextStyle(color = color)),
         lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.SingleLine,
         keyboardOptions = keyboardOptions,
         cursorBrush = SolidColor(tokens.tx),
         decorator = { inner ->
             Box {
-                if (value.isEmpty()) Text(hint, style = style, color = tokens.tx3, maxLines = 1)
+                if (value.isEmpty()) Text(hint, style = style, color = tokens.tx3, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
                 inner()
             }
         },

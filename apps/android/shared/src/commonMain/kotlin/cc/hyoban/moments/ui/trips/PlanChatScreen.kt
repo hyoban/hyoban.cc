@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.hintText
 import cc.hyoban.moments.ui.design.strong
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.semantics.stateDescription
@@ -1964,6 +1965,7 @@ private fun ChatComposer(
             val style = AppTheme.typography.body.copy(color = tokens.tx)
             // The draft kept in the chat, so a suggestion or a sent message can fill or clear it.
             val field = cc.hyoban.moments.ui.design.rememberFieldState(text, onText)
+            val hint = stringResource(Res.string.plan_chat_hint)
             androidx.compose.foundation.text.BasicTextField(
                 field,
                 textStyle = style,
@@ -1971,6 +1973,7 @@ private fun ChatComposer(
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(tokens.tx),
                 modifier = Modifier
                     .weight(1f)
+                    .semantics { hintText = hint }
                     .onPreviewKeyEvent { event ->
                         if (event.type != KeyEventType.KeyDown || event.key != Key.Enter || event.isShiftPressed) return@onPreviewKeyEvent false
                         if (!answering && text.isNotBlank()) onSend()
@@ -1980,7 +1983,7 @@ private fun ChatComposer(
                 // At least the circle's 36, its line centred on the circle's while it is one line.
                 decorator = { inner ->
                     Box(Modifier.heightIn(min = 36.dp), contentAlignment = Alignment.CenterStart) {
-                        if (field.text.isEmpty()) Text(stringResource(Res.string.plan_chat_hint), style = style, color = tokens.tx3)
+                        if (field.text.isEmpty()) Text(hint, style = style, color = tokens.tx3, modifier = Modifier.clearAndSetSemantics {})
                         inner()
                     }
                 },

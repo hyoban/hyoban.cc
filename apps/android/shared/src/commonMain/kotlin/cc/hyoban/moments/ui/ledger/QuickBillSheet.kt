@@ -227,7 +227,7 @@ fun QuickBillSheet(container: AppContainer, state: QuickBillState, onMore: (Bill
             OutlinedTextField(
                 rememberFieldState(draft.amount) { draft.amount = it; state.error = null },
                 label = { Text(stringResource(Res.string.ledger_amount)) },
-                placeholder = { Text("¥") },
+                placeholder = "¥",
                 textStyle = AppTheme.typography.titlePage,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 lineLimits = TextFieldLineLimits.SingleLine,
@@ -253,7 +253,7 @@ fun QuickBillSheet(container: AppContainer, state: QuickBillState, onMore: (Bill
             OutlinedTextField(
                 rememberFieldState(draft.note) { draft.note = it },
                 label = { Text(stringResource(Res.string.ledger_note)) },
-                placeholder = { Text(stringResource(Res.string.ledger_note_hint)) },
+                placeholder = stringResource(Res.string.ledger_note_hint),
                 lineLimits = TextFieldLineLimits.SingleLine,
                 enabled = !reading,
                 modifier = Modifier.fillMaxWidth().testTag("quick_bill_note"),

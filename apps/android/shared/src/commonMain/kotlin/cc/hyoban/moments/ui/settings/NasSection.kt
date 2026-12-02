@@ -148,11 +148,7 @@ fun NasDialog(nas: Nas, onDismiss: () -> Unit, onForget: () -> Unit, onSave: (St
                 OutlinedSecureTextField(
                     state = password,
                     label = { Text(stringResource(Res.string.webdav_password)) },
-                    placeholder = if (nas.password.isSet) {
-                        { Text(stringResource(Res.string.webdav_password_set)) }
-                    } else {
-                        null
-                    },
+                    placeholder = if (nas.password.isSet) stringResource(Res.string.webdav_password_set) else null,
                     textObfuscationMode = if (hidden) TextObfuscationMode.RevealLastTyped else TextObfuscationMode.Visible,
                     trailingIcon = {
                         val label = stringResource(if (hidden) Res.string.action_show_password else Res.string.action_hide_password)

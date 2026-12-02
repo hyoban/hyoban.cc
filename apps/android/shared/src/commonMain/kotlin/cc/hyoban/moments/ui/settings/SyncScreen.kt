@@ -149,7 +149,7 @@ internal fun AddressDialog(setting: Setting, title: String, onDismiss: () -> Uni
             Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 OutlinedTextField(
                     field,
-                    placeholder = { Text(setting.default.ifEmpty { "https://" }) },
+                    placeholder = setting.default.ifEmpty { "https://" },
                     isError = !ok,
                     // The error marked by an icon as well as the colour, as Material 3 asks of a field in error.
                     trailingIcon = if (ok) null else {
@@ -205,7 +205,7 @@ internal fun TokenDialog(token: Token, words: TokenWords, tag: String, onDismiss
             Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 OutlinedSecureTextField(
                     state = field,
-                    placeholder = { Text(stringResource(if (token.isSet) words.replace else words.hint)) },
+                    placeholder = stringResource(if (token.isSet) words.replace else words.hint),
                     textObfuscationMode = if (hidden) TextObfuscationMode.RevealLastTyped else TextObfuscationMode.Visible,
                     trailingIcon = {
                         val label = stringResource(if (hidden) words.show else words.hide)

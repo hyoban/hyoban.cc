@@ -579,7 +579,7 @@ private fun PlaceCard(
             SearchField(
                 state = query,
                 onSearch = { keyboard?.hide() },
-                placeholder = { Text(stringResource(Res.string.place_search_hint), maxLines = 1) },
+                placeholder = stringResource(Res.string.place_search_hint),
                 leadingIcon = {
                     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(AppIcons.Search, contentDescription = null) }
                 },

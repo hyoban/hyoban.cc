@@ -35,8 +35,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.hintText
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cc.hyoban.moments.ui.theme.tokens
 
@@ -61,7 +65,7 @@ private fun Decoration(
     enabled: Boolean,
     isError: Boolean,
     label: (@Composable () -> Unit)?,
-    placeholder: (@Composable () -> Unit)?,
+    placeholder: String?,
     leadingIcon: (@Composable () -> Unit)?,
     trailingIcon: (@Composable () -> Unit)?,
     prefix: (@Composable () -> Unit)?,
@@ -97,9 +101,7 @@ private fun Decoration(
                         Spacer(Modifier.width(4.dp))
                     }
                     Box(Modifier.weight(1f)) {
-                        if (empty && placeholder != null) {
-                            CompositionLocalProvider(LocalContentColor provides tokens.tx3) { ProvideTextStyle(textStyle) { placeholder() } }
-                        }
+                        if (empty && placeholder != null) Placeholder(placeholder, textStyle, singleLine)
                         field()
                     }
                     if (suffix != null) {
@@ -123,6 +125,26 @@ private fun Decoration(
     }
 }
 
+/**
+ * What an empty field shows, in the third grey. Screen readers hear it as the field's hint
+ * ([hinted]) rather than as words read on the page.
+ */
+@Composable
+private fun Placeholder(text: String, style: TextStyle, singleLine: Boolean) {
+    Text(
+        text,
+        style = style,
+        color = tokens.tx3,
+        maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.clearAndSetSemantics {},
+    )
+}
+
+/** [placeholder] as the field's hint to screen readers. */
+private fun Modifier.hinted(placeholder: String?): Modifier =
+    if (placeholder == null) this else semantics { hintText = placeholder }
+
 @Composable
 private fun Caption(label: @Composable () -> Unit) {
     CompositionLocalProvider(LocalContentColor provides tokens.tx2) {
@@ -144,7 +166,7 @@ private fun StateField(
     readOnly: Boolean,
     textStyle: TextStyle,
     label: (@Composable () -> Unit)?,
-    placeholder: (@Composable () -> Unit)?,
+    placeholder: String?,
     leadingIcon: (@Composable () -> Unit)?,
     trailingIcon: (@Composable () -> Unit)?,
     prefix: (@Composable () -> Unit)?,
@@ -163,7 +185,7 @@ private fun StateField(
     val singleLine = lineLimits == TextFieldLineLimits.SingleLine
     BasicTextField(
         state,
-        modifier,
+        modifier.hinted(placeholder),
         enabled = enabled,
         readOnly = readOnly,
         inputTransformation = inputTransformation,
@@ -189,7 +211,7 @@ fun TextField(
     readOnly: Boolean = false,
     textStyle: TextStyle = AppTheme.typography.body,
     label: (@Composable () -> Unit)? = null,
-    placeholder: (@Composable () -> Unit)? = null,
+    placeholder: String? = null,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
     prefix: (@Composable () -> Unit)? = null,
@@ -212,7 +234,7 @@ fun OutlinedTextField(
     readOnly: Boolean = false,
     textStyle: TextStyle = AppTheme.typography.body,
     label: (@Composable () -> Unit)? = null,
-    placeholder: (@Composable () -> Unit)? = null,
+    placeholder: String? = null,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
     prefix: (@Composable () -> Unit)? = null,
@@ -252,7 +274,7 @@ fun OutlinedSecureTextField(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     label: (@Composable () -> Unit)? = null,
-    placeholder: (@Composable () -> Unit)? = null,
+    placeholder: String? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
     supportingText: (@Composable () -> Unit)? = null,
     isError: Boolean = false,
@@ -265,7 +287,7 @@ fun OutlinedSecureTextField(
     val style = typed(AppTheme.typography.body, enabled)
     BasicSecureTextField(
         state,
-        modifier,
+        modifier.hinted(placeholder),
         enabled = enabled,
         textStyle = style,
         keyboardOptions = keyboardOptions,
@@ -285,14 +307,14 @@ fun SearchField(
     state: TextFieldState,
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: (@Composable () -> Unit)? = null,
+    placeholder: String? = null,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
     val style = typed(AppTheme.typography.bodyReading.copy(lineHeight = AppTheme.typography.body.lineHeight), true)
     BasicTextField(
         state,
-        modifier,
+        modifier.hinted(placeholder),
         textStyle = style,
         lineLimits = TextFieldLineLimits.SingleLine,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -302,9 +324,7 @@ fun SearchField(
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (leadingIcon != null) CompositionLocalProvider(LocalContentColor provides tokens.tx2) { leadingIcon() }
                 Box(Modifier.weight(1f).padding(horizontal = 4.dp)) {
-                    if (state.text.isEmpty() && placeholder != null) {
-                        CompositionLocalProvider(LocalContentColor provides tokens.tx3) { ProvideTextStyle(style) { placeholder() } }
-                    }
+                    if (state.text.isEmpty() && placeholder != null) Placeholder(placeholder, style, singleLine = true)
                     inner()
                 }
                 if (trailingIcon != null) CompositionLocalProvider(LocalContentColor provides tokens.tx2) { trailingIcon() }

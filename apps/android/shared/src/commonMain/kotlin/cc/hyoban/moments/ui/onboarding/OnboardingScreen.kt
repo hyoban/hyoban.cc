@@ -272,7 +272,7 @@ private fun Connect(container: AppContainer, onBack: () -> Unit, onNext: () -> U
                 Modifier.fillMaxWidth().testTag("onboarding_api_url"),
                 enabled = !busy,
                 label = { Text(stringResource(Res.string.onboarding_api_url)) },
-                placeholder = { Text("https://") },
+                placeholder = "https://",
                 isError = badUrl,
                 supportingText = if (badUrl) { { Text(stringResource(Res.string.onboarding_bad_url)) } } else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),

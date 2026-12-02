@@ -146,7 +146,7 @@ fun HomesScreen(container: AppContainer, onBack: () -> Unit) {
                             SearchField(
                                 state = query,
                                 onSearch = {},
-                                placeholder = { Text(stringResource(Res.string.homes_search), maxLines = 1) },
+                                placeholder = stringResource(Res.string.homes_search),
                                 leadingIcon = { Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(AppIcons.Search, contentDescription = null) } },
                                 modifier = Modifier.testTag("home_search"),
                             )

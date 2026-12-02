@@ -234,7 +234,7 @@ private fun OccasionSheet(container: AppContainer, occasion: Occasion?, lunar: L
                     OutlinedTextField(
                         firstLabel,
                         label = { Text(stringResource(Res.string.occasion_first_label)) },
-                        placeholder = { Text(name.text.toString().ifBlank { stringResource(Res.string.occasion_name) }) },
+                        placeholder = name.text.toString().ifBlank { stringResource(Res.string.occasion_name) },
                         lineLimits = TextFieldLineLimits.SingleLine,
                         modifier = Modifier.fillMaxWidth(),
                     )

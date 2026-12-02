@@ -150,7 +150,7 @@ fun SearchScreen(container: AppContainer, onMoment: (String) -> Unit, onBack: ()
                 state = query,
                 // Searched, the keyboard goes, so what was found has the screen.
                 onSearch = { keyboard?.hide() },
-                placeholder = { Text(stringResource(Res.string.hint_search_everything)) },
+                placeholder = stringResource(Res.string.hint_search_everything),
                 leadingIcon = {
                     Tooltip(stringResource(Res.string.action_back), below = true) {
                         IconButton(onClick = onBack, modifier = Modifier.testTag("back")) {

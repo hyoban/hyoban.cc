@@ -602,7 +602,7 @@ fun NewMomentScreen(
             val wordsField: @Composable () -> Unit = {
                 TextField(
                     words,
-                    placeholder = { Text(stringResource(Res.string.hint_moment_text)) },
+                    placeholder = stringResource(Res.string.hint_moment_text),
                     textStyle = AppTheme.typography.bodyReading,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Default),
                     isError = emptyError,
