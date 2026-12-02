@@ -163,7 +163,7 @@ import androidx.compose.ui.unit.Velocity
 import cc.hyoban.moments.data.trips.TravelCache
 import cc.hyoban.moments.data.trips.isInTrip
 import cc.hyoban.moments.data.trips.momentsOf
-import cc.hyoban.moments.logWarning
+import cc.hyoban.moments.core.logWarning
 import cc.hyoban.moments.plugins.Plugins
 import cc.hyoban.moments.ui.LocalDevice
 import cc.hyoban.moments.ui.LocalMessages

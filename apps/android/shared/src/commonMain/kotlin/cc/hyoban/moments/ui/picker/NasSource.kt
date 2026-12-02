@@ -33,7 +33,7 @@ import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.graphics.ImageBitmap
 import cc.hyoban.moments.data.local.PhotoRef
-import cc.hyoban.moments.logWarning
+import cc.hyoban.moments.core.logWarning
 import cc.hyoban.moments.nas.Nas
 import cc.hyoban.moments.nas.NasAlbum
 import cc.hyoban.moments.nas.NasDay

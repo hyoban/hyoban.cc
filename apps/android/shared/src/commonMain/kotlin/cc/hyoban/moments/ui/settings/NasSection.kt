@@ -25,7 +25,7 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import cc.hyoban.moments.AppContainer
-import cc.hyoban.moments.logWarning
+import cc.hyoban.moments.core.logWarning
 import cc.hyoban.moments.nas.Nas
 import cc.hyoban.moments.nas.NasMatch
 import kotlinx.coroutines.CoroutineScope

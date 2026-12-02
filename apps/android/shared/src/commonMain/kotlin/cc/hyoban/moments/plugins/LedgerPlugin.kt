@@ -2,6 +2,7 @@ package cc.hyoban.moments.plugins
 
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.data.spec.Module
+import cc.hyoban.moments.ledger.LEDGER_DATABASE
 import cc.hyoban.moments.res.Res
 import cc.hyoban.moments.res.me_ledger
 import cc.hyoban.moments.ui.LedgerAccount

@@ -41,7 +41,7 @@ import androidx.compose.ui.semantics.Role
 import cc.hyoban.moments.data.spec.MediaType
 import cc.hyoban.moments.data.spec.Module
 import cc.hyoban.moments.data.spec.MomentMedia
-import cc.hyoban.moments.logWarning
+import cc.hyoban.moments.core.logWarning
 import cc.hyoban.moments.ui.components.PlayBadge
 import cc.hyoban.moments.ui.map.MapTarget
 import cc.hyoban.moments.ui.map.SharedDayTrackMap

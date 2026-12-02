@@ -2,6 +2,7 @@ package cc.hyoban.moments
 
 import android.app.Application
 import android.content.res.Configuration
+import cc.hyoban.moments.core.AndroidApp
 import cc.hyoban.moments.data.Http
 import cc.hyoban.moments.widget.Widgets
 import coil3.ImageLoader

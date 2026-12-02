@@ -23,7 +23,7 @@ import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import cc.hyoban.moments.Setting
+import cc.hyoban.moments.core.Setting
 import cc.hyoban.moments.ui.components.Tooltip
 import cc.hyoban.moments.ui.design.AlertDialog
 import cc.hyoban.moments.ui.design.AppIcons

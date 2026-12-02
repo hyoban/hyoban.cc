@@ -1,5 +1,6 @@
 package cc.hyoban.moments
 
+import cc.hyoban.moments.core.SharedPrefs
 import cc.hyoban.moments.res.*
 import android.content.Context
 import android.net.Uri

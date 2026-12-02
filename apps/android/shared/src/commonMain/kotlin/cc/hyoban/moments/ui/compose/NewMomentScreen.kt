@@ -176,7 +176,7 @@ import cc.hyoban.moments.data.local.SAME_PLACE_METRES
 import cc.hyoban.moments.data.local.imageModel
 import cc.hyoban.moments.data.local.nearestPlaces
 import cc.hyoban.moments.data.spec.NasLink
-import cc.hyoban.moments.logWarning
+import cc.hyoban.moments.core.logWarning
 import cc.hyoban.moments.plugins.Points
 import cc.hyoban.moments.ui.LocalDevice
 import cc.hyoban.moments.ui.StayAt

@@ -59,7 +59,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import java.time.LocalDate
 import java.time.ZoneId
-import cc.hyoban.moments.logWarning
+import cc.hyoban.moments.core.logWarning
 import org.jetbrains.compose.resources.StringResource
 
 /**

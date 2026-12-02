@@ -3,9 +3,9 @@ package cc.hyoban.moments.backup
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.SQLiteStatement
-import cc.hyoban.moments.Prefs
-import cc.hyoban.moments.Setting
-import cc.hyoban.moments.Token
+import cc.hyoban.moments.core.Prefs
+import cc.hyoban.moments.core.Setting
+import cc.hyoban.moments.core.Token
 import cc.hyoban.moments.core.rethrowIfCancellation
 import cc.hyoban.moments.data.Http
 import cc.hyoban.moments.footprints.FixExtras
@@ -39,8 +39,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import cc.hyoban.moments.plugins.FOOTPRINTS_DATABASE
-import cc.hyoban.moments.plugins.LEDGER_DATABASE
+import cc.hyoban.moments.footprints.FOOTPRINTS_DATABASE
+import cc.hyoban.moments.ledger.LEDGER_DATABASE
 
 /** The last backup read, when the phone made it; or why it couldn't be read. */
 data class BackupRead(val madeAt: LocalDateTime?, val failure: String? = null)

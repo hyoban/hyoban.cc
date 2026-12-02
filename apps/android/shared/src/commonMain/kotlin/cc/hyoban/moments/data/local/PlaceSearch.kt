@@ -18,7 +18,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import java.io.IOException
 import cc.hyoban.moments.data.trips.Routers
-import cc.hyoban.moments.logWarning
+import cc.hyoban.moments.core.logWarning
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.delay

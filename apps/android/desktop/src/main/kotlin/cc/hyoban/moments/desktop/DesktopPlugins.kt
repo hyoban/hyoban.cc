@@ -14,8 +14,8 @@ import cc.hyoban.moments.ui.Things
 import cc.hyoban.moments.ui.design.AppIcons
 import org.jetbrains.compose.resources.StringResource
 import cc.hyoban.moments.AppContainer
-import cc.hyoban.moments.FilePrefs
-import cc.hyoban.moments.Token
+import cc.hyoban.moments.core.FilePrefs
+import cc.hyoban.moments.core.Token
 import cc.hyoban.moments.nas.FolderKeep
 import cc.hyoban.moments.nas.Nas
 import cc.hyoban.moments.plugins.Contributions

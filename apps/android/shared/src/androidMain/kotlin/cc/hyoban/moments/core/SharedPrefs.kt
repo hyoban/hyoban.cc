@@ -1,4 +1,4 @@
-package cc.hyoban.moments
+package cc.hyoban.moments.core
 
 import android.content.SharedPreferences
 import androidx.core.content.edit

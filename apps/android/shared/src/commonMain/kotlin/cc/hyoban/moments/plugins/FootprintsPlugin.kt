@@ -3,6 +3,7 @@ package cc.hyoban.moments.plugins
 import androidx.compose.runtime.Composable
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.data.spec.Module
+import cc.hyoban.moments.footprints.FOOTPRINTS_DATABASE
 import cc.hyoban.moments.res.Res
 import cc.hyoban.moments.res.footprints_title
 import cc.hyoban.moments.ui.Atlas
@@ -10,7 +11,7 @@ import cc.hyoban.moments.ui.FootprintSettings
 import cc.hyoban.moments.ui.design.AppIcons
 import androidx.compose.runtime.remember
 import cc.hyoban.moments.footprints.Footprints
-import cc.hyoban.moments.footprints.FootprintsOnMap
+import cc.hyoban.moments.ui.footprints.FootprintsOnMap
 import cc.hyoban.moments.footprints.TravelMode
 import cc.hyoban.moments.ui.map.AtlasFootprintLine
 import cc.hyoban.moments.ui.map.AtlasFootprintMode

@@ -46,8 +46,8 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import cc.hyoban.moments.BuildConfig
-import cc.hyoban.moments.SharedPrefs
-import cc.hyoban.moments.Token
+import cc.hyoban.moments.core.SharedPrefs
+import cc.hyoban.moments.core.Token
 import cc.hyoban.moments.accessibility.PaymentCapture
 import cc.hyoban.moments.backup.BackupWorker
 import cc.hyoban.moments.camera.CameraSettingsScreen

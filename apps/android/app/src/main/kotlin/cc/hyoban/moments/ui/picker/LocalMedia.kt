@@ -23,7 +23,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import cc.hyoban.moments.Settings
-import cc.hyoban.moments.logWarning
+import cc.hyoban.moments.core.logWarning
 
 /** A photo or a video in the phone's gallery, as the media store lists it. */
 data class LocalItem(

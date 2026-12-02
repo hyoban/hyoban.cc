@@ -12,8 +12,8 @@ import androidx.core.graphics.PathParser
 import androidx.exifinterface.media.ExifInterface
 import cc.hyoban.moments.core.rethrowIfCancellation
 import cc.hyoban.moments.ui.design.Sticker
-import cc.hyoban.moments.AndroidApp
-import cc.hyoban.moments.logWarning
+import cc.hyoban.moments.core.AndroidApp
+import cc.hyoban.moments.core.logWarning
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetectorOptions

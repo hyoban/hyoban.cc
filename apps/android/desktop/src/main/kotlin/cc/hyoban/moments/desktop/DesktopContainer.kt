@@ -2,7 +2,7 @@ package cc.hyoban.moments.desktop
 
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import cc.hyoban.moments.AppContainer
-import cc.hyoban.moments.FilePrefs
+import cc.hyoban.moments.core.FilePrefs
 import cc.hyoban.moments.Settings
 import cc.hyoban.moments.data.store.Outside
 import cc.hyoban.moments.data.store.OutsideChanges

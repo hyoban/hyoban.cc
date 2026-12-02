@@ -36,7 +36,7 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.zip.ZipInputStream
-import cc.hyoban.moments.logWarning
+import cc.hyoban.moments.core.logWarning
 
 // Swarm's (Foursquare's) data export, a zip of JSON files and a `pix/` of the photos: the
 // check-ins (`checkins<n>.json`), the photos of them (`photos<n>.json`), and more that isn't

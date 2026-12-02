@@ -13,7 +13,7 @@ import cc.hyoban.moments.data.local.fix
 import cc.hyoban.moments.data.spec.TripRecord
 import cc.hyoban.moments.data.trips.isInTrip
 import cc.hyoban.moments.data.trips.momentsOf
-import cc.hyoban.moments.logWarning
+import cc.hyoban.moments.core.logWarning
 import cc.hyoban.moments.plugins.Plugins
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.compose.PlaceChoice

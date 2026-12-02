@@ -45,7 +45,7 @@ import cc.hyoban.moments.data.local.recordTime
 import cc.hyoban.moments.data.spec.Cover
 import cc.hyoban.moments.data.spec.Visibility
 import cc.hyoban.moments.data.things.Checkins
-import cc.hyoban.moments.logWarning
+import cc.hyoban.moments.core.logWarning
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive

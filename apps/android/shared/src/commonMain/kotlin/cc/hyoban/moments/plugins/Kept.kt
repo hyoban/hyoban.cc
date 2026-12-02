@@ -18,12 +18,6 @@ class KeptFiles(
     val left: List<String> = emptyList(),
 )
 
-/** The ledger's database, in the phone's private folder and its backup, which the Mac reads. */
-const val LEDGER_DATABASE = "ledger.sqlite"
-
-/** The footprints' database, in the phone's private folder and its backup, which the Mac reads. */
-const val FOOTPRINTS_DATABASE = "footprints.sqlite"
-
 /** The footprints' connection reminders and their companions' last states, kept as JSON beside it. */
 const val CONNECTION_REMINDERS_FILE = "connection-reminders.json"
 const val COMPANION_CONNECTIONS_FILE = "companion-connections.json"

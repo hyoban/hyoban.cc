@@ -1,5 +1,19 @@
-package cc.hyoban.moments.footprints
+package cc.hyoban.moments.ui.footprints
 
+import cc.hyoban.moments.footprints.FootprintDrawing
+import cc.hyoban.moments.footprints.FootprintHistory
+import cc.hyoban.moments.footprints.RecordingState
+import cc.hyoban.moments.footprints.TRACK_GAP_MS
+import cc.hyoban.moments.footprints.TrackMove
+import cc.hyoban.moments.footprints.TrackPart
+import cc.hyoban.moments.footprints.TrackPoint
+import cc.hyoban.moments.footprints.TrackSelection
+import cc.hyoban.moments.footprints.TrackStats
+import cc.hyoban.moments.footprints.TrackStay
+import cc.hyoban.moments.footprints.TravelMode
+import cc.hyoban.moments.footprints.footprintDrawing
+import cc.hyoban.moments.footprints.trackParts
+import cc.hyoban.moments.footprints.trackStats
 import cc.hyoban.moments.plugins.footprints
 import cc.hyoban.moments.ui.settings.ActionRow
 

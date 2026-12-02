@@ -7,8 +7,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
-import cc.hyoban.moments.Setting
-import cc.hyoban.moments.Token
+import cc.hyoban.moments.core.Setting
+import cc.hyoban.moments.core.Token
 import cc.hyoban.moments.data.Http
 import cc.hyoban.moments.data.HttpException
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +21,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
-import cc.hyoban.moments.SharedPrefs
+import cc.hyoban.moments.core.SharedPrefs
 
 // Backing the phone's databases up to a WebDAV directory of the owner's: once a day while
 // 每天自动备份 is turned on (it starts off), or when 立即备份 is tapped, as WorkManager's work. Only the newest
