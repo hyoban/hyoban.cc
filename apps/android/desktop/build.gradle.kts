@@ -98,6 +98,12 @@ compose.desktop {
         // Draws each size while the window is dragged larger or smaller, rather than stretching the
         // last frame; Skiko asks that the content fill the window, which it does under the clear title bar.
         jvmArgs += "-Dskiko.rendering.macos.metalSynchronousLiveResize=true"
+        // LWJGL checks its native library against the hash it shipped with, which packaging's
+        // signing of every library in the jars changes; the library is the one it shipped.
+        jvmArgs += "-Dorg.lwjgl.util.NoHashChecks=true"
+        // LWJGL reaches memory through sun.misc.Unsafe, which JDK 25 still allows but warns about.
+        // Its FFM backend is in the jar's Java 25 classes, which the release's ProGuard leaves out.
+        jvmArgs += "--sun-misc-unsafe-memory-access=allow"
         // Packaged with Temurin 25, fetched by Gradle when it isn't here: Compose needs a jpackage that
         // Android Studio's JDK lacks and refuses Homebrew's.
         // Asked for only when packaging, so other builds neither look for it nor fetch it.
