@@ -36,12 +36,14 @@ import kotlin.math.abs
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import me.saket.telephoto.zoomable.DoubleClickToZoomListener
+import me.saket.telephoto.zoomable.Viewport
 import me.saket.telephoto.zoomable.ZoomSpec
 import me.saket.telephoto.zoomable.ZoomableContentLocation
 import me.saket.telephoto.zoomable.ZoomableState
 import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
 import me.saket.telephoto.zoomable.rememberZoomableImageState
 import me.saket.telephoto.zoomable.rememberZoomableState
+import me.saket.telephoto.zoomable.spatial.CoordinateSpace
 import me.saket.telephoto.zoomable.zoomable
 
 /**
@@ -112,12 +114,12 @@ private fun ZoomableModel(
                 if (from != null) {
                     // Its bounds are the model's own only once they have its shape; before, they can
                     // still be the thumbnail's or the whole viewport.
-                    snapshotFlow { zoom.transformedContentBounds }
+                    snapshotFlow { zoom.screenBounds }
                         .first { it.width > 0f && it.height > 0f && abs(it.width / it.height - from.width / from.height) < 0.02f }
                     // Going from its first decode to its tiles moves it again, so it is put back until
                     // it is drawn whole there, or the finger takes over.
                     withTimeoutOrNull(SETTLE_MS) {
-                        snapshotFlow { Triple(zoom.transformedContentBounds, model == null || image.isImageDisplayedInFullQuality, touched) }.first { (now, whole, _) ->
+                        snapshotFlow { Triple(zoom.screenBounds, model == null || image.isImageDisplayedInFullQuality, touched) }.first { (now, whole, _) ->
                             if (touched) return@first true
                             val off = !now.isNear(from)
                             if (off) zoom.moveOnto(from)
@@ -172,7 +174,7 @@ private fun ZoomableModel(
         // tiles but not the thumbnail before it. Its player is a view of its own, which would take
         // every touch from the photo under it, so they go on to the photo too.
         // Read here, as it is composed: a layer's own block isn't told when the zoom moves.
-        val drawn = zoom.transformedContentBounds
+        val drawn = zoom.screenBounds
         if (restored) SideEffect { carry.bounds = drawn.takeIf { zoomed && it.width > 0f } }
         Box(
             Modifier.touchesThrough().fillMaxSize().graphicsLayer { drawnAt(drawn, shape) },
@@ -207,18 +209,26 @@ private fun GraphicsLayerScope.drawnAt(drawn: Rect, shape: Float) {
 /** How long a carried zoom keeps being put back while the original settles. */
 private const val SETTLE_MS = 1500L
 
+/**
+ * Where the content lies in the viewport's space, the whole of it even where it runs past the edges.
+ * Telephoto's coordinate system replaces its bounds of old, still marked experimental.
+ */
+@OptIn(me.saket.telephoto.ExperimentalTelephotoApi::class)
+private val ZoomableState.screenBounds: Rect
+    get() = with(coordinateSystem) { contentBounds(false).rectIn(CoordinateSpace.Viewport) }
+
 private fun Rect.isNear(other: Rect) =
     abs(left - other.left) < 1f && abs(top - other.top) < 1f && abs(width - other.width) < 1f
 
 /** Zooms and pans at once so the content lies on [target], in the viewport's space. */
 private suspend fun ZoomableState.moveOnto(target: Rect) {
-    val now = transformedContentBounds
+    val now = screenBounds
     if (now.width <= 0f) return
     val k = target.width / now.width
     // Scaled about the one point that takes its bounds onto the target's.
     if (abs(k - 1f) > 0.001f) zoomBy(k, Offset((target.left - k * now.left) / (1 - k), (target.top - k * now.top) / (1 - k)), snap())
     // Whatever the zoom made of that point, moved the rest of the way.
-    val moved = transformedContentBounds
+    val moved = screenBounds
     panBy(Offset(target.left - moved.left, target.top - moved.top), snap())
 }
 

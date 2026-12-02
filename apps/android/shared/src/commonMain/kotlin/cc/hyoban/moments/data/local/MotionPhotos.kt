@@ -25,7 +25,7 @@ object MotionPhotos {
 
     private fun read(channel: FileChannel, at: Long, count: Int): ByteArray {
         val buffer = ByteBuffer.allocate(count)
-        while (buffer.hasRemaining() && channel.read(buffer, at + buffer.position()) >= 0) Unit
+        while (buffer.hasRemaining() && channel.read(buffer, at + buffer.position()) >= 0) {}
         return buffer.array()
     }
 
