@@ -317,7 +317,7 @@ class LedgerTest {
         val path = System.getenv("ICOST_EXPORT")
         assumeTrue(path != null && File(path).exists())
         val table = File(path!!).inputStream().use(Xlsx::read)
-        val bundled = File("src/main/assets/ledger-rates.json").readText().let(Rates::parseSeries)
+        val bundled = File("../app/src/main/assets/ledger-rates.json").readText().let(Rates::parseSeries)
         val result = ICostImport.read(table, zone, Rates.EMPTY.with(bundled)) { "id${next++}" }
         println(result.report)
         result.accounts.forEach { println("${it.name}\t${it.kind}\t${it.currency}") }
@@ -466,7 +466,7 @@ class LedgerTest {
                     }
                 }
             }
-            val bundled = File("src/main/assets/ledger-rates.json").readText().let(Rates::parseSeries)
+            val bundled = File("../app/src/main/assets/ledger-rates.json").readText().let(Rates::parseSeries)
             val result = ICostBackup.read(tables, zone, Rates.EMPTY.with(bundled)) { "id${next++}" }
             println(result.report)
             val ledger = Ledger(result.books, result.accounts, result.categories, result.txns.sortedByDescending { it.time }, Rates.EMPTY.with(bundled))

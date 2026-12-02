@@ -59,6 +59,12 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
+        jvmTest.dependencies {
+            // The bundled SQLite, which the stores' tests open their databases with.
+            implementation(libs.sqlite.bundled.jvm)
+        }
+        // Where China's shifted coordinates apply, the file the phone and the Mac carry in their resources.
+        jvmTest.get().resources.srcDir(rootProject.file("app/src/main/resources"))
         jvmMain.dependencies {
             implementation(libs.metadata.extractor)
         }
