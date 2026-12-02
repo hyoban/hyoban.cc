@@ -153,8 +153,7 @@ class BillAssistant(
 Decide whether the page shows a payment the owner has made (money gone out): a payment result, an order or ride paid for, a bill's details. A refund, money received, a pending or failed payment, a confirmation before paying, a cart, or a chat is not one.
 Answer with one JSON object and nothing else:
 {"paid": true or false, "amount": "12.50" (yuan, as paid, positive), "time": "yyyy-MM-ddTHH:mm:ss" (when it started or was paid, the page's local time, or null), "end": "yyyy-MM-ddTHH:mm:ss" (when what it paid for ended, if the page shows a span: leaving a car park, checking out, a ride or a charge finished; else null), "note": short note for the bill such as the merchant and item (or null), "category": the id (like "c12") of the expense category that fits best (or null), "account": the id (like "a3") of the account paid from (or null)}
-Categories are given under their books, id to name, a second-level one as "parent/child"; accounts id to name. Choose the most specific category that fits: a second-level one whenever one of the parent's fits, the parent only when none of them does. Use only ids from the lists given; leave a field null when the page doesn't make it plain. When paid is false, the other fields may be omitted.
-A book marked public shows its bills' notes on the owner's public website. When the category you choose is in such a book, leave out of the note what identifies the owner or their things: license plates, VINs, phone numbers, people's names, the owner's own address, order, tracking or ticket numbers, account or card digits, and verification codes. A merchant's, shop's or station's name is not private: keep it in full, as the page writes it."""
+Categories are given under their books, id to name, a second-level one as "parent/child"; accounts id to name. Choose the most specific category that fits: a second-level one whenever one of the parent's fits, the parent only when none of them does. Use only ids from the lists given; leave a field null when the page doesn't make it plain. When paid is false, the other fields may be omitted."""
 
         /** What heads the owner's 记账说明, saying it wins over the app's own instructions. */
         const val NOTES_HEADING = "The owner's instructions follow. Where they differ from anything above, follow them instead; only the JSON answer and choosing ids from the lists given still hold."
@@ -183,13 +182,13 @@ A book marked public shows its bills' notes on the owner's public website. When 
                 put("now", now.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME))
                 put("zone", now.zone.id)
                 putJsonArray("texts") { pageTexts(words).forEach { add(JsonPrimitive(it)) } }
-                // Each book: whether a bill of today in it is public, and its categories by short id: "c1": "餐饮/饮料".
+                // Each book and its categories by short id: "c1": "餐饮/饮料". Whether a bill is public is
+                // the owner's to say, never the model's: it isn't told.
                 putJsonArray("books") {
                     choices.books.forEach { book ->
                         val own = choices.categories.filter { it.book == book.id }
                         if (own.isNotEmpty()) addJsonObject {
                             put("name", book.name)
-                            put("public", book.publicOn(now.toLocalDate()))
                             putJsonObject("categories") {
                                 own.forEach { category ->
                                     put(short.getValue(category.id), listOfNotNull(category.parent?.let { byId[it]?.name }, category.name).joinToString("/"))

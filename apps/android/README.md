@@ -115,8 +115,8 @@ it into its own entry, shown in 发布更改 as 单独发布 with nothing to tak
   `data/ai/BillAssistant`): it reads the
   page of whatever app is in front (not Here's own) through the accessibility service and sends
   the app's name and the page's text, the names of the open books' expense categories and open
-  accounts (no balances or bills), whether each book's bills of today are public (so a public note
-  leaves out plates, numbers and names), the device's time and zone, and 记账说明 (after the app's
+  accounts (no balances or bills; never which books are public: that is the owner's), the device's
+  time and zone, and 记账说明 (after the app's
   instructions, followed over them where they differ) to the AI service set for 和 AI 规划, as 记账模型 (empty: 规划's model; one that
   doesn't think answers in a fraction of the time). Each id goes as a short one (`c1`, `a1`) and the
   model is asked not to think. A sheet (`ui/ledger/QuickBillSheet`, in the service's own overlay window,
