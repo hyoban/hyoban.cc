@@ -26,20 +26,29 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+      - name: Use sample data for fork pull requests
+        id: fixtures
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          echo "HYOBAN_DATA_ROOT=$GITHUB_WORKSPACE/packages/data-spec/test/fixtures/data" >> "$GITHUB_ENV"
+          echo "SKIP_PAGE_OG_IMAGES=1" >> "$GITHUB_ENV"
       # Astro's check loads the site's config, which reads the API like a build.
       - run: pnpm check
         env:
           MOMENTS_API_TOKEN: ${{ secrets.MOMENTS_API_TOKEN }}
       # The records are the API's alone: the audit reads its export, and the build fetches it.
       - name: Export the API into data/
+        if: steps.fixtures.outcome == 'skipped'
         env:
           MOMENTS_API_TOKEN: ${{ secrets.MOMENTS_API_TOKEN }}
         run: pnpm data:export
       - name: Audit Moments
+        if: steps.fixtures.outcome == 'skipped'
         run: pnpm moments:audit
       # With CI set the build draws every share card; keep them between runs, as Workers
       # Builds does, so a run draws only the cards that changed. The build prunes unused ones.
       - uses: actions/cache@v6
+        if: steps.fixtures.outcome == 'skipped'
         with:
           path: |
             apps/web/node_modules/.astro/share-cards

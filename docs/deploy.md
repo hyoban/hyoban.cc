@@ -71,13 +71,13 @@ Stream them with `npx wrangler tail hyoban-cc-api`.
 | `android-release.yml` | tag `android-v*`            | the signed APK in a GitHub release, which the app updates itself from                                                                               |
 | `mac-release.yml`     | tag `mac-v*`                | the Mac app's DMG in a GitHub release                                                                                                               |
 
-`verify.yml` exports the API into `data/` to audit every Moment and builds the site from the
-API, caching share cards in the Actions cache. Its weekly run also checks every referenced
-R2 object (`moments:audit --remote`). The workflows run Node 24; the repository pins no Node
-version, so Workers Builds uses its own default.
+`verify.yml` uses the bundled fixture records for the site check and build on pull requests
+from forks. Trusted runs export the API into `data/` to audit every Moment and build the site
+from the API, caching share cards. The weekly run also checks every referenced R2 object
+(`moments:audit --remote`). The workflows run Node 24. Workers Builds uses its default Node version.
 
-Repository secrets: `MOMENTS_API_TOKEN` (one of the API's `API_TOKENS`) for the export and
-build in `verify.yml`, and the `ANDROID_RELEASE_*` signing secrets for
+Repository secrets: `MOMENTS_API_TOKEN` (one of the API's `API_TOKENS`) for the site check,
+export and build in `verify.yml`, and the `ANDROID_RELEASE_*` signing secrets for
 `android-release.yml` ([the app's README](../apps/android/README.md#releasing)).
 
 ## Recovering from a bad write
