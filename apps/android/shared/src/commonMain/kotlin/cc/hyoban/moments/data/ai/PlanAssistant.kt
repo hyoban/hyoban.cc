@@ -1,5 +1,6 @@
 package cc.hyoban.moments.data.ai
 
+import cc.hyoban.moments.core.LenientJson
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.core.rethrowIfCancellation
 import cc.hyoban.moments.data.Http
@@ -11,7 +12,6 @@ import cc.hyoban.moments.plugins.Points
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -333,7 +333,7 @@ class PlanAssistant(
     }
 
     companion object {
-        private val json = Json { ignoreUnknownKeys = true }
+        private val json = LenientJson
 
         /** How many rounds of lookups a turn may take before the model must answer. */
         const val MAX_LOOKUP_ROUNDS = 10

@@ -1,5 +1,6 @@
 package cc.hyoban.moments.data.ai
 
+import cc.hyoban.moments.core.LenientJson
 import cc.hyoban.moments.data.Http
 import cc.hyoban.moments.data.HttpException
 import cc.hyoban.moments.ledger.CategoryType
@@ -7,7 +8,6 @@ import cc.hyoban.moments.ledger.Ledger
 import cc.hyoban.moments.ledger.Payment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
@@ -95,7 +95,7 @@ class BillAssistant(
     }
 
     companion object {
-        private val json = Json { ignoreUnknownKeys = true }
+        private val json = LenientJson
 
         /** What a service answers for a field it doesn't take. */
         private val REFUSED = setOf(400, 422)

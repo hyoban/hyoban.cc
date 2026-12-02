@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.picker
 
+import cc.hyoban.moments.core.LenientJson
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,7 +54,6 @@ import cc.hyoban.moments.ui.settings.SegmentedGroup
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.tokens
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import java.time.LocalDate
@@ -147,7 +147,7 @@ data class PhotoFilter(
 
     companion object {
         val NONE = PhotoFilter()
-        private val json = Json { ignoreUnknownKeys = true }
+        private val json = LenientJson
 
         fun decode(text: String): PhotoFilter =
             if (text.isEmpty()) NONE else runCatching { json.decodeFromString(serializer(), text) }.getOrDefault(NONE)

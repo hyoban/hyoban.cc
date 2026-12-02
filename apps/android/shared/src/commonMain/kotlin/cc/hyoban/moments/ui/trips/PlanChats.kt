@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.trips
 
+import cc.hyoban.moments.core.LenientJson
 import cc.hyoban.moments.data.ai.FoundNote
 import cc.hyoban.moments.data.ai.FoundPlace
 import cc.hyoban.moments.data.ai.PlanItem
@@ -40,7 +41,7 @@ import java.io.File
 
 /** Every plan's conversation, kept in [file]; changes written a moment after they settle, on [scope]. */
 class PlanChats(private val file: File, private val scope: CoroutineScope) {
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = LenientJson
     private val open = HashMap<String, PlanChat>()
 
     /** What the file held for the plans not opened since, written back as it was. */

@@ -1,5 +1,6 @@
 package cc.hyoban.moments.data.ai
 
+import cc.hyoban.moments.core.LenientJson
 import cc.hyoban.moments.data.Http
 import cc.hyoban.moments.data.HttpException
 import cc.hyoban.moments.data.await
@@ -178,7 +179,7 @@ class ChatClient(
     }
 
     companion object {
-        private val json = Json { ignoreUnknownKeys = true }
+        private val json = LenientJson
 
         /** What a service answers when it won't stream as asked. */
         val STREAM_REFUSED = setOf(400, 404, 405, 415, 422, 501)

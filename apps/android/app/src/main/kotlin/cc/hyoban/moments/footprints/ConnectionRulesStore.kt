@@ -1,17 +1,17 @@
 package cc.hyoban.moments.footprints
 
+import cc.hyoban.moments.core.LenientJson
 import android.content.Context
 import android.util.AtomicFile
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.serialization.json.Json
 
 /** Small local-only settings file, independent of the track database and API export. Calls use IO. */
 class ConnectionRulesStore(context: Context) {
     // Preserve the original filename so existing device selections survive upgrades.
     private val file = AtomicFile(File(context.noBackupFilesDir, "connection-reminders.json"))
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = LenientJson
     private var loaded = false
     private val _rules = MutableStateFlow(ConnectionRules())
     val rules = _rules.asStateFlow()

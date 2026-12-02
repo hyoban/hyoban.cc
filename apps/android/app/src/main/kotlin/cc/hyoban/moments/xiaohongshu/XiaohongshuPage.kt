@@ -1,7 +1,7 @@
 package cc.hyoban.moments.xiaohongshu
 
+import cc.hyoban.moments.core.LenientJson
 import cc.hyoban.moments.data.ai.FoundNote
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -155,7 +155,7 @@ object XiaohongshuPage {
         })()
     """.trimIndent()
 
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = LenientJson
 
     /** What `evaluateJavascript` hands back for a script that returns a string: that string, quoted as JSON. */
     fun unquoted(result: String?): String? =

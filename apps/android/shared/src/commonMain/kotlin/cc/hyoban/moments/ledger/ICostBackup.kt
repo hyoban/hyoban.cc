@@ -1,9 +1,9 @@
 package cc.hyoban.moments.ledger
 
+import cc.hyoban.moments.core.LenientJson
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -349,7 +349,7 @@ object ICostBackup {
         )
     }
 
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = LenientJson
 
     private fun extendedOf(text: String?): JsonObject? =
         text?.takeIf { it.isNotBlank() }?.let { runCatching { json.parseToJsonElement(it) as? JsonObject }.getOrNull() }

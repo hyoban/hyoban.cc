@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ledger
 
+import cc.hyoban.moments.core.LenientJson
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
@@ -17,7 +18,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import cc.hyoban.moments.data.store.SiteBill
-import kotlinx.serialization.json.Json
 
 /**
  * The ledger on this phone: an SQLite database in `noBackupFilesDir`, outside the API's sync and
@@ -299,7 +299,7 @@ class LedgerStore(private val context: Context) : SQLiteOpenHelper(
 
 /** Where a bill deleted here waits, as it last was, for the site to have it taken off. */
 private const val GONE = "CREATE TABLE gone (id TEXT PRIMARY KEY, txn TEXT NOT NULL)"
-private val GONE_JSON = Json { ignoreUnknownKeys = true }
+private val GONE_JSON = LenientJson
 
 private fun Cursor.stringOrNull(index: Int): String? = if (isNull(index)) null else getString(index)
 private fun Cursor.longOrNull(index: Int): Long? = if (isNull(index)) null else getLong(index)

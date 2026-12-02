@@ -1,5 +1,6 @@
 package cc.hyoban.moments.data.trips
 
+import cc.hyoban.moments.core.LenientJson
 import cc.hyoban.moments.data.Http
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -9,7 +10,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
 
@@ -33,7 +33,7 @@ fun parseRoutes(text: String): Map<String, List<RouteSegment>>? = parseAnswer(te
 
 /** An answer from `GET /v2/routes`: the revision it is of, and the routes. */
 private fun parseAnswer(text: String): Pair<Long, Map<String, List<RouteSegment>>>? = try {
-    val answer = Json { ignoreUnknownKeys = true }.decodeFromString(RoutesResponse.serializer(), text)
+    val answer = LenientJson.decodeFromString(RoutesResponse.serializer(), text)
     answer.revision to answer.trips.mapValues { (_, segments) ->
         segments.map { segment ->
             RouteSegment(segment.line.filter { it.size >= 2 }.map { it[0] to it[1] }, segment.straight)

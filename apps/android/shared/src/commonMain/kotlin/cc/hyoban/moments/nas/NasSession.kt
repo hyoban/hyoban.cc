@@ -1,5 +1,6 @@
 package cc.hyoban.moments.nas
 
+import cc.hyoban.moments.core.LenientJson
 import cc.hyoban.moments.core.Prefs
 import cc.hyoban.moments.core.Setting
 import cc.hyoban.moments.core.Token
@@ -18,7 +19,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -97,7 +97,7 @@ internal class NasSession(
     /** Where the home network is tried while signed in elsewhere, so no call waits on it. */
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = LenientJson
     private val jsonType = "application/json".toMediaType()
 
     // Reaching the NAS ------------------------------------------------------------------
