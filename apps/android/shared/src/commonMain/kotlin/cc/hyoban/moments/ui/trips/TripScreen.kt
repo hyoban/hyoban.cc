@@ -173,7 +173,8 @@ fun TripScreen(
     }
     // A screen of Moments ahead and half one behind composed while the page is idle, as on the
     // timeline, so one scrolled into view is ready rather than composed within the frame it shows.
-    val feedState = rememberLazyListState(cacheWindow = LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 0.5f))
+    val feedState = rememberLazyListState()
+    val feedCache = remember { LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 0.5f) }
     // The trip's photos in a row, each the same size in rounded corners, snapping to its start
     // as they're swiped; each opens its Moment. Headed with an arrow pointing
     // down to the Moments, which it scrolls to on this page, so all of them can be seen without swiping sideways, as a carousel on a
@@ -269,6 +270,7 @@ fun TripScreen(
                         onMoment,
                         modifier = Modifier.fillMaxSize(),
                         state = feedState,
+                        cacheWindow = feedCache,
                         months = false,
                         dayLabel = dayLabel,
                         dayNote = dayNote,
@@ -295,6 +297,7 @@ fun TripScreen(
                     container.mediaUrls,
                     onMoment,
                     state = feedState,
+                    cacheWindow = feedCache,
                     months = false,
                     dayLabel = dayLabel,
                     dayNote = dayNote,

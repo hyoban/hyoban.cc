@@ -201,7 +201,8 @@ fun FeedScreen(
     val ledgerNav = LocalLedgerNav.current
     // A screen ahead and half one behind composed while the list is idle between frames, so a
     // Moment coming into view on a fling is ready rather than composed within the frame it shows.
-    val feedState = rememberLazyListState(cacheWindow = LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 0.5f))
+    val feedState = rememberLazyListState()
+    val feedCache = remember { LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 0.5f) }
     val gridState = rememberLazyStaggeredGridState()
     // The header over the views folds away as they are read back to older days and opens again as
     // they head to today, or as the tab tapped again takes them back to today. How far it is folded is kept, so a page
@@ -325,6 +326,7 @@ fun FeedScreen(
                                     Modifier.weight(1f),
                                     state = feedState,
                                     gridState = gridState,
+                                    cacheWindow = feedCache,
                                     tab = Feed,
                                     selected = chosen.takeIf { twoPane },
                                     onDay = onDay,

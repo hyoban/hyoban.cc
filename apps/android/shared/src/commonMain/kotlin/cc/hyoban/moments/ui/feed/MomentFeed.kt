@@ -39,6 +39,7 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
@@ -130,6 +131,8 @@ fun MomentFeed(
     modifier: Modifier = Modifier,
     state: LazyListState = rememberLazyListState(),
     gridState: LazyStaggeredGridState = rememberLazyStaggeredGridState(),
+    /** How much of the list beyond the screen is composed ahead while it is idle. */
+    cacheWindow: LazyLayoutCacheWindow = androidx.compose.foundation.lazy.LazyListDefaults.cacheWindow(state),
     months: Boolean = true,
     dayLabel: (String) -> String = ::formatDayOfMonth,
     showTrip: Boolean = true,
@@ -274,6 +277,7 @@ fun MomentFeed(
                 Modifier.fillMaxSize(),
                 state = state,
                 contentPadding = PaddingValues(start = columns.margin, top = LocalTopClearance.current, end = columns.margin, bottom = bottom),
+                cacheWindow = cacheWindow,
             ) { CountingScope(this).run {
                 leadingRows(leading)
                 var month: String? = null

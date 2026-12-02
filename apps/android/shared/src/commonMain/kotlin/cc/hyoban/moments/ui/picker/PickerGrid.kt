@@ -133,9 +133,8 @@ fun Grid(
         var at = lead
         groups.map { (_, picks) -> (at to picks.firstOrNull()?.day?.let(YearMonth::from)).also { at += 1 + picks.size } }
     }
-    // A screen of photos ahead and half one behind composed, and their thumbnails asked for, while
-    // the grid is idle, so a fling shows them rather than empty cells.
-    val state = rememberLazyGridState(cacheWindow = LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 0.5f))
+    val state = rememberLazyGridState()
+    val cache = remember { LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 0.5f) }
     // More of a source read a page at a time, as the grid nears the end of what is read.
     val nearEnd by rememberUpdatedState(onNearEnd)
     LaunchedEffect(state) {
@@ -290,6 +289,9 @@ fun Grid(
                 if (origin.isSpecified && size.width > 0f) transformOrigin = TransformOrigin(origin.x / size.width, origin.y / size.height)
             }.testTag("picker_grid"),
             state = state,
+            // A screen of photos ahead and half one behind composed, and their thumbnails asked for,
+            // while the grid is idle, so a fling shows them rather than empty cells.
+            cacheWindow = cache,
             contentPadding = PaddingValues(top = LocalTopClearance.current, bottom = 120.dp),
             horizontalArrangement = Arrangement.spacedBy(hairline),
             verticalArrangement = Arrangement.spacedBy(hairline),
