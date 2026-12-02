@@ -1,6 +1,7 @@
 package cc.hyoban.moments
 
 import cc.hyoban.moments.data.spec.Module
+import cc.hyoban.moments.plugins.LedgerPlugin
 import cc.hyoban.moments.plugins.Plugins
 import cc.hyoban.moments.plugins.Plugins.allowedRoute
 import cc.hyoban.moments.plugins.Plugins.moduleOf
@@ -35,7 +36,7 @@ class RoutesTest {
         val off = setOf(Module.LEDGER)
         val isOn = { module: Module -> module !in off }
         assertEquals(Feed, allowedRoute(LedgerHome(1), isOn))
-        assertEquals(NewMoment(), allowedRoute(NewMoment(bill = true), isOn))
+        assertEquals(NewMoment(), allowedRoute(NewMoment(alone = LedgerPlugin.BILL_PART), isOn))
         assertEquals(Things("car"), allowedRoute(Things("car"), isOn))
         assertEquals(Moment("x"), allowedRoute(Moment("x"), isOn))
         assertEquals(LedgerHome(1), allowedRoute(LedgerHome(1)) { true })

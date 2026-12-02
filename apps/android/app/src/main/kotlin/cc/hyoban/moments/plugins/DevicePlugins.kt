@@ -225,6 +225,7 @@ internal object GalleryPlugin : Plugin, MeRowItem, PhonePageSet {
         // Where its photos were taken, read again from the gallery, so not backed up.
         add(Points.kept, KeptFiles(left = listOf("gallery-places.tsv")))
         add(PhonePoints.pages, this@GalleryPlugin)
+        add(Points.pages, DevicePage(GalleryAlbums, "albums"))
         add(PhonePoints.needs, *GalleryNeeds.all.toTypedArray())
     }
 
@@ -252,6 +253,7 @@ internal object SideKeyPlugin : Plugin, MeRowItem, PhonePageSet, StartWork {
     override fun Contributions.contribute() {
         add(PhonePoints.meRows, this@SideKeyPlugin)
         add(PhonePoints.pages, this@SideKeyPlugin)
+        add(Points.pages, DevicePage(SideKeySettings, "side-key"))
         add(PhonePoints.starts, this@SideKeyPlugin)
         add(PhonePoints.needs, *SideKeyNeeds.all.toTypedArray())
     }
@@ -293,6 +295,7 @@ object CameraPlugin : Plugin, MeRowItem, PhonePageSet, StartWork {
         // The pairing is the phone's own, out of the backup.
         add(Points.kept, KeptFiles(left = listOf("camera.json")))
         add(PhonePoints.pages, this@CameraPlugin)
+        add(Points.pages, DevicePage(CameraSettings, "camera"))
         add(PhonePoints.starts, this@CameraPlugin)
         add(PhonePoints.needs, *CameraNeeds.all.toTypedArray())
         add(PhonePoints.channels, CameraChannels.location)
@@ -412,4 +415,14 @@ internal object NasPhone : Plugin {
             )
         }
     }
+}
+
+/**
+ * A device plugin's one settings page: under 我, opened by `moments://[host]`, and open whatever
+ * its switch says, as the page is where it is turned back on.
+ */
+private class DevicePage(private val route: Any, private val host: String) : PageSet {
+    override fun owns(route: Any): Boolean = route == this.route
+    override fun routeOf(link: AppLink): Any? = if (link.host == host) route else null
+    override fun whenOff(route: Any): Any? = null
 }

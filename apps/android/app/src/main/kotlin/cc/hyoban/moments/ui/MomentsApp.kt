@@ -250,7 +250,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     val opened: (Any) -> Any = { route ->
         when {
             !wide -> route
-            route is NewMoment -> EditorDialog(bill = route.bill, stay = route.stay, plan = route.plan)
+            route is NewMoment -> EditorDialog(alone = route.alone, stay = route.stay, plan = route.plan)
             route is EditMoment -> EditorDialog(route.uid)
             else -> route
         }
@@ -265,8 +265,8 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     val entry = stack.lastOrNull { it.route !is EditorDialog }
     // The tab whose page is shown, by its route: one of Tab's, or a menu page's.
     val current: Any? = entry?.let { tabRouteOf(it, it === stack.first()) }
-    val openEditor: (String?, Boolean) -> Unit = { uid, bill ->
-        nav.navigate(opened(if (uid != null) EditMoment(uid) else NewMoment(bill)))
+    val openEditor: (String?, String?) -> Unit = { uid, alone ->
+        nav.navigate(opened(if (uid != null) EditMoment(uid) else NewMoment(alone)))
     }
     // Back from a page with none under it, the one a widget opened over the app, closes it as
     // the system's back does, rather than leaving nothing on screen.
@@ -294,7 +294,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     val momentActions = remember(container, nav) {
         MomentActions(
             canEdit = { uid -> container.publishing.value == null && (container.repository.isLocal(uid) || container.canPublish) },
-            onEdit = { openEditor(it, false) },
+            onEdit = { openEditor(it, null) },
             places = { container.repository.places.value },
             tripOf = { tripOf(it, container.repository.trips.value) },
             onPlace = { nav.goTo(PlaceMoments(it)) },
@@ -318,13 +318,13 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
         }
     }
     // A check-in's record, on the timeline, a day or a place, opens it in the editor, as a Moment with nothing but its place.
-    val checkinNav: (String) -> Unit = { uid -> openEditor(uid, false) }
+    val checkinNav: (String) -> Unit = { uid -> openEditor(uid, null) }
     val ledgerNav = remember(nav) {
         LedgerNav(
             bill = { nav.goTo(LedgerBill(it)) },
             entry = { args ->
                 // A bill of its own is written where a Moment can be written with it.
-                if (args == LedgerEntryArgs()) openEditor(null, true) else nav.navigate(args.route())
+                if (args == LedgerEntryArgs()) openEditor(null, LedgerPlugin.BILL_PART) else nav.navigate(args.route())
             },
             account = { nav.goTo(LedgerAccount(it)) },
             editAccount = { nav.navigate(LedgerAccountEdit(it)) },
@@ -403,7 +403,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     val currentOpenEditor by rememberUpdatedState(openEditor)
     val railedNow by rememberUpdatedState(railed)
     val tabAccessory: @Composable () -> Unit = remember {
-        { NewMomentButton(onClick = { currentOpenEditor(null, false) }, inRail = railedNow) }
+        { NewMomentButton(onClick = { currentOpenEditor(null, null) }, inRail = railedNow) }
     }
     // The tabs' pages, kept composed behind navigation once opened, as the map is.
     val keptTabs = remember { KeptTabs() }
@@ -570,7 +570,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                 // A place shared in goes to the Moment being written, or a new one.
                 viewer = null
                 val writing = nav.top.route.let { shown -> shown is NewMoment || (shown is EditorDialog && shown.uid == null) }
-                if (!writing) openEditor(null, false)
+                if (!writing) openEditor(null, null)
             } else if (intent.action == MainActivity.ACTION_LEDGER_IMPORT) {
                 // An iCost export shared in, imported from the ledger's settings, which take it from the container.
                 viewer = null
@@ -695,7 +695,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                         onMedia = openMedia,
                                         onPlace = openPlace,
                                         onTrip = openTrip,
-                                        onEdit = { openEditor(it, false) },
+                                        onEdit = { openEditor(it, null) },
                                     )
                                 }
                                 screen<Atlas> {
@@ -716,7 +716,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                         onPlace = openPlace,
                                         onTrip = openTrip,
                                         onBack = back,
-                                        onEdit = { openEditor(it, false) },
+                                        onEdit = { openEditor(it, null) },
                                         onDay = openDay,
                                         onChanges = { nav.navigate(Changes) },
                                     )
@@ -777,7 +777,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                         container,
                                         onWrite = { nav.navigate(opened(NewMoment())) },
                                         onMoment = openMoment,
-                                        onEdit = { openEditor(it, false) },
+                                        onEdit = { openEditor(it, null) },
                                     )
                                 }
                                 screen<Preferences> {
@@ -820,7 +820,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                     ThingsScreen(container, onBack = back, onDay = openDay, kind = ThingKind.of(route.kind), open = route.open)
                                 }
                                 screen<NewMoment> { route ->
-                                    NewMomentScreen(container, onBack = back, onSaved = back, alone = LedgerPlugin.BILL_PART.takeIf { route.bill }, stay = StayAt.of(route.stay), plan = route.plan)
+                                    NewMomentScreen(container, onBack = back, onSaved = back, alone = route.alone, stay = StayAt.of(route.stay), plan = route.plan)
                                 }
                                 screen<EditMoment> { route ->
                                     NewMomentScreen(
@@ -846,7 +846,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                                 onSaved = back,
                                                 edit = edit,
                                                 onDeleted = leaveMoment,
-                                                alone = LedgerPlugin.BILL_PART.takeIf { route.bill },
+                                                alone = route.alone,
                                                 stay = StayAt.of(route.stay),
                                                 plan = route.plan,
                                             )
@@ -1196,7 +1196,7 @@ fun pagesOf(route: Any): List<Any> {
 private fun tabOf(route: Any): Any = when (route) {
     Feed, Atlas, Album, Preferences -> route
     is Trip, is TripEdit, is TripPlay, is PlaceMoments -> Atlas
-    SyncSettings, BackupSettings, ServiceSettings, UpdateSettings, Imports, SideKeySettings, CameraSettings, GalleryAlbums, Items, Homes, AlignTimes, Changes, is Things -> Preferences
+    SyncSettings, BackupSettings, ServiceSettings, UpdateSettings, Imports, Items, Homes, AlignTimes, Changes, is Things -> Preferences
     // The plugins' own pages are 我's.
     else -> if (Plugins.registry.all(Points.pages).any { it.owns(route) }) Preferences else Feed
 }
@@ -1224,9 +1224,6 @@ fun routeOf(link: Uri): Any? {
         "items" -> Items
         "homes" -> Homes
         "align-times" -> AlignTimes
-        "side-key" -> SideKeySettings
-        "camera" -> CameraSettings
-        "albums" -> GalleryAlbums
         "new" -> NewMoment()
         "edit" -> id?.let(::EditMoment)
         "changes" -> Changes

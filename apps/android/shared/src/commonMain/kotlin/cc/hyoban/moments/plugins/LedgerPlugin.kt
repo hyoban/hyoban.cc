@@ -18,7 +18,7 @@ import cc.hyoban.moments.ledger.LedgerSource
 
 /** 记账: the ledger's books, bills and accounts, kept on the phone. */
 object LedgerPlugin : Plugin {
-    /** The key of the bill 写动态 writes, alone when opened with [NewMoment.bill]. */
+    /** The key of the bill 写动态 writes, alone when opened with it as [NewMoment.alone]. */
     const val BILL_PART = "bill"
 
     override val module = Module.LEDGER
@@ -49,7 +49,7 @@ private object LedgerPages : PageSet {
     override fun routeOf(link: AppLink): Any? = when (link.host) {
         // The ledger's sums, as 我 opens them.
         "ledger" -> LedgerHome(1)
-        "new-bill" -> NewMoment(bill = true)
+        "new-bill" -> NewMoment(alone = LedgerPlugin.BILL_PART)
         "payment" -> LedgerEntry(
             account = link.query("account"),
             amount = link.query("amount"),
@@ -65,5 +65,5 @@ private object LedgerPages : PageSet {
     }
 
     /** A bill to write alone, with the ledger off, opens a Moment to write. */
-    override fun whenOff(route: Any): Any? = if (route is NewMoment && route.bill) NewMoment() else super.whenOff(route)
+    override fun whenOff(route: Any): Any? = if (route is NewMoment && route.alone == LedgerPlugin.BILL_PART) NewMoment() else super.whenOff(route)
 }
