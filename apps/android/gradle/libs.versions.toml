@@ -10,9 +10,9 @@ agp = "9.5.3"
 # Newer than the Kotlin the Android Gradle plugin bundles, so the root build file pins it;
 # the compiler plugins and kotlin-test must match it.
 kotlin = "2.4.21"
-composeBom = "2026.09.00"
-# Compose Multiplatform, for the code shared with the Mac app; built on the same Compose 1.12 as the BOM.
-composeMultiplatform = "1.12.2"
+composeBom = "2026.11.01"
+# Compose Multiplatform, for the code shared with the Mac app; built on the same Compose 1.13 as the BOM.
+composeMultiplatform = "1.13.0"
 activityCompose = "1.13.0"
 coreKtx = "1.19.1"
 coroutines = "1.11.0"
@@ -20,12 +20,9 @@ lifecycle = "2.11.0"
 navigation3 = "1.2.2"
 serialization = "1.13.0"
 coil = "3.6.3"
-# No longer moved by the Compose BOM, so pinned to its last release.
-# Ahead of the BOM's 1.4 for the flexible top app bars, whose subtitle a pushed page's bar
-# needs; it is built on the same Compose 1.12 as the BOM.
 junit = "4.13.2"
 testRunner = "1.7.0"
-maplibreCompose = "0.21.0-hyoban.2"
+maplibreCompose = "0.21.0-hyoban.3"
 media3 = "1.11.1"
 # The OkHttp Coil and Media3 are built against; the app shares one client with them.
 okhttp = "4.12.0"

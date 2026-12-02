@@ -32,8 +32,8 @@ download_repository \
 
 download_repository \
   "maplibre-compose" \
-  "https://github.com/hyoban/maplibre-compose/releases/download/here-android-v0.21.0-hyoban.2/maplibre-compose-maven-0.21.0-hyoban.2.zip" \
-  "7d794122b3f93973f8e050db6961e3354d8a47a615dd093f901dfb1db4bc55c2" \
+  "https://github.com/hyoban/maplibre-compose/releases/download/here-android-v0.21.0-hyoban.3/maplibre-compose-maven-0.21.0-hyoban.3.zip" \
+  "50db7dbca5506043e2db07c15bd023fe8c12649fec0e355c375e5197c226fc03" \
   "$repository_root/compose"
 
 printf 'MapLibre Maven repositories are ready in %s\n' "$repository_root"

@@ -39,7 +39,10 @@ val appVersionCode: Int = appVersion.split(".").map(String::toInt)
 
 android {
     namespace = "cc.hyoban.moments"
-    compileSdk = 37
+    compileSdk {
+        // Compose 1.13 needs 37.1 or later.
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = appId

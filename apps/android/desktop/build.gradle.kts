@@ -141,7 +141,12 @@ compose.desktop {
     }
 }
 
-tasks.matching { it.name in setOf("createDistributable", "packageDmg", "packageReleaseDmg", "createReleaseDistributable") }
+tasks.matching {
+    it.name in setOf(
+        "createDistributable", "createDistributableImpl", "createReleaseDistributable",
+        "createReleaseDistributableImpl", "packageDmg", "packageReleaseDmg",
+    )
+}
     .configureEach { dependsOn(renderIcon) }
 
 // The runtime's modules compressed, as Compose's jlink can but doesn't offer to set: it halves what

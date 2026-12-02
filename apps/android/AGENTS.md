@@ -224,6 +224,8 @@ passed on a copy.
 - When the system confirms an action itself (a gallery photo to its bin), don't ask first too.
 - Haptics are the design's roles from `rememberHaptics()` (`ui/design/Haptics.kt`), never
   `HapticFeedbackType`.
+- Taps keep the system's click sound, which Compose's `clickable` plays from 1.13 (the owner's
+  choice); don't mute it.
 - Touch targets: a 40dp button keeps a 48dp target (`minimumInteractiveComponentSize`); a 36dp
   chip is laid out at its own size, so chip rows stand 8dp apart.
 - Strings are Compose resources in `:shared` (`composeResources/values`, Chinese, and
