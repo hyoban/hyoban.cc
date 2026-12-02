@@ -20,6 +20,13 @@ kotlin {
         minSdk = 31
         // The words both apps show are Compose resources, which an Android library packs as assets.
         androidResources { enable = true }
+        // The phone's own code is Java 17 bytecode and inlines this module's functions, so the
+        // Android build matches it; the Mac's JVM build keeps the toolchain's 25.
+        compilations.configureEach {
+            compileTaskProvider.configure {
+                compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
+            }
+        }
     }
 
     jvm()

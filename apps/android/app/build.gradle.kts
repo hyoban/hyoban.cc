@@ -132,12 +132,6 @@ android {
     }
 }
 
-// Material 3 Expressive throughout, its components still marked experimental.
-kotlin {
-    compilerOptions {
-    }
-}
-
 dependencies {
     implementation(project(":shared"))
     implementation(libs.shizuku.api)
