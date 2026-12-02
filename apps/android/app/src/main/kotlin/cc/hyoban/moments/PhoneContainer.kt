@@ -103,10 +103,12 @@ class PhoneContainer private constructor(
     private val sharedDirectory = File(context.cacheDir, "shared")
 
     init {
-        // Shared photos no draft took within a day are left behind.
-        sharedDirectory.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > DAY_MS }?.forEach(File::delete)
-        // Routes were once kept per trip from the site's trip pages, under routes/.
-        File(context.filesDir, "routes").takeIf { it.isDirectory }?.deleteRecursively()
+        scope.launch(Dispatchers.IO) {
+            // Shared photos no draft took within a day are left behind.
+            sharedDirectory.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > DAY_MS }?.forEach(File::delete)
+            // Routes were once kept per trip from the site's trip pages, under routes/.
+            File(appContext.filesDir, "routes").takeIf { it.isDirectory }?.deleteRecursively()
+        }
         scope.launch { ledger.load() }
         // Bills an import in place of the ledger once gave new ids take the site's back, so what
         // was published isn't published again.
@@ -124,7 +126,6 @@ class PhoneContainer private constructor(
                 withContext(Dispatchers.IO) { repository.noteOutside() }
             }
         }
-        start()
         // The videos' disk cache opens its index and database off the main thread, before a
         // video is first opened, rather than in the frame that opens it.
         scope.launch(Dispatchers.IO) { MotionCache.of(appContext) }
@@ -213,6 +214,10 @@ class PhoneContainer private constructor(
     /** The iCost export shared into the app, taken so it is imported once. */
     fun takeSharedExport(): Uri? = _sharedExport.getAndUpdate { null }
 
+    // Started last, once every property of the phone's container has its value.
+    init {
+        start()
+    }
 }
 
 private const val DAY_MS = 24 * 60 * 60 * 1000L
