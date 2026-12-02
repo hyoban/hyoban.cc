@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.trips
 
+import cc.hyoban.moments.ui.design.ConfirmDialog
 import cc.hyoban.moments.ui.components.BackHandler
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
@@ -85,7 +86,6 @@ import cc.hyoban.moments.data.trips.epochOf
 import cc.hyoban.moments.data.trips.isInTrip
 import cc.hyoban.moments.plugins.Plugins
 import cc.hyoban.moments.ui.components.Thumbnail
-import cc.hyoban.moments.ui.design.AlertDialog
 import cc.hyoban.moments.ui.design.ListItemShapes
 import cc.hyoban.moments.ui.design.SearchField
 import cc.hyoban.moments.ui.design.Surface
@@ -400,19 +400,17 @@ fun TripEditScreen(
         }
     }
     if (deleting && id != null) {
-        AlertDialog(
-            onDismissRequest = { deleting = false },
-            title = { Text(stringResource(Res.string.trip_delete_confirm)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    deleting = false
-                    scope.launch {
-                        container.repository.revertTrip(id)
-                        onDeleted()
-                    }
-                }) { Text(stringResource(Res.string.action_delete)) }
+        ConfirmDialog(
+            title = stringResource(Res.string.trip_delete_confirm),
+            confirm = stringResource(Res.string.action_delete),
+            onConfirm = {
+                deleting = false
+                scope.launch {
+                    container.repository.revertTrip(id)
+                    onDeleted()
+                }
             },
-            dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(Res.string.action_cancel)) } },
+            onDismiss = { deleting = false },
         )
     }
     picking?.let { which ->

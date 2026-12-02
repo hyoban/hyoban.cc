@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.ledger
 
+import cc.hyoban.moments.ui.components.TooltipIconButton
 import cc.hyoban.moments.plugins.ledger
 import cc.hyoban.moments.res.*
 import org.jetbrains.compose.resources.StringResource
@@ -178,16 +179,8 @@ fun LedgerScreen(
         titleMenu = titleMenu.takeUnless { sideways },
         actions = {
             // Its settings live here, beside what they are about, not on 我; where it is only shown, on the phone alone.
-            if (writable) Tooltip(stringResource(Res.string.ledger_settings_title), below = true) {
-                IconButton(onClick = nav.settings, modifier = Modifier.testTag("ledger_settings")) {
-                    Icon(AppIcons.Settings, contentDescription = stringResource(Res.string.ledger_settings_title))
-                }
-            }
-            Tooltip(stringResource(Res.string.action_search), below = true) {
-                IconButton(onClick = { nav.list(LedgerFilter(book = book?.id.takeIf { !ledger.allBooks }, search = true)) }, modifier = Modifier.testTag("ledger_search")) {
-                    Icon(AppIcons.Search, contentDescription = stringResource(Res.string.action_search))
-                }
-            }
+            if (writable) TooltipIconButton(stringResource(Res.string.ledger_settings_title), AppIcons.Settings, nav.settings, modifier = Modifier.testTag("ledger_settings"), below = true)
+            TooltipIconButton(stringResource(Res.string.action_search), AppIcons.Search, { nav.list(LedgerFilter(book = book?.id.takeIf { !ledger.allBooks }, search = true)) }, modifier = Modifier.testTag("ledger_search"), below = true)
         },
         centre = if (sideways) { { segments(Modifier.width(SIDE_COLUMN)) } } else null,
         accessory = if (sideways) null else { { segments(Modifier.railPadding().fillMaxWidth().padding(horizontal = Space.gutter, vertical = Space.s)) } },

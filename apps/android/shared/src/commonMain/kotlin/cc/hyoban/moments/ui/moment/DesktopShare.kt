@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.moment
 
+import cc.hyoban.moments.ui.components.TooltipIconButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,13 +22,11 @@ import cc.hyoban.moments.data.media.MediaUrls
 import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.LocalDevice
-import cc.hyoban.moments.ui.components.Tooltip
 import cc.hyoban.moments.ui.components.MediaStill
 import cc.hyoban.moments.ui.design.AppIcons
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.DesktopDialog
 import cc.hyoban.moments.ui.design.Icon
-import cc.hyoban.moments.ui.design.IconButton
 import cc.hyoban.moments.ui.design.ListItem
 import cc.hyoban.moments.ui.design.Text
 import cc.hyoban.moments.ui.design.Toolbar
@@ -67,7 +66,7 @@ fun DesktopShareDialog(
                 title = { Text(stringResource(Res.string.action_share)) },
                 actions = {
                     val close = stringResource(Res.string.action_close)
-                    Tooltip(close) { IconButton(onClick = onDismiss, modifier = Modifier.testTag("share_close")) { Icon(AppIcons.Close, contentDescription = close) } }
+                    TooltipIconButton(close, AppIcons.Close, onDismiss, modifier = Modifier.testTag("share_close"))
                 },
             )
             Row(Modifier.fillMaxWidth()) {

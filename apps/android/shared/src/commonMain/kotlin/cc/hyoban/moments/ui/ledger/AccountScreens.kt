@@ -1,5 +1,7 @@
 package cc.hyoban.moments.ui.ledger
 
+import cc.hyoban.moments.ui.design.ConfirmDialog
+import cc.hyoban.moments.ui.components.TooltipIconButton
 import cc.hyoban.moments.plugins.ledger
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.components.LocalTopClearance
@@ -26,7 +28,6 @@ import cc.hyoban.moments.ui.design.DropdownMenu
 import cc.hyoban.moments.ui.design.DropdownMenuItem
 import cc.hyoban.moments.ui.design.FilterChip
 import cc.hyoban.moments.ui.design.Icon
-import cc.hyoban.moments.ui.design.IconButton
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.OutlinedTextField
 import cc.hyoban.moments.ui.design.Text
@@ -52,7 +53,6 @@ import cc.hyoban.moments.data.money.currencySymbol
 import cc.hyoban.moments.ledger.uses
 import cc.hyoban.moments.ui.components.PageWidth
 import cc.hyoban.moments.ui.components.SubPage
-import cc.hyoban.moments.ui.components.Tooltip
 import cc.hyoban.moments.ui.settings.SegmentedGroup
 import cc.hyoban.moments.ui.settings.SwitchRow
 import cc.hyoban.moments.ui.theme.Space
@@ -81,11 +81,7 @@ fun AccountScreen(container: AppContainer, id: String, nav: LedgerNav) {
         nav.back,
         subtitle = accountKindLabel(account.kind) + " " + account.currency,
         actions = {
-            if (container.ledger.writable) Tooltip(stringResource(Res.string.action_edit), below = true) {
-                IconButton(onClick = { nav.editAccount(id) }, modifier = Modifier.testTag("edit_account")) {
-                    Icon(AppIcons.Pen, contentDescription = stringResource(Res.string.action_edit))
-                }
-            }
+            if (container.ledger.writable) TooltipIconButton(stringResource(Res.string.action_edit), AppIcons.Pen, { nav.editAccount(id) }, modifier = Modifier.testTag("edit_account"), below = true)
         },
     ) {
         BillList(ledger, bills, account.currency, nav, header = {
@@ -242,21 +238,19 @@ fun AccountEditScreen(container: AppContainer, id: String?, nav: LedgerNav) {
         }
     }
     if (deleting && original != null) {
-        AlertDialog(
-            onDismissRequest = { deleting = false },
-            title = { Text(stringResource(Res.string.ledger_delete_account)) },
-            text = { Text(original.name) },
-            confirmButton = {
-                TextButton(onClick = {
-                    deleting = false
-                    scope.launch {
-                        container.ledger.editor?.deleteAccount(original.id)
-                        nav.back()
-                        nav.back()
-                    }
-                }) { Text(stringResource(Res.string.action_delete)) }
+        ConfirmDialog(
+            title = stringResource(Res.string.ledger_delete_account),
+            text = original.name,
+            confirm = stringResource(Res.string.action_delete),
+            onConfirm = {
+                deleting = false
+                scope.launch {
+                    container.ledger.editor?.deleteAccount(original.id)
+                    nav.back()
+                    nav.back()
+                }
             },
-            dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(Res.string.action_cancel)) } },
+            onDismiss = { deleting = false },
         )
     }
 }

@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.trips
 
+import cc.hyoban.moments.ui.components.TooltipIconButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.layout.layout
@@ -169,7 +170,6 @@ import cc.hyoban.moments.ui.LocalDevice
 import cc.hyoban.moments.ui.LocalMessages
 import cc.hyoban.moments.ui.LocalSettings
 import cc.hyoban.moments.ui.LocalSnackbarLift
-import cc.hyoban.moments.ui.components.Tooltip
 import cc.hyoban.moments.ui.compose.formatDistance
 import cc.hyoban.moments.ui.compose.keptEntry
 import cc.hyoban.moments.ui.design.AlertDialog
@@ -674,11 +674,7 @@ fun PlanChatScreen(container: AppContainer, id: String, onBack: () -> Unit, onMo
         subtitle = subtitle,
         actions = {
             if (chat.turns.isNotEmpty()) {
-                Tooltip(clearLabel, below = true) {
-                    IconButton(onClick = { clearing = true }, modifier = Modifier.testTag("plan_chat_clear")) {
-                        Icon(AppIcons.Trash, contentDescription = clearLabel)
-                    }
-                }
+                TooltipIconButton(clearLabel, AppIcons.Trash, { clearing = true }, modifier = Modifier.testTag("plan_chat_clear"), below = true)
             }
         },
     ) {

@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.publish
 
+import cc.hyoban.moments.ui.components.TooltipIconButton
 import cc.hyoban.moments.plugins.nas
 import cc.hyoban.moments.res.*
 import org.jetbrains.compose.resources.StringResource
@@ -95,9 +96,7 @@ import cc.hyoban.moments.data.spec.Place
 import cc.hyoban.moments.data.spec.PlaceKind
 import cc.hyoban.moments.data.spec.showcase
 import cc.hyoban.moments.data.store.Change
-import cc.hyoban.moments.ui.components.Tooltip
 import cc.hyoban.moments.ui.design.AlertDialog
-import cc.hyoban.moments.ui.design.IconButton
 import androidx.compose.runtime.saveable.rememberSaveable
 import cc.hyoban.moments.data.store.PlaceChange
 import cc.hyoban.moments.data.local.Fix
@@ -176,17 +175,9 @@ fun ChangesScreen(container: AppContainer, onMoment: (String) -> Unit, onBack: (
         actions = {
             // While it publishes, a way to stop it; otherwise, with changes waiting, a way to drop them all.
             if (busy) {
-                Tooltip(stringResource(Res.string.action_cancel_publish), below = true) {
-                    IconButton(onClick = container::cancelPublish, modifier = Modifier.testTag("cancel_publish")) {
-                        Icon(AppIcons.Close, contentDescription = stringResource(Res.string.action_cancel_publish))
-                    }
-                }
+                TooltipIconButton(stringResource(Res.string.action_cancel_publish), AppIcons.Close, container::cancelPublish, modifier = Modifier.testTag("cancel_publish"), below = true)
             } else if (pending.size > 0) {
-                Tooltip(stringResource(Res.string.action_clear_changes), below = true) {
-                    IconButton(onClick = { clearing = true }, modifier = Modifier.testTag("clear_changes")) {
-                        Icon(AppIcons.Trash, contentDescription = stringResource(Res.string.action_clear_changes))
-                    }
-                }
+                TooltipIconButton(stringResource(Res.string.action_clear_changes), AppIcons.Trash, { clearing = true }, modifier = Modifier.testTag("clear_changes"), below = true)
             }
         },
     ) {

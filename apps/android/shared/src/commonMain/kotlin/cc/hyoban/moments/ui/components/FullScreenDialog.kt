@@ -26,8 +26,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
-import cc.hyoban.moments.ui.design.Icon
-import cc.hyoban.moments.ui.design.IconButton
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.Surface
 import androidx.compose.runtime.Composable
@@ -78,11 +76,7 @@ fun FullScreenDialog(onDismiss: () -> Unit, actions: @Composable RowScope.() -> 
                     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
                         Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             val label = stringResource(Res.string.action_close)
-                            Tooltip(label, below = true) {
-                                IconButton(onClick = close, modifier = Modifier.testTag("dialog_close")) {
-                                    Icon(AppIcons.Close, contentDescription = label)
-                                }
-                            }
+                            TooltipIconButton(label, AppIcons.Close, close, modifier = Modifier.testTag("dialog_close"), below = true)
                             Spacer(Modifier.weight(1f))
                             actions()
                         }

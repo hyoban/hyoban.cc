@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.trips
 
+import cc.hyoban.moments.ui.components.TooltipIconButton
 
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.plugins.Plugins
@@ -32,7 +33,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import cc.hyoban.moments.ui.design.Icon
-import cc.hyoban.moments.ui.design.IconButton
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.Surface
 import cc.hyoban.moments.ui.design.Text
@@ -59,7 +59,6 @@ import cc.hyoban.moments.ui.components.AppColors
 import cc.hyoban.moments.ui.components.MediaStill
 import cc.hyoban.moments.ui.components.SectionHeader
 import cc.hyoban.moments.ui.components.SubPage
-import cc.hyoban.moments.ui.components.Tooltip
 import cc.hyoban.moments.ui.components.kindLabel
 import cc.hyoban.moments.ui.feed.MomentFeed
 import cc.hyoban.moments.ui.ledger.LedgerFilter
@@ -204,11 +203,7 @@ fun TripScreen(
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
                 val see = stringResource(Res.string.action_see_moments)
-                Tooltip(see) {
-                    IconButton(onClick = { scope.launch { feedState.animateScrollToItem(momentsFrom) } }, modifier = Modifier.testTag("see_moments")) {
-                        Icon(AppIcons.ArrowDown, contentDescription = see)
-                    }
-                }
+                TooltipIconButton(see, AppIcons.ArrowDown, { scope.launch { feedState.animateScrollToItem(momentsFrom) } }, modifier = Modifier.testTag("see_moments"))
             }
             val list = rememberLazyListState()
             LazyRow(
@@ -256,17 +251,9 @@ fun TripScreen(
     // Played back along its route from the bar, once it has Moments to show.
     // The bar holds the map and editing; playing back is the page's one ink button, under the name.
     val actions: @Composable RowScope.() -> Unit = {
-        Tooltip(showOnMap, below = true) {
-            IconButton(onClick = { onMap(trip.id) }, modifier = Modifier.testTag("show_on_map")) {
-                Icon(AppIcons.Map, contentDescription = showOnMap)
-            }
-        }
+        TooltipIconButton(showOnMap, AppIcons.Map, { onMap(trip.id) }, modifier = Modifier.testTag("show_on_map"), below = true)
         val edit = stringResource(Res.string.action_edit_trip)
-        Tooltip(edit, below = true) {
-            IconButton(onClick = { onEdit(trip.id) }, modifier = Modifier.testTag("edit_trip")) {
-                Icon(AppIcons.Pen, contentDescription = edit)
-            }
-        }
+        TooltipIconButton(edit, AppIcons.Pen, { onEdit(trip.id) }, modifier = Modifier.testTag("edit_trip"), below = true)
     }
     SubPage(trip.title, onBack, Modifier.background(AppColors.page), actions = actions, centre = if (sideways) { {} } else null) {
         BoxWithConstraints(Modifier.fillMaxSize()) {

@@ -1,5 +1,7 @@
 package cc.hyoban.moments.ui.ledger
 
+import cc.hyoban.moments.ui.design.ConfirmDialog
+import cc.hyoban.moments.ui.components.TooltipIconButton
 import cc.hyoban.moments.plugins.ledger
 import cc.hyoban.moments.res.*
 import androidx.compose.foundation.layout.Box
@@ -23,7 +25,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import cc.hyoban.moments.ui.design.AlertDialog
 import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.design.IconButton
 import cc.hyoban.moments.ui.design.ListItem
@@ -56,7 +57,6 @@ import cc.hyoban.moments.ledger.Reimburse
 import cc.hyoban.moments.ledger.TxnKind
 import cc.hyoban.moments.ui.components.PageWidth
 import cc.hyoban.moments.ui.components.SubPage
-import cc.hyoban.moments.ui.components.Tooltip
 import cc.hyoban.moments.ui.format.formatDay
 import cc.hyoban.moments.ui.settings.SegmentedGroup
 import cc.hyoban.moments.ui.settings.segmentColors
@@ -108,16 +108,8 @@ fun BillScreen(container: AppContainer, id: String, nav: LedgerNav) {
         nav.back,
         subtitle = ledger.books.firstOrNull { it.id == txn.book }?.name,
         actions = {
-            if (writable) Tooltip(stringResource(Res.string.action_edit), below = true) {
-                IconButton(onClick = { nav.entry(LedgerEntryArgs(edit = txn.id)) }, modifier = Modifier.testTag("edit_bill")) {
-                    Icon(AppIcons.Pen, contentDescription = stringResource(Res.string.action_edit))
-                }
-            }
-            if (writable) Tooltip(stringResource(Res.string.action_delete), below = true) {
-                IconButton(onClick = { deleting = true }, modifier = Modifier.testTag("delete_bill")) {
-                    Icon(AppIcons.Trash, contentDescription = stringResource(Res.string.action_delete))
-                }
-            }
+            if (writable) TooltipIconButton(stringResource(Res.string.action_edit), AppIcons.Pen, { nav.entry(LedgerEntryArgs(edit = txn.id)) }, modifier = Modifier.testTag("edit_bill"), below = true)
+            if (writable) TooltipIconButton(stringResource(Res.string.action_delete), AppIcons.Trash, { deleting = true }, modifier = Modifier.testTag("delete_bill"), below = true)
         },
     ) {
         // On a phone on its side what it was and how much stand in a column at the start, the rest
@@ -297,20 +289,19 @@ fun BillScreen(container: AppContainer, id: String, nav: LedgerNav) {
 
     if (deleting) {
         val dependents = returns.size
-        AlertDialog(
-            onDismissRequest = { deleting = false },
-            title = { Text(stringResource(Res.string.ledger_delete_bill)) },
-            text = { if (dependents > 0) Text(pluralStringResource(Res.plurals.ledger_delete_with_returns, dependents, dependents)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    deleting = false
-                    scope.launch {
-                        container.ledger.editor?.deleteTxns(listOf(txn.id))
-                        nav.back()
-                    }
-                }, modifier = Modifier.testTag("confirm_delete")) { Text(stringResource(Res.string.action_delete)) }
+        ConfirmDialog(
+            title = stringResource(Res.string.ledger_delete_bill),
+            text = if (dependents > 0) pluralStringResource(Res.plurals.ledger_delete_with_returns, dependents, dependents) else null,
+            confirm = stringResource(Res.string.action_delete),
+            onConfirm = {
+                deleting = false
+                scope.launch {
+                    container.ledger.editor?.deleteTxns(listOf(txn.id))
+                    nav.back()
+                }
             },
-            dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(Res.string.action_cancel)) } },
+            onDismiss = { deleting = false },
+            confirmTag = "confirm_delete",
         )
     }
 }

@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.feed
 
+import cc.hyoban.moments.ui.components.TooltipIconButton
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.isMetaPressed
@@ -80,7 +81,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import cc.hyoban.moments.ui.design.FloatingActionButton
 import cc.hyoban.moments.ui.design.Icon
-import cc.hyoban.moments.ui.design.IconButton
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.Text
 import androidx.compose.runtime.Composable
@@ -876,9 +876,7 @@ fun PlaceScreen(
             centre = {},
             actions = {
                 actions.forEach { action ->
-                    Tooltip(action.label, below = true) {
-                        IconButton(onClick = action.onClick, modifier = Modifier.testTag(action.tag)) { Icon(action.icon, contentDescription = action.label) }
-                    }
+                    TooltipIconButton(action.label, action.icon, action.onClick, modifier = Modifier.testTag(action.tag), below = true)
                 }
             },
         ) {

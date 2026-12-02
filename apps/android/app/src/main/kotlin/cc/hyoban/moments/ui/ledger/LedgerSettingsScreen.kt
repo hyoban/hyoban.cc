@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.ledger
 
+import cc.hyoban.moments.ui.design.ConfirmDialog
 import cc.hyoban.moments.core.runSuspendCatching
 import cc.hyoban.moments.plugins.ledger
 import cc.hyoban.moments.res.*
@@ -240,22 +241,20 @@ fun LedgerSettingsScreen(container: PhoneContainer, nav: LedgerNav, startImport:
         }
     }
     restoring?.let { found ->
-        AlertDialog(
-            onDismissRequest = { restoring = null },
-            title = { Text(stringResource(Res.string.ledger_restore)) },
-            text = { Text(stringResource(Res.string.ledger_restore_note, found.txns.size, found.books.size)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    restoring = null
-                    busy = true
-                    scope.launch {
-                        container.ledger.putAll(found.books, found.accounts, found.categories, found.txns, replace = true)
-                        busy = false
-                        show(textOf(Res.string.ledger_restore_done))
-                    }
-                }) { Text(stringResource(Res.string.ledger_replace)) }
+        ConfirmDialog(
+            title = stringResource(Res.string.ledger_restore),
+            text = stringResource(Res.string.ledger_restore_note, found.txns.size, found.books.size),
+            confirm = stringResource(Res.string.ledger_replace),
+            onConfirm = {
+                restoring = null
+                busy = true
+                scope.launch {
+                    container.ledger.putAll(found.books, found.accounts, found.categories, found.txns, replace = true)
+                    busy = false
+                    show(textOf(Res.string.ledger_restore_done))
+                }
             },
-            dismissButton = { TextButton(onClick = { restoring = null }) { Text(stringResource(Res.string.action_cancel)) } },
+            onDismiss = { restoring = null },
         )
     }
 }
@@ -311,12 +310,13 @@ private fun BookSheet(container: PhoneContainer, book: Book, canDelete: Boolean,
         }
     }
     if (confirming) {
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text(stringResource(Res.string.ledger_delete_book)) },
-            text = { Text(stringResource(Res.string.ledger_delete_book_note, book.name)) },
-            confirmButton = { TextButton(onClick = { confirming = false; onDelete() }) { Text(stringResource(Res.string.action_delete), color = tokens.danger) } },
-            dismissButton = { TextButton(onClick = { confirming = false }) { Text(stringResource(Res.string.action_cancel)) } },
+        ConfirmDialog(
+            title = stringResource(Res.string.ledger_delete_book),
+            text = stringResource(Res.string.ledger_delete_book_note, book.name),
+            confirm = stringResource(Res.string.action_delete),
+            onConfirm = { confirming = false; onDelete() },
+            danger = true,
+            onDismiss = { confirming = false },
         )
     }
 }

@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.feed
 
+import cc.hyoban.moments.ui.components.TooltipIconButton
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.LocalSettings
 import cc.hyoban.moments.plugins.Plugins
@@ -47,7 +48,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import cc.hyoban.moments.ui.design.Icon
-import cc.hyoban.moments.ui.design.IconButton
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.Surface
 import cc.hyoban.moments.ui.design.Text
@@ -79,7 +79,6 @@ import cc.hyoban.moments.data.spec.Place
 import cc.hyoban.moments.data.spec.TripRecord
 import cc.hyoban.moments.data.trips.tripOf
 import cc.hyoban.moments.ui.components.Thumbnail
-import cc.hyoban.moments.ui.components.Tooltip
 import cc.hyoban.moments.ui.components.sharedCard
 import cc.hyoban.moments.ui.format.formatDate
 import cc.hyoban.moments.ui.format.formatTime
@@ -159,19 +158,11 @@ fun SearchScreen(container: AppContainer, onMoment: (String) -> Unit, onBack: ()
                 onSearch = { keyboard?.hide() },
                 placeholder = stringResource(Res.string.hint_search_everything),
                 leadingIcon = {
-                    Tooltip(stringResource(Res.string.action_back), below = true) {
-                        IconButton(onClick = onBack, modifier = Modifier.testTag("back")) {
-                            Icon(AppIcons.ArrowLeft, contentDescription = stringResource(Res.string.action_back))
-                        }
-                    }
+                    TooltipIconButton(stringResource(Res.string.action_back), AppIcons.ArrowLeft, onBack, modifier = Modifier.testTag("back"), below = true)
                 },
                 trailingIcon = if (text.isNotEmpty()) {
                     {
-                        Tooltip(stringResource(Res.string.action_clear), below = true) {
-                            IconButton(onClick = { query.clearText() }, modifier = Modifier.testTag("search_clear")) {
-                                Icon(AppIcons.Close, contentDescription = stringResource(Res.string.action_clear))
-                            }
-                        }
+                        TooltipIconButton(stringResource(Res.string.action_clear), AppIcons.Close, { query.clearText() }, modifier = Modifier.testTag("search_clear"), below = true)
                     }
                 } else {
                     null
