@@ -11,10 +11,11 @@ const val DISCOUNT_CATEGORY = "@discount"
 enum class Flow { EXPENSE, INCOME }
 
 /**
- * What one bill adds to the books' sums, in its own currency: a refund takes from its
- * expense's category up to what was spent, and what it brings back beyond that is earned.
+ * What one bill adds to the books' sums, in its own currency, on [date]: a refund takes from its
+ * expense's category on the expense's day up to what was spent, and what it brings back beyond
+ * that is earned on its own day.
  */
-data class Entry(val txn: Txn, val flow: Flow, val category: String?, val amount: Long)
+data class Entry(val txn: Txn, val flow: Flow, val category: String?, val amount: Long, val date: LocalDate = txn.date)
 
 fun entriesOf(ledger: Ledger): List<Entry> {
     val out = mutableListOf<Entry>()
@@ -43,7 +44,7 @@ fun entriesOf(ledger: Ledger): List<Entry> {
                     val room = left.getOrPut(expense.id) { expense.amount }
                     val back = minOf(room, txn.amount)
                     left[expense.id] = room - back
-                    if (back > 0) out += Entry(txn, Flow.EXPENSE, expense.category, -back)
+                    if (back > 0) out += Entry(txn, Flow.EXPENSE, expense.category, -back, expense.date)
                     if (txn.amount > back) out += Entry(txn, Flow.INCOME, expense.category, txn.amount - back)
                 }
             }
@@ -131,10 +132,10 @@ fun summarize(
     val expenseDays = mutableMapOf<LocalDate, Long>()
     val incomeDays = mutableMapOf<LocalDate, Long>()
     for (entry in entries) {
-        val date = entry.txn.date
+        val date = entry.date
         if (start != null && date < start) continue
         if (end != null && date >= end) continue
-        val value = rates.convert(entry.amount, entry.txn.currency, currency, date) ?: entry.amount.also { unconverted++ }
+        val value = rates.convert(entry.amount, entry.txn.currency, currency, entry.txn.date) ?: entry.amount.also { unconverted++ }
         val top = if (entry.category?.startsWith("@") == true) entry.category else topOf(entry.category)
         when (entry.flow) {
             Flow.EXPENSE -> {

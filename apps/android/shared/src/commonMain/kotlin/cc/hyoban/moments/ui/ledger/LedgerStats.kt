@@ -133,7 +133,7 @@ fun StatsView(ledger: Ledger, books: Set<String>, currency: String, nav: LedgerN
     val previous = remember(entries, previousStart, currency, byName) {
         previousStart?.let { summarize(entries, ledger.rates, currency, it, previousEnd, topOf) }
     }
-    val firstDay = remember(entries) { entries.minOfOrNull { it.txn.date } }
+    val firstDay = remember(entries) { entries.minOfOrNull { it.date } }
     val book = books.singleOrNull()
     val period = when (mode) {
         Span.MONTH -> anchor.toString().take(7)

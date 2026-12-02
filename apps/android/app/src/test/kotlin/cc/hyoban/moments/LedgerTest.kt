@@ -104,6 +104,19 @@ class LedgerTest {
         assertEquals(-18300L + 18884L + 0L, ledger.balances.getValue(result.accounts.first { it.name.startsWith("中国") }.id) + 36600 + ledger.balances.getValue(result.accounts.first { it.name.startsWith("微信") }.id) - 18800)
     }
 
+    @Test fun aRefundComesOffItsExpensesDayNotItsOwn() {
+        val ledger = ledgerOf(read(
+            row("2025/08/14 21:07", "支出", "-1000", "购车", account = "中国银行 储蓄卡4049", refund = "400"),
+            row("2026/07/11 23:11", "退款入账", "400", "购车", account = "微信余额（hyoban）"),
+            row("2026/07/12 10:00", "支出", "-50", "停车", account = "中国银行 储蓄卡4049"),
+        ))
+        val of = { year: Int -> summarize(ledger.entries, ledger.rates, "CNY", LocalDate.of(year, 1, 1), LocalDate.of(year + 1, 1, 1)) }
+        assertEquals(60000L, of(2025).expense)
+        assertEquals(60000L, of(2025).expenseByDay.getValue(LocalDate.of(2025, 8, 14)))
+        assertEquals(5000L, of(2026).expense)
+        assertEquals(0L, of(2026).income)
+    }
+
     @Test fun foldsTransferDiscountsAndConvertsCurrencies() {
         val result = read(
             row("2025/02/09 17:40", "还款", "658.33", "还款", "", "余额宝", "花呗", discount = "2.08"),
