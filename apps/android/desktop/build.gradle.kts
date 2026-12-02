@@ -95,6 +95,9 @@ compose.desktop {
     application {
         mainClass = "cc.hyoban.moments.desktop.MainKt"
         jvmArgs += listOf("-Dapple.awt.application.name=Here", "--enable-native-access=ALL-UNNAMED")
+        // Draws each size while the window is dragged larger or smaller, rather than stretching the
+        // last frame; Skiko asks that the content fill the window, which it does under the clear title bar.
+        jvmArgs += "-Dskiko.rendering.macos.metalSynchronousLiveResize=true"
         // Packaged with Temurin 25, fetched by Gradle when it isn't here: Compose needs a jpackage that
         // Android Studio's JDK lacks and refuses Homebrew's.
         // Asked for only when packaging, so other builds neither look for it nor fetch it.
