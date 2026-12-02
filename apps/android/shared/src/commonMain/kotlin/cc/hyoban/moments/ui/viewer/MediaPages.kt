@@ -27,6 +27,9 @@ import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.theme.MediaOverlay
 import cc.hyoban.moments.ui.theme.Space
 import kotlinx.coroutines.delay
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalWindowInfo
+import coil3.compose.LocalPlatformContext
 
 /**
  * What moves of a viewer's items, each its own by key so the bars work the one shown, and the clips
@@ -92,9 +95,9 @@ fun MediaViewerFrame(
     val motions = remember(device, inDialog) { ViewerMotions(device, inDialog) }
     LaunchedEffect(items.map { it.key }) { motions.keepOnly(items.mapTo(HashSet()) { it.key }) }
     val shown = items[pager.currentPage.coerceIn(0, items.lastIndex)]
-    val context = coil3.compose.LocalPlatformContext.current
-    val screen = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.let { maxOf(it.width, it.height) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val context = LocalPlatformContext.current
+    val screen = LocalWindowInfo.current.containerSize.let { maxOf(it.width, it.height) }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(shown.key, pager.isScrollInProgress) {
         if (pager.isScrollInProgress) return@LaunchedEffect
         delay(AHEAD_AFTER)

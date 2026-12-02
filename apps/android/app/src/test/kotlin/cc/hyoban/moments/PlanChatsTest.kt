@@ -45,6 +45,11 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import cc.hyoban.moments.data.ai.FoundNote
+import cc.hyoban.moments.data.local.PlaceSearch
+import cc.hyoban.moments.data.spec.Spec
+import java.time.Instant
+import kotlinx.coroutines.runBlocking
 
 /** A plan's conversation kept on the device and read back as it was. */
 class PlanChatsTest {
@@ -60,7 +65,7 @@ class PlanChatsTest {
             thought(0, "先找寺")
             looked(PlanLookup.Place("a", "浅草寺", Fix(35.71, 139.79), found = listOf(FoundPlace("浅草寺", null, Fix(35.71, 139.79)))))
             thought(1, "再排晚上")
-            looked(PlanLookup.Notes("n", "东京 拉面", found = listOf(cc.hyoban.moments.data.ai.FoundNote("一兰", author = "某人", likes = "30", text = "不保存的正文", link = "https://www.xiaohongshu.com/explore/0123456789abcdef01234567?xsec_token=AB"), cc.hyoban.moments.data.ai.FoundNote("阿夫利"))))
+            looked(PlanLookup.Notes("n", "东京 拉面", found = listOf(FoundNote("一兰", author = "某人", likes = "30", text = "不保存的正文", link = "https://www.xiaohongshu.com/explore/0123456789abcdef01234567?xsec_token=AB"), FoundNote("阿夫利"))))
             suggestions += PlanSuggestion(PlanItem("2026-12-24", "18:00", "看灯", PlanPlace("表参道", Fix(35.66, 139.71)))).also {
                 it.spot = PlanSpot.At(PlaceChoice.New("表参道", Fix(35.66, 139.71)), "表参道")
                 it.added = "m-9"
@@ -158,7 +163,7 @@ class PlanChatsTest {
 
     @Test
     fun aCheckinStillToComeIsPartOfThePlan() {
-        val now = java.time.Instant.parse("2026-11-20T00:00:00Z")
+        val now = Instant.parse("2026-11-20T00:00:00Z")
         assertEquals(true, isAhead("2026-12-21T08:00:00+08:00", now))
         assertEquals(false, isAhead("2026-11-01T08:00:00+08:00", now))
         val trip = TripRecord("t-1", "香港", "2026-12-21", "2026-12-26", planned = true, createdAt = "2026-11-01T00:00:00Z", updatedAt = "2026-11-01T00:00:00Z")
@@ -170,7 +175,7 @@ class PlanChatsTest {
 
     @Test
     fun aLockedCheckinStaysLockedAndSettled() {
-        val entry = cc.hyoban.moments.data.spec.Spec.json.parseToJsonElement(
+        val entry = Spec.json.parseToJsonElement(
             """{"uid":"c-1","at":"2026-12-21T08:00:00+08:00","place":"p-1","locked":true,"parts":{"checkin":{"v":1,"venue":"老家","source":{"app":"phone"}}},"createdAt":"2026-11-01T00:00:00Z","updatedAt":"2026-11-01T00:00:00Z"}""",
         ) as JsonObject
         // Read as locked, and kept so through the editor and back.
@@ -181,14 +186,14 @@ class PlanChatsTest {
         assertEquals(true, (editedEntry(opened, "老家", placeChanged = false)["locked"] as JsonPrimitive).content.toBoolean())
         // Sent as settled, without its id.
         val trip = TripRecord("t-1", "香港", "2026-12-21", "2026-12-26", planned = true, createdAt = "2026-11-01T00:00:00Z", updatedAt = "2026-11-01T00:00:00Z")
-        val records = planRecords(trip, emptyList(), listOf(checkin.keptStop()), listOf(trip), mapOf("p-1" to Place("老家", 35.68, 139.77)), java.time.Instant.parse("2026-11-20T00:00:00Z"))
+        val records = planRecords(trip, emptyList(), listOf(checkin.keptStop()), listOf(trip), mapOf("p-1" to Place("老家", 35.68, 139.77)), Instant.parse("2026-11-20T00:00:00Z"))
         assertNull(records.single().id)
         assertEquals(true, records.single().locked)
     }
 
     @Test
     fun aCheckinMovedToAnotherTimeStaysTheSameCheckin() {
-        val entry = cc.hyoban.moments.data.spec.Spec.json.parseToJsonElement(
+        val entry = Spec.json.parseToJsonElement(
             """{"uid":"c-1","at":"2026-12-21T08:00:00+08:00","place":"p-1","parts":{"checkin":{"v":1,"venue":"老家","source":{"app":"phone"}}},"createdAt":"2026-11-01T00:00:00Z","updatedAt":"2026-11-01T00:00:00Z"}""",
         ) as JsonObject
         val opened = checkinAsMoment(entry)!!
@@ -276,10 +281,10 @@ class PlanChatsTest {
     }
 
     @Test
-    fun takesAPlaceKeptByThatNameBeforeAMap() = kotlinx.coroutines.runBlocking {
+    fun takesAPlaceKeptByThatNameBeforeAMap() = runBlocking {
         val places = mapOf("home" to Place("老家", 35.6812, 139.7671), "station" to Place("东站", 35.6900, 139.7700))
         // Nothing asked of the map: the search would fail if it were.
-        val search = cc.hyoban.moments.data.local.PlaceSearch({ "https://photon.invalid" })
+        val search = PlaceSearch({ "https://photon.invalid" })
         val spot = findSpot(PlanItem("2026-12-26", "16:20", "到家", PlanPlace("老家", Fix(35.6812, 139.7671))), places, search)
         assertEquals(PlanSpot.At(PlaceChoice.Known("home"), "老家"), spot)
     }

@@ -58,6 +58,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
+import androidx.compose.ui.platform.LocalDensity
 
 // Messages at the foot of the screen, one at a time; pulling a list down to refresh it; and a
 // row swiped from its end to take something back.
@@ -164,7 +165,7 @@ fun AppSnackbar(data: SnackbarData, modifier: Modifier = Modifier) {
 fun PullToRefreshBox(isRefreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val scope = rememberCoroutineScope()
     val pull = remember { Animatable(0f) }
-    val threshold = with(androidx.compose.ui.platform.LocalDensity.current) { 80.dp.toPx() }
+    val threshold = with(LocalDensity.current) { 80.dp.toPx() }
     val haptics = rememberHaptics()
     LaunchedEffect(isRefreshing) { pull.animateTo(if (isRefreshing) threshold else 0f, spring(dampingRatio = 1f, stiffness = 500f)) }
     val connection = remember(isRefreshing, threshold, haptics) {

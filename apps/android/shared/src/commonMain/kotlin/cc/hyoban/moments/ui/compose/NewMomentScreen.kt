@@ -170,6 +170,23 @@ import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import kotlinx.coroutines.withContext
+import androidx.compose.runtime.produceState
+import cc.hyoban.moments.data.local.SAME_PLACE_METRES
+import cc.hyoban.moments.data.local.imageModel
+import cc.hyoban.moments.data.local.nearestPlaces
+import cc.hyoban.moments.data.spec.NasLink
+import cc.hyoban.moments.logWarning
+import cc.hyoban.moments.plugins.Points
+import cc.hyoban.moments.ui.LocalDevice
+import cc.hyoban.moments.ui.StayAt
+import cc.hyoban.moments.ui.publish.reachedByName
+import cc.hyoban.moments.ui.viewer.MotionSource
+import cc.hyoban.moments.ui.viewer.PhotoDetails
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.CancellationException
 
 /**
  * A Moment written on the phone: its words, the photos picked for it, and when and where,
@@ -194,11 +211,11 @@ fun NewMomentScreen(
     edit: String? = null,
     onDeleted: () -> Unit = onBack,
     alone: String? = null,
-    stay: cc.hyoban.moments.ui.StayAt? = null,
+    stay: StayAt? = null,
     /** The trip whose plan a new Moment is written into: planned, at its first day's morning. */
     plan: String? = null,
 ) {
-    val device = cc.hyoban.moments.ui.LocalDevice.current
+    val device = LocalDevice.current
     val scope = rememberCoroutineScope()
     val places by container.repository.places.collectAsStateWithLifecycle()
 
@@ -280,7 +297,7 @@ fun NewMomentScreen(
     val planTime = remember(planTrip) {
         planTrip?.let { trip ->
             trip.startAt?.let(OffsetDateTime::parse)
-                ?: java.time.LocalDate.parse(trip.start).atTime(9, 0).atZone(java.time.ZoneId.systemDefault()).toOffsetDateTime()
+                ?: LocalDate.parse(trip.start).atTime(9, 0).atZone(ZoneId.systemDefault()).toOffsetDateTime()
         }
     }
     var chosenTime by remember { mutableStateOf(originalTime ?: planTime) }
@@ -300,13 +317,13 @@ fun NewMomentScreen(
     var reachedBy by rememberSaveable { mutableStateOf(original?.reachedBy) }
     var choosingWay by remember { mutableStateOf(false) }
     val stayFix = remember(stay) { stay?.let { Fix(it.latitude, it.longitude) } }
-    val stayTime = remember(stay) { stay?.let { OffsetDateTime.ofInstant(Instant.ofEpochMilli(it.start), java.time.ZoneId.systemDefault()) } }
-    val stayEnd = remember(stay) { stay?.let { OffsetDateTime.ofInstant(Instant.ofEpochMilli(it.end), java.time.ZoneId.systemDefault()) } }
+    val stayTime = remember(stay) { stay?.let { OffsetDateTime.ofInstant(Instant.ofEpochMilli(it.start), ZoneId.systemDefault()) } }
+    val stayEnd = remember(stay) { stay?.let { OffsetDateTime.ofInstant(Instant.ofEpochMilli(it.end), ZoneId.systemDefault()) } }
     // At a stay, the phone's own place there, as the footprints' list names it.
     val stayPlace = remember(stay) {
         stayFix?.let { at ->
-            cc.hyoban.moments.data.local.nearestPlaces(places, at, limit = 1).firstOrNull()
-                ?.takeIf { (_, metres) -> metres <= cc.hyoban.moments.data.local.SAME_PLACE_METRES }?.let { (id, _) -> PlaceChoice.Known(id) }
+            nearestPlaces(places, at, limit = 1).firstOrNull()
+                ?.takeIf { (_, metres) -> metres <= SAME_PLACE_METRES }?.let { (id, _) -> PlaceChoice.Known(id) }
         }
     }
     var chosenPlace by remember { mutableStateOf(originalPlace) }
@@ -339,7 +356,7 @@ fun NewMomentScreen(
     }
     // A saved photo linked to the NAS goes by the NAS original's EXIF, its place included, which the
     // published copy and the phone's have lost; read once and kept, and only ever on the device.
-    val nasDetails = remember { mutableStateMapOf<PhotoRef, cc.hyoban.moments.ui.viewer.PhotoDetails>() }
+    val nasDetails = remember { mutableStateMapOf<PhotoRef, PhotoDetails>() }
     LaunchedEffect(originalMedia) {
         if (!container.nas.configured) return@LaunchedEffect
         originalMedia.forEach { (ref, media) ->
@@ -347,8 +364,8 @@ fun NewMomentScreen(
             try {
                 nasDetails[ref] = container.mediaDetails.read(media, original?.occurredAt)
             } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                cc.hyoban.moments.logWarning("Moments", "nas: details not read", e)
+                if (e is CancellationException) throw e
+                logWarning("Moments", "nas: details not read", e)
             }
         }
     }
@@ -453,10 +470,10 @@ fun NewMomentScreen(
     val written = text.isNotBlank() || photos.isNotEmpty()
     // Nothing written, nothing eaten, but somewhere: a module's own record there (a check-in), while that module is on.
     val composerSettings = LocalSettings.current
-    val aloneOn = cc.hyoban.moments.plugins.Plugins.registry.on(cc.hyoban.moments.plugins.Points.placeAlone, composerSettings::isOn).isNotEmpty()
+    val aloneOn = Plugins.registry.on(Points.placeAlone, composerSettings::isOn).isNotEmpty()
     // The parts written with it, as their modules have them: what it cost, a bill; each asked
     // every composition, the ones before it saying what was spent.
-    val parts = remember { cc.hyoban.moments.plugins.Plugins.registry.all(cc.hyoban.moments.plugins.Points.composerParts) }
+    val parts = remember { Plugins.registry.all(Points.composerParts) }
     var spent: Spent? = null
     val drafts = parts.map { part ->
         key(part.key) {
@@ -713,7 +730,7 @@ fun NewMomentScreen(
                                         listOf("drive", "walk", "bike", "train").forEach { way ->
                                             val chosen = (reachedBy ?: "drive") == way
                                             DropdownMenuItem(
-                                                text = { Text(cc.hyoban.moments.ui.publish.reachedByName(way)) },
+                                                text = { Text(reachedByName(way)) },
                                                 modifier = if (chosen) Modifier.background(tokens.accentSoft) else Modifier,
                                                 trailingIcon = if (chosen) {
                                                     { Icon(AppIcons.Check, contentDescription = null, tint = tokens.accent) }
@@ -730,7 +747,7 @@ fun NewMomentScreen(
                                 }
                             },
                             modifier = Modifier.testTag("moment_reached_by"),
-                        ) { Text(cc.hyoban.moments.ui.publish.reachedByName(reachedBy)) }
+                        ) { Text(reachedByName(reachedBy)) }
                     }
                 }
                 // 加一项: the parts in a row, each opening its fields when chosen, a tick in place of
@@ -873,7 +890,7 @@ fun NewMomentScreen(
             // The NAS's original of the photo at [ref], linked to it by [link], put in its place, [live]
             // with its clip if the NAS keeps one, to be uploaded anew as [old] was; [arrived] says what
             // else goes with it, or false to leave [ref] as it is.
-            val putInNasOriginal: (PhotoRef, cc.hyoban.moments.data.spec.NasLink, MomentMedia, Boolean, suspend (PhotoRef) -> Boolean) -> Unit = { ref, link, old, live, arrived ->
+            val putInNasOriginal: (PhotoRef, NasLink, MomentMedia, Boolean, suspend (PhotoRef) -> Boolean) -> Unit = { ref, link, old, live, arrived ->
                 replacing = ref
                 scope.launch {
                     try {
@@ -883,8 +900,8 @@ fun NewMomentScreen(
                         if (ref in utility) utility = utility - ref + fresh
                         replaced = replaced + (fresh to old)
                     } catch (e: Exception) {
-                        if (e is kotlinx.coroutines.CancellationException) throw e
-                        cc.hyoban.moments.logWarning("Moments", "nas: original not put in", e)
+                        if (e is CancellationException) throw e
+                        logWarning("Moments", "nas: original not put in", e)
                         showMessage(textOf(Res.string.message_replace_failed))
                     } finally { replacing = null }
                 }
@@ -898,8 +915,8 @@ fun NewMomentScreen(
                 motionSource = { shown ->
                     val ref = refs[shown.uid]
                     val start = ref?.takeIf { it !in originalMedia && shown.type == MediaType.LIVE_PHOTO }?.let { infos[it]?.motionStart }
-                    if (start != null) cc.hyoban.moments.ui.viewer.MotionSource(ref.toString(), start)
-                    else container.mediaUrls.motion(shown)?.let { cc.hyoban.moments.ui.viewer.MotionSource(it) }
+                    if (start != null) MotionSource(ref.toString(), start)
+                    else container.mediaUrls.motion(shown)?.let { MotionSource(it) }
                 },
                 onBack = { viewing = null },
                 caption = { shown ->
@@ -1024,7 +1041,7 @@ fun NewMomentScreen(
                     // a photo new here: its faces and plates covered as it comes in, uploaded anew.
                     val link = originalMedia[ref]?.takeIf { it.published != null }?.nas?.takeIf { container.nas.configured }
                     // Offered only where the site's copy is less than the NAS's original.
-                    val lesser = link != null && androidx.compose.runtime.key(ref) { rememberLesserThanNas(container, originalMedia.getValue(ref), link) }
+                    val lesser = link != null && key(ref) { rememberLesserThanNas(container, originalMedia.getValue(ref), link) }
                     if (link != null && lesser) Tooltip(stringResource(Res.string.action_replace_nas), below = true) {
                         IconButton(
                             onClick = {
@@ -1142,9 +1159,9 @@ private fun draftMedia(ref: PhotoRef, original: MomentMedia?, info: PhotoInfo?, 
  * ([cc.hyoban.moments.ui.picker.lesserThanNas]).
  */
 @Composable
-private fun rememberLesserThanNas(container: AppContainer, media: MomentMedia, link: cc.hyoban.moments.data.spec.NasLink): Boolean {
+private fun rememberLesserThanNas(container: AppContainer, media: MomentMedia, link: NasLink): Boolean {
     // Hidden until the NAS's original says it is larger.
-    return androidx.compose.runtime.produceState(false, media.uid, link) {
+    return produceState(false, media.uid, link) {
         value = container.lesserThanNas(media)
     }.value
 }
@@ -1284,7 +1301,7 @@ private fun PhotoStrip(
                         .testTag("photo_$index"),
                 ) {
                     // The site's photos by their URL, the phone's by their Uri.
-                    AsyncImage(model = cc.hyoban.moments.data.local.imageModel(uri), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    AsyncImage(model = imageModel(uri), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     if (lift > 0f) Box(Modifier.fillMaxSize().background(tokens.tx.copy(alpha = DRAGGED_LAYER * lift)))
                     // At the top, as a Moment's live photo has it: its bottom corners are the cover's and the patches' marks.
                     if (uri in motion && uri !in stills && uri !in masked) MediaBadge(BadgeKind.Live, Modifier.align(Alignment.TopStart).padding(Space.s))
@@ -1435,7 +1452,7 @@ private fun AddTile(icon: ImageVector, label: String, onClick: () -> Unit, modif
 @Composable
 fun TimeDialog(time: OffsetDateTime, onDismiss: () -> Unit, reset: Pair<String, () -> Unit>? = null, onPick: (OffsetDateTime) -> Unit) =
     DateTimeDialog(time.toLocalDate(), time.hour, time.minute, onDismiss, reset) { day, hour, minute ->
-        onPick(OffsetDateTime.of(day, java.time.LocalTime.of(hour, minute), time.offset))
+        onPick(OffsetDateTime.of(day, LocalTime.of(hour, minute), time.offset))
     }
 
 /** Where the editor's own time for a Moment came from: its helper row's words, and its way back to it. */
@@ -1490,7 +1507,7 @@ fun inferredPlace(atStay: PlaceChoice.Known?, photoFix: Fix?, stayFix: Fix?, nam
 
 /** Whether two times are the same to the minute, as the time dialog picks them. */
 fun sameMinute(a: OffsetDateTime, b: OffsetDateTime): Boolean =
-    a.toInstant().truncatedTo(java.time.temporal.ChronoUnit.MINUTES) == b.toInstant().truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
+    a.toInstant().truncatedTo(ChronoUnit.MINUTES) == b.toInstant().truncatedTo(ChronoUnit.MINUTES)
 
 /**
  * The Moment as a record, its photos and videos copied into the app's store first so it

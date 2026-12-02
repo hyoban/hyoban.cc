@@ -35,6 +35,27 @@ import java.awt.Desktop
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.net.URI
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import cc.hyoban.moments.data.spec.MediaType
+import cc.hyoban.moments.data.spec.Module
+import cc.hyoban.moments.data.spec.MomentMedia
+import cc.hyoban.moments.logWarning
+import cc.hyoban.moments.ui.components.PlayBadge
+import cc.hyoban.moments.ui.map.MapTarget
+import cc.hyoban.moments.ui.map.SharedDayTrackMap
+import cc.hyoban.moments.ui.map.SharedPickerMap
+import cc.hyoban.moments.ui.map.SharedPlaceMap
+import cc.hyoban.moments.ui.map.SharedPlaybackMap
+import cc.hyoban.moments.ui.map.SharedTripMap
+import cc.hyoban.moments.ui.moment.DesktopShareDialog
+import cc.hyoban.moments.ui.rememberShowMessage
+import cc.hyoban.moments.ui.viewer.MotionSource
+import cc.hyoban.moments.ui.viewer.ViewerMotion
+import java.net.URLEncoder
+import java.nio.file.Files
+import org.jetbrains.compose.resources.getString
 
 /**
  * The Mac's way with what the pages ask of their device: the shared MapLibre maps, drawn with Metal
@@ -44,29 +65,29 @@ import java.net.URI
 object DesktopDevice : Device {
     @Composable
     override fun TripMap(stops: List<Stop>, segments: List<RouteSegment>, modifier: Modifier) =
-        cc.hyoban.moments.ui.map.SharedTripMap(stops, segments, modifier)
+        SharedTripMap(stops, segments, modifier)
 
     @Composable
-    override fun PlaceMap(place: Place, modifier: Modifier, topInset: Dp) = cc.hyoban.moments.ui.map.SharedPlaceMap(place, modifier, topInset)
+    override fun PlaceMap(place: Place, modifier: Modifier, topInset: Dp) = SharedPlaceMap(place, modifier, topInset)
 
     @Composable
     override fun DayTrackMap(stretches: List<List<Pair<Double, Double>>>, marks: List<DayMark>, modifier: Modifier, topInset: Dp) =
-        cc.hyoban.moments.ui.map.SharedDayTrackMap(stretches, marks, modifier, topInset)
+        SharedDayTrackMap(stretches, marks, modifier, topInset)
 
     @Composable
     override fun PlaybackMap(controller: PlaybackController, clear: List<Dp>, modifier: Modifier, credit: IntArray?) =
-        cc.hyoban.moments.ui.map.SharedPlaybackMap(controller, clear, modifier, credit)
+        SharedPlaybackMap(controller, clear, modifier, credit)
 
     @Composable
     override fun PickerMap(
         places: Map<String, Place>,
         chosen: String?,
-        target: cc.hyoban.moments.ui.map.MapTarget?,
+        target: MapTarget?,
         onCenter: (latitude: Double, longitude: Double, byUser: Boolean) -> Unit,
         onPlace: (String) -> Unit,
         modifier: Modifier,
         onDrag: (Boolean) -> Unit,
-    ) = cc.hyoban.moments.ui.map.SharedPickerMap(places, chosen, target, onCenter, onPlace, modifier, onDrag)
+    ) = SharedPickerMap(places, chosen, target, onCenter, onPlace, modifier, onDrag)
 
     // The system's own file dialog, for pictures; what was chosen comes back at once.
     @Composable
@@ -107,14 +128,14 @@ object DesktopDevice : Device {
     @Composable
     override fun ShareMoment(moment: MomentRecord, urls: MediaUrls, place: String?, trip: String?, onDismiss: () -> Unit) {
         val scope = rememberCoroutineScope()
-        val show = cc.hyoban.moments.ui.rememberShowMessage()
-        cc.hyoban.moments.ui.moment.DesktopShareDialog(
+        val show = rememberShowMessage()
+        DesktopShareDialog(
             moment, urls, place, trip, onDismiss,
             savePhotos = { photos ->
                 scope.launch {
                     val folder = chooseFolder() ?: return@launch
                     val count = withContext(Dispatchers.IO) { savePhotos(photos, urls, folder, moment.dateKey) }
-                    if (count > 0) show(org.jetbrains.compose.resources.getString(Res.string.desktop_photos_saved, count))
+                    if (count > 0) show(getString(Res.string.desktop_photos_saved, count))
                     onDismiss()
                 }
             },
@@ -122,19 +143,19 @@ object DesktopDevice : Device {
     }
 
     // A live photo shows its still; a video is handed to the Mac to play.
-    override fun viewerMotion(type: cc.hyoban.moments.data.spec.MediaType, inDialog: Boolean): cc.hyoban.moments.ui.viewer.ViewerMotion? =
-        if (type == cc.hyoban.moments.data.spec.MediaType.VIDEO) SystemVideo() else null
+    override fun viewerMotion(type: MediaType, inDialog: Boolean): ViewerMotion? =
+        if (type == MediaType.VIDEO) SystemVideo() else null
 
     /** A video played by whatever the Mac opens it with: its play badge over the poster opens it. */
-    private class SystemVideo : cc.hyoban.moments.ui.viewer.ViewerMotion {
+    private class SystemVideo : ViewerMotion {
         private var url: String? = null
 
         @Composable
-        override fun Over(source: cc.hyoban.moments.ui.viewer.MotionSource, active: Boolean, modifier: Modifier) {
+        override fun Over(source: MotionSource, active: Boolean, modifier: Modifier) {
             if (active) this.url = source.url
-            androidx.compose.foundation.layout.Box(modifier, contentAlignment = androidx.compose.ui.Alignment.Center) {
-                cc.hyoban.moments.ui.components.PlayBadge(
-                    androidx.compose.ui.Modifier.clickable(onClickLabel = null, role = androidx.compose.ui.semantics.Role.Button) { open(source.url) },
+            Box(modifier, contentAlignment = Alignment.Center) {
+                PlayBadge(
+                    Modifier.clickable(onClickLabel = null, role = Role.Button) { open(source.url) },
                 )
             }
         }
@@ -149,7 +170,7 @@ object DesktopDevice : Device {
     }
 
     // The one shown kept in a folder, as sharing a Moment keeps its photos.
-    override suspend fun shareMedia(media: cc.hyoban.moments.data.spec.MomentMedia, urls: MediaUrls, text: String, progress: (Float) -> Unit) {
+    override suspend fun shareMedia(media: MomentMedia, urls: MediaUrls, text: String, progress: (Float) -> Unit) {
         if (media.published == null && media.local == null) return
         val folder = chooseFolder() ?: return
         withContext(Dispatchers.IO) { savePhotos(listOf(media), urls, folder, media.takenAt?.take(10) ?: media.uid) }
@@ -191,13 +212,13 @@ object DesktopDevice : Device {
      * own copy while it is there, else the published original, never with where it was taken; how
      * many arrived whole.
      */
-    private fun savePhotos(media: List<cc.hyoban.moments.data.spec.MomentMedia>, urls: MediaUrls, folder: File, day: String): Int {
-        val originals = java.nio.file.Files.createTempDirectory("here-originals-").toFile()
+    private fun savePhotos(media: List<MomentMedia>, urls: MediaUrls, folder: File, day: String): Int {
+        val originals = Files.createTempDirectory("here-originals-").toFile()
         try {
             return media.withIndex().count { (index, item) ->
                 Outgoing.parts(item, withClip = true).map { part ->
                     runCatching { Outgoing.fetch(part, urls, ComputerFiles, folder, originals, "$day-${index + 1}") }
-                        .onFailure { cc.hyoban.moments.logWarning("Moments", "not saved: ${item.uid}", it) }
+                        .onFailure { logWarning("Moments", "not saved: ${item.uid}", it) }
                         .isSuccess
                 }.all { it }
             }
@@ -233,7 +254,7 @@ object DesktopDevice : Device {
     override fun TimelineReady(ready: Boolean) {
     }
 
-    override suspend fun moduleChanged(module: cc.hyoban.moments.data.spec.Module) {
+    override suspend fun moduleChanged(module: Module) {
     }
 
     override fun copyText(text: String) {
@@ -242,7 +263,7 @@ object DesktopDevice : Device {
 
     // Apple's Maps, by the link it takes: the way to the point, named.
     override fun navigateTo(place: Place): Boolean = runCatching {
-        val name = java.net.URLEncoder.encode(place.name, "UTF-8")
+        val name = URLEncoder.encode(place.name, "UTF-8")
         Desktop.getDesktop().browse(URI("https://maps.apple.com/?daddr=${place.latitude},${place.longitude}&q=$name"))
     }.isSuccess
 }

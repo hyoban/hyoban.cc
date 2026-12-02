@@ -37,6 +37,8 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import cc.hyoban.moments.ui.ledger.parseAmount
 import cc.hyoban.moments.ui.ledger.typeKey
+import java.time.LocalDateTime
+import kotlin.io.path.createTempDirectory
 
 class LedgerTest {
     private val zone = ZoneId.of("Asia/Shanghai")
@@ -208,7 +210,7 @@ class LedgerTest {
         val ledger = ledgerOf(first)
         val book = ledger.books.single().id
         // Written from 自动记账 at the payment's second, with its own note and another account.
-        val at = java.time.LocalDateTime.of(2025, 1, 2, 18, 10, 41).atZone(zone).toInstant().toEpochMilli()
+        val at = LocalDateTime.of(2025, 1, 2, 18, 10, 41).atZone(zone).toInstant().toEpochMilli()
         val here = Txn("here", book, TxnKind.EXPENSE, at, 480, 428, "CNY", note = "某某茶饮(某某店)外卖订单")
         val again = read(
             row("2025/01/02 18:10", "支出", "-4.28", "饮料", "", "中国银行 储蓄卡4049", note = "山楂莓莓"),
@@ -450,7 +452,7 @@ class LedgerTest {
     @Test fun readsARealBackup() {
         val path = System.getenv("ICOST_BACKUP")
         assumeTrue(path != null && File(path).exists())
-        val dir = kotlin.io.path.createTempDirectory("icost").toFile()
+        val dir = createTempDirectory("icost").toFile()
         try {
             assertTrue(ICostBackup.isBackup(File(path!!)))
             val database = File(dir, "database.db")

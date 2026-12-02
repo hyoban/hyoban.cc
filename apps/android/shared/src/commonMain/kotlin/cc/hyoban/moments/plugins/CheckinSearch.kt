@@ -21,6 +21,7 @@ import cc.hyoban.moments.ui.feed.ownYear
 import cc.hyoban.moments.ui.format.formatDate
 import cc.hyoban.moments.ui.theme.tokens
 import org.jetbrains.compose.resources.stringResource
+import cc.hyoban.moments.data.things.Checkin
 
 /** The check-ins the search lists: by their venue or their place's name. */
 internal object CheckinsSearch : SearchKind {
@@ -34,7 +35,7 @@ internal object CheckinsSearch : SearchKind {
         }.map(::CheckinFound)
 }
 
-private class CheckinFound(val checkin: cc.hyoban.moments.data.things.Checkin) : SearchFound {
+private class CheckinFound(val checkin: Checkin) : SearchFound {
     override val key get() = "checkin-${checkin.uid}"
     override val at get() = checkin.at
 
@@ -46,7 +47,7 @@ private class CheckinFound(val checkin: cc.hyoban.moments.data.things.Checkin) :
  * when that is named otherwise, 私有 when kept off the site; a tap opens its sheet.
  */
 @Composable
-private fun SearchCheckin(checkin: cc.hyoban.moments.data.things.Checkin, text: String, places: Map<String, Place>, modifier: Modifier) {
+private fun SearchCheckin(checkin: Checkin, text: String, places: Map<String, Place>, modifier: Modifier) {
     val open = LocalCheckinNav.current
     val mark = SpanStyle(background = tokens.accentSoft)
     SearchRow(

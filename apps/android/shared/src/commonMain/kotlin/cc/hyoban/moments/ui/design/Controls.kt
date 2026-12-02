@@ -76,6 +76,8 @@ import cc.hyoban.moments.ui.theme.Corners
 import cc.hyoban.moments.ui.theme.ShadowElevation
 import cc.hyoban.moments.ui.theme.cardBorder
 import cc.hyoban.moments.ui.theme.tokens
+import cc.hyoban.moments.ui.components.DialogSystemBars
+import cc.hyoban.moments.ui.components.hidesSystemBars
 
 // The design system's controls: capsules, the pressed grey for what can be chosen, the
 // accent's soft tint for what is, the ink for the page's main action, text in the text colour,
@@ -412,9 +414,9 @@ fun AlertDialog(
     /** A button on its own at the start of the row, going back to a default (用照片的时间). */
     startButton: (@Composable () -> Unit)? = null,
 ) {
-    val noSystemBars = cc.hyoban.moments.ui.components.hidesSystemBars()
+    val noSystemBars = hidesSystemBars()
     Dialog(onDismissRequest, properties) {
-        cc.hyoban.moments.ui.components.DialogSystemBars(noSystemBars)
+        DialogSystemBars(noSystemBars)
         Surface(
             modifier.sizeIn(minWidth = 280.dp, maxWidth = 560.dp),
             shape = AppTheme.shapes.large,

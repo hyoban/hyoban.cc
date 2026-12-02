@@ -25,6 +25,7 @@ import cc.hyoban.moments.ui.design.TextButton
 import cc.hyoban.moments.ui.theme.MediaOverlay
 import cc.hyoban.moments.ui.theme.Space
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
 
 /**
  * The viewer's one zoomable photo: [still] fitted to the screen, zoomed with two fingers or a double
@@ -51,7 +52,7 @@ expect fun ZoomableMedia(
  * edges moving; fitted inside when they really differ.
  */
 internal fun thumbScale(thumb: ImageBitmap, shape: Float): ContentScale =
-    if (thumb.height > 0 && kotlin.math.abs(thumb.width.toFloat() / thumb.height - shape) / shape < SAME_SHAPE) ContentScale.FillBounds else ContentScale.Fit
+    if (thumb.height > 0 && abs(thumb.width.toFloat() / thumb.height - shape) / shape < SAME_SHAPE) ContentScale.FillBounds else ContentScale.Fit
 
 /** How far a thumbnail's shape may be from its photo's and still be taken for the same, stretched onto it. */
 private const val SAME_SHAPE = 0.03f

@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.map
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import cc.hyoban.moments.Settings
+import cc.hyoban.moments.logWarning
 
 /** A photo or a video in the phone's gallery, as the media store lists it. */
 data class LocalItem(
@@ -54,7 +56,7 @@ data class LocalAlbum(val id: Long, val name: String, val count: Int) {
 fun ownAlbum(name: String?): Boolean = name == "Here" || name?.startsWith("Here Share-") == true
 
 /** Whether [item] is in an album hidden in 相簿, which [settings] keeps. */
-fun hiddenAlbum(settings: cc.hyoban.moments.Settings, item: LocalItem): Boolean =
+fun hiddenAlbum(settings: Settings, item: LocalItem): Boolean =
     item.albumId != null && settings.isAlbumHidden(item.albumId.toString(), ownAlbum(item.album))
 
 /** How much of the gallery the app may see. */
@@ -193,7 +195,7 @@ object LocalMedia {
         context.contentResolver.query(images, arrayOf(MediaStore.MediaColumns._ID), where, MOTION_MARKS.map { "%$it%" }.toTypedArray(), null)?.use { c ->
             buildSet { while (c.moveToNext()) add(c.getLong(0)) }
         }.orEmpty()
-    }.onFailure { cc.hyoban.moments.logWarning("Moments", "gallery: motion photos not listed", it) }.getOrDefault(emptySet())
+    }.onFailure { logWarning("Moments", "gallery: motion photos not listed", it) }.getOrDefault(emptySet())
 
     /** What a motion photo's XMP says of it, Google's and Samsung's and the older Camera's. */
     private val MOTION_MARKS = listOf("MotionPhoto=\"1\"", "MicroVideo=\"1\"", "<GCamera:MotionPhoto>1")

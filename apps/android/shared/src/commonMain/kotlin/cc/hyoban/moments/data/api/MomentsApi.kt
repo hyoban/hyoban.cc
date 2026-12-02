@@ -27,6 +27,7 @@ import okio.BufferedSink
 import okio.source
 import java.io.File
 import java.io.IOException
+import java.time.Duration
 
 // The API (apps/api in the repository), with the owner's token, which every request needs:
 // every row D1 keeps, entries, collections and the places beside them, a page at a time;
@@ -223,8 +224,8 @@ class MomentsApi(
     }
 }
 
-private val UPLOAD_TIMEOUT = java.time.Duration.ofSeconds(60)
-private val PUBLISH_TIMEOUT = java.time.Duration.ofMinutes(3)
+private val UPLOAD_TIMEOUT = Duration.ofSeconds(60)
+private val PUBLISH_TIMEOUT = Duration.ofMinutes(3)
 
 /** A file sent as it is, telling [onSent] of every [STRETCH] or so of it written to the network. */
 private class CountedFileBody(private val file: File, private val type: okhttp3.MediaType, private val onSent: (Long) -> Unit) : RequestBody() {

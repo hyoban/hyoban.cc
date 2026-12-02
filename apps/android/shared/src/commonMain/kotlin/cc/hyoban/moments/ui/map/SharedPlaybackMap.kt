@@ -105,6 +105,7 @@ import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.LineString
 import org.maplibre.spatialk.geojson.Point
 import org.maplibre.spatialk.geojson.Position
+import org.maplibre.compose.map.MapState
 
 // A trip played back on the map as the site draws it: the planned route faint and dashed,
 // the travelled route in ink up to its moving head, every place a dot, and the current names.
@@ -466,7 +467,7 @@ private class SharedPlaybackCamera {
     }
 
     suspend fun update(
-        state: org.maplibre.compose.map.MapState,
+        state: MapState,
         seconds: Double,
         focusAt: Pair<Double, Double>?,
         padding: DpPadding,
@@ -532,7 +533,7 @@ private class SharedPlaybackCamera {
     }
 
     private suspend fun target(
-        state: org.maplibre.compose.map.MapState,
+        state: MapState,
         shot: CameraShot,
         padding: DpPadding,
     ): Triple<String, Double, Pair<Double, Double>?>? {
@@ -566,7 +567,7 @@ private class SharedPlaybackCamera {
     }
 
     private fun apply(
-        state: org.maplibre.compose.map.MapState,
+        state: MapState,
         center: Pair<Double, Double>,
         zoom: Double,
         padding: DpPadding,

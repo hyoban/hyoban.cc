@@ -15,10 +15,14 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import cc.hyoban.moments.PhoneContainer
+import cc.hyoban.moments.ui.PageBuilder
+import cc.hyoban.moments.xiaohongshu.Xiaohongshu
+import cc.hyoban.moments.xiaohongshu.XiaohongshuSignInScreen
 
 /** The phone's Xiaohongshu session, which its sign-in page keeps, as [XiaohongshuPlugin] gives it. */
-val cc.hyoban.moments.PhoneContainer.noteSearch: cc.hyoban.moments.xiaohongshu.Xiaohongshu
-    get() = Plugins.registry.own(Services.noteSearch, this) as cc.hyoban.moments.xiaohongshu.Xiaohongshu
+val PhoneContainer.noteSearch: Xiaohongshu
+    get() = Plugins.registry.own(Services.noteSearch, this) as Xiaohongshu
 
 /**
  * Xiaohongshu's notes for 和 AI 规划 (`search_notes`), on the phone, which reads its website once
@@ -26,7 +30,7 @@ val cc.hyoban.moments.PhoneContainer.noteSearch: cc.hyoban.moments.xiaohongshu.X
  */
 object XiaohongshuPlugin : Plugin, PhonePageSet {
     override fun Contributions.contribute() {
-        provide(Services.noteSearch) { cc.hyoban.moments.xiaohongshu.Xiaohongshu((it as cc.hyoban.moments.PhoneContainer).appContext) }
+        provide(Services.noteSearch) { Xiaohongshu((it as PhoneContainer).appContext) }
         add(Points.planTools, NoteSearchTool { it.container?.noteSearch })
         add(Points.pages, object : PageSet {
             override fun owns(route: Any) = route == NoteSignIn
@@ -34,8 +38,8 @@ object XiaohongshuPlugin : Plugin, PhonePageSet {
         add(PhonePoints.pages, this@XiaohongshuPlugin)
     }
 
-    override fun cc.hyoban.moments.ui.PageBuilder.pages(pages: PhonePages) {
-        screen<NoteSignIn> { cc.hyoban.moments.xiaohongshu.XiaohongshuSignInScreen(pages.container.noteSearch, onBack = pages.back) }
+    override fun PageBuilder.pages(pages: PhonePages) {
+        screen<NoteSignIn> { XiaohongshuSignInScreen(pages.container.noteSearch, onBack = pages.back) }
     }
 }
 

@@ -128,6 +128,31 @@ import cc.hyoban.moments.ui.theme.LocalSurfaceLevel
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.fill
 import kotlin.math.roundToInt
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import cc.hyoban.moments.data.spec.MomentRecord
+import cc.hyoban.moments.data.spec.Place
+import cc.hyoban.moments.footprints.TrackPoint
+import cc.hyoban.moments.footprints.TrackSelection
+import cc.hyoban.moments.footprints.trackSegments
+import cc.hyoban.moments.footprints.trackStats
+import cc.hyoban.moments.plugins.Plugins
+import cc.hyoban.moments.ui.DayMark
+import cc.hyoban.moments.ui.LocalDevice
+import cc.hyoban.moments.ui.MapPoint
+import cc.hyoban.moments.ui.components.railOnLeft
+import cc.hyoban.moments.ui.components.windowHeight
+import cc.hyoban.moments.ui.design.LocalDesktop
+import cc.hyoban.moments.ui.publish.PendingChangesRow
+import cc.hyoban.moments.ui.trips.rememberLegLines
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import kotlin.math.abs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * The timeline tab: every Moment the site shows and those written on the phone, newest first,
@@ -171,14 +196,14 @@ fun FeedScreen(
     val moments by container.livedMoments.collectAsStateWithLifecycle()
     // On a computer, the arrows go from one Moment to the next in the pane beside the list, and
     // Return opens the one chosen as its page (D01).
-    cc.hyoban.moments.ui.components.OnDesktopKey(enabled = twoPane && cc.hyoban.moments.ui.design.LocalDesktop.current) { event ->
-        if (event.type != androidx.compose.ui.input.key.KeyEventType.KeyDown || event.isMetaPressed) return@OnDesktopKey false
+    cc.hyoban.moments.ui.components.OnDesktopKey(enabled = twoPane && LocalDesktop.current) { event ->
+        if (event.type != KeyEventType.KeyDown || event.isMetaPressed) return@OnDesktopKey false
         val index = moments.indexOfFirst { it.uid == chosen }
         when (event.key) {
             // The list reads from the oldest down, so down is the next newer one.
-            androidx.compose.ui.input.key.Key.DirectionDown -> { (if (index < 0) moments.firstOrNull() else moments.getOrNull(index - 1))?.let { chosen = it.uid }; true }
-            androidx.compose.ui.input.key.Key.DirectionUp -> { moments.getOrNull(index + 1)?.let { chosen = it.uid }; true }
-            androidx.compose.ui.input.key.Key.Enter -> chosen?.let { onMoment(it); true } ?: false
+            Key.DirectionDown -> { (if (index < 0) moments.firstOrNull() else moments.getOrNull(index - 1))?.let { chosen = it.uid }; true }
+            Key.DirectionUp -> { moments.getOrNull(index + 1)?.let { chosen = it.uid }; true }
+            Key.Enter -> chosen?.let { onMoment(it); true } ?: false
             else -> false
         }
     }
@@ -191,7 +216,7 @@ fun FeedScreen(
     // The app counts as started once the Moments on the phone are read and the timeline stands at
     // today, as the system measures a start to the screen people came for. The splash stays up
     // until then, so the first frame drawn isn't the first day, jumping to today after it.
-    cc.hyoban.moments.ui.LocalDevice.current.TimelineReady(loaded && tracks.ready && (atEnd || moments.isEmpty()))
+    LocalDevice.current.TimelineReady(loaded && tracks.ready && (atEnd || moments.isEmpty()))
     val syncing by container.repository.syncing.collectAsStateWithLifecycle()
     val pull = rememberPulledRefresh(container)
     ShowRefreshErrors(container)
@@ -253,14 +278,14 @@ fun FeedScreen(
         }
         item(key = "changes") {
             AnimatedVisibility(publishable, enter = rowIn, exit = rowOut) {
-                cc.hyoban.moments.ui.publish.PendingChangesRow(container, onClick = onChanges, modifier = Modifier.padding(horizontal = Space.gutter, vertical = Space.s))
+                PendingChangesRow(container, onClick = onChanges, modifier = Modifier.padding(horizontal = Space.gutter, vertical = Space.s))
             }
         }
     }
 
     // On a phone on its side the day's map takes the camera's side, the conversation beside the tabs
     // across from it; without a cutout, the map at the right.
-    val mapFirst = dayMap && !cc.hyoban.moments.ui.components.railOnLeft()
+    val mapFirst = dayMap && !railOnLeft()
     Row(Modifier.fillMaxSize()) {
         // Beside a detail pane, the list is a pane of its own, as wide as Material 3's list
         // pane, starting past the cutout and the rail, which it then needn't keep clear of.
@@ -310,10 +335,10 @@ fun FeedScreen(
                                 }
                                 // The way between each two stops in a row, a day apart at most.
                                 val legSettings = LocalSettings.current
-                                val legLines = cc.hyoban.moments.ui.trips.rememberLegLines(
+                                val legLines = rememberLegLines(
                                     container,
                                     shown,
-                                    cc.hyoban.moments.plugins.Plugins.legStops(container, null) { legSettings.isOn(it) },
+                                    Plugins.legStops(container, null) { legSettings.isOn(it) },
                                     trips,
                                     nextDayOnly = true,
                                 )
@@ -518,18 +543,18 @@ fun DayScreen(
     val trip = remember(moments, trips, date) { moments.firstNotNullOfOrNull { tripOf(it, trips) } ?: trips.firstOrNull { date >= it.start && date <= it.end } }
     val ledgerNav = LocalLedgerNav.current
     val settings = LocalSettings.current
-    val footprints = cc.hyoban.moments.plugins.Plugins.dayTracks(container) { settings.isOn(it) }
+    val footprints = Plugins.dayTracks(container) { settings.isOn(it) }
     // The day's own movement, private and the phone's, read once for the page; null until read,
     // and none with no module keeping it on.
-    val track by androidx.compose.runtime.produceState<List<cc.hyoban.moments.footprints.TrackPoint>?>(null, date, footprints) {
-        value = if (footprints == null) emptyList() else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            footprints.points(cc.hyoban.moments.footprints.TrackSelection(day = date))
+    val track by produceState<List<TrackPoint>?>(null, date, footprints) {
+        value = if (footprints == null) emptyList() else withContext(Dispatchers.IO) {
+            footprints.points(TrackSelection(day = date))
         }
     }
     // Whether today is still being recorded, said after its figures; read with the footprints.
-    val recording by androidx.compose.runtime.produceState(false, date, footprints) {
-        if (footprints != null && date == java.time.LocalDate.now().toString()) {
-            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { footprints.state().recording }
+    val recording by produceState(false, date, footprints) {
+        if (footprints != null && date == LocalDate.now().toString()) {
+            value = withContext(Dispatchers.IO) { footprints.state().recording }
         }
     }
     // The day's bills, as the timeline has them for its month, kept to this day.
@@ -581,9 +606,9 @@ fun DayScreen(
 private fun DayHead(
     date: String,
     /** The day's footprints; null while they are read. */
-    track: List<cc.hyoban.moments.footprints.TrackPoint>?,
-    moments: List<cc.hyoban.moments.data.spec.MomentRecord>,
-    places: Map<String, cc.hyoban.moments.data.spec.Place>,
+    track: List<TrackPoint>?,
+    moments: List<MomentRecord>,
+    places: Map<String, Place>,
     bills: TimelineRecords,
     /** Today, with the footprints still recording: its line ends where the phone is now. */
     recording: Boolean = false,
@@ -596,7 +621,7 @@ private fun DayHead(
     val known = remember(date) { knownDayTrack(date) }
     val moving = if (track == null) known != null || knownFootprints(date) else points.size > 1
     // No more than half the screen, so a phone on its side still shows the day under it.
-    val height = minOf(DAY_MAP, cc.hyoban.moments.ui.components.windowHeight() / 2)
+    val height = minOf(DAY_MAP, windowHeight() / 2)
     Column(Modifier.fillMaxWidth()) {
         if (!withMap) {
             Spacer(Modifier.height(FLOATING_BAR))
@@ -614,7 +639,7 @@ private fun DayHead(
         }
         Column(Modifier.padding(start = Space.gutter, end = Space.gutter, top = Space.l, bottom = Space.s), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Text(formatDay(date), style = AppTheme.typography.titlePage, modifier = Modifier.semantics { heading() })
-            val stats = remember(points) { cc.hyoban.moments.footprints.trackStats(points) }
+            val stats = remember(points) { trackStats(points) }
             val metres = if (track == null) known?.metres else stats.metres
             val millis = if (track == null) known?.movingMillis else stats.recordedMillis
             val line = listOfNotNull(
@@ -642,40 +667,40 @@ private fun DayHead(
 @Composable
 private fun DayMap(
     date: String,
-    points: List<cc.hyoban.moments.footprints.TrackPoint>,
-    moments: List<cc.hyoban.moments.data.spec.MomentRecord>,
-    places: Map<String, cc.hyoban.moments.data.spec.Place>,
+    points: List<TrackPoint>,
+    moments: List<MomentRecord>,
+    places: Map<String, Place>,
     bills: TimelineRecords,
     modifier: Modifier,
     topInset: Dp,
 ) {
     val stretches = remember(points) {
-        cc.hyoban.moments.footprints.trackSegments(points, budget = 2000).filter { it.size > 1 }.map { stretch -> stretch.map { it.longitude to it.latitude } }
+        trackSegments(points, budget = 2000).filter { it.size > 1 }.map { stretch -> stretch.map { it.longitude to it.latitude } }
     }
     val dayMoments = remember(moments, date) { moments.filter { it.occurredAt.startsWith(date) } }
     val marks = remember(points, dayMoments, places, bills, date) {
-        fun placed(id: String?) = id?.let(places::get)?.let { cc.hyoban.moments.ui.MapPoint(it.latitude, it.longitude) }
+        fun placed(id: String?) = id?.let(places::get)?.let { MapPoint(it.latitude, it.longitude) }
         fun tracked(time: Long?) = time?.let { t ->
-            points.minByOrNull { kotlin.math.abs(it.time - t) }?.takeIf { kotlin.math.abs(it.time - t) <= BILL_NEAR_MS }
-                ?.let { cc.hyoban.moments.ui.MapPoint(it.latitude, it.longitude) }
+            points.minByOrNull { abs(it.time - t) }?.takeIf { abs(it.time - t) <= BILL_NEAR_MS }
+                ?.let { MapPoint(it.latitude, it.longitude) }
         }
-        fun millis(at: String) = runCatching { java.time.OffsetDateTime.parse(at).toInstant().toEpochMilli() }.getOrNull()
+        fun millis(at: String) = runCatching { OffsetDateTime.parse(at).toInstant().toEpochMilli() }.getOrNull()
         // A Moment shows its place's kind, as its row does; the modules mark their own.
-        fun kindIcon(id: String?) = id?.let(places::get)?.let { cc.hyoban.moments.data.spec.PlaceKind.of(it.kind) }?.icon
+        fun kindIcon(id: String?) = id?.let(places::get)?.let { PlaceKind.of(it.kind) }?.icon
         val scope = MarkScope(date, dayMoments, ::placed, ::tracked, ::kindIcon, bills)
         dayMoments.mapNotNull { moment ->
             val at = placed(moment.places.firstOrNull()) ?: tracked(millis(moment.occurredAt)) ?: return@mapNotNull null
-            cc.hyoban.moments.ui.DayMark(at, cc.hyoban.moments.ui.DayMark.Kind.MOMENT, kindIcon(moment.places.firstOrNull()) ?: AppIcons.Pin)
+            DayMark(at, DayMark.Kind.MOMENT, kindIcon(moment.places.firstOrNull()) ?: AppIcons.Pin)
         } + bills.marks.flatMap { it.marks(scope) }
     }
-    cc.hyoban.moments.ui.LocalDevice.current.DayTrackMap(stretches, marks, modifier.testTag("day_track"), topInset)
+    LocalDevice.current.DayTrackMap(stretches, marks, modifier.testTag("day_track"), topInset)
 }
 
 /** How wide the conversation stands beside the tabs on a phone on its side, the day's map beside it. */
 private val CHAT_COLUMN = 360.dp
 
 /** What the timeline's map shows: a day that has somewhere to show, its footprints and its Moments. */
-private class MappedDay(val day: String, val points: List<cc.hyoban.moments.footprints.TrackPoint>, val moments: List<cc.hyoban.moments.data.spec.MomentRecord>)
+private class MappedDay(val day: String, val points: List<TrackPoint>, val moments: List<MomentRecord>)
 
 /**
  * Beside the conversation on a phone on its side, the day it has scrolled to on a map: the day
@@ -686,9 +711,9 @@ private class MappedDay(val day: String, val points: List<cc.hyoban.moments.foot
 @Composable
 private fun TimelineDayMap(
     container: AppContainer,
-    state: androidx.compose.foundation.lazy.LazyListState,
-    moments: List<cc.hyoban.moments.data.spec.MomentRecord>,
-    places: Map<String, cc.hyoban.moments.data.spec.Place>,
+    state: LazyListState,
+    moments: List<MomentRecord>,
+    places: Map<String, Place>,
     bills: TimelineRecords,
     onDay: (String) -> Unit,
     onSearch: () -> Unit,
@@ -720,11 +745,11 @@ private fun TimelineDayMap(
     var mapped by remember { mutableStateOf<MappedDay?>(null) }
     var nowhere by remember { mutableStateOf(false) }
     val settings = LocalSettings.current
-    val footprints = cc.hyoban.moments.plugins.Plugins.dayTracks(container) { settings.isOn(it) }
+    val footprints = Plugins.dayTracks(container) { settings.isOn(it) }
     LaunchedEffect(day, moments, footprints) {
         val shown = day ?: return@LaunchedEffect
-        val points = if (footprints == null) emptyList() else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            footprints.points(cc.hyoban.moments.footprints.TrackSelection(day = shown))
+        val points = if (footprints == null) emptyList() else withContext(Dispatchers.IO) {
+            footprints.points(TrackSelection(day = shown))
         }
         val dayMoments = moments.filter { it.occurredAt.startsWith(shown) }
         val somewhere = points.size > 1 || dayMoments.any { moment -> moment.places.any { it in places } }
@@ -746,7 +771,7 @@ private fun TimelineDayMap(
         // map running under both.
         val controls = Modifier.matchParentSize().sideInsetsPadding().padding(end = if (railBeside) LocalRailSpace.current.right else 0.dp)
         day?.let { shown ->
-            val stats = remember(mapped, nowhere) { mapped?.takeIf { !nowhere }?.let { cc.hyoban.moments.footprints.trackStats(it.points) } }
+            val stats = remember(mapped, nowhere) { mapped?.takeIf { !nowhere }?.let { trackStats(it.points) } }
             val line = if (nowhere) {
                 stringResource(Res.string.timeline_day_no_places)
             } else {
@@ -785,7 +810,7 @@ private val DAY_MAP = 320.dp
 private const val BILL_NEAR_MS = 10 * 60_000L
 
 /** Something a place's page does from its top: a button over its map, or in its bar on a phone on its side. */
-private class PlaceAction(val icon: androidx.compose.ui.graphics.vector.ImageVector, val label: String, val tag: String, val onClick: () -> Unit)
+private class PlaceAction(val icon: ImageVector, val label: String, val tag: String, val onClick: () -> Unit)
 
 /** The Moments at one place, newest first. */
 @Composable
@@ -822,7 +847,7 @@ fun PlaceScreen(
         .plus(bills.totals.mapNotNull { it.text() })
         .joinToString(" ")
     val ledgerNav = LocalLedgerNav.current
-    val device = cc.hyoban.moments.ui.LocalDevice.current
+    val device = LocalDevice.current
     val show = rememberShowMessage()
     // On the map tab, its panel up; the way there, as from that panel; and its name, point and kind.
     val actions = if (place == null) emptyList() else listOf(
@@ -875,7 +900,7 @@ fun PlaceScreen(
     } else {
         // Where it is across the top, under the status bar, as a day's page opens on its footprints
         // (10); back and its actions float over the map, its name and counts under it.
-        val height = minOf(DAY_MAP, cc.hyoban.moments.ui.components.windowHeight() / 2)
+        val height = minOf(DAY_MAP, windowHeight() / 2)
         Box(Modifier.fillMaxSize().background(AppColors.page)) {
             feed(Modifier) {
                 item("head") {

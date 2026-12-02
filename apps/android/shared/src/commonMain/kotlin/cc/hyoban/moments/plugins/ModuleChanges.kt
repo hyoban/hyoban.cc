@@ -33,6 +33,7 @@ import cc.hyoban.moments.ui.things.priceOf
 import cc.hyoban.moments.ui.things.yuan
 import kotlinx.serialization.json.JsonObject
 import org.jetbrains.compose.resources.stringResource
+import kotlinx.serialization.json.JsonPrimitive
 
 // What each module lists on 待发布: its check-ins, occasions, devices and subscriptions, and bills;
 // and what changed of each of their parts, field by field ([PartDiff]).
@@ -46,7 +47,7 @@ internal object CheckinChanges : ChangeSection {
     override fun LazyListScope.section(scope: ChangesScope, own: List<EntryChange>, state: Any?) =
         entrySection(Res.string.section_changed_checkins, own, scope) { entry ->
             val checkin = checkinOf(entry)!!
-            val end = (entry["end"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.let(::formatTime)
+            val end = (entry["end"] as? JsonPrimitive)?.content?.let(::formatTime)
             EntryFace(
                 stringResource(Res.string.timeline_checkin, checkin.venue),
                 listOfNotNull(formatDate(checkin.at), listOfNotNull(formatTime(checkin.at), end).joinToString("–").ifEmpty { null }).joinToString(" "),

@@ -4,6 +4,9 @@ import java.nio.file.Files
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
+import groovy.json.JsonSlurper
+import org.jetbrains.compose.desktop.application.dsl.AotMode
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 // Here on the Mac: a Compose Desktop window over :shared.
 plugins {
@@ -41,7 +44,7 @@ dependencies {
 
 // Whose app this is, from the repository's site.config.json, as the phone's build reads it.
 @Suppress("UNCHECKED_CAST")
-val siteConfig = groovy.json.JsonSlurper().parse(rootProject.file("../../site.config.json")) as Map<String, Any?>
+val siteConfig = JsonSlurper().parse(rootProject.file("../../site.config.json")) as Map<String, Any?>
 val applicationId = (siteConfig["android"] as Map<String, Any?>)["applicationId"] as String
 
 // The version is the release's tag, `mac-v1.2.3`: the release workflow passes it as
@@ -125,11 +128,11 @@ compose.desktop {
         // A JDK 25 AOT cache of what startup loads and links, made by opening the packaged app once
         // (Main.kt's training run) and shipped in the bundle.
         buildTypes.release.aot {
-            mode = org.jetbrains.compose.desktop.application.dsl.AotMode.AotPrebuild
+            mode = AotMode.AotPrebuild
         }
 
         nativeDistributions {
-            targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Dmg)
+            targetFormats(TargetFormat.Dmg)
             packageName = "Here"
             packageVersion = appVersion
             description = "Moments, places and trips"

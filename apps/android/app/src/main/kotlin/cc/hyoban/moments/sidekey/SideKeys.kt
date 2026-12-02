@@ -26,6 +26,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
+import android.os.Build
+import cc.hyoban.moments.MomentsApplication
+import cc.hyoban.moments.plugins.PhonePlugins
+import kotlinx.coroutines.CancellationException
 
 /**
  * Where a press can be: `app:<package>` while that app is in front. A gesture missing from
@@ -80,7 +84,7 @@ internal object SideKeys {
      * The one phone the side key is for, the OPPO Find X10 Pro Max (model PMX110), whose key
      * advertises `BTN_TRIGGER_HAPPY32`: on any other, 我 shows no 侧键 row.
      */
-    val supported: Boolean = android.os.Build.MANUFACTURER.equals("OPPO", ignoreCase = true) && android.os.Build.MODEL == "PMX110"
+    val supported: Boolean = Build.MANUFACTURER.equals("OPPO", ignoreCase = true) && Build.MODEL == "PMX110"
 
     val gestures = listOf("single", "double", "long")
     private const val ORIGINAL = "original"
@@ -355,16 +359,16 @@ internal object SideKeys {
                     try {
                         val enabled = torch.toggle()
                         report(textOf(if (enabled) Res.string.side_key_torch_on else Res.string.side_key_torch_off))
-                    } catch (error: kotlinx.coroutines.CancellationException) {
+                    } catch (error: CancellationException) {
                         throw error
                     } catch (_: Exception) {
                         report(textOf(Res.string.side_key_torch_unavailable), true)
                     }
                 }
-                cc.hyoban.moments.plugins.PhonePlugins.sideKeyOwner(action) != null -> {
+                PhonePlugins.sideKeyOwner(action) != null -> {
                     // A module's own, bound still while it is off, so it is there again when it is turned back on.
-                    val owner = cc.hyoban.moments.plugins.PhonePlugins.sideKeyOwner(action)!!
-                    val settings = (context.applicationContext as cc.hyoban.moments.MomentsApplication).container.settings
+                    val owner = PhonePlugins.sideKeyOwner(action)!!
+                    val settings = (context.applicationContext as MomentsApplication).container.settings
                     val (message, toast) = owner.item.run(action, owner.shownWith(settings::isOn))
                     report(message, toast)
                 }

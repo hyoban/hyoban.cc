@@ -24,6 +24,9 @@ import kotlin.math.roundToInt
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import java.time.OffsetDateTime
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 
 class TimelineTest {
     @Test
@@ -45,7 +48,7 @@ class TimelineTest {
 
     @Test
     fun `a day read from its morning reads the bills next to each other from the morning too`() {
-        val at = { time: String -> java.time.OffsetDateTime.parse("2026-01-02T$time+08:00").toInstant().toEpochMilli() }
+        val at = { time: String -> OffsetDateTime.parse("2026-01-02T$time+08:00").toInstant().toEpochMilli() }
         val bill = { id: String, time: String -> Txn(id, "book", TxnKind.EXPENSE, at(time), 480, 100, "CNY") }
         val checkin = Checkin("checkin", "2026-01-02T19:43:00+08:00", "古茗")
         val items = dayItems(
@@ -66,7 +69,7 @@ class TimelineTest {
 
     @Test
     fun `a day's footprints are cut at each record with a time, a piece between the two it moved between`() {
-        val at = { time: String -> java.time.OffsetDateTime.parse("2026-01-02T$time+08:00").toInstant().toEpochMilli() }
+        val at = { time: String -> OffsetDateTime.parse("2026-01-02T$time+08:00").toInstant().toEpochMilli() }
         // Walking north 10 m every 5 s from 09:00 to 11:00, past a Moment at 10:00 and a check-in at 10:30.
         val start = at("09:00:00")
         val points = (0..1440).map { i -> TrackPoint(start + i * 5_000L, 31.0 + i * 0.00009, 121.0, 5.0) }
@@ -99,7 +102,7 @@ class TimelineTest {
 
     @Test
     fun `a piece of the footprints that barely moved lists nothing`() {
-        val start = java.time.OffsetDateTime.parse("2026-01-02T09:00:00+08:00").toInstant().toEpochMilli()
+        val start = OffsetDateTime.parse("2026-01-02T09:00:00+08:00").toInstant().toEpochMilli()
         // 1 km walked by 09:10, then lying still until a Moment at 10:00 and after it.
         val walk = (0..120).map { i -> TrackPoint(start + i * 5_000L, 31.0 + i * 0.00009, 121.0, 5.0) }
         val still = (1..1000).map { i -> TrackPoint(walk.last().time + i * 5_000L, walk.last().latitude, 121.0, 5.0) }
@@ -115,7 +118,7 @@ class TimelineTest {
 
     @Test
     fun `a charge is one line with the bill paid at its time, where that bill goes`() {
-        val at = { time: String -> java.time.OffsetDateTime.parse("2026-11-14T$time+08:00").toInstant().toEpochMilli() }
+        val at = { time: String -> OffsetDateTime.parse("2026-11-14T$time+08:00").toInstant().toEpochMilli() }
         val fast = Charge("fast", "2026-11-14T10:48+08:00", true, 42.5, 17)
         val slow = Charge("slow", "2026-11-14T22:00+08:00", false, 69.6, 600)
         val alone = Charge("alone", "2026-11-14T13:03+08:00", true, 7.5, 15)
@@ -134,9 +137,9 @@ class TimelineTest {
 
     @Test
     fun `a day the car moved ends with what it drove, among the day's records`() {
-        val month = kotlinx.serialization.json.Json.parseToJsonElement(
+        val month = Json.parseToJsonElement(
             """{"month":"2026-11","days":[{"date":"2026-11-10","distanceMeters":0,"durationSeconds":0,"energyWh":2000},{"date":"2026-11-14","distanceMeters":381000,"durationSeconds":19500,"energyWh":74500}]}""",
-        ) as kotlinx.serialization.json.JsonObject
+        ) as JsonObject
         val drives = drivesOf(listOf(month)) { true }
         assertEquals(listOf("2026-11-14"), drives.keys.toList(), "a day only parked has no line")
         val drive = drives.getValue("2026-11-14")

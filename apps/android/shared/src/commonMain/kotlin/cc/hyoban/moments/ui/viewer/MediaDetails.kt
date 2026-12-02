@@ -9,6 +9,8 @@ import cc.hyoban.moments.data.spec.MomentMedia
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.time.OffsetDateTime
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 
 /**
  * What a Moment's photos say of themselves for the info panel, read once and kept while the app
@@ -76,9 +78,9 @@ class MediaDetails(private val container: AppContainer) {
      * The info panel's details of [media] in a viewer: kept from before when read already, else null
      * until it is read whole, so the panel never fills in by halves. Its own for each photo, as the viewer keys it.
      */
-    @androidx.compose.runtime.Composable
+    @Composable
     fun remember(media: MomentMedia, occurredAt: String? = null): PhotoDetails? =
-        androidx.compose.runtime.produceState(cached(media, occurredAt), key(media)) {
+        produceState(cached(media, occurredAt), key(media)) {
             if (value == null) value = read(media, occurredAt)
         }.value
 

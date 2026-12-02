@@ -49,6 +49,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.compose.runtime.remember
 
 /**
  * 足迹记录, a page under 我 and from the map's footprint sheet: how footprints are recorded,
@@ -90,10 +93,10 @@ fun FootprintSettingsScreen(container: PhoneContainer, onBack: () -> Unit) {
 private fun NeedsSettings() {
     val context = LocalContext.current
     // As the footprints' plugin declares them, in its order.
-    val needs = androidx.compose.runtime.remember { PhonePlugins.needsOf(FootprintsPhone).filter { it.listed } }
+    val needs = remember { PhonePlugins.needsOf(FootprintsPhone).filter { it.listed } }
     fun read() = needs.map { it.missing(context) }
-    var missing by androidx.compose.runtime.remember { mutableStateOf(read()) }
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { missing = read() }
+    var missing by remember { mutableStateOf(read()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { missing = read() }
     val rows = needs.filterIndexed { index, _ -> missing[index] }.map { need ->
         SettingsRow.External(need.icon, stringResource(need.title), need.key, supporting = need.why?.let { stringResource(it) }) {
             need.open(context)

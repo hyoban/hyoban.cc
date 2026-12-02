@@ -8,6 +8,7 @@ import com.google.gson.JsonParser
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import org.w3c.dom.Element
 
 class TrackRefinerTest {
     private fun p(seconds: Int, x: Double = 0.0, y: Double = 0.0, accuracy: Double = 40.0) =
@@ -116,9 +117,9 @@ class TrackRefinerTest {
         val segments = xml.getElementsByTagName("trkseg")
         val points = buildList {
             for (index in 0 until segments.length) {
-                val children = (segments.item(index) as org.w3c.dom.Element).getElementsByTagName("trkpt")
+                val children = (segments.item(index) as Element).getElementsByTagName("trkpt")
                 for (i in 0 until children.length) {
-                    val node = children.item(i) as org.w3c.dom.Element
+                    val node = children.item(i) as Element
                     val time = Instant.parse(node.getElementsByTagName("time").item(0).textContent).toEpochMilli()
                     if (time < Instant.parse("2026-10-26T11:30:00Z").toEpochMilli()) continue
                     val fix = fixes[time]

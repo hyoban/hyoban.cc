@@ -69,6 +69,13 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import cc.hyoban.moments.ui.theme.tokens
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import cc.hyoban.moments.ui.theme.ShadowElevation
+import cc.hyoban.moments.ui.theme.SurfaceLevel
+import cc.hyoban.moments.ui.theme.cardBorder
+import androidx.compose.runtime.staticCompositionLocalOf
 
 // The smallest pieces everything else is made of: text, icons, surfaces, buttons that are an
 // icon alone, lines, marks and progress, each taking its colour and style from where it sits.
@@ -159,7 +166,7 @@ fun Icon(painter: Painter, contentDescription: String?, modifier: Modifier = Mod
 }
 
 /** How large an [Icon] is drawn unless sized: 24, or 18 in a desktop toolbar's square. */
-val LocalIconSize = androidx.compose.runtime.staticCompositionLocalOf { 24.dp }
+val LocalIconSize = staticCompositionLocalOf { 24.dp }
 
 // ---------------------------------------------------------------- surfaces
 
@@ -313,7 +320,7 @@ fun IconButton(
         Box(modifier.minimumInteractiveComponentSize().size(48.dp), contentAlignment = Alignment.Center) {
             Box(
                 Modifier.size(40.dp)
-                    .surface(CircleShape, cc.hyoban.moments.ui.theme.SurfaceLevel.Floating.color(tokens), cc.hyoban.moments.ui.theme.cardBorder(), cc.hyoban.moments.ui.theme.ShadowElevation)
+                    .surface(CircleShape, SurfaceLevel.Floating.color(tokens), cardBorder(), ShadowElevation)
                     .clickable(interactionSource = interactionSource, indication = PressIndication, enabled = enabled, role = Role.Button, onClick = onClick),
                 contentAlignment = Alignment.Center,
             ) { CompositionLocalProvider(LocalContentColor provides if (enabled) tokens.tx else tokens.tx.copy(alpha = DISABLED)) { content() } }
@@ -331,7 +338,7 @@ fun IconButton(
 }
 
 /** Whether the icon buttons inside float as circles over the page, as the top bar's do. */
-val LocalFloatingIconButtons = androidx.compose.runtime.staticCompositionLocalOf { false }
+val LocalFloatingIconButtons = staticCompositionLocalOf { false }
 
 @Immutable
 class IconButtonColors(val containerColor: Color, val contentColor: Color)
@@ -411,7 +418,7 @@ fun RadioButton(selected: Boolean, onClick: (() -> Unit)?, modifier: Modifier = 
     Box(modifier.then(tap).minimumInteractiveComponentSize(), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(20.dp)) {
             val stroke = 2.dp.toPx()
-            drawCircle(ring, radius = size.minDimension / 2 - stroke / 2, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+            drawCircle(ring, radius = size.minDimension / 2 - stroke / 2, style = Stroke(stroke))
             if (selected) drawCircle(ring, radius = 5.dp.toPx())
         }
     }
@@ -427,16 +434,16 @@ fun Checkbox(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: 
     Box(modifier.then(tap).minimumInteractiveComponentSize(), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(18.dp)) {
             val stroke = 2.dp.toPx()
-            val corner = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx())
+            val corner = CornerRadius(3.dp.toPx())
             drawRoundRect(fill, cornerRadius = corner)
-            drawRoundRect(edge, cornerRadius = corner, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+            drawRoundRect(edge, cornerRadius = corner, style = Stroke(stroke))
             if (checked) {
-                val path = androidx.compose.ui.graphics.Path().apply {
+                val path = Path().apply {
                     moveTo(size.width * 0.22f, size.height * 0.52f)
                     lineTo(size.width * 0.42f, size.height * 0.72f)
                     lineTo(size.width * 0.78f, size.height * 0.32f)
                 }
-                drawPath(path, tick, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = StrokeCap.Round))
+                drawPath(path, tick, style = Stroke(stroke, cap = StrokeCap.Round))
             }
         }
     }

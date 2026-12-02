@@ -14,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
+import java.time.Instant
 
 class FootprintRoutesTest {
     private val zone = ZoneOffset.ofHours(8)
@@ -26,7 +27,7 @@ class FootprintRoutesTest {
         var reads = 0
         override val revision = MutableStateFlow(0L)
         override fun state() = RecordingState()
-        override fun days() = points.map { java.time.Instant.ofEpochMilli(it.time).atOffset(ZoneOffset.ofHours(8)).toLocalDate().toString() }.distinct().sortedDescending()
+        override fun days() = points.map { Instant.ofEpochMilli(it.time).atOffset(ZoneOffset.ofHours(8)).toLocalDate().toString() }.distinct().sortedDescending()
         override fun points(selection: TrackSelection): List<TrackPoint> {
             reads++
             return points.filter { it.time in selection.from!!..selection.to!! }

@@ -29,6 +29,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CancellationException
 
 /** Optional Google service enhancement; GNSS and the wake-up sensor never depend on it. */
 internal object ActivityTransitions {
@@ -81,7 +82,7 @@ internal object ActivityTransitions {
         } catch (e: SecurityException) {
             _status.value = Res.string.footprints_activity_permission
             diagnostics.record("activity_recognition", mapOf("state" to "permission_denied", "exception" to e.javaClass.simpleName))
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        } catch (e: CancellationException) { throw e }
         catch (e: Exception) {
             _status.value = Res.string.footprints_activity_failed
             diagnostics.record("activity_recognition", mapOf("state" to "failed", "exception" to e.javaClass.simpleName))

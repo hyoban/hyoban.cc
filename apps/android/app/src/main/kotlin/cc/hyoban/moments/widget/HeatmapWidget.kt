@@ -91,6 +91,7 @@ import cc.hyoban.moments.ui.theme.tokens
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.LaunchedEffect
 
 // The heatmap widget: a square a day, as deep as that day's Moments, spending or footprints,
 // the weeks across as wide as the widget is, a year by months when it is large and a row of
@@ -152,9 +153,9 @@ object MomentsHeat : HeatSource {
 
     override fun name(context: Context): String = context.getString(R.string.widget_heatmap_moments)
 
-    @androidx.compose.runtime.Composable override fun title(): String = androidx.compose.ui.res.stringResource(R.string.widget_heatmap_moments)
+    @Composable override fun title(): String = androidx.compose.ui.res.stringResource(R.string.widget_heatmap_moments)
 
-    @androidx.compose.runtime.Composable override fun note(): String = stringResource(Res.string.widget_heatmap_moments_note)
+    @Composable override fun note(): String = stringResource(Res.string.widget_heatmap_moments_note)
 
     override suspend fun days(context: Context, from: LocalDate, to: LocalDate): Map<LocalDate, Double> =
         shown(container(context)).lived
@@ -349,7 +350,7 @@ class HeatmapSettingsActivity : ComponentActivity() {
         setContent {
             MomentsTheme {
                 var chosen by remember { mutableStateOf<HeatSource?>(null) }
-                androidx.compose.runtime.LaunchedEffect(Unit) {
+                LaunchedEffect(Unit) {
                     chosen = HeatSource.of(getAppWidgetState(this@HeatmapSettingsActivity, PreferencesGlanceStateDefinition, glanceId)[HeatmapWidget.SOURCE])
                 }
                 val scope = rememberCoroutineScope()

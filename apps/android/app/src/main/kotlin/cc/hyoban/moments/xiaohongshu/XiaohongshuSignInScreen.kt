@@ -26,6 +26,7 @@ import cc.hyoban.moments.ui.components.LocalTopClearance
 import cc.hyoban.moments.ui.components.SubPage
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
+import android.webkit.CookieManager
 
 /**
  * 登录小红书: the site's own pages, under the page's back circle, for the owner to sign in as they
@@ -43,7 +44,7 @@ fun XiaohongshuSignInScreen(xiaohongshu: Xiaohongshu, onBack: () -> Unit) {
     }
     DisposableEffect(view) {
         onDispose {
-            android.webkit.CookieManager.getInstance().flush()
+            CookieManager.getInstance().flush()
             view.stopLoading()
             view.destroy()
         }
@@ -58,7 +59,7 @@ fun XiaohongshuSignInScreen(xiaohongshu: Xiaohongshu, onBack: () -> Unit) {
                 "yes" -> {
                     xiaohongshu.noteSignedIn(true)
                     if (wasOut) {
-                        android.webkit.CookieManager.getInstance().flush()
+                        CookieManager.getInstance().flush()
                         onBack()
                         break
                     }

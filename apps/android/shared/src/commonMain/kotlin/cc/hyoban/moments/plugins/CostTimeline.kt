@@ -20,6 +20,7 @@ import cc.hyoban.moments.ui.format.costVerdictLabel
 import cc.hyoban.moments.ui.theme.tokens
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.text.AnnotatedString
 
 /** A Moment's cost, if it is a meal as [meal] says: 美食's, else 花费's. */
 internal fun costOf(moment: MomentRecord, meal: Boolean): MomentCost? = moment.cost?.takeIf { it.meal == meal }
@@ -57,7 +58,7 @@ internal class CostFoot(val cost: MomentCost, val amount: Double) : DayRecord {
             cost.people?.takeIf { it > 1 }?.let { pluralStringResource(Res.plurals.count_food_people, it, it) },
         ).joinToString(" "),
         time = null,
-        end = androidx.compose.ui.text.AnnotatedString(costMoney(amount, cost.currency)),
+        end = AnnotatedString(costMoney(amount, cost.currency)),
         endColor = tokens.tx,
         large = large,
         timed = false,

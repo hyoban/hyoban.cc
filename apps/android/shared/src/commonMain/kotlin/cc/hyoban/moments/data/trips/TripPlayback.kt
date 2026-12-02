@@ -15,6 +15,7 @@ import kotlin.math.ln
 import kotlin.math.min
 import kotlin.math.sqrt
 import kotlin.math.tan
+import cc.hyoban.moments.data.local.greatCircleMetres
 
 // A trip played back as the site's player plays it (packages/trip-map/src/player), worked
 // out once without the screen: every place the route runs through in visiting order, each
@@ -432,7 +433,7 @@ private fun distance(a: Pair<Double, Double>, b: Pair<Double, Double>): Double {
 
 /** Kilometres between two points: near enough flat for a road's short stretches, else along the great circle. */
 private fun kilometres(a: Pair<Double, Double>, b: Pair<Double, Double>, great: Boolean = false): Double {
-    if (great) return cc.hyoban.moments.data.local.greatCircleMetres(a.second, a.first, b.second, b.first) / 1000
+    if (great) return greatCircleMetres(a.second, a.first, b.second, b.first) / 1000
     val latitude = (a.second + b.second) / 2 * PI / 180
     return hypot((b.first - a.first) * cos(latitude), b.second - a.second) * 111.32
 }

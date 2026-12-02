@@ -38,6 +38,7 @@ import cc.hyoban.moments.ui.format.shareLine
 import cc.hyoban.moments.ui.format.shareText
 import cc.hyoban.moments.ui.theme.tokens
 import org.jetbrains.compose.resources.stringResource
+import cc.hyoban.moments.data.spec.MomentMedia
 
 /**
  * Sharing a Moment on a desktop (D04): a centred dialog, what goes out on the left, where to on
@@ -53,7 +54,7 @@ fun DesktopShareDialog(
     place: String?,
     trip: String?,
     onDismiss: () -> Unit,
-    savePhotos: ((List<cc.hyoban.moments.data.spec.MomentMedia>) -> Unit)?,
+    savePhotos: ((List<MomentMedia>) -> Unit)?,
     more: (() -> Unit)? = null,
 ) {
     val device = LocalDevice.current

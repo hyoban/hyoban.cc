@@ -9,6 +9,11 @@ import cc.hyoban.moments.data.media.Share
 import cc.hyoban.moments.res.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import cc.hyoban.moments.AndroidApp
+import cc.hyoban.moments.AppContainer
+import cc.hyoban.moments.MomentsApplication
+import cc.hyoban.moments.PhoneContainer
+import cc.hyoban.moments.logWarning
 
 /** 相册 on the phone: the system's share sheet, and its gallery as where photos are kept. */
 class PhonePicker(private val context: Context) : PickerDevice {
@@ -24,18 +29,18 @@ object GalleryPhotoSources : PhotoSources {
 
     @Volatile private var made: GallerySource? = null
 
-    private fun gallery(container: cc.hyoban.moments.AppContainer): GallerySource =
-        made ?: synchronized(this) { made ?: GallerySource(cc.hyoban.moments.AndroidApp.context, container.settings).also { made = it } }
+    private fun gallery(container: AppContainer): GallerySource =
+        made ?: synchronized(this) { made ?: GallerySource(AndroidApp.context, container.settings).also { made = it } }
 
     @Composable
-    override fun sources(container: cc.hyoban.moments.AppContainer, deletion: Deletion, onFallback: () -> Unit, onRefused: () -> Unit): List<PhotoSource> =
+    override fun sources(container: AppContainer, deletion: Deletion, onFallback: () -> Unit, onRefused: () -> Unit): List<PhotoSource> =
         listOf(rememberGallery(gallery(container), deletion, onFallback))
 
     /** The gallery's photos by where they were taken, read once each and kept (09 地图的照片). */
     @Composable
-    override fun places(container: cc.hyoban.moments.AppContainer, deletion: Deletion, listed: List<PhotoSource>?): List<Places> {
+    override fun places(container: AppContainer, deletion: Deletion, listed: List<PhotoSource>?): List<Places> {
         val gallery = rememberGallery(gallery(container), deletion, onFallback = {})
-        val locations = (container as cc.hyoban.moments.PhoneContainer).galleryLocations
+        val locations = (container as PhoneContainer).galleryLocations
         return listOf(remember(gallery) { GalleryPlaces(gallery, locations) })
     }
 }
@@ -45,7 +50,7 @@ object CameraPhotoSources : PhotoSources {
     override val order = 10
 
     @Composable
-    override fun sources(container: cc.hyoban.moments.AppContainer, deletion: Deletion, onFallback: () -> Unit, onRefused: () -> Unit): List<PhotoSource> =
+    override fun sources(container: AppContainer, deletion: Deletion, onFallback: () -> Unit, onRefused: () -> Unit): List<PhotoSource> =
         listOf(rememberCamera(deletion, onRefused))
 }
 
@@ -56,13 +61,13 @@ object CameraPhotoSources : PhotoSources {
 internal fun shareMedia(context: Context, uris: List<Uri>) {
     if (uris.isEmpty()) return
     val app = context.applicationContext
-    (app as cc.hyoban.moments.MomentsApplication).container.scope.launch {
+    (app as MomentsApplication).container.scope.launch {
         try {
             Share.uris(app, uris)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            cc.hyoban.moments.logWarning("Moments", "album share failed", e)
+            logWarning("Moments", "album share failed", e)
             Toast.makeText(app, textOf(Res.string.error_share), Toast.LENGTH_SHORT).show()
         }
     }

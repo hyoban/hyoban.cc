@@ -132,6 +132,13 @@ import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.LineString
 import org.maplibre.spatialk.geojson.Point
 import org.maplibre.spatialk.geojson.Position
+import androidx.compose.foundation.layout.Box
+import cc.hyoban.moments.ui.design.AppTheme
+import cc.hyoban.moments.ui.picker.Places
+import cc.hyoban.moments.ui.theme.MediaOverlay
+import java.time.LocalDate
+import org.maplibre.compose.layers.FeaturesClickHandler
+import org.maplibre.compose.map.MissingImageResolver
 
 /**
  * A place on the atlas: its total records, the first year that colours it, and the newest photo
@@ -146,8 +153,8 @@ data class MapPlace(
     /** The years it has records in. */
     val years: Set<Int> = emptySet(),
     /** The days of its Moments and of the modules' stops there (its check-ins), which keep it on the map in a time chosen. */
-    val momentDays: List<java.time.LocalDate> = emptyList(),
-    val stopDays: List<java.time.LocalDate> = emptyList(),
+    val momentDays: List<LocalDate> = emptyList(),
+    val stopDays: List<LocalDate> = emptyList(),
 )
 
 /**
@@ -445,7 +452,7 @@ private fun cameraAnimation(reduced: Boolean, milliseconds: Int, fly: Boolean = 
     }
 
 private suspend fun framePositions(
-    state: org.maplibre.compose.map.MapState,
+    state: MapState,
     positions: List<Position>,
     padding: DpPadding,
     closest: Double,
@@ -508,7 +515,7 @@ fun SharedAtlasMap(
     /** The trips under way in the routes' time; null for every trip. */
     keptTrips: Set<String>? = null,
     /** The days the photos' layer shows; null for every day. */
-    photoDays: ClosedRange<java.time.LocalDate>? = null,
+    photoDays: ClosedRange<LocalDate>? = null,
     /** Whether every trip's route is drawn; off, only the lifted one is. */
     showRoutes: Boolean = true,
     /** The only places on the map, a lifted trip's own; null for every place. */
@@ -516,7 +523,7 @@ fun SharedAtlasMap(
     /** The footprints are being looked at: the routes and the places step back behind them. */
     recede: Boolean = false,
     /** 地图's photos, drawn over everything else on the map; null while they are off. */
-    photos: cc.hyoban.moments.ui.picker.Places? = null,
+    photos: Places? = null,
     /** Whether it is 地图's own atlas, kept by the device across tabs; another (选照片's) lives and goes with its page. */
     retained: Boolean = true,
 ) {
@@ -693,15 +700,15 @@ fun SharedAtlasMap(
     val photoImages = remember(pinDensity, pinDirection, textMeasurer) { PhotoHeapImages(pinDensity, pinDirection, textMeasurer, photoNames) }
     val heapLook = HeapLook(
         fill = tokens.fill,
-        frame = cc.hyoban.moments.ui.theme.MediaOverlay.content,
+        frame = MediaOverlay.content,
         accent = tokens.accent,
         badge = tokens.tx,
         badgeText = tokens.bg,
-        count = cc.hyoban.moments.ui.design.AppTheme.typography.caption.strong,
+        count = AppTheme.typography.caption.strong,
     )
     // One resolver for the places' pins and the photos' heaps, each answering to its own names.
     val imageResolver = remember(pinImages, photoImages) {
-        org.maplibre.compose.map.MissingImageResolver { request -> pinImages?.resolve(request) ?: photoImages.resolve(request) }
+        MissingImageResolver { request -> pinImages?.resolve(request) ?: photoImages.resolve(request) }
     }
     val fogCount = renderedFog?.weights.orEmpty()
     // The region-dependent part stays stable through a sweep. Each animation frame then changes
@@ -783,7 +790,7 @@ fun SharedAtlasMap(
             null
         }
 
-        val placeClick: org.maplibre.compose.layers.FeaturesClickHandler = { features ->
+        val placeClick: FeaturesClickHandler = { features ->
             val hit = features.firstOrNull()
             if (hit == null) {
                 ClickResult.Pass
@@ -814,7 +821,7 @@ fun SharedAtlasMap(
                 ClickResult.Consume
             }
         }
-        val routeClick: org.maplibre.compose.layers.FeaturesClickHandler = { features ->
+        val routeClick: FeaturesClickHandler = { features ->
             val trip = features.firstOrNull()?.let { featureString(it, "trip") }
             when {
                 trip == null -> ClickResult.Pass
@@ -828,13 +835,13 @@ fun SharedAtlasMap(
                 }
             }
         }
-        val footprintClick: org.maplibre.compose.layers.FeaturesClickHandler = { features ->
+        val footprintClick: FeaturesClickHandler = { features ->
             if (features.isEmpty()) ClickResult.Pass else {
                 tapFootprint.value()
                 ClickResult.Consume
             }
         }
-        val stayClick: org.maplibre.compose.layers.FeaturesClickHandler = { features ->
+        val stayClick: FeaturesClickHandler = { features ->
             val start = features.firstNotNullOfOrNull { featureString(it, "start")?.toLongOrNull() }
             if (start == null) ClickResult.Pass else {
                 tapStay.value(start)
@@ -1239,7 +1246,7 @@ fun SharedAtlasMap(
             footprintsFramed.value()
         }
     }
-    androidx.compose.foundation.layout.Box(modifier) {
+    Box(modifier) {
         SharedMap(
             state = state,
             interactive = true,

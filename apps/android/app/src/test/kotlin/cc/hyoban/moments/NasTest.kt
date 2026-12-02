@@ -17,6 +17,8 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.Base64
 import javax.crypto.Cipher
+import cc.hyoban.moments.nas.NasPhoto
+import cc.hyoban.moments.nas.NasSpot
 
 class NasTest {
     private fun json(text: String) = Json.parseToJsonElement(text).jsonObject
@@ -137,11 +139,11 @@ class NasTest {
     @Test
     fun keepsADaysPhotosAndTheMapsPlacesAsTheyWereRead() {
         val photos = listOf(
-            cc.hyoban.moments.nas.NasPhoto(1, "IMG_1.HEIC", 2048, 4000, 3000, video = false, live = true, duration = null, taken = LocalDateTime.of(2025, 3, 8, 14, 5, 9), uploaded = 7),
-            cc.hyoban.moments.nas.NasPhoto(2, "VID_2.MP4", 9, null, null, video = true, live = false, duration = "00:12", taken = null, uploaded = 8),
+            NasPhoto(1, "IMG_1.HEIC", 2048, 4000, 3000, video = false, live = true, duration = null, taken = LocalDateTime.of(2025, 3, 8, 14, 5, 9), uploaded = 7),
+            NasPhoto(2, "VID_2.MP4", 9, null, null, video = true, live = false, duration = "00:12", taken = null, uploaded = 8),
         )
         assertEquals(photos, NasProtocol.photosFrom(NasProtocol.photosText(photos)))
-        val spots = listOf(cc.hyoban.moments.nas.NasSpot(3, 31.2304, 121.4737, 9))
+        val spots = listOf(NasSpot(3, 31.2304, 121.4737, 9))
         assertEquals(spots, NasProtocol.spotsFrom(NasProtocol.spotsText(spots)))
     }
 }

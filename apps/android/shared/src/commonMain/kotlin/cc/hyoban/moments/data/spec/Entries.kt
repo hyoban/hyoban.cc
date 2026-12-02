@@ -11,6 +11,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import java.time.OffsetDateTime
 
 // The spec's second shape (packages/data-spec/src/entry.ts): every record an entry, a moment
 // and an optional point, what it holds parts by plugin (words, photos, a meal, a bill, a
@@ -355,7 +356,7 @@ object Entries {
         return if (end.length == 10 || at.length == 10) day <= end.take(10) else instant(at) <= instant(end)
     }
 
-    private fun instant(time: String) = java.time.OffsetDateTime.parse(time).toInstant()
+    private fun instant(time: String) = OffsetDateTime.parse(time).toInstant()
 
     /**
      * Whether an entry is a check-in the public sees, as the spec's `isPublicCheckin`: the entry
@@ -412,7 +413,7 @@ object Entries {
      * hashes, so the same time and seed name the same thing on every side.
      */
     fun stableUlid(time: String, seed: String): String {
-        var milliseconds = java.time.OffsetDateTime.parse(if (time.length == 10) "${time}T00:00:00Z" else time).toInstant().toEpochMilli()
+        var milliseconds = OffsetDateTime.parse(if (time.length == 10) "${time}T00:00:00Z" else time).toInstant().toEpochMilli()
         val head = StringBuilder()
         repeat(10) {
             head.insert(0, CROCKFORD[(milliseconds % 32).toInt()])

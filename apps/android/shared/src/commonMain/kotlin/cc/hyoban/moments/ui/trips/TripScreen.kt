@@ -72,12 +72,26 @@ import cc.hyoban.moments.ui.theme.fill
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.size
 import kotlin.math.roundToInt
+import androidx.compose.foundation.ExperimentalFoundationApi
+import cc.hyoban.moments.data.local.greatCircleMetres
+import cc.hyoban.moments.data.spec.TripRecord
+import cc.hyoban.moments.data.trips.RouteSegment
+import cc.hyoban.moments.plugins.Points
+import cc.hyoban.moments.ui.LocalDevice
+import cc.hyoban.moments.ui.components.MediaBeside
+import cc.hyoban.moments.ui.design.Button
+import cc.hyoban.moments.ui.design.TextButton
+import cc.hyoban.moments.ui.feed.JoinScope
+import cc.hyoban.moments.ui.feed.JoinSpan
+import cc.hyoban.moments.ui.feed.joinRecords
+import cc.hyoban.moments.ui.feed.rememberJoinInputs
+import cc.hyoban.moments.ui.feed.rememberTimelineTracks
 
 /**
  * One trip, a pushed page under its top app bar: what it covered, its route on a map
  * card, then its Moments day by day, in order, each day's pill held under the bar.
  */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TripScreen(
     container: AppContainer,
@@ -102,16 +116,16 @@ fun TripScreen(
     // timeline has them, each module joining its own; the private check-ins out of sight in 演示模式.
     val demo = LocalSettings.current.demo
     val moments = remember(trip, all) { momentsOf(trip, all, trips) }
-    val joins = cc.hyoban.moments.ui.feed.rememberJoinInputs(container)
+    val joins = rememberJoinInputs(container)
     val tripRecords = remember(trip, moments, demo, joins) {
-        cc.hyoban.moments.ui.feed.joinRecords(cc.hyoban.moments.ui.feed.JoinScope(cc.hyoban.moments.ui.feed.JoinSpan.Trip(trip), moments, demo = demo), joins).build()
+        joinRecords(JoinScope(JoinSpan.Trip(trip), moments, demo = demo), joins).build()
     }
     val stops = remember(trip, all, places) { stopsOf(trip, all, trips, places) }
     // Each stop's way from the one before, across days too, as the timeline draws them.
     val legSettings = LocalSettings.current
     val legLines = rememberLegLines(container, moments, Plugins.legStops(container, trip) { legSettings.isOn(it) }, listOf(trip))
     // The footprints between its records, as the timeline has them, each saying how the way was gone.
-    val tracks = cc.hyoban.moments.ui.feed.rememberTimelineTracks(container)
+    val tracks = rememberTimelineTracks(container)
 
     val dayLabel = { day: String -> textOf(Res.string.trip_day, daysBetween(trip.start, day)) + " " + formatDay(day) }
     // 第 n 天 at the end of each day's header.
@@ -140,19 +154,19 @@ fun TripScreen(
             if (writePlan != null || playable || tagHere != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
                     if (writePlan != null) {
-                        cc.hyoban.moments.ui.design.Button(onClick = { writePlan(trip.id) }, modifier = Modifier.testTag("write_plan")) {
+                        Button(onClick = { writePlan(trip.id) }, modifier = Modifier.testTag("write_plan")) {
                             Icon(AppIcons.Plus, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(Space.xs))
                             Text(stringResource(Res.string.trip_write_plan))
                         }
                         // Beside it, with a model set in 服务, talking the plan over.
                         onPlanChat?.takeIf { LocalSettings.current.aiReady }?.let { chat ->
-                            cc.hyoban.moments.ui.design.TextButton(onClick = { chat(trip.id) }, modifier = Modifier.testTag("plan_chat_open")) {
+                            TextButton(onClick = { chat(trip.id) }, modifier = Modifier.testTag("plan_chat_open")) {
                                 Text(stringResource(Res.string.plan_chat_title))
                             }
                         }
                     } else if (playable) {
-                        cc.hyoban.moments.ui.design.Button(onClick = { onPlay(trip.id) }, modifier = Modifier.testTag("play_trip")) {
+                        Button(onClick = { onPlay(trip.id) }, modifier = Modifier.testTag("play_trip")) {
                             Icon(AppIcons.Play, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(Space.xs))
                             Text(stringResource(Res.string.action_play_trip))
@@ -166,7 +180,7 @@ fun TripScreen(
     // Its figures, what the modules that are on add after its distance (the charging, what it cost,
     // leading to its bills), while any of them adds one.
     val settings = LocalSettings.current
-    val figuresOn = cc.hyoban.moments.plugins.Plugins.registry.on(cc.hyoban.moments.plugins.Points.tripFacets, settings::isOn).isNotEmpty()
+    val figuresOn = Plugins.registry.on(Points.tripFacets, settings::isOn).isNotEmpty()
     val ledgerNav = LocalLedgerNav.current
     val spending: @Composable () -> Unit = {
         TripFacets(container, trip, routes[trip.id].orEmpty(), onBills = { ledgerNav?.list(LedgerFilter(trip = trip.id)) })
@@ -233,7 +247,7 @@ fun TripScreen(
             Column(Modifier.padding(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 SectionHeader(AppIcons.Route, stringResource(Res.string.section_route))
                 // The map's corners the card's less its padding, so the two look as round.
-                cc.hyoban.moments.ui.LocalDevice.current.TripMap(stops, routes[trip.id].orEmpty(), mapModifier.fillMaxWidth().clip(AppTheme.shapes.medium))
+                LocalDevice.current.TripMap(stops, routes[trip.id].orEmpty(), mapModifier.fillMaxWidth().clip(AppTheme.shapes.medium))
             }
         }
     }
@@ -259,7 +273,7 @@ fun TripScreen(
             if (sideways) {
                 // On a phone on its side, the route down the half on the camera's side, edge to edge
                 // and the whole height, and what the trip covered and its Moments scroll beside it (H11).
-                cc.hyoban.moments.ui.components.MediaBeside(media = { half -> cc.hyoban.moments.ui.LocalDevice.current.TripMap(stops, routes[trip.id].orEmpty(), half) }) { half ->
+                MediaBeside(media = { half -> LocalDevice.current.TripMap(stops, routes[trip.id].orEmpty(), half) }) { half ->
                     Box(half) {
                     CompositionLocalProvider(LocalRailSpace provides RailSpace(0.dp, 0.dp, clearOfInsets = true)) {
                     MomentFeed(
@@ -337,8 +351,8 @@ private fun PrivateTag(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun TripFacets(
     container: AppContainer,
-    trip: cc.hyoban.moments.data.spec.TripRecord,
-    route: List<cc.hyoban.moments.data.trips.RouteSegment>,
+    trip: TripRecord,
+    route: List<RouteSegment>,
     onBills: () -> Unit,
 ) {
     val km = remember(route) {
@@ -349,7 +363,7 @@ private fun TripFacets(
     // The distance, then what the modules that are on add: the charging, what was spent.
     val settings = LocalSettings.current
     val scope = TripFacetScope(container, trip, onBills)
-    val own = cc.hyoban.moments.plugins.Plugins.registry.on(cc.hyoban.moments.plugins.Points.tripFacets, settings::isOn).sortedBy { it.order }.mapNotNull { it.figure(scope) }
+    val own = Plugins.registry.on(Points.tripFacets, settings::isOn).sortedBy { it.order }.mapNotNull { it.figure(scope) }
     val figures = listOfNotNull(
         (km.takeIf { it >= 1 }?.let { "%,d".format(it.roundToInt()) to stringResource(Res.string.facet_km) })?.let { it to null },
     ) + own.map { (it.value to it.label) to it.onClick }
@@ -373,4 +387,4 @@ private fun TripFacets(
 
 /** The great-circle distance between two points, in kilometres. */
 fun haversineKm(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Double =
-    cc.hyoban.moments.data.local.greatCircleMetres(lat1, lng1, lat2, lng2) / 1000
+    greatCircleMetres(lat1, lng1, lat2, lng2) / 1000

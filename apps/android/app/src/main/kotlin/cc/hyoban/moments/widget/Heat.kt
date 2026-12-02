@@ -6,6 +6,11 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.TemporalAdjusters
 import kotlin.math.roundToInt
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.vector.ImageVector
+import cc.hyoban.moments.plugins.PhonePoints
+import cc.hyoban.moments.plugins.Plugins
 
 // The heatmap widget's days, apart from how they are drawn: which days stand where in each of
 // its shapes, and how deep each is.
@@ -19,17 +24,17 @@ interface HeatSource {
 
     /** The page of the app the widget opens, a `moments://` host. */
     val link: String
-    val icon: androidx.compose.ui.graphics.vector.ImageVector
+    val icon: ImageVector
 
     /** Its name on the widget. */
-    fun name(context: android.content.Context): String
+    fun name(context: Context): String
 
     /** Its name and what it counts, on the page that chooses it. */
-    @androidx.compose.runtime.Composable fun title(): String
-    @androidx.compose.runtime.Composable fun note(): String
+    @Composable fun title(): String
+    @Composable fun note(): String
 
     /** What each day from [from] through [to] had of it. */
-    suspend fun days(context: android.content.Context, from: LocalDate, to: LocalDate): Map<LocalDate, Double>
+    suspend fun days(context: Context, from: LocalDate, to: LocalDate): Map<LocalDate, Double>
 
     /** What the widget says the days [shown] came to: how many days had any. */
     fun amount(shown: Collection<Double>): String = shown.count { it > 0 }.let {
@@ -38,7 +43,7 @@ interface HeatSource {
 
     companion object {
         /** Every source, the Moments first, then the modules', in their order. */
-        val all: List<HeatSource> get() = listOf(MomentsHeat) + cc.hyoban.moments.plugins.Plugins.registry.all(cc.hyoban.moments.plugins.PhonePoints.heat)
+        val all: List<HeatSource> get() = listOf(MomentsHeat) + Plugins.registry.all(PhonePoints.heat)
 
         fun of(key: String?): HeatSource = all.firstOrNull { it.key == key } ?: MomentsHeat
     }

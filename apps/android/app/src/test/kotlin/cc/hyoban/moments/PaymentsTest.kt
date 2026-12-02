@@ -26,6 +26,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import cc.hyoban.moments.data.ai.BillUsage
 
 class PaymentsTest {
     private val zone = ZoneId.of("Asia/Shanghai")
@@ -107,8 +108,8 @@ class PaymentsTest {
         val reply = """{"choices":[{"message":{"content":"{}","reasoning_content":"想一想"}}],"usage":{"prompt_tokens":812,"completion_tokens":40,"completion_tokens_details":{"reasoning_tokens":12}}}"""
         val message = Json.parseToJsonElement(reply).jsonObject["choices"]!!.jsonArray[0].jsonObject["message"]!!.jsonObject
         val usage = BillAssistant.usageOf(reply, message, 900, thinkingOff = true)
-        assertEquals(cc.hyoban.moments.data.ai.BillUsage(900, 812, 40, 12, 3, true), usage)
-        assertEquals(cc.hyoban.moments.data.ai.BillUsage(5, null, null, null, 0, false), BillAssistant.usageOf("{}", null, 5, thinkingOff = false))
+        assertEquals(BillUsage(900, 812, 40, 12, 3, true), usage)
+        assertEquals(BillUsage(5, null, null, null, 0, false), BillAssistant.usageOf("{}", null, 5, thinkingOff = false))
     }
 
     @Test

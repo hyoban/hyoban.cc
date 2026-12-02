@@ -13,6 +13,7 @@ import java.time.ZoneOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import java.time.LocalDateTime
 
 /** 对齐时间: Moments by their photos, check-ins by the footprints' stays. */
 class TimeAlignmentTest {
@@ -71,7 +72,7 @@ class TimeAlignmentTest {
 
     @Test
     fun `a photo without a time of its own takes the NAS's, at the Moment's offset`() {
-        val nas = mapOf("p0" to java.time.LocalDateTime.parse("2026-10-30T12:10:00"))
+        val nas = mapOf("p0" to LocalDateTime.parse("2026-10-30T12:10:00"))
         val fix = momentFix(moment("2026-10-31T09:00:00+09:00", null, null, "2026-10-30T13:30:00+08:00"), nas)!!
         assertEquals("2026-10-30T12:10:00+09:00", fix.newAt)
         assertEquals("2026-10-30T13:30:00+08:00", fix.newEnd)

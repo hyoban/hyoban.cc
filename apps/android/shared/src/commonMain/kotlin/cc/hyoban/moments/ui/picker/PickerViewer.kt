@@ -35,6 +35,8 @@ import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.viewer.MediaViewerFrame
 import cc.hyoban.moments.ui.viewer.ViewerCaption
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.runtime.key
+import cc.hyoban.moments.ui.components.BadgeKind
 
 /**
  * 选照片's photos in the viewer ([MediaViewerFrame]), each page as its source draws it: chosen, added
@@ -64,7 +66,7 @@ fun Viewer(
     DarkDialogStatusBar()
     val current = shown.getOrNull(pager.currentPage)
     // Its own for each photo, so turning to one starts from what is known of it, never the last one's.
-    val details = current?.let { pick -> androidx.compose.runtime.key(pick.key) { pick.rememberDetails() } }
+    val details = current?.let { pick -> key(pick.key) { pick.rememberDetails() } }
     MediaViewerFrame(
         container,
         shown,
@@ -98,7 +100,7 @@ fun Viewer(
                 ) {
                     ChoiceMark(index, Modifier.size(26.dp))
                     Text(stringResource(if (index >= 0) Res.string.camera_chosen else Res.string.camera_choose), style = AppTheme.typography.body, color = MediaOverlay.content)
-                } else if (current.badge() == cc.hyoban.moments.ui.components.BadgeKind.Raw) {
+                } else if (current.badge() == BadgeKind.Raw) {
                     Text(stringResource(Res.string.camera_raw_kept), style = AppTheme.typography.body, color = MediaOverlay.content, modifier = Modifier.weight(1f))
                 } else Spacer(Modifier.weight(1f))
                 if (lead == null) addButton()

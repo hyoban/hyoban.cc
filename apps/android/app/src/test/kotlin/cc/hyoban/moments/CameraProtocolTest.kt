@@ -24,6 +24,7 @@ import java.time.ZoneId
 import java.util.UUID
 import javax.net.SocketFactory
 import kotlin.concurrent.thread
+import java.time.ZoneOffset
 
 /** The camera's protocols against made-up bytes laid out as Sony's notes and the PTP/IP standard give them. */
 class CameraProtocolTest {
@@ -96,7 +97,7 @@ class CameraProtocolTest {
         fun content(id: Int, protected: Boolean, files: List<Pair<String, Int>>, image: Boolean) {
             b.putInt(1).putInt(id).putInt(100).putInt(id).putInt(0).putInt(0).putInt(1)
             b.putLong(0).putLong(0)
-            b.putLong(java.time.LocalDateTime.of(2026, 11, 10, 13, 30, 5).toEpochSecond(java.time.ZoneOffset.UTC) * 1000).putLong(0)
+            b.putLong(LocalDateTime.of(2026, 11, 10, 13, 30, 5).toEpochSecond(ZoneOffset.UTC) * 1000).putLong(0)
             b.putInt(0).putInt(if (protected) 1 else 0).putInt(0)
             b.putInt(2).put(1).put(0)
             b.putInt(files.size)
@@ -155,7 +156,7 @@ class CameraProtocolTest {
     }
 
     /** A ContentInfoList as the a7C II sends one: made-up contents, each with its files. */
-    private fun contentList(vararg contents: Triple<Int, Boolean, List<Pair<String, Long>>>, captured: java.time.LocalDateTime = java.time.LocalDateTime.of(2026, 11, 10, 13, 30, 5)): ByteArray {
+    private fun contentList(vararg contents: Triple<Int, Boolean, List<Pair<String, Long>>>, captured: LocalDateTime = LocalDateTime.of(2026, 11, 10, 13, 30, 5)): ByteArray {
         val b = ByteBuffer.allocate(8192).order(ByteOrder.LITTLE_ENDIAN)
         b.putShort(100).putShort(0).putLong(0)
         b.put(ByteArray(64)).put(ByteArray(64)).putInt(1)
@@ -163,7 +164,7 @@ class CameraProtocolTest {
         for ((id, protected, files) in contents) {
             b.putInt(1).putInt(id).putInt(100).putInt(id).putInt(0).putInt(0).putInt(1)
             b.putLong(0).putLong(0)
-            b.putLong(captured.toEpochSecond(java.time.ZoneOffset.UTC) * 1000).putLong(0)
+            b.putLong(captured.toEpochSecond(ZoneOffset.UTC) * 1000).putLong(0)
             b.putInt(0).putInt(if (protected) 1 else 0).putInt(0)
             b.putInt(2).put(1).put(0)
             b.putInt(files.size)

@@ -129,6 +129,7 @@ import cc.hyoban.moments.ui.theme.Radius
 import cc.hyoban.moments.ui.theme.Space
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import cc.hyoban.moments.ui.LocalDevice
 
 /**
  * Where a Moment is: a known place, with the kind it is to take when that is changed, a new
@@ -186,7 +187,7 @@ fun PlacePicker(
     reset: Pair<String, () -> Unit>? = null,
     onPick: (PlaceChoice) -> Unit,
 ) {
-    val device = cc.hyoban.moments.ui.LocalDevice.current
+    val device = LocalDevice.current
     val scope = rememberCoroutineScope()
     var pick by remember { mutableStateOf(current) }
     // A new place opened without a name is named after what is around it, as a pin dragged there is.
@@ -685,7 +686,7 @@ private fun PlaceCard(
 /** Location not given: a row saying so, the way to the app's settings at its end. */
 @Composable
 private fun NoLocationRow(modifier: Modifier = Modifier) {
-    val device = cc.hyoban.moments.ui.LocalDevice.current
+    val device = LocalDevice.current
     ListItem(
         headlineContent = { Text(stringResource(Res.string.place_no_location)) },
         supportingContent = { Text(stringResource(Res.string.place_no_location_note)) },

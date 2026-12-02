@@ -1,5 +1,7 @@
 package cc.hyoban.moments.ui.picker
 
+import kotlin.math.abs
+
 /** A place at a time, a photo's or a footprint's, in milliseconds. */
 data class TimedPlace(val time: Long, val latitude: Double, val longitude: Double)
 
@@ -40,7 +42,7 @@ object TimePlaces {
             time - before.time <= after.time - time -> before
             else -> after
         } ?: return null
-        return best.takeIf { kotlin.math.abs(it.time - time) <= REACH }
+        return best.takeIf { abs(it.time - time) <= REACH }
     }
 
     /** The [BUCKET]s of footprints a photo taken at [time] may take its place from. */

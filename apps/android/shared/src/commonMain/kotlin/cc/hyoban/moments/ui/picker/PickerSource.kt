@@ -37,6 +37,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import cc.hyoban.moments.data.spec.NasLink
+import cc.hyoban.moments.nas.NasOption
+import cc.hyoban.moments.ui.components.BadgeKind
+import cc.hyoban.moments.ui.design.AppIcons
+import cc.hyoban.moments.ui.viewer.ViewedMedia
+import java.time.OffsetDateTime
 
 /**
  * Where 相册's photos come from: the phone's gallery, the paired camera, the NAS. Each keeps
@@ -63,7 +71,7 @@ interface PhotoSource {
     val deleteTag: String
 
     /** What the viewer's delete says: to the bin, or deleted. */
-    val deleteWords: org.jetbrains.compose.resources.StringResource
+    val deleteWords: StringResource
 
     /** What it asks before deleting, where the system doesn't. */
     @Composable fun Dialogs()
@@ -100,7 +108,7 @@ interface Listing {
     }
 
     /** The NAS's EXIF conditions' values among what [filter] leaves, where its source has them; null where not, or while they are read. */
-    @Composable fun exifOptions(filter: PhotoFilter): Map<String, List<cc.hyoban.moments.nas.NasOption>>? = null
+    @Composable fun exifOptions(filter: PhotoFilter): Map<String, List<NasOption>>? = null
 
     /** How many it holds, where that is known. */
     @Composable fun count(shown: List<Pick>): Int?
@@ -157,7 +165,7 @@ class Choice(val label: String, val count: Int?, val icon: ImageVector, val tag:
  * A photo the picker shows, one of [source]'s: what the grid asks of it, and the viewer as of any
  * photo ([cc.hyoban.moments.ui.viewer.ViewedMedia]).
  */
-interface Pick : cc.hyoban.moments.ui.viewer.ViewedMedia {
+interface Pick : ViewedMedia {
     val day: LocalDate?
     val source: PhotoSource
 
@@ -186,7 +194,7 @@ interface Pick : cc.hyoban.moments.ui.viewer.ViewedMedia {
     val inMoment: Boolean? get() = null
 
     /** The same photo on the NAS, a published one's that is linked to it, its original kept from there. */
-    val nasLink: cc.hyoban.moments.data.spec.NasLink? get() = null
+    val nasLink: NasLink? get() = null
 
     /** Shares it as the Moment's viewer does, a published photo's own way, [progress] told how far its fetch is; nothing for the rest. */
     suspend fun shareOwn(progress: (Float) -> Unit = {}) {}
@@ -198,7 +206,7 @@ interface Pick : cc.hyoban.moments.ui.viewer.ViewedMedia {
     suspend fun thumbnail(size: Int): ImageBitmap?
 
     /** What its tile's badge says it holds: a video and its length, a live photo, or RAW. */
-    @Composable fun badge(): cc.hyoban.moments.ui.components.BadgeKind?
+    @Composable fun badge(): BadgeKind?
 
     /** Drawn in its tile's bottom corner when it isn't in a Moment: a camera photo being saved, or saved. */
     @Composable fun Corner(modifier: Modifier) {}
@@ -210,7 +218,7 @@ interface Pick : cc.hyoban.moments.ui.viewer.ViewedMedia {
     @Composable
     override fun Thumb(modifier: Modifier) {
         val thumb by rememberThumb(this)
-        thumb?.let { androidx.compose.foundation.Image(it, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = modifier) }
+        thumb?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier) }
     }
 
     /** What the viewer says beside when it was taken. */
@@ -220,7 +228,7 @@ interface Pick : cc.hyoban.moments.ui.viewer.ViewedMedia {
      * When its source's list says it was taken, known without reading the file, so the viewer's
      * caption has a time from the first frame while [rememberDetails] is still read.
      */
-    val listedAt: java.time.OffsetDateTime? get() = null
+    val listedAt: OffsetDateTime? get() = null
 
     /** What it says of itself for the info panel: what the list knows, and the EXIF once it can be read. */
     @Composable override fun rememberDetails(): PhotoDetails?
@@ -294,7 +302,7 @@ fun Failed(icon: ImageVector, reason: StringResource, note: StringResource, onRe
 fun Unset() {
     Column(Modifier.fillMaxSize().padding(top = LocalTopClearance.current + Space.xl * 3).padding(horizontal = Space.xl).testTag("album_no_nas"),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s)) {
-        Icon(cc.hyoban.moments.ui.design.AppIcons.Nas, contentDescription = null, tint = tokens.tx3, modifier = Modifier.size(48.dp))
+        Icon(AppIcons.Nas, contentDescription = null, tint = tokens.tx3, modifier = Modifier.size(48.dp))
         Text(stringResource(Res.string.album_no_nas), style = AppTheme.typography.body, textAlign = TextAlign.Center)
         Text(stringResource(Res.string.album_no_nas_note), style = AppTheme.typography.caption, color = tokens.tx3, textAlign = TextAlign.Center)
     }

@@ -56,6 +56,8 @@ import cc.hyoban.moments.data.money.currencySymbol
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.settings.PageCaption
 import cc.hyoban.moments.ui.settings.PageRows
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import cc.hyoban.moments.ui.design.rememberFieldState
 
 /**
  * What it cost, rows on the page: what it went on, or for a [meal] what was eaten; how it was
@@ -170,10 +172,10 @@ private fun RowField(value: String, onValueChange: (String) -> Unit, hint: Strin
     val measurer = rememberTextMeasurer()
     val width = if (fit) with(LocalDensity.current) { measurer.measure(value.ifEmpty { hint }, style).size.width.toDp() + CURSOR_ROOM } else null
     BasicTextField(
-        cc.hyoban.moments.ui.design.rememberFieldState(value, onValueChange),
+        rememberFieldState(value, onValueChange),
         (if (width != null) modifier.width(width) else modifier).semantics { hintText = hint },
         textStyle = style.merge(TextStyle(color = color)),
-        lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.SingleLine,
+        lineLimits = TextFieldLineLimits.SingleLine,
         keyboardOptions = keyboardOptions,
         cursorBrush = SolidColor(tokens.tx),
         decorator = { inner ->

@@ -17,6 +17,7 @@ import cc.hyoban.moments.ui.design.AppIcons
 import cc.hyoban.moments.ui.design.Text
 import cc.hyoban.moments.ui.design.TextButton
 import cc.hyoban.moments.ui.theme.Space
+import cc.hyoban.moments.ui.LocalDevice
 
 // 时刻 on 导入: Swarm's export, its check-ins brought in private and unpublished, how far
 // copying their photos has got while it runs, and what came in once it is done.
@@ -25,7 +26,7 @@ import cc.hyoban.moments.ui.theme.Space
 fun SwarmGroup(swarm: SwarmImport) {
     val state by swarm.state.collectAsStateWithLifecycle()
     val running = state.running
-    val pick = cc.hyoban.moments.ui.LocalDevice.current.rememberFilePicker(SWARM_TYPES) { swarm.start(it) }
+    val pick = LocalDevice.current.rememberFilePicker(SWARM_TYPES) { swarm.start(it) }
     val row = SettingsRow.Action(
         AppIcons.Timeline, stringResource(Res.string.swarm_import), "import_swarm",
         supporting = when (val now = state) {

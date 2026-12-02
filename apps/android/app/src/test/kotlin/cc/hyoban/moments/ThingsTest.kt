@@ -20,6 +20,7 @@ import cc.hyoban.moments.plugins.ChargeRecord
 import cc.hyoban.moments.ui.feed.DayItem
 import cc.hyoban.moments.plugins.ThingRecord
 import cc.hyoban.moments.ui.feed.dayItems
+import cc.hyoban.moments.data.local.recordTime
 
 /** The devices, subscriptions and the car's statistics, as the 设备, 订阅 and 车 pages read and write them. */
 class ThingsTest {
@@ -59,7 +60,7 @@ class ThingsTest {
 
     @Test
     fun `a record is stamped in UTC to the second`() {
-        assertTrue(Regex("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$").matches(cc.hyoban.moments.data.local.recordTime()))
+        assertTrue(Regex("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$").matches(recordTime()))
     }
 
     @Test

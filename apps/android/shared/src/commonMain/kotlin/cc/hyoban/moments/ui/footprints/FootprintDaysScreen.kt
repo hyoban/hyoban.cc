@@ -38,6 +38,8 @@ import cc.hyoban.moments.ui.theme.tokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.foundation.layout.Row
+import java.time.LocalDate
 
 /**
  * 足迹 where they are only shown (D14): the days there are footprints of, newest first, each with
@@ -91,10 +93,10 @@ private fun dayDistance(container: AppContainer, day: String): Double =
 /** Today's, this week's, this month's and this year's distance, side by side (D14). */
 @Composable
 private fun Summary(distances: Map<String, Double>) {
-    val today = java.time.LocalDate.now()
+    val today = LocalDate.now()
     val weekStart = today.minusDays((today.dayOfWeek.value - 1).toLong())
-    fun since(from: java.time.LocalDate) = distances.filterKeys { runCatching { !java.time.LocalDate.parse(it).isBefore(from) }.getOrDefault(false) }.values.sum()
-    androidx.compose.foundation.layout.Row(
+    fun since(from: LocalDate) = distances.filterKeys { runCatching { !LocalDate.parse(it).isBefore(from) }.getOrDefault(false) }.values.sum()
+    Row(
         Modifier.fillMaxWidth().padding(horizontal = Space.gutter, vertical = Space.l),
         horizontalArrangement = Arrangement.spacedBy(Space.xl),
     ) {

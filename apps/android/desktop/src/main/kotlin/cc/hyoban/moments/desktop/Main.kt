@@ -127,12 +127,32 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.maplibre.compose.desktop.ProvideMapPresentationHost
 import org.maplibre.compose.desktop.rememberAwtComposeMapPresentationHost
+import androidx.compose.foundation.layout.PaddingValues
+import cc.hyoban.moments.plugins.Plugins
+import cc.hyoban.moments.plugins.SettingsPage
+import cc.hyoban.moments.ui.StayAt
+import cc.hyoban.moments.ui.components.DesktopBack
+import cc.hyoban.moments.ui.components.DesktopKeys
+import cc.hyoban.moments.ui.design.LocalInspector
+import cc.hyoban.moments.ui.feed.LocalCheckinNav
+import cc.hyoban.moments.ui.format.formatDate
+import cc.hyoban.moments.ui.map.MapOverlayActions
+import cc.hyoban.moments.ui.onboarding.OnboardingScreen
+import cc.hyoban.moments.ui.picker.AlbumScreen
+import cc.hyoban.moments.ui.settings.AlignTimesScreen
+import cc.hyoban.moments.ui.settings.GroupsScreen
+import cc.hyoban.moments.ui.settings.HomesScreen
+import cc.hyoban.moments.ui.settings.ImportScreen
+import cc.hyoban.moments.ui.trips.PlanChatScreen
+import java.util.Locale
+import kotlin.io.path.createTempDirectory
+import kotlinx.coroutines.delay
 
 fun main() {
     // A trial run's language (`HERE_LANGUAGE=zh`), in place of the Mac's own.
-    System.getenv("HERE_LANGUAGE")?.takeIf { it.isNotBlank() }?.let { java.util.Locale.setDefault(java.util.Locale.forLanguageTag(it)) }
+    System.getenv("HERE_LANGUAGE")?.takeIf { it.isNotBlank() }?.let { Locale.setDefault(Locale.forLanguageTag(it)) }
     // The Mac's own plugins beside every device's, before anything asks for them.
-    cc.hyoban.moments.plugins.Plugins.install(DesktopPlugins.all)
+    Plugins.install(DesktopPlugins.all)
     app()
 }
 
@@ -144,7 +164,7 @@ private val aotTraining = System.getProperty("compose.aot.training-run") == "tru
 
 private fun app() = application {
     val container = remember {
-        DesktopContainer(if (aotTraining) kotlin.io.path.createTempDirectory("here-aot").toFile() else DesktopContainer.home())
+        DesktopContainer(if (aotTraining) createTempDirectory("here-aot").toFile() else DesktopContainer.home())
     }
     val shell = remember {
         Shell(container.settings).apply {
@@ -154,7 +174,7 @@ private fun app() = application {
     }
     if (aotTraining) {
         LaunchedEffect(Unit) {
-            kotlinx.coroutines.delay(10_000)
+            delay(10_000)
             exitApplication()
         }
     }
@@ -192,7 +212,7 @@ private fun app() = application {
             Chrome()
             DesktopTheme(container) {
                 Box(Modifier.fillMaxSize()) {
-                    cc.hyoban.moments.ui.onboarding.OnboardingScreen(container, onDone = done)
+                    OnboardingScreen(container, onDone = done)
                     WindowDraggableArea(Modifier.fillMaxWidth().height(TITLE_BAR)) { Box(Modifier.fillMaxSize()) }
                 }
             }
@@ -249,11 +269,11 @@ private fun ApplicationScope.SettingsWindow(container: DesktopContainer, shell: 
                         SettingsPane.General -> GeneralSettingsScreen(container, close, about = DesktopContainer.version())
                         SettingsPane.Items -> ItemsScreen(container, close)
                         SettingsPane.Sync -> SyncScreen(container, close)
-                        SettingsPane.Backup -> cc.hyoban.moments.ui.settings.GroupsScreen(container, cc.hyoban.moments.plugins.SettingsPage.BACKUP, close)
-                        SettingsPane.Services -> cc.hyoban.moments.ui.settings.GroupsScreen(container, cc.hyoban.moments.plugins.SettingsPage.SERVICES, close)
-                        SettingsPane.Homes -> cc.hyoban.moments.ui.settings.HomesScreen(container, close)
-                        SettingsPane.AlignTimes -> cc.hyoban.moments.ui.settings.AlignTimesScreen(container, close)
-                        SettingsPane.Import -> cc.hyoban.moments.ui.settings.ImportScreen(container, close)
+                        SettingsPane.Backup -> GroupsScreen(container, SettingsPage.BACKUP, close)
+                        SettingsPane.Services -> GroupsScreen(container, SettingsPage.SERVICES, close)
+                        SettingsPane.Homes -> HomesScreen(container, close)
+                        SettingsPane.AlignTimes -> AlignTimesScreen(container, close)
+                        SettingsPane.Import -> ImportScreen(container, close)
                     }
                 }
                 WindowDraggableArea(Modifier.width(200.dp).height(TITLE_BAR)) { Box(Modifier.fillMaxSize()) }
@@ -374,14 +394,14 @@ private class Shell(private val settings: cc.hyoban.moments.Settings) {
     fun key(event: KeyEvent, settings: cc.hyoban.moments.Settings): Boolean {
         if (event.type != KeyEventType.KeyDown) return false
         // The page shown hears its keys first (the timeline's arrows), unless the viewer is over it.
-        if (viewer == null && cc.hyoban.moments.ui.components.DesktopKeys.dispatch(event)) return true
+        if (viewer == null && DesktopKeys.dispatch(event)) return true
         if (event.key == Key.Escape) {
             if (viewer != null) {
                 viewer = null
                 return true
             }
             // What the page holds open (a panel, a draft to keep or drop) hears Esc first.
-            if (cc.hyoban.moments.ui.components.DesktopBack.dispatch()) return true
+            if (DesktopBack.dispatch()) return true
             return back()
         }
         if (viewer != null) return false
@@ -395,7 +415,7 @@ private class Shell(private val settings: cc.hyoban.moments.Settings) {
             Key.Three -> show(Section.Trips)
             Key.Four -> show(Section.Photos)
             Key.Comma -> settingsOpen = true
-            Key.LeftBracket -> if (!cc.hyoban.moments.ui.components.DesktopBack.dispatch()) back()
+            Key.LeftBracket -> if (!DesktopBack.dispatch()) back()
             else -> return false
         }
         return true
@@ -480,13 +500,13 @@ private fun Shell(container: DesktopContainer, shell: Shell) {
                         VerticalDivider()
                         Box(Modifier.width(INSPECTOR_WIDTH).fillMaxHeight().background(tokens.surface)) {
                             holder.SaveableStateProvider("${shell.section}/${shell.stack.size}/inspector") {
-                                CompositionLocalProvider(cc.hyoban.moments.ui.design.LocalInspector provides true) { Page(container, shell, top) }
+                                CompositionLocalProvider(LocalInspector provides true) { Page(container, shell, top) }
                             }
                         }
                     }
                 }
                 if (width != null) {
-                    DesktopDialog(width, onDismiss = { if (!cc.hyoban.moments.ui.components.DesktopBack.dispatch()) shell.back() }) {
+                    DesktopDialog(width, onDismiss = { if (!DesktopBack.dispatch()) shell.back() }) {
                         holder.SaveableStateProvider("${shell.section}/${shell.stack.size}/$top") { Page(container, shell, top) }
                     }
                 }
@@ -613,7 +633,7 @@ private fun Page(container: DesktopContainer, shell: Shell, route: Any) {
     }
     // A check-in opens in the editor, as a Moment with nothing but its place.
     val checkinNav: (String) -> Unit = { shell.open(EditMoment(it)) }
-    CompositionLocalProvider(LocalLedgerNav provides ledgerNav, cc.hyoban.moments.ui.feed.LocalCheckinNav provides checkinNav) { Route(container, shell, route, ledgerNav, openMoment, openDay, openPlace, openTrip, back, openMedia) }
+    CompositionLocalProvider(LocalLedgerNav provides ledgerNav, LocalCheckinNav provides checkinNav) { Route(container, shell, route, ledgerNav, openMoment, openDay, openPlace, openTrip, back, openMedia) }
 }
 
 @Composable
@@ -650,7 +670,7 @@ private fun Route(
             container, route.uid, onMedia = openMedia, onPlace = openPlace, onTrip = openTrip, onBack = back,
             onEdit = { shell.open(EditMoment(it)) }, onDay = openDay, onChanges = { shell.show(Section.Publish) },
         )
-        is NewMoment -> NewMomentScreen(container, onBack = back, onSaved = back, stay = cc.hyoban.moments.ui.StayAt.of(route.stay), plan = route.plan)
+        is NewMoment -> NewMomentScreen(container, onBack = back, onSaved = back, stay = StayAt.of(route.stay), plan = route.plan)
         is EditMoment -> NewMomentScreen(container, onBack = back, onSaved = back, edit = route.uid, onDeleted = { shell.back(); shell.back() })
         is Day -> DayScreen(container, route.date, onMoment = openMoment, onBack = back, onTrip = openTrip)
         is PlaceMoments -> PlaceScreen(
@@ -663,7 +683,7 @@ private fun Route(
             onWritePlan = { shell.open(NewMoment(plan = it)) },
             onPlanChat = { shell.open(TripPlanChat(it)) },
         )
-        is TripPlanChat -> cc.hyoban.moments.ui.trips.PlanChatScreen(container, route.id, onBack = back, onMoment = openMoment)
+        is TripPlanChat -> PlanChatScreen(container, route.id, onBack = back, onMoment = openMoment)
         is TripEdit -> TripEditScreen(
             container, route.id, startDay = route.start, endDay = route.end, name = route.title,
             fromRecord = route.from, toRecord = route.to, onBack = back,
@@ -684,7 +704,7 @@ private fun Route(
             onNewTrip = { shell.open(TripEdit()) },
             onSuggestedTrip = { shell.open(TripEdit(start = it.startAt, end = it.endAt, title = it.name, from = it.from, to = it.to)) },
             // A stay on the footprints is written at, or its check-in opened.
-            overlay = cc.hyoban.moments.ui.map.MapOverlayActions(
+            overlay = MapOverlayActions(
                 writeAt = { shell.open(NewMoment(stay = it.encoded)) },
                 openStop = { shell.open(EditMoment(it)) },
             ),
@@ -693,7 +713,7 @@ private fun Route(
         Search -> SearchScreen(container, onMoment = openMoment, onBack = back)
         TripsList -> Trips(container, openTrip)
         // 相册 (D40): the NAS's photos, written into a new Moment in its dialog.
-        Album -> cc.hyoban.moments.ui.picker.AlbumScreen(container, onWrite = { shell.open(NewMoment()) }, onMoment = openMoment, onEdit = { shell.open(EditMoment(it)) })
+        Album -> AlbumScreen(container, onWrite = { shell.open(NewMoment()) }, onMoment = openMoment, onEdit = { shell.open(EditMoment(it)) })
         is Things -> ThingsScreen(container, onBack = back, onDay = openDay, kind = ThingKind.of(route.kind), open = route.open)
         Changes -> ChangesScreen(container, onMoment = openMoment, onBack = back)
     }
@@ -707,7 +727,7 @@ private fun Trips(container: DesktopContainer, onTrip: (String) -> Unit) {
     LazyVerticalGrid(
         GridCells.Adaptive(minSize = 320.dp),
         Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = Space.xl, end = Space.xl, top = SIDEBAR_TOP, bottom = Space.xl),
+        contentPadding = PaddingValues(start = Space.xl, end = Space.xl, top = SIDEBAR_TOP, bottom = Space.xl),
         horizontalArrangement = Arrangement.spacedBy(Space.l),
         verticalArrangement = Arrangement.spacedBy(Space.l),
     ) {
@@ -724,5 +744,5 @@ private fun Trips(container: DesktopContainer, onTrip: (String) -> Unit) {
 internal fun backupSubtitle(container: DesktopContainer): String? {
     val read by container.phoneBackup.read.collectAsState()
     val made = read?.madeAt ?: return null
-    return stringResource(Res.string.desktop_backup_at, cc.hyoban.moments.ui.format.formatDate(made.toLocalDate().toString()) + " " + made.toLocalTime().toString().take(5))
+    return stringResource(Res.string.desktop_backup_at, formatDate(made.toLocalDate().toString()) + " " + made.toLocalTime().toString().take(5))
 }

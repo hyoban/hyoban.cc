@@ -66,6 +66,11 @@ import cc.hyoban.moments.ui.theme.tokens
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.drop
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import cc.hyoban.moments.plugins.Plugins
+import cc.hyoban.moments.plugins.Points
+import cc.hyoban.moments.ui.settings.SettingsGroupSpec
+import cc.hyoban.moments.ui.settings.SettingsGroupView
+import cc.hyoban.moments.ui.settings.SettingsRow
 
 private enum class Step { Welcome, Start, Connect, Import, Module }
 
@@ -86,7 +91,7 @@ fun OnboardingScreen(container: AppContainer, onDone: () -> Unit) {
     }
     // Then the modules' own steps on this device (the phone's footprints), each only while its module is on (记录项).
     var moduleStep by rememberSaveable { mutableStateOf(0) }
-    val steps = remember { cc.hyoban.moments.plugins.Plugins.registry.contributions(cc.hyoban.moments.plugins.Points.onboardingSteps).filter { it.module != null } }
+    val steps = remember { Plugins.registry.contributions(Points.onboardingSteps).filter { it.module != null } }
     val nextFrom = { from: Int ->
         val next = (from until steps.size).firstOrNull { container.settings.isOn(steps[it].module!!) }
         if (next != null) {
@@ -99,7 +104,7 @@ fun OnboardingScreen(container: AppContainer, onDone: () -> Unit) {
     Box(Modifier.fillMaxSize().background(AppColors.page).testTag("onboarding")) {
         when (step) {
             Step.Welcome -> Welcome { step = Step.Start }
-            Step.Start -> Start(back, onSite = { step = Step.Connect }, onImport = { step = Step.Import }, onBlank = toModules, desktop = desktop, more = cc.hyoban.moments.plugins.Plugins.registry.all(cc.hyoban.moments.plugins.Points.onboardingStarts).mapNotNull { it.row(container, toModules) })
+            Step.Start -> Start(back, onSite = { step = Step.Connect }, onImport = { step = Step.Import }, onBlank = toModules, desktop = desktop, more = Plugins.registry.all(Points.onboardingStarts).mapNotNull { it.row(container, toModules) })
             Step.Connect -> Connect(container, back, toModules)
             // The 导入 page as it is in 我, with the way on at its foot; back is back to where to start.
             Step.Import -> Column(Modifier.fillMaxSize()) {
@@ -200,21 +205,21 @@ private fun Record(time: String, icon: ImageVector, words: String, amount: Strin
 }
 
 @Composable
-private fun Start(onBack: () -> Unit, onSite: () -> Unit, onImport: () -> Unit, onBlank: () -> Unit, desktop: Boolean, more: List<cc.hyoban.moments.ui.settings.SettingsRow>) {
+private fun Start(onBack: () -> Unit, onSite: () -> Unit, onImport: () -> Unit, onBlank: () -> Unit, desktop: Boolean, more: List<SettingsRow>) {
     StepPage(stringResource(Res.string.onboarding_where), onBack, actions = {}) {
         val row = @Composable { icon: ImageVector, title: StringResource, note: StringResource, tag: String, onClick: () -> Unit ->
-            cc.hyoban.moments.ui.settings.SettingsRow.Page(icon, stringResource(title), tag, stringResource(note), onClick)
+            SettingsRow.Page(icon, stringResource(title), tag, stringResource(note), onClick)
         }
         // Importing only while a source's module is on (记录项).
         // A computer keeps what is written on itself, and reads the phone's ledger and footprints from its backup.
         val settings = LocalSettings.current
-        val imports = cc.hyoban.moments.plugins.Plugins.imports(settings)
+        val imports = Plugins.imports(settings)
         val rows = listOf(row(AppIcons.Link, Res.string.onboarding_site, Res.string.onboarding_site_note, "onboarding_site", onSite)) + more + listOfNotNull(
             if (imports) row(AppIcons.Download, Res.string.onboarding_import, if (desktop) Res.string.onboarding_import_note_desktop else Res.string.onboarding_import_note, "onboarding_import", onImport) else null,
             row(if (desktop) AppIcons.Laptop else AppIcons.Phone, Res.string.onboarding_blank, if (desktop) Res.string.onboarding_blank_note_desktop else Res.string.onboarding_blank_note, "onboarding_blank", onBlank),
         )
-        cc.hyoban.moments.ui.settings.SettingsGroupView(
-            cc.hyoban.moments.ui.settings.SettingsGroupSpec(null, stringResource(if (desktop) Res.string.onboarding_where_note_desktop else Res.string.onboarding_where_note), rows),
+        SettingsGroupView(
+            SettingsGroupSpec(null, stringResource(if (desktop) Res.string.onboarding_where_note_desktop else Res.string.onboarding_where_note), rows),
         )
     }
 }

@@ -44,6 +44,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
+import android.view.RoundedCorner
 
 /**
  * Back as Telegram's `ActionBarLayout` does it, both ways:
@@ -300,7 +301,7 @@ internal class BackGesture(
 internal fun Modifier.backPreview(gesture: BackGesture, id: String): Modifier {
     // The screen's own corners, which the page takes as it moves, so it reads as the screen lifted off.
     val corner = LocalView.current.rootWindowInsets
-        ?.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_LEFT)?.radius?.toFloat()
+        ?.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)?.radius?.toFloat()
     return drawWithContent {
         drawContent()
         if (gesture.phase == BackGesture.Phase.Idle || id != gesture.arriving) return@drawWithContent

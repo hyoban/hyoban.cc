@@ -1,5 +1,8 @@
 package cc.hyoban.moments.plugins
 
+import cc.hyoban.moments.COPY_DATABASE
+import cc.hyoban.moments.TRAVEL_CACHE_FILE
+
 /**
  * What a plugin keeps of its own in the device's private folder (the phone's `noBackupFilesDir`,
  * out of Android's backup), by name, and what of it the phone's WebDAV backup carries and puts back
@@ -27,6 +30,6 @@ const val COMPANION_CONNECTIONS_FILE = "companion-connections.json"
 
 /** What the host keeps of its own there: the copy of the API's records, backed up, and the routers' answers, worked out again. */
 val HOST_KEPT = KeptFiles(
-    databases = listOf(cc.hyoban.moments.COPY_DATABASE),
-    left = listOf(cc.hyoban.moments.TRAVEL_CACHE_FILE),
+    databases = listOf(COPY_DATABASE),
+    left = listOf(TRAVEL_CACHE_FILE),
 )

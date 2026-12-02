@@ -1,6 +1,8 @@
 package cc.hyoban.moments.plugins
 
 import cc.hyoban.moments.data.spec.Module
+import cc.hyoban.moments.AppContainer
+import cc.hyoban.moments.Settings
 
 /**
  * A place in the app the host pages read and the plugins add to: the photos' sources, the
@@ -36,7 +38,7 @@ interface Plugin {
 /** What a plugin brings as the registry is made: what it adds to points, and the services it gives. */
 class Contributions internal constructor() {
     internal val added = LinkedHashMap<Point<*>, MutableList<Any>>()
-    internal val provided = LinkedHashMap<Service<*>, (cc.hyoban.moments.AppContainer) -> Any>()
+    internal val provided = LinkedHashMap<Service<*>, (AppContainer) -> Any>()
 
     /** Adds [items] to [point], in their order, after what this plugin added there before. */
     fun <T : Any> add(point: Point<T>, vararg items: T) {
@@ -44,7 +46,7 @@ class Contributions internal constructor() {
     }
 
     /** Gives [service], which [make] builds from the container it is first asked with; the container keeps it. */
-    fun <T : Any> provide(service: Service<T>, make: (cc.hyoban.moments.AppContainer) -> T) {
+    fun <T : Any> provide(service: Service<T>, make: (AppContainer) -> T) {
         provided[service] = make
     }
 }
@@ -77,11 +79,11 @@ class Contribution<T : Any>(val plugin: Plugin, val item: T) {
  */
 class Registry(val plugins: List<Plugin>) {
     private val byPoint: Map<Point<*>, List<Contribution<*>>>
-    private val services: Map<Service<*>, Pair<Plugin, (cc.hyoban.moments.AppContainer) -> Any>>
+    private val services: Map<Service<*>, Pair<Plugin, (AppContainer) -> Any>>
 
     init {
         val points = LinkedHashMap<Point<*>, MutableList<Contribution<*>>>()
-        val given = LinkedHashMap<Service<*>, Pair<Plugin, (cc.hyoban.moments.AppContainer) -> Any>>()
+        val given = LinkedHashMap<Service<*>, Pair<Plugin, (AppContainer) -> Any>>()
         plugins.forEach { plugin ->
             val brought = Contributions().apply { with(plugin) { contribute() } }
             brought.added.forEach { (point, items) -> points.getOrPut(point) { mutableListOf() } += items.map { Contribution(plugin, it) } }
@@ -106,20 +108,20 @@ class Registry(val plugins: List<Plugin>) {
         contributions(point).filter { it.shownWith(isOn) }.map { it.item }
 
     /** What is added to [point] by the plugins shown with [settings]' modules and the plugins' own switches. */
-    fun <T : Any> on(point: Point<T>, settings: cc.hyoban.moments.Settings): List<T> =
+    fun <T : Any> on(point: Point<T>, settings: Settings): List<T> =
         contributions(point).filter { it.shownWith(settings::isOn, settings::isPluginOn) }.map { it.item }
 
     /**
      * [service] as [container] keeps it, made by the plugin giving it the first time it is asked
      * for, whatever modules are on: for that plugin's own code and what must work with its module off.
      */
-    fun <T : Any> own(service: Service<T>, container: cc.hyoban.moments.AppContainer): T {
+    fun <T : Any> own(service: Service<T>, container: AppContainer): T {
         val (_, make) = services[service] ?: error("No plugin here gives $service")
         return container.kept(service) { make(container) }
     }
 
     /** [service] as [container] keeps it, or null while the module of the plugin giving it is off, or no plugin here gives it. */
-    fun <T : Any> service(service: Service<T>, container: cc.hyoban.moments.AppContainer, isOn: (Module) -> Boolean): T? {
+    fun <T : Any> service(service: Service<T>, container: AppContainer, isOn: (Module) -> Boolean): T? {
         val (plugin, _) = services[service] ?: return null
         if (plugin.module?.let(isOn) == false) return null
         return own(service, container)

@@ -61,6 +61,12 @@ import cc.hyoban.moments.ui.LocalRailSpace
 import cc.hyoban.moments.ui.OnTabReselect
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.fill
+import androidx.compose.animation.core.animateFloatAsState
+import cc.hyoban.moments.ui.RailSpace
+import cc.hyoban.moments.ui.design.LocalCanGoBack
+import cc.hyoban.moments.ui.design.LocalDesktop
+import cc.hyoban.moments.ui.design.LocalInspector
+import cc.hyoban.moments.ui.design.Toolbar
 
 /**
  * A pushed page: the top bar over [content], its back button and actions floating circles,
@@ -161,7 +167,7 @@ private fun BarPage(
     centre: (@Composable () -> Unit)? = null,
     accessory: (@Composable () -> Unit)? = null,
 ) {
-    if (cc.hyoban.moments.ui.design.LocalDesktop.current) {
+    if (LocalDesktop.current) {
         DesktopBarPage(title, subtitle, onBack, modifier, actions, content, close, titleMenu, subtitleAction, centre, accessory)
         return
     }
@@ -236,7 +242,7 @@ private fun BarPage(
     // circles, its title as the bar folds included, the scroll edge softens it. What stays under
     // the circles with them, [accessory], lies over the page as they do, the edge reaching past it.
     val scrolled = scroll.state.overlappedFraction > 0.01f || scroll.state.collapsedFraction > 0.01f
-    val fade by androidx.compose.animation.core.animateFloatAsState(if (scrolled) 1f else 0f, AppTheme.motionScheme.fastEffectsSpec(), label = "fade")
+    val fade by animateFloatAsState(if (scrolled) 1f else 0f, AppTheme.motionScheme.fastEffectsSpec(), label = "fade")
     val haze = rememberHazeState()
     val density = LocalDensity.current
     val row = with(density) { insets.getTop(density).toDp() } + TopBarRowHeight
@@ -328,7 +334,7 @@ private fun DesktopBarPage(
     accessory: (@Composable () -> Unit)?,
 ) {
     Column(modifier.fillMaxSize().background(AppColors.page).semantics { paneTitle = title }) {
-        cc.hyoban.moments.ui.design.Toolbar(
+        Toolbar(
             // What the phone's small bar holds in its middle (the ledger's segments) stands at the
             // toolbar's end on a desktop, the page's title kept at its start.
             title = {
@@ -336,9 +342,9 @@ private fun DesktopBarPage(
                 else Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             },
             subtitle = subtitle?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-            back = onBack?.takeIf { cc.hyoban.moments.ui.design.LocalCanGoBack.current }?.let {
+            back = onBack?.takeIf { LocalCanGoBack.current }?.let {
                 {
-                    val shut = close || cc.hyoban.moments.ui.design.LocalInspector.current
+                    val shut = close || LocalInspector.current
                     val label = stringResource(if (shut) Res.string.action_close else Res.string.action_back)
                     Tooltip(label, below = true) {
                         IconButton(onClick = it, modifier = Modifier.testTag("back")) {
@@ -351,7 +357,7 @@ private fun DesktopBarPage(
                 // As wide as the design's small segments, however wide the phone lays them.
                 if (centre != null) Box(Modifier.widthIn(max = DESKTOP_ACCESSORY)) { centre() }
                 if (accessory != null) Box(Modifier.widthIn(max = DESKTOP_ACCESSORY)) {
-                    CompositionLocalProvider(LocalRailSpace provides cc.hyoban.moments.ui.RailSpace(0.dp, 0.dp)) { accessory() }
+                    CompositionLocalProvider(LocalRailSpace provides RailSpace(0.dp, 0.dp)) { accessory() }
                 }
                 subtitleAction?.invoke()
                 actions()

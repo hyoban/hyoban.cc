@@ -136,6 +136,12 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.vector.ImageVector
+import cc.hyoban.moments.ui.components.currentLocale
+import cc.hyoban.moments.ui.components.imeVisible
+import java.time.LocalDate
+import java.time.LocalTime
+import org.jetbrains.compose.resources.StringResource
 
 /** An amount as typed, `12.5` or `12 + 3.4 - 1`, in cents; null when it isn't one. */
 fun parseAmount(text: String): Long? {
@@ -239,7 +245,7 @@ fun EntryScreen(container: AppContainer, args: LedgerEntryArgs, nav: LedgerNav) 
 /** A ledger with no book yet gets its first, with its categories, as soon as a bill is to be written. */
 @Composable
 fun EnsureBook(container: AppContainer, enabled: Boolean = true) {
-    val chinese = cc.hyoban.moments.ui.components.currentLocale().language == "zh"
+    val chinese = currentLocale().language == "zh"
     val defaultBook = stringResource(Res.string.ledger_default_book)
     LaunchedEffect(enabled) { if (enabled) container.ledger.ensureBook(defaultBook, chinese) }
 }
@@ -308,7 +314,7 @@ class BillDraft(
      * The bill as written, at [at], or null after telling [onError] what is missing. A changed
      * bill keeps what the form doesn't show.
      */
-    fun toTxn(ledger: Ledger, at: OffsetDateTime, original: Txn?, related: Txn?, fixedKind: TxnKind?, onError: (org.jetbrains.compose.resources.StringResource) -> Unit): Txn? {
+    fun toTxn(ledger: Ledger, at: OffsetDateTime, original: Txn?, related: Txn?, fixedKind: TxnKind?, onError: (StringResource) -> Unit): Txn? {
         val value = parseAmount(amount)
         val bookId = book ?: ledger.book?.id
         val ends = end?.let { runCatching { OffsetDateTime.parse(it) }.getOrNull() }
@@ -425,7 +431,7 @@ fun rememberBillDraft(ledger: Ledger, original: Txn?, related: Txn?, moment: Mom
             time = original?.let { OffsetDateTime.ofInstant(Instant.ofEpochMilli(it.time), ZoneOffset.ofTotalSeconds(it.offsetMinutes * 60)) }?.toString()
                 ?: moment?.let { runCatching { OffsetDateTime.ofInstant(Instant.ofEpochMilli(epochOf(it.occurredAt)), zone) }.getOrNull() }?.toString()
                 ?: args.time?.let { OffsetDateTime.ofInstant(Instant.ofEpochMilli(it), zone).withNano(0) }?.toString()
-                ?: args.date?.let { java.time.LocalDate.parse(it).atTime(java.time.LocalTime.now()).atZone(zone).toOffsetDateTime() }?.toString()
+                ?: args.date?.let { LocalDate.parse(it).atTime(LocalTime.now()).atZone(zone).toOffsetDateTime() }?.toString()
                 ?: OffsetDateTime.now().withSecond(0).withNano(0).toString(),
             note = original?.note ?: args.note.orEmpty(),
             reimburse = original?.reimburse ?: Reimburse.NONE,
@@ -659,7 +665,7 @@ private fun accountIconOf(ledger: Ledger, id: String?) = id?.let(ledger.accounts
 @Composable
 private fun PickRow(
     shapes: ListItemShapes,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     label: String,
     value: String?,
     tag: String,
@@ -771,7 +777,7 @@ private fun CategoryGrid(ledger: Ledger, book: String?, type: CategoryType, sele
 
 /** One category in the grid: its icon in a circle of [fill], the accent when chosen, a dot beside it when it has second-level ones, and its name. */
 @Composable
-private fun RowScope.CategoryTile(name: String, icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, hasSubs: Boolean, tag: String, fill: Color = tokens.fill, onClick: () -> Unit) {
+private fun RowScope.CategoryTile(name: String, icon: ImageVector, selected: Boolean, hasSubs: Boolean, tag: String, fill: Color = tokens.fill, onClick: () -> Unit) {
     val colors = tokens
     Column(
         Modifier.weight(1f)
@@ -892,7 +898,7 @@ private fun BillOptions(container: AppContainer, ledger: Ledger, draft: BillDraf
 
 /** An assist chip that opens a choice, showing what is chosen. */
 @Composable
-private fun OptionChip(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tag: String, onClick: () -> Unit) {
+private fun OptionChip(label: String, icon: ImageVector, tag: String, onClick: () -> Unit) {
     AssistChip(
         onClick = onClick,
         label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -917,7 +923,7 @@ private fun ToggleChip(selected: Boolean, label: String, tag: String, onClick: (
 
 /** What the bill is linked to: an assist chip named [label] while nothing is, else an input chip with [value] and a cross. */
 @Composable
-internal fun LinkChip(value: String?, label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tag: String, onClear: () -> Unit, onClick: () -> Unit) {
+internal fun LinkChip(value: String?, label: String, icon: ImageVector, tag: String, onClear: () -> Unit, onClick: () -> Unit) {
     if (value == null) {
         OptionChip(label, icon, tag, onClick)
         return
@@ -1025,7 +1031,7 @@ fun BillKeypad(
                 )
             }
         }
-        if (!cc.hyoban.moments.ui.components.imeVisible()) {
+        if (!imeVisible()) {
             val type = { key: Char -> draft.amount = typeKey(draft.amount, key) }
             val keys = listOf(
                 listOf('1', '2', '3', BACKSPACE),
@@ -1106,7 +1112,7 @@ private fun SplitEditor(ledger: Ledger, splits: List<Pair<String, String>>, curr
     val sum = splits.sumOf { parseAmount(it.second) ?: 0 }
     Column(Modifier.padding(horizontal = Space.gutter, vertical = Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
         splits.forEachIndexed { index, (account, text) ->
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     rememberFieldState(text) { value -> onChange(splits.mapIndexed { i, it -> if (i == index) it.first to value else it }) },
                     label = { Text(ledger.accountsById[account]?.let { accountName(it) } ?: account) },
@@ -1120,7 +1126,7 @@ private fun SplitEditor(ledger: Ledger, splits: List<Pair<String, String>>, curr
                 }
             }
         }
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onAdd) {
                 Icon(AppIcons.Plus, contentDescription = null)
                 Text(stringResource(Res.string.ledger_add_payer))

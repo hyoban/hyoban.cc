@@ -25,6 +25,8 @@ import cc.hyoban.moments.ledger.txnsOfPlace
 import cc.hyoban.moments.ledger.txnsOfTrip
 import cc.hyoban.moments.ui.settings.segmentColors
 import cc.hyoban.moments.ui.theme.Space
+import androidx.compose.foundation.layout.Column
+import cc.hyoban.moments.ledger.AutoLinks
 
 /** Which of the Moments' pages a set of bills is for. */
 sealed interface SpendingOf {
@@ -46,7 +48,7 @@ fun billsOf(of: SpendingOf, ledger: Ledger, moments: Map<String, MomentRecord>, 
 fun momentBillRows(
     ledger: Ledger,
     moment: MomentRecord,
-    links: cc.hyoban.moments.ledger.AutoLinks,
+    links: AutoLinks,
     onBill: (String) -> Unit,
     onNewBill: (String) -> Unit,
 ): List<@Composable (ListItemShapes) -> Unit> {
@@ -60,7 +62,7 @@ fun momentBillRows(
                     colors = segmentColors(),
                     leadingContent = { Icon(txnIcon(txn, ledger), contentDescription = null) },
                     supportingContent = {
-                        androidx.compose.foundation.layout.Column {
+                        Column {
                             Text(txnSupporting(txn, ledger), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             RefundTag(txn, ledger)
                         }

@@ -18,6 +18,14 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
+import cc.hyoban.moments.data.trips.Routers
+import cc.hyoban.moments.logWarning
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * The places around a point, to name a new place after, in WGS 84 as the map and the
@@ -182,10 +190,10 @@ class PlaceSearch(
         }
         val found = runCatching { parse(get(url.newBuilder().addQueryParameter("key", key).build().toString())) }
             .onFailure {
-                if (it is kotlinx.coroutines.CancellationException) return@onFailure
+                if (it is CancellationException) return@onFailure
                 if (it is CallsUsedUp) synchronized(kept) { spent[endpoint] = today() }
                 // Not said off the phone, in a unit test, where Log is a stub.
-                runCatching { cc.hyoban.moments.logWarning("Moments", "Asking $service for places failed: ${it.message?.replace(key, "…")}") }
+                runCatching { logWarning("Moments", "Asking $service for places failed: ${it.message?.replace(key, "…")}") }
             }
             .getOrNull() ?: return null
         synchronized(kept) { kept[id] = found }
@@ -215,15 +223,15 @@ class PlaceSearch(
      * the keyless routers can't be reached. Null where neither can say (no key, abroad, calls used
      * up, no way); asked no faster than [ROUTES_PER_SECOND] says each key allows.
      */
-    suspend fun travel(from: Fix, to: Fix, by: cc.hyoban.moments.data.trips.Routers.By): cc.hyoban.moments.data.trips.Routers.Travel? {
-        if (by == cc.hyoban.moments.data.trips.Routers.By.TRAIN || !inChina(from) || !inChina(to)) return null
+    suspend fun travel(from: Fix, to: Fix, by: Routers.By): Routers.Travel? {
+        if (by == Routers.By.TRAIN || !inChina(from) || !inChina(to)) return null
         val (a, b) = wgsToGcj(from) to wgsToGcj(to)
-        val asks: List<suspend () -> cc.hyoban.moments.data.trips.Routers.Travel?> = listOf(
+        val asks: List<suspend () -> Routers.Travel?> = listOf(
             {
                 amapKey()?.takeIf { it.isNotBlank() }?.let { key ->
                     val endpoint = when (by) {
-                        cc.hyoban.moments.data.trips.Routers.By.WALK -> "$AMAP/v3/direction/walking"
-                        cc.hyoban.moments.data.trips.Routers.By.BIKE -> "$AMAP/v4/direction/bicycling"
+                        Routers.By.WALK -> "$AMAP/v3/direction/walking"
+                        Routers.By.BIKE -> "$AMAP/v4/direction/bicycling"
                         else -> "$AMAP/v3/direction/driving"
                     }
                     val url = endpoint.toHttpUrl().newBuilder()
@@ -236,8 +244,8 @@ class PlaceSearch(
             {
                 tencentKey()?.takeIf { it.isNotBlank() }?.let { key ->
                     val mode = when (by) {
-                        cc.hyoban.moments.data.trips.Routers.By.WALK -> "walking"
-                        cc.hyoban.moments.data.trips.Routers.By.BIKE -> "bicycling"
+                        Routers.By.WALK -> "walking"
+                        Routers.By.BIKE -> "bicycling"
                         else -> "driving"
                     }
                     val url = "$TENCENT/direction/v1/$mode/".toHttpUrl().newBuilder()
@@ -255,23 +263,23 @@ class PlaceSearch(
 
     /** When each service's routing was last asked, to keep within its calls a second. */
     private val routed = mutableMapOf<String, Long>()
-    private val routing = kotlinx.coroutines.sync.Mutex()
+    private val routing = Mutex()
 
     /** [url] of [service]'s routing asked with [key], in its turn, and read by [parse]; null when it can't answer. */
-    private suspend fun route(service: String, url: okhttp3.HttpUrl, key: String, parse: (String) -> cc.hyoban.moments.data.trips.Routers.Travel?): cc.hyoban.moments.data.trips.Routers.Travel? {
+    private suspend fun route(service: String, url: okhttp3.HttpUrl, key: String, parse: (String) -> Routers.Travel?): Routers.Travel? {
         val endpoint = url.host + url.encodedPath
         if (synchronized(kept) { spent[endpoint] == today() }) return null
         val apart = 1000 / (ROUTES_PER_SECOND[service] ?: 1L)
         routing.withLock {
             val since = System.currentTimeMillis() - (routed[service] ?: 0)
-            if (since < apart) kotlinx.coroutines.delay(apart - since)
+            if (since < apart) delay(apart - since)
             routed[service] = System.currentTimeMillis()
         }
         return runCatching { parse(get(url.newBuilder().addQueryParameter("key", key).build().toString())) }
             .onFailure {
-                if (it is kotlinx.coroutines.CancellationException) throw it
+                if (it is CancellationException) throw it
                 if (it is CallsUsedUp) synchronized(kept) { spent[endpoint] = today() }
-                runCatching { cc.hyoban.moments.logWarning("Moments", "Asking $service for a way failed: ${it.message?.replace(key, "…")}") }
+                runCatching { logWarning("Moments", "Asking $service for a way failed: ${it.message?.replace(key, "…")}") }
             }
             .getOrNull()
     }
@@ -328,7 +336,7 @@ private const val TENCENT_DAY_USED_UP = 121
 private val AMAP_USED_UP = setOf("10003", "10044", "10045")
 
 /** Today in China, where both services count their calls, as days since 1970. */
-fun today(): Long = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")).toEpochDay()
+fun today(): Long = LocalDate.now(ZoneId.of("Asia/Shanghai")).toEpochDay()
 
 /** A place as a map service knows it: `amap` or `tencent`, and that service's id; a record's `source`. */
 data class PlaceSource(val app: String, val venue: String)
@@ -452,7 +460,7 @@ fun tencentKind(category: String?): PlaceKind? {
  */
 fun parseAmap(json: String): List<Found> {
     val answer = Json.parseToJsonElement(json).jsonObject
-    fun JsonObject.text(key: String) = (this[key] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+    fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
     if (answer.text("status") != "1") {
         val code = answer.text("infocode")
         val message = "AMap answered $code: ${answer.text("info").orEmpty()}"
@@ -654,9 +662,9 @@ fun kindOf(found: Found): PlaceKind? = found.placeKind ?: when (found.kind) {
  * AMap's routing answer, driving or walking (`route.paths`) or by bike (`data.paths`), as its
  * first way's seconds and metres; null when it found no way, an error when it didn't answer.
  */
-fun parseAmapTravel(json: String): cc.hyoban.moments.data.trips.Routers.Travel? {
+fun parseAmapTravel(json: String): Routers.Travel? {
     val answer = Json.parseToJsonElement(json).jsonObject
-    fun JsonObject.text(key: String) = (this[key] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+    fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
     // The bike's v4 answers with errcode, the others' v3 with status.
     val bike = answer["errcode"] != null
     if (if (bike) answer.text("errcode") != "0" else answer.text("status") != "1") {
@@ -668,11 +676,11 @@ fun parseAmapTravel(json: String): cc.hyoban.moments.data.trips.Routers.Travel? 
     val way = paths?.firstOrNull() as? JsonObject ?: return null
     val seconds = way.text("duration")?.toDoubleOrNull() ?: return null
     val metres = way.text("distance")?.toDoubleOrNull() ?: return null
-    return cc.hyoban.moments.data.trips.Routers.Travel(seconds.toLong(), metres.toLong())
+    return Routers.Travel(seconds.toLong(), metres.toLong())
 }
 
 /** Tencent's routing answer (`result.routes`) as its first way's seconds and metres, its minutes made seconds; null when it found no way. */
-fun parseTencentTravel(json: String): cc.hyoban.moments.data.trips.Routers.Travel? {
+fun parseTencentTravel(json: String): Routers.Travel? {
     val answer = Json.parseToJsonElement(json).jsonObject
     val status = answer["status"]?.jsonPrimitive?.intOrNull
     if (status != 0) {
@@ -682,5 +690,5 @@ fun parseTencentTravel(json: String): cc.hyoban.moments.data.trips.Routers.Trave
     val way = ((answer["result"] as? JsonObject)?.get("routes") as? JsonArray)?.firstOrNull() as? JsonObject ?: return null
     val minutes = way["duration"]?.jsonPrimitive?.doubleOrNull ?: return null
     val metres = way["distance"]?.jsonPrimitive?.doubleOrNull ?: return null
-    return cc.hyoban.moments.data.trips.Routers.Travel((minutes * 60).toLong(), metres.toLong())
+    return Routers.Travel((minutes * 60).toLong(), metres.toLong())
 }

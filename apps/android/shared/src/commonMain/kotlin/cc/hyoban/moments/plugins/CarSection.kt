@@ -17,6 +17,8 @@ import cc.hyoban.moments.ui.moment.MomentPageScope
 import cc.hyoban.moments.ui.moment.MomentSection
 import kotlinx.serialization.json.JsonObject
 import org.jetbrains.compose.resources.stringResource
+import cc.hyoban.moments.data.spec.Entries
+import kotlinx.serialization.json.JsonPrimitive
 
 /** A charge recorded as a Moment's part, as the API has it: how it charged, after the bills; it publishes with the Moment. */
 internal object CarSection : MomentSection {
@@ -40,9 +42,9 @@ internal object CarSection : MomentSection {
 
 /** A charge as its row heads it: AC or DC, and how much went in. */
 @Composable
-private fun chargeTitle(charge: kotlinx.serialization.json.JsonObject): String {
-    val type = (charge["type"] as? kotlinx.serialization.json.JsonPrimitive)?.content
-    val kwh = (charge["energyWh"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull()?.div(1000)
+private fun chargeTitle(charge: JsonObject): String {
+    val type = (charge["type"] as? JsonPrimitive)?.content
+    val kwh = (charge["energyWh"] as? JsonPrimitive)?.content?.toDoubleOrNull()?.div(1000)
     return listOfNotNull(
         stringResource(if (type == "DC") Res.string.charge_dc else Res.string.charge_ac),
         kwh?.let { "%.1f kWh".format(it) },
@@ -50,9 +52,9 @@ private fun chargeTitle(charge: kotlinx.serialization.json.JsonObject): String {
 }
 
 /** How long it charged and what it cost, in figures. */
-private fun chargeLine(charge: kotlinx.serialization.json.JsonObject): String? {
-    val minutes = cc.hyoban.moments.data.spec.Entries.chargeMinutes(charge)
-    val cost = (charge["cost"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull()
+private fun chargeLine(charge: JsonObject): String? {
+    val minutes = Entries.chargeMinutes(charge)
+    val cost = (charge["cost"] as? JsonPrimitive)?.content?.toDoubleOrNull()
     return listOfNotNull(minutes?.let { "${it.toInt()} min" }, cost?.let { "¥%.2f".format(it) }).joinToString(" ").ifEmpty { null }
 }
 

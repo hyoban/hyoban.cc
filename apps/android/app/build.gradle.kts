@@ -1,4 +1,5 @@
 import java.util.Properties
+import groovy.json.JsonSlurper
 
 plugins {
     alias(libs.plugins.android.application)
@@ -10,7 +11,7 @@ plugins {
 // app its own: its application id, and the GitHub repository whose releases it updates from.
 // The code keeps its package, cc.hyoban.moments, whatever the id.
 @Suppress("UNCHECKED_CAST")
-val siteConfig = groovy.json.JsonSlurper().parse(rootProject.file("../../site.config.json")) as Map<String, Any?>
+val siteConfig = JsonSlurper().parse(rootProject.file("../../site.config.json")) as Map<String, Any?>
 val appId = (siteConfig["android"] as Map<String, Any?>)["applicationId"] as String
 val githubRepo = siteConfig["github"] as String
 

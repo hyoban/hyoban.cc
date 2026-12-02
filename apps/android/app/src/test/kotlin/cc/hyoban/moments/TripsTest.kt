@@ -19,6 +19,10 @@ import java.time.OffsetDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import cc.hyoban.moments.data.spec.Entries
+import cc.hyoban.moments.data.spec.Visibility
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 
 /** A Moment belongs to the trip it names, else to the one whose days include it. */
 class TripsTest {
@@ -71,14 +75,14 @@ class TripsTest {
 
     @Test
     fun `a trip's public check-ins with a place are stops on its way, among its marks by time`() {
-        val json = kotlinx.serialization.json.Json
+        val json = Json
         val collection = json.parseToJsonElement(
             """{"uid":"T","kind":"trip","title":"海边","span":{"start":"2026-10-29T08:00:00+08:00","end":"2026-10-30"},
                "include":[],"exclude":[],"covers":[],"createdAt":"2026-10-29","updatedAt":"2026-10-29"}""",
-        ) as kotlinx.serialization.json.JsonObject
+        ) as JsonObject
         fun entry(uid: String, at: String, place: String, parts: String, extra: String = "") = json.parseToJsonElement(
             """{"uid":"$uid","at":"$at","place":"$place","parts":$parts$extra,"createdAt":"$at","updatedAt":"$at"}""",
-        ) as kotlinx.serialization.json.JsonObject
+        ) as JsonObject
         val checkin = """{"checkin":{"v":1,"venue":"x","source":{"app":"phone"}}}"""
         val entries = listOf(
             entry("A", "2026-10-29T07:00:00+08:00", "home", checkin),
@@ -88,7 +92,7 @@ class TripsTest {
             entry("D", "2026-10-30T15:00:00+08:00", "beach", checkin),
         )
 
-        assertEquals(listOf("station", "mark", "beach"), cc.hyoban.moments.data.spec.Entries.toTrip(collection, entries).waypoints.map { it.place })
+        assertEquals(listOf("station", "mark", "beach"), Entries.toTrip(collection, entries).waypoints.map { it.place })
     }
 
     @Test
@@ -131,18 +135,18 @@ class TripsTest {
     fun `a planned Moment and a plan stay planned through their entry and collection`() {
         val planned = moment("B", "2026-12-25T08:30:00+09:00").copy(planned = true)
 
-        val entry = cc.hyoban.moments.data.spec.Entries.fromMoment(planned)
-        assertEquals(true, cc.hyoban.moments.data.spec.Entries.toMoment(entry)?.planned)
-        assertNull(cc.hyoban.moments.data.spec.Entries.toMoment(cc.hyoban.moments.data.spec.Entries.fromMoment(planned.copy(planned = null)))?.planned)
+        val entry = Entries.fromMoment(planned)
+        assertEquals(true, Entries.toMoment(entry)?.planned)
+        assertNull(Entries.toMoment(Entries.fromMoment(planned.copy(planned = null)))?.planned)
 
-        val collection = cc.hyoban.moments.data.spec.Entries.collectionOf(trip("tokyo", "2026-12-24", "2026-12-29"))
-        val plan = cc.hyoban.moments.data.spec.Entries.editCollection(
-            collection, "东京", "2026-12-24", "2026-12-29", cc.hyoban.moments.data.spec.Visibility.PUBLIC, "2026-11-19T12:00:00+08:00", planned = true,
+        val collection = Entries.collectionOf(trip("tokyo", "2026-12-24", "2026-12-29"))
+        val plan = Entries.editCollection(
+            collection, "东京", "2026-12-24", "2026-12-29", Visibility.PUBLIC, "2026-11-19T12:00:00+08:00", planned = true,
         )
-        assertEquals(true, cc.hyoban.moments.data.spec.Entries.isPlanned(plan))
-        assertEquals(true, cc.hyoban.moments.data.spec.Entries.toTrip(plan, emptyList()).planned)
-        val taken = cc.hyoban.moments.data.spec.Entries.editCollection(plan, "东京", "2026-12-24", "2026-12-29", cc.hyoban.moments.data.spec.Visibility.PUBLIC, "2026-12-30T12:00:00+08:00", planned = false)
-        assertNull(cc.hyoban.moments.data.spec.Entries.toTrip(taken, emptyList()).planned)
+        assertEquals(true, Entries.isPlanned(plan))
+        assertEquals(true, Entries.toTrip(plan, emptyList()).planned)
+        val taken = Entries.editCollection(plan, "东京", "2026-12-24", "2026-12-29", Visibility.PUBLIC, "2026-12-30T12:00:00+08:00", planned = false)
+        assertNull(Entries.toTrip(taken, emptyList()).planned)
     }
 
     private fun moment(uid: String, occurredAt: String, place: String? = null, trip: String? = null) =

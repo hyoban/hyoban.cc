@@ -34,6 +34,8 @@ import cc.hyoban.moments.ui.theme.tokens
 import cc.hyoban.moments.ui.components.SubPage
 import cc.hyoban.moments.ui.format.formatDay
 import cc.hyoban.moments.ui.theme.Space
+import cc.hyoban.moments.data.trips.isInTrip
+import cc.hyoban.moments.ledger.AutoLinks
 
 /** The bills [filter] picks, and those matching [query] in their note, category or accounts. */
 fun filterBills(ledger: Ledger, filter: LedgerFilter, query: String, moments: Map<String, MomentRecord>, trips: List<TripRecord>): List<Txn> {
@@ -42,7 +44,7 @@ fun filterBills(ledger: Ledger, filter: LedgerFilter, query: String, moments: Ma
         ?: filter.categoryName?.let { name -> ledger.categories.filter { ledger.topCategoryName(it.id) == name }.map { it.id }.toSet() }
     // A trip's are its public expenses and incomes, each refund in its expense, as its page counts them.
     val ofTrip = filter.trip?.let { id -> trips.firstOrNull { it.id == id }?.let { trip -> txnsOfTrip(ledger, trip).mapTo(HashSet()) { it.id } }.orEmpty() }
-    val links = filter.place?.let { cc.hyoban.moments.ledger.AutoLinks(moments.values) }
+    val links = filter.place?.let { AutoLinks(moments.values) }
     return ledger.txns.filter { txn ->
         (filter.book == null || txn.book == filter.book) &&
             (filter.account == null || txn.payers.any { it.account == filter.account } || txn.toAccount == filter.account) &&
@@ -80,7 +82,7 @@ fun LedgerListScreen(container: AppContainer, filter: LedgerFilter, nav: LedgerN
     // A trip's Moments with a cost, among its bills by their time, and what they came to apart from them.
     val costs = remember(moments, trips, filter) {
         filter.trip?.let { id -> trips.firstOrNull { it.id == id } }?.let { trip ->
-            moments.filter { it.cost?.amount != null && cc.hyoban.moments.data.trips.isInTrip(trip, it.occurredAt) }
+            moments.filter { it.cost?.amount != null && isInTrip(trip, it.occurredAt) }
         }.orEmpty()
     }
     val costsSpent = remember(costs, ledger, currency) { costsSpent(costs, ledger, currency) }

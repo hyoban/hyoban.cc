@@ -46,6 +46,8 @@ import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.tokens
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import android.util.Log
+import cc.hyoban.moments.ui.design.ListItemShapes
 
 /** 初次打开's footprints step on the phone, and the background step it may lead to. */
 @Composable
@@ -67,7 +69,7 @@ internal fun Footprints(container: PhoneContainer, onBack: () -> Unit, onBackgro
         container.scope.launch {
             try { RecordingService.control(context, "daily_on") }
             catch (e: CancellationException) { throw e }
-            catch (e: Exception) { android.util.Log.w("Footprints", "Could not start recording", e) }
+            catch (e: Exception) { Log.w("Footprints", "Could not start recording", e) }
         }
         if (FootprintNeeds.background.given(context)) onDone() else onBackground()
     }
@@ -169,7 +171,7 @@ internal fun Background(onBack: () -> Unit, onDone: () -> Unit) {
 
 /** A system allowance on the footprints' last step, as the footprints declare it: allowed, it is checked and does nothing; otherwise it opens the system's settings. */
 @Composable
-private fun AllowanceRow(need: PhoneNeed, allowed: Boolean, shapes: cc.hyoban.moments.ui.design.ListItemShapes, tag: String) {
+private fun AllowanceRow(need: PhoneNeed, allowed: Boolean, shapes: ListItemShapes, tag: String) {
     val context = LocalContext.current
     SegmentedListItem(
         onClick = { if (!allowed) need.open(context) },

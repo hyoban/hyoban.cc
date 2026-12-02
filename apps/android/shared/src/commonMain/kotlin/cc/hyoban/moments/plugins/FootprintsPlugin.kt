@@ -8,6 +8,18 @@ import cc.hyoban.moments.res.footprints_title
 import cc.hyoban.moments.ui.Atlas
 import cc.hyoban.moments.ui.FootprintSettings
 import cc.hyoban.moments.ui.design.AppIcons
+import androidx.compose.runtime.remember
+import cc.hyoban.moments.footprints.Footprints
+import cc.hyoban.moments.footprints.FootprintsOnMap
+import cc.hyoban.moments.footprints.TravelMode
+import cc.hyoban.moments.ui.map.AtlasFootprintLine
+import cc.hyoban.moments.ui.map.AtlasFootprintMode
+import cc.hyoban.moments.ui.map.AtlasFootprints
+import cc.hyoban.moments.ui.map.AtlasFootprintsOnMap
+import cc.hyoban.moments.ui.map.LayerSlot
+import cc.hyoban.moments.ui.map.MapLayer
+import cc.hyoban.moments.ui.map.MapOverlayActions
+import cc.hyoban.moments.ui.map.TimedLayer
 
 /**
  * 足迹: the phone's GPS track, recorded in the background and never published; drawn over the
@@ -31,8 +43,8 @@ object FootprintsPlugin : Plugin, MapOverlay {
         })
         provide(Services.dayTracks) { it.footprints }
         add(Points.mapLayers, MapLayers { settings, footprints ->
-            if (!footprints) null else cc.hyoban.moments.ui.map.LayerSlot.AFTER_PHOTOS to
-                cc.hyoban.moments.ui.map.MapLayer(Res.string.footprints_title, icon, settings.mapFootprints, "layer_footprints", cc.hyoban.moments.ui.map.TimedLayer.TRACK) {
+            if (!footprints) null else LayerSlot.AFTER_PHOTOS to
+                MapLayer(Res.string.footprints_title, icon, settings.mapFootprints, "layer_footprints", TimedLayer.TRACK) {
                     settings.changeMapFootprints(!settings.mapFootprints)
                 }
         })
@@ -43,17 +55,17 @@ object FootprintsPlugin : Plugin, MapOverlay {
     @Composable
     override fun Overlay(
         container: AppContainer,
-        actions: cc.hyoban.moments.ui.map.MapOverlayActions,
-        content: @Composable (cc.hyoban.moments.ui.map.AtlasFootprintsOnMap?) -> Unit,
-    ) = cc.hyoban.moments.footprints.FootprintsOnMap(container, { actions.navigate(FootprintSettings) }, actions.writeAt, actions.openStop) { state ->
-        val drawing = androidx.compose.runtime.remember(state.drawing) {
-            cc.hyoban.moments.ui.map.AtlasFootprints(
+        actions: MapOverlayActions,
+        content: @Composable (AtlasFootprintsOnMap?) -> Unit,
+    ) = FootprintsOnMap(container, { actions.navigate(FootprintSettings) }, actions.writeAt, actions.openStop) { state ->
+        val drawing = remember(state.drawing) {
+            AtlasFootprints(
                 lines = state.drawing.lines.map { (mode, points) ->
-                    cc.hyoban.moments.ui.map.AtlasFootprintLine(
+                    AtlasFootprintLine(
                         mode = when (mode) {
-                            cc.hyoban.moments.footprints.TravelMode.WALK -> cc.hyoban.moments.ui.map.AtlasFootprintMode.WALK
-                            cc.hyoban.moments.footprints.TravelMode.CYCLE -> cc.hyoban.moments.ui.map.AtlasFootprintMode.CYCLE
-                            cc.hyoban.moments.footprints.TravelMode.DRIVE -> cc.hyoban.moments.ui.map.AtlasFootprintMode.DRIVE
+                            TravelMode.WALK -> AtlasFootprintMode.WALK
+                            TravelMode.CYCLE -> AtlasFootprintMode.CYCLE
+                            TravelMode.DRIVE -> AtlasFootprintMode.DRIVE
                         },
                         points = points,
                     )
@@ -63,7 +75,7 @@ object FootprintsPlugin : Plugin, MapOverlay {
                 tail = state.drawing.tail,
             )
         }
-        content(cc.hyoban.moments.ui.map.AtlasFootprintsOnMap(
+        content(AtlasFootprintsOnMap(
             drawing.copy(focus = state.focus), state.frame, state.frameRequested, state.onFramed, state.open, state.recording, state.openStay,
             looking = state.looking, stopLooking = state.stopLooking, days = state.days, trips = state.trips,
         ))
@@ -71,4 +83,4 @@ object FootprintsPlugin : Plugin, MapOverlay {
 }
 
 /** The footprints the pages read, whichever device's footprints plugin gives them, on or off. */
-val AppContainer.footprints: cc.hyoban.moments.footprints.Footprints get() = Plugins.registry.own(Services.footprints, this)
+val AppContainer.footprints: Footprints get() = Plugins.registry.own(Services.footprints, this)

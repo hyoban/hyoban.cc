@@ -85,6 +85,8 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import cc.hyoban.moments.data.money.formatCents
+import java.time.ZoneOffset
 
 // 21 浮窗记一笔: the sheet the side key's 记账 raises over the app in front, filled by the
 // owner's model while it is up. Saving writes the bill as 记一笔 would; 更多 hands what it holds
@@ -362,9 +364,9 @@ fun updated(over: Txn, written: Txn): Txn {
 
 /** The bill the ledger may have already, as the sheet names it: its time, amount and note. */
 private fun existingSummary(ledger: Ledger, txn: Txn): String {
-    val time = OffsetDateTime.ofInstant(Instant.ofEpochMilli(txn.time), java.time.ZoneOffset.ofTotalSeconds(txn.offsetMinutes * 60))
+    val time = OffsetDateTime.ofInstant(Instant.ofEpochMilli(txn.time), ZoneOffset.ofTotalSeconds(txn.offsetMinutes * 60))
     val note = txn.note.ifBlank { txn.category?.let { ledger.categoriesById[it]?.name }.orEmpty() }
-    return listOf(time.format(DateTimeFormatter.ofPattern("HH:mm")), "¥" + cc.hyoban.moments.data.money.formatCents(txn.amount), note)
+    return listOf(time.format(DateTimeFormatter.ofPattern("HH:mm")), "¥" + formatCents(txn.amount), note)
         .filter { it.isNotBlank() }.joinToString(" ")
 }
 

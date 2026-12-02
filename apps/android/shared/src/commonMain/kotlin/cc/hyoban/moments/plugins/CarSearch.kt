@@ -18,6 +18,7 @@ import cc.hyoban.moments.ui.format.formatDate
 import cc.hyoban.moments.ui.theme.tokens
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import cc.hyoban.moments.data.spec.Module
 
 /** The car's charges the search lists: all of them, with nothing typed, and none for words. */
 internal object ChargesSearch : SearchKind {
@@ -25,7 +26,7 @@ internal object ChargesSearch : SearchKind {
     override val label = Res.string.part_charge
 
     override fun matches(scope: SearchScope): List<SearchFound> =
-        if (scope.text.isEmpty()) scope.records.of<Map<String, List<Charge>>>(cc.hyoban.moments.data.spec.Module.CAR).orEmpty().values.flatten().map(::ChargeFound) else emptyList()
+        if (scope.text.isEmpty()) scope.records.of<Map<String, List<Charge>>>(Module.CAR).orEmpty().values.flatten().map(::ChargeFound) else emptyList()
 }
 
 private class ChargeFound(val charge: Charge) : SearchFound {

@@ -10,6 +10,10 @@ import cc.hyoban.moments.ui.settings.SettingsGroupView
 import cc.hyoban.moments.ui.settings.SettingsRow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import cc.hyoban.moments.plugins.FootprintNeeds
+import cc.hyoban.moments.ui.components.PermissionWords
+import cc.hyoban.moments.ui.components.rememberPermissionAsk
+import cc.hyoban.moments.ui.design.PermissionFact
 
 @Composable
 internal fun ActivityRecognitionSettings() {
@@ -19,14 +23,14 @@ internal fun ActivityRecognitionSettings() {
     var permitted by remember { mutableStateOf(ActivityTransitions.permitted(context)) }
     val status by ActivityTransitions.status.collectAsState()
     fun change(value: Boolean) { enabled = value; ActivityTransitions.setEnabled(context, value) }
-    val permission = cc.hyoban.moments.ui.components.rememberPermissionAsk(
-        cc.hyoban.moments.plugins.FootprintNeeds.activity.permissions,
-        cc.hyoban.moments.ui.components.PermissionWords(
+    val permission = rememberPermissionAsk(
+        FootprintNeeds.activity.permissions,
+        PermissionWords(
             AppIcons.Walk,
             stringResource(Res.string.permission_activity_title),
             stringResource(Res.string.permission_activity_body),
             stringResource(Res.string.permission_not_now),
-            listOf(cc.hyoban.moments.ui.design.PermissionFact(AppIcons.Phone, stringResource(Res.string.permission_activity_fact))),
+            listOf(PermissionFact(AppIcons.Phone, stringResource(Res.string.permission_activity_fact))),
         ),
     ) { granted ->
         permitted = granted

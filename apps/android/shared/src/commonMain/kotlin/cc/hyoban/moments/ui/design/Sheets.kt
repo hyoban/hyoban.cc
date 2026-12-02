@@ -61,6 +61,10 @@ import cc.hyoban.moments.ui.theme.Corners
 import cc.hyoban.moments.ui.theme.tokens
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import cc.hyoban.moments.ui.components.DialogSystemBars
+import cc.hyoban.moments.ui.components.fullWindowDialogProperties
+import cc.hyoban.moments.ui.components.hidesSystemBars
+import cc.hyoban.moments.ui.components.isExpandedWidth
 
 // Sheets from the foot of the screen: the surface, its top in the large corners, a short handle
 // at its top, dragged by it or by what it holds once that is at its top.
@@ -118,12 +122,12 @@ fun ModalBottomSheet(
     // on a phone on its side it slides in from the end, the whole height and 360 wide (H00).
     // On a desktop it is the design's inspector (D10, D20, D29): 360 wide down the window's end.
     val desktop = LocalDesktop.current
-    val wide = !desktop && cc.hyoban.moments.ui.components.isExpandedWidth()
-    val side = desktop || (!wide && cc.hyoban.moments.ui.components.hidesSystemBars())
+    val wide = !desktop && isExpandedWidth()
+    val side = desktop || (!wide && hidesSystemBars())
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
-    val noSystemBars = cc.hyoban.moments.ui.components.hidesSystemBars()
-    Dialog(onDismissRequest = leave, properties = cc.hyoban.moments.ui.components.fullWindowDialogProperties()) {
-        cc.hyoban.moments.ui.components.DialogSystemBars(noSystemBars)
+    val noSystemBars = hidesSystemBars()
+    Dialog(onDismissRequest = leave, properties = fullWindowDialogProperties()) {
+        DialogSystemBars(noSystemBars)
         val alignment = when {
             wide -> Alignment.Center
             side -> Alignment.CenterEnd

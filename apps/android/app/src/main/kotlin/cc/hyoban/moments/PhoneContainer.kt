@@ -30,6 +30,19 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.maplibre.nativeffi.loadNativeLibrary
+import android.util.Log
+import androidx.sqlite.driver.AndroidSQLiteDriver
+import cc.hyoban.moments.backup.Backup
+import cc.hyoban.moments.data.local.placeName
+import cc.hyoban.moments.footprints.BillPlaces
+import cc.hyoban.moments.footprints.ConnectionRulesStore
+import cc.hyoban.moments.footprints.FootprintDiagnostics
+import cc.hyoban.moments.ledger.TxnKind
+import cc.hyoban.moments.ui.map.FOG_REGIONS_ASSET
+import cc.hyoban.moments.ui.picker.GalleryLocations
+import cc.hyoban.moments.update.Updates
+import java.io.InputStream
+import kotlinx.coroutines.flow.combine
 
 /**
  * The phone's container: what every device shares, and over it what only the phone has, the
@@ -43,7 +56,7 @@ class PhoneContainer private constructor(
     settings = Settings(SharedPrefs(context.getSharedPreferences("settings", Context.MODE_PRIVATE)), context.noBackupFilesDir),
     files = context.filesDir,
     private = context.noBackupFilesDir,
-    driver = androidx.sqlite.driver.AndroidSQLiteDriver(),
+    driver = AndroidSQLiteDriver(),
     outside = outside,
 ) {
     constructor(context: Context) : this(context, PhoneOutside())
@@ -56,32 +69,32 @@ class PhoneContainer private constructor(
         outside.ledger = { ledger }
     }
 
-    override fun openCities(): Reader = appContext.assets.open(cc.hyoban.moments.ui.map.FOG_REGIONS_ASSET).bufferedReader()
+    override fun openCities(): Reader = appContext.assets.open(FOG_REGIONS_ASSET).bufferedReader()
 
-    val footprintDiagnostics = cc.hyoban.moments.footprints.FootprintDiagnostics(
+    val footprintDiagnostics = FootprintDiagnostics(
         File(context.noBackupFilesDir, "footprint-diagnostics"), scope,
     )
-    val connectionRules = cc.hyoban.moments.footprints.ConnectionRulesStore(context)
+    val connectionRules = ConnectionRulesStore(context)
     /** The databases backed up to the owner's WebDAV directory, when one is set. */
-    val backup = cc.hyoban.moments.backup.Backup(context)
+    val backup = Backup(context)
 
     /** Where the gallery's photos were taken, read once each for 地图's photos and kept on the phone. */
-    val galleryLocations by lazy { cc.hyoban.moments.ui.picker.GalleryLocations(context) }
+    val galleryLocations by lazy { GalleryLocations(context) }
 
     /** The app's own updates, from its GitHub releases. */
-    val updates = cc.hyoban.moments.update.Updates(context)
+    val updates = Updates(context)
 
-    override fun openSource(source: String): java.io.InputStream =
-        appContext.contentResolver.openInputStream(android.net.Uri.parse(source)) ?: error("Can't read $source")
+    override fun openSource(source: String): InputStream =
+        appContext.contentResolver.openInputStream(Uri.parse(source)) ?: error("Can't read $source")
 
     /** Places by name and around a point, for a new Moment's place. */
     override val placeSearch = PlaceSearch(BuildConfig.PLACE_SEARCH_URL, tencentKey = { settings.tencentMapKey.value },
         amapKey = { settings.amapKey.value },
         tencentFirst = { settings.chinaPlaces.value == CHINA_PLACES_TENCENT },
-        townAt = { cc.hyoban.moments.data.local.placeName(context.applicationContext, it) },
+        townAt = { placeName(context.applicationContext, it) },
     )
     /** Where each bill was paid, by the footprints. */
-    val billPlaces = cc.hyoban.moments.footprints.BillPlaces(
+    val billPlaces = BillPlaces(
         footprints, placeSearch, repository.places, repository.checkins,
         checkinsOn = { settings.isOn(Module.CHECKIN) },
     ) { settings.isOn(Module.FOOTPRINTS) }
@@ -106,7 +119,7 @@ class PhoneContainer private constructor(
         scope.launch { snapshotFlow { settings.demo }.drop(1).collect { Widgets.update(appContext) } }
         // A bill or a span going public, or private again, is a change to publish too.
         scope.launch {
-            kotlinx.coroutines.flow.combine(ledger.ledger, footprints.revision) { _, _ -> }.collect {
+            combine(ledger.ledger, footprints.revision) { _, _ -> }.collect {
                 withContext(Dispatchers.IO) { repository.noteOutside() }
             }
         }
@@ -119,7 +132,7 @@ class PhoneContainer private constructor(
         // names, so System.loadLibrary("maplibre") silently did no work after the migration.
         scope.launch(Dispatchers.IO) {
             runCatching { loadNativeLibrary() }
-                .onFailure { android.util.Log.w("MapLibre", "Could not preload the native library", it) }
+                .onFailure { Log.w("MapLibre", "Could not preload the native library", it) }
         }
     }
 
@@ -154,7 +167,7 @@ class PhoneContainer private constructor(
         if (!settings.isOn(Module.LEDGER)) return
         scope.launch {
             val bills = ledger.ledger.value.txns.filter {
-                it.kind != cc.hyoban.moments.ledger.TxnKind.TRANSFER && it.place == null && it.shownTime in start..end
+                it.kind != TxnKind.TRANSFER && it.place == null && it.shownTime in start..end
             }
             if (bills.isEmpty()) return@launch
             _messages.send(

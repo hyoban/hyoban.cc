@@ -89,7 +89,7 @@ fun PressableCard(
     /** On the page itself, no fill or hairline of its own: an item of a list rather than a card. */
     flat: Boolean = false,
     /** Its corners, what it clips its content and its press to. */
-    shape: androidx.compose.ui.graphics.Shape = AppTheme.shapes.large,
+    shape: Shape = AppTheme.shapes.large,
     /** As wide as it may be; else only as wide as what it holds. */
     fillWidth: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,

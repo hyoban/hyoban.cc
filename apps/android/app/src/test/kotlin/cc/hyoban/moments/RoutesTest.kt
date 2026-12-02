@@ -14,6 +14,11 @@ import cc.hyoban.moments.ui.Things
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import cc.hyoban.moments.plugins.PhonePlugins
+import cc.hyoban.moments.plugins.Points
+import cc.hyoban.moments.ui.NoteSignIn
+import cc.hyoban.moments.ui.Preferences
+import cc.hyoban.moments.ui.pagesOf
 
 class RoutesTest {
     @Test fun `a page is its module's, the car's the car's and a Moment's none`() {
@@ -37,14 +42,14 @@ class RoutesTest {
     }
 
     @Test fun `Xiaohongshu's sign-in is a page of 我's, its plugin's, of no module`() {
-        Plugins.install(cc.hyoban.moments.plugins.PhonePlugins.all)
-        assertNull(moduleOf(cc.hyoban.moments.ui.NoteSignIn))
-        assertEquals(listOf(cc.hyoban.moments.ui.Preferences, cc.hyoban.moments.ui.NoteSignIn), cc.hyoban.moments.ui.pagesOf(cc.hyoban.moments.ui.NoteSignIn))
-        assertEquals(cc.hyoban.moments.ui.NoteSignIn, allowedRoute(cc.hyoban.moments.ui.NoteSignIn) { false })
+        Plugins.install(PhonePlugins.all)
+        assertNull(moduleOf(NoteSignIn))
+        assertEquals(listOf(Preferences, NoteSignIn), pagesOf(NoteSignIn))
+        assertEquals(NoteSignIn, allowedRoute(NoteSignIn) { false })
     }
 
     @Test fun `every module has one plugin`() {
-        assertEquals(Module.entries.size, Plugins.registry.all(cc.hyoban.moments.plugins.Points.modules).size)
+        assertEquals(Module.entries.size, Plugins.registry.all(Points.modules).size)
         assertEquals(Module.entries.toList(), Plugins.inSpecOrder.map { it.module })
     }
 }

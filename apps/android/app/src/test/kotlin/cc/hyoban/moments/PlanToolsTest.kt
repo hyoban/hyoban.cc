@@ -20,6 +20,9 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import androidx.compose.runtime.mutableStateOf
+import cc.hyoban.moments.plugins.Registry
+import kotlinx.coroutines.runBlocking
 
 /** The tools 和 AI 规划 offers the model come from plugins, and are offered exactly as they were before they did. */
 class PlanToolsTest {
@@ -29,11 +32,11 @@ class PlanToolsTest {
     fun theToolsComeFromThePlugins() {
         assertEquals(listOf("find_place", "route_time", "search_notes"), Plugins.registry.all(Points.planTools).map { it.name })
         // Every device's alone bring the lookups, not Xiaohongshu's notes.
-        assertEquals(listOf("find_place", "route_time"), cc.hyoban.moments.plugins.Registry(Plugins.shared).all(Points.planTools).map { it.name })
+        assertEquals(listOf("find_place", "route_time"), Registry(Plugins.shared).all(Points.planTools).map { it.name })
     }
 
     @Test
-    fun offersTheSameToolsWithAndWithoutTheNoteSearch() = kotlinx.coroutines.runBlocking {
+    fun offersTheSameToolsWithAndWithoutTheNoteSearch() = runBlocking {
         val with = firstRequest(signedIn = true)
         val without = firstRequest(signedIn = false)
         assertEquals(TOOLS, with.first)
@@ -47,7 +50,7 @@ class PlanToolsTest {
     }
 
     @Test
-    fun aPhoneSignedOutOrWithoutXiaohongshuIsNotOfferedIt() = kotlinx.coroutines.runBlocking {
+    fun aPhoneSignedOutOrWithoutXiaohongshuIsNotOfferedIt() = runBlocking {
         // The phone's own tool, read from a container with no note search (as asked without one).
         val sent = mutableListOf<String>()
         PlanAssistant("https://example.test/v1", "key", "model", client(sent)).ask("规划", PlanContext("东京", "2026-12-24", "2026-12-29"), lookups)
@@ -59,7 +62,7 @@ class PlanToolsTest {
     private suspend fun firstRequest(signedIn: Boolean): Pair<String, String> {
         val sent = mutableListOf<String>()
         val search = object : NoteSearch {
-            override val signedIn = androidx.compose.runtime.mutableStateOf(signedIn)
+            override val signedIn = mutableStateOf(signedIn)
             override suspend fun search(query: String) = emptyList<FoundNote>()
         }
         val tools = { Plugins.registry.all(Points.planTools).map { if (it.name == "search_notes") NoteSearchTool { search } else it } }

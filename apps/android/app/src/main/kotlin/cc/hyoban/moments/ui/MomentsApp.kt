@@ -170,6 +170,37 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlin.math.max
+import androidx.compose.ui.platform.LocalContext
+import cc.hyoban.moments.footprints.LocalBillPlaces
+import cc.hyoban.moments.footprints.LocalFootprintPlace
+import cc.hyoban.moments.footprints.billSpot
+import cc.hyoban.moments.ledger.Txn
+import cc.hyoban.moments.plugins.LedgerPlugin
+import cc.hyoban.moments.plugins.MeNav
+import cc.hyoban.moments.plugins.MenuTabItem
+import cc.hyoban.moments.plugins.PhoneLedgerDevice
+import cc.hyoban.moments.plugins.PhonePages
+import cc.hyoban.moments.plugins.PhonePoints
+import cc.hyoban.moments.plugins.Points
+import cc.hyoban.moments.plugins.SettingsPage
+import cc.hyoban.moments.ui.components.LocalTabRoot
+import cc.hyoban.moments.ui.components.isPhoneLandscape
+import cc.hyoban.moments.ui.components.railOnLeft
+import cc.hyoban.moments.ui.feed.LocalCheckinNav
+import cc.hyoban.moments.ui.feed.LocalThingNav
+import cc.hyoban.moments.ui.ledger.LocalLedgerDevice
+import cc.hyoban.moments.ui.map.MapOverlayActions
+import cc.hyoban.moments.ui.onboarding.OnboardingScreen
+import cc.hyoban.moments.ui.picker.AlbumScreen
+import cc.hyoban.moments.ui.settings.AlignTimesScreen
+import cc.hyoban.moments.ui.settings.GroupsScreen
+import cc.hyoban.moments.ui.settings.HomesScreen
+import cc.hyoban.moments.ui.settings.ImportScreen
+import cc.hyoban.moments.ui.settings.ItemsScreen
+import cc.hyoban.moments.ui.things.ThingsScreen
+import cc.hyoban.moments.ui.trips.PlanChatScreen
+import cc.hyoban.moments.ui.trips.TripEditScreen
+import kotlinx.serialization.json.JsonObject
 
 /** Keeps the open viewer across a rotation, as its Moment and index. */
 private val ViewerSaver = listSaver<Viewer?, Any>(
@@ -192,8 +223,8 @@ private enum class Tab(val route: Any, val type: KClass<*>, val label: StringRes
 private val slotTabs = listOf(Tab.MOMENTS, Tab.MAP, Tab.ALBUM)
 
 /** The modules' pages the bar's menu opens as tabs, whatever is on. */
-private val menuTabs: List<cc.hyoban.moments.plugins.MenuTabItem>
-    get() = Plugins.registry.all(cc.hyoban.moments.plugins.PhonePoints.menuTabs)
+private val menuTabs: List<MenuTabItem>
+    get() = Plugins.registry.all(PhonePoints.menuTabs)
 
 /**
  * The tab [page] is the page of, by its route: a tab's own page, or a module's page from the
@@ -215,7 +246,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     var onboarding by rememberSaveable { mutableStateOf(!container.settings.onboarded || activity?.intent?.data?.host == ONBOARDING_HOST) }
     // Writing or changing a Moment: a page on a compact window, a dialog from the medium breakpoint on;
     // a page again on a phone on its side, too short for a dialog to hold the keyboard and the words (H07).
-    val wide by rememberUpdatedState(isMediumWidth() && !cc.hyoban.moments.ui.components.isPhoneLandscape())
+    val wide by rememberUpdatedState(isMediumWidth() && !isPhoneLandscape())
     val opened: (Any) -> Any = { route ->
         when {
             !wide -> route
@@ -279,7 +310,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     // A device's or a subscription's record on the timeline opens its sheet on its page.
     val thingNav: (String) -> Unit = remember(nav) {
         { uid ->
-            val parts = container.repository.entries.value[uid]?.get("parts") as? kotlinx.serialization.json.JsonObject
+            val parts = container.repository.entries.value[uid]?.get("parts") as? JsonObject
             when {
                 parts?.containsKey("device") == true -> nav.navigate(Things(ThingKind.DEVICES.key, open = uid))
                 parts?.containsKey("subscription") == true -> nav.navigate(Things(ThingKind.SUBSCRIPTIONS.key, open = uid))
@@ -350,7 +381,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     val landscape = isLandscape()
     // The tabs stand down a rail from the expanded breakpoint on, as the design has it (L01), and
     // on a phone on its side, too short for the floating bar; otherwise they float at the foot.
-    val railed = isExpandedWidth() || cc.hyoban.moments.ui.components.isLandscape()
+    val railed = isExpandedWidth() || isLandscape()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     // What a tab's page keeps clear of: the system's navigation beside a rail, else the
     // navigation bar, the system's navigation under it included. A page keeps its own while it
@@ -359,7 +390,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     val clearance = if (current == null) 0.dp else tabClearance
     // Down the side away from the camera's cutout, so either way the phone is turned the tabs
     // and the camera stand apart; the leading side on a screen without one.
-    val railLeft = cc.hyoban.moments.ui.components.railOnLeft()
+    val railLeft = railOnLeft()
     val rail = when {
         current == null || !railed -> RailSpace(0.dp, 0.dp)
         railLeft -> RailSpace(left = railWidth, right = 0.dp)
@@ -573,7 +604,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                 LocalMediaMaxHeight provides if (landscape) windowHeight * 0.6f else Dp.Infinity,
             ) {
                 // The activity, which the way to a place and the sharing start from.
-                val deviceContext = androidx.compose.ui.platform.LocalContext.current
+                val deviceContext = LocalContext.current
                 val device = remember(deviceContext) { PhoneDevice(deviceContext) }
                 DisposableEffect(device) { onDispose(device::close) }
                 SharedTransitionLayout(Modifier.fillMaxSize().hazeSource(pageHaze).background(AppColors.page)) {
@@ -581,8 +612,8 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                         LocalSharedTransitionScope provides this,
                         LocalCardOpening provides cardOpening,
                         LocalSettings provides container.settings,
-                        cc.hyoban.moments.footprints.LocalBillPlaces provides container.billPlaces,
-                        cc.hyoban.moments.footprints.LocalFootprintPlace provides footprintPlaceName,
+                        LocalBillPlaces provides container.billPlaces,
+                        LocalFootprintPlace provides footprintPlaceName,
                         LocalDevice provides device,
                         LocalTabReselects provides tabReselects,
                         LocalInPictureInPicture provides inPictureInPicture,
@@ -592,9 +623,9 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                         LocalBackGesture provides backGesture,
                         LocalBackSwipe provides backSwipe,
                         LocalLedgerNav provides ledgerNav,
-                        cc.hyoban.moments.ui.ledger.LocalLedgerDevice provides cc.hyoban.moments.plugins.PhoneLedgerDevice,
-                        cc.hyoban.moments.ui.feed.LocalThingNav provides thingNav,
-                        cc.hyoban.moments.ui.feed.LocalCheckinNav provides checkinNav,
+                        LocalLedgerDevice provides PhoneLedgerDevice,
+                        LocalThingNav provides thingNav,
+                        LocalCheckinNav provides checkinNav,
                     ) {
                         var atlasAnimatedScope by remember { mutableStateOf<AnimatedVisibilityScope?>(null) }
                         val atlasShown = current == Atlas
@@ -626,7 +657,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                         onSearch = { nav.navigate(Search) },
                                         focus = mapFocus,
                                         onFocused = { mapFocus = null },
-                                        overlay = cc.hyoban.moments.ui.map.MapOverlayActions(
+                                        overlay = MapOverlayActions(
                                             navigate = { nav.navigate(it) },
                                             writeAt = { nav.navigate(opened(NewMoment(stay = it.encoded))) },
                                             openStop = checkinNav,
@@ -705,11 +736,11 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                     )
                                 }
                                 screen<TripPlanChat> { route ->
-                                    cc.hyoban.moments.ui.trips.PlanChatScreen(container, route.id, onBack = back, onMoment = openMoment)
+                                    PlanChatScreen(container, route.id, onBack = back, onMoment = openMoment)
                                 }
                                 screen<TripEdit> { route ->
                                     val edit = route
-                                    cc.hyoban.moments.ui.trips.TripEditScreen(
+                                    TripEditScreen(
                                         container,
                                         edit.id,
                                         startDay = edit.start,
@@ -742,7 +773,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                     )
                                 }
                                 screen<Album> {
-                                    cc.hyoban.moments.ui.picker.AlbumScreen(
+                                    AlbumScreen(
                                         container,
                                         onWrite = { nav.navigate(opened(NewMoment())) },
                                         onMoment = openMoment,
@@ -754,7 +785,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                         container,
                                         MeRoutes(
                                             changes = { nav.navigate(Changes) },
-                                            modules = cc.hyoban.moments.plugins.MeNav(
+                                            modules = MeNav(
                                                 navigate = { nav.navigate(it) },
                                                 goTo = { nav.goTo(it) },
                                             ),
@@ -771,25 +802,25 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                     SyncScreen(container, onBack = back)
                                 }
                                 screen<ServiceSettings> {
-                                    cc.hyoban.moments.ui.settings.GroupsScreen(container, cc.hyoban.moments.plugins.SettingsPage.SERVICES, onBack = back, navigate = { nav.navigate(it) })
+                                    GroupsScreen(container, SettingsPage.SERVICES, onBack = back, navigate = { nav.navigate(it) })
                                 }
                                 screen<Imports> {
-                                    cc.hyoban.moments.ui.settings.ImportScreen(container, onBack = back)
+                                    ImportScreen(container, onBack = back)
                                 }
                                 screen<Items> {
-                                    cc.hyoban.moments.ui.settings.ItemsScreen(container, onBack = back)
+                                    ItemsScreen(container, onBack = back)
                                 }
                                 screen<Homes> {
-                                    cc.hyoban.moments.ui.settings.HomesScreen(container, onBack = back)
+                                    HomesScreen(container, onBack = back)
                                 }
                                 screen<AlignTimes> {
-                                    cc.hyoban.moments.ui.settings.AlignTimesScreen(container, onBack = back)
+                                    AlignTimesScreen(container, onBack = back)
                                 }
                                 screen<Things> { route ->
-                                    cc.hyoban.moments.ui.things.ThingsScreen(container, onBack = back, onDay = openDay, kind = ThingKind.of(route.kind), open = route.open)
+                                    ThingsScreen(container, onBack = back, onDay = openDay, kind = ThingKind.of(route.kind), open = route.open)
                                 }
                                 screen<NewMoment> { route ->
-                                    NewMomentScreen(container, onBack = back, onSaved = back, alone = cc.hyoban.moments.plugins.LedgerPlugin.BILL_PART.takeIf { route.bill }, stay = StayAt.of(route.stay), plan = route.plan)
+                                    NewMomentScreen(container, onBack = back, onSaved = back, alone = LedgerPlugin.BILL_PART.takeIf { route.bill }, stay = StayAt.of(route.stay), plan = route.plan)
                                 }
                                 screen<EditMoment> { route ->
                                     NewMomentScreen(
@@ -815,7 +846,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                                 onSaved = back,
                                                 edit = edit,
                                                 onDeleted = leaveMoment,
-                                                alone = cc.hyoban.moments.plugins.LedgerPlugin.BILL_PART.takeIf { route.bill },
+                                                alone = LedgerPlugin.BILL_PART.takeIf { route.bill },
                                                 stay = StayAt.of(route.stay),
                                                 plan = route.plan,
                                             )
@@ -829,8 +860,8 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                     ChangesScreen(container, onMoment = openMoment, onBack = back)
                                 }
                                 // The modules' own pages, each registered by its plugin.
-                                val modulePages = cc.hyoban.moments.plugins.PhonePages(container, back, ledgerNav, openDay)
-                                cc.hyoban.moments.plugins.Plugins.registry.all(cc.hyoban.moments.plugins.PhonePoints.pages).forEach { set -> with(set) { pages(modulePages) } }
+                                val modulePages = PhonePages(container, back, ledgerNav, openDay)
+                                Plugins.registry.all(PhonePoints.pages).forEach { set -> with(set) { pages(modulePages) } }
                             }
                         }
                         // Each tab's pages, as navigation keeps them while another tab is shown: the
@@ -889,7 +920,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                 )
                             }
                         }
-                        if (onboarding) cc.hyoban.moments.ui.onboarding.OnboardingScreen(container) {
+                        if (onboarding) OnboardingScreen(container) {
                             container.settings.onboarded = true
                             onboarding = false
                         }
@@ -1118,7 +1149,7 @@ private val LocalTabClearance = compositionLocalOf { 0.dp }
 
 // Made once: a composable lambda that returns a value is not remembered for us, and a new
 // one given to its static local each time the app is composed would compose every page again.
-private val footprintPlaceName: @Composable (cc.hyoban.moments.ledger.Txn) -> String? = { cc.hyoban.moments.footprints.billSpot(it)?.name }
+private val footprintPlaceName: @Composable (Txn) -> String? = { billSpot(it)?.name }
 
 /**
  * Goes to [route] as a page over the one shown, or, when it is the page just under it, back
@@ -1167,7 +1198,7 @@ private fun tabOf(route: Any): Any = when (route) {
     is Trip, is TripEdit, is TripPlay, is PlaceMoments -> Atlas
     SyncSettings, BackupSettings, ServiceSettings, UpdateSettings, Imports, SideKeySettings, CameraSettings, GalleryAlbums, Items, Homes, AlignTimes, Changes, is Things -> Preferences
     // The plugins' own pages are 我's.
-    else -> if (cc.hyoban.moments.plugins.Plugins.registry.all(cc.hyoban.moments.plugins.Points.pages).any { it.owns(route) }) Preferences else Feed
+    else -> if (Plugins.registry.all(Points.pages).any { it.owns(route) }) Preferences else Feed
 }
 
 /** The link that opens 初次打开 again. */
@@ -1341,7 +1372,7 @@ private fun KeptTabsLayer(kept: KeptTabs, shown: Any?, active: Any?, clearance: 
                         val back = rememberNavigationEventDispatcherOwner(enabled = route == active)
                         if (tab != null && page != null && content != null) {
                             CompositionLocalProvider(
-                                cc.hyoban.moments.ui.components.LocalTabRoot provides route.takeIf { r -> Tab.entries.none { it.route == r } },
+                                LocalTabRoot provides route.takeIf { r -> Tab.entries.none { it.route == r } },
                                 LocalNavAnimatedScope provides tab.scope,
                                 LocalBottomClearance provides clearance,
                                 LocalTabsHidden provides tab.tabsHidden,

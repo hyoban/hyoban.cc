@@ -39,6 +39,7 @@ import cc.hyoban.moments.ui.format.formatTime
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.tokens
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.runtime.remember
 
 /** A check-in among the Moments: a stop of its own, the bills and charges paid there at its foot. */
 class CheckinAnchor(val checkin: Checkin) : DayAnchor {
@@ -97,7 +98,7 @@ internal fun CheckinBubble(
     attached: List<DayRecord> = emptyList(),
 ) {
     val open = LocalCheckinNav.current
-    val shape = androidx.compose.runtime.remember(joinedAbove, joinedBelow) { BubbleShape(sent = true, joinedAbove, joinedBelow) }
+    val shape = remember(joinedAbove, joinedBelow) { BubbleShape(sent = true, joinedAbove, joinedBelow) }
     val title = checkinTitle(checkin)
     val withBills = attached.isNotEmpty()
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopEnd) {

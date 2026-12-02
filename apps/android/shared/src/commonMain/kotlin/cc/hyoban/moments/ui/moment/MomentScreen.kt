@@ -117,6 +117,16 @@ import cc.hyoban.moments.ui.theme.Radius
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.trips.tripSummary
 import kotlinx.coroutines.launch
+import cc.hyoban.moments.data.spec.Entries
+import cc.hyoban.moments.plugins.Points
+import cc.hyoban.moments.ui.LocalDevice
+import cc.hyoban.moments.ui.components.MediaBeside
+import cc.hyoban.moments.ui.components.mediaOnLeft
+import cc.hyoban.moments.ui.feed.momentTime
+import cc.hyoban.moments.ui.settings.SwitchRow
+import cc.hyoban.moments.ui.theme.continuousRoundedRectangle
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** How far the page's sheet rises over the photos. */
 private val RISE = 32.dp
@@ -150,7 +160,7 @@ fun MomentScreen(
     val trip = remember(moment, trips) { tripOf(moment, trips) }
     val urls = container.mediaUrls
     var sharing by remember(uid) { mutableStateOf(false) }
-    val device = cc.hyoban.moments.ui.LocalDevice.current
+    val device = LocalDevice.current
     if (sharing) device.ShareMoment(moment, urls, moment.places.firstOrNull()?.let { id -> places[id]?.name }, trip?.title, onDismiss = { sharing = false })
 
     // The photos swiped above and the strip under them are one place in the Moment's media.
@@ -167,12 +177,12 @@ fun MomentScreen(
             MomentDetails(
                 moment, places, trip, moments, trips, urls, pager, onPlace, onTrip, onDay,
                 changed = container.repository.isChanged(moment.uid),
-                sections = MomentPageScope(container, moment, records.entries[moment.uid]?.get("parts") as? kotlinx.serialization.json.JsonObject, onBill, onNewBill),
+                sections = MomentPageScope(container, moment, records.entries[moment.uid]?.get("parts") as? JsonObject, onBill, onNewBill),
                 onPartPrivate = { plugin: String, private: Boolean ->
-                    val own = (moment.extra[cc.hyoban.moments.data.spec.Entries.PART_VISIBILITY] as? kotlinx.serialization.json.JsonObject).orEmpty()
-                    val next = if (private) own + (plugin to kotlinx.serialization.json.JsonPrimitive("private")) else own - plugin
-                    val extra = if (next.isEmpty()) kotlinx.serialization.json.JsonObject(moment.extra - cc.hyoban.moments.data.spec.Entries.PART_VISIBILITY)
-                    else kotlinx.serialization.json.JsonObject(moment.extra + (cc.hyoban.moments.data.spec.Entries.PART_VISIBILITY to kotlinx.serialization.json.JsonObject(next)))
+                    val own = (moment.extra[Entries.PART_VISIBILITY] as? JsonObject).orEmpty()
+                    val next = if (private) own + (plugin to JsonPrimitive("private")) else own - plugin
+                    val extra = if (next.isEmpty()) JsonObject(moment.extra - Entries.PART_VISIBILITY)
+                    else JsonObject(moment.extra + (Entries.PART_VISIBILITY to JsonObject(next)))
                     container.scope.launch { container.updateLocal(moment.copy(extra = extra), null) }
                     Unit
                 }.takeIf { container.canPublish },
@@ -185,7 +195,7 @@ fun MomentScreen(
         if (split) {
             // On its side, the photos fill the half on the camera's side, up under the status bar,
             // and the words scroll beside them, rather than a photo taller than the screen over them.
-            cc.hyoban.moments.ui.components.MediaBeside(
+            MediaBeside(
                 media = { half -> MomentPhotos(moment, urls, pager, onMedia, half) },
             ) { half -> Column(half.statusBarsPadding().padding(top = FLOATING_BAR).verticalScroll(scroll)) { details() } }
         } else {
@@ -262,7 +272,7 @@ fun MomentScreen(
             }
         }
         // Under the words it acts on: in the middle of the page, or of their half beside the photos.
-        val mediaLeft = cc.hyoban.moments.ui.components.mediaOnLeft()
+        val mediaLeft = mediaOnLeft()
         val toolbarArea = if (split) {
             Modifier.align(if (mediaLeft) AbsoluteAlignment.BottomRight else AbsoluteAlignment.BottomLeft).fillMaxWidth(0.5f)
                 .sideInsetsPadding(if (mediaLeft) WindowInsetsSides.Right else WindowInsetsSides.Left)
@@ -367,7 +377,7 @@ private fun MomentDetails(
     val sameDay = remember(moments, moment.dateKey) { moments.count { it.dateKey == moment.dateKey } }
     // Its parts of modules turned off (记录项) go unshown, kept as they are.
     val settings = LocalSettings.current
-    val shown = cc.hyoban.moments.plugins.Plugins.registry.on(cc.hyoban.moments.plugins.Points.momentSections, settings::isOn)
+    val shown = Plugins.registry.on(Points.momentSections, settings::isOn)
     Column(Modifier.padding(top = Space.xl, bottom = Space.xl)) {
         // When, in the second grey over the words, as the timeline's line over a Moment has it.
         // A planned one says so after it, and a locked one that it is settled.
@@ -378,7 +388,7 @@ private fun MomentDetails(
         ) {
             val planned = moment.planned == true
             Text(
-                listOfNotNull(formatDay(moment.occurredAt), cc.hyoban.moments.ui.feed.momentTime(moment), stringResource(Res.string.trip_planned).takeIf { planned }).joinToString(" "),
+                listOfNotNull(formatDay(moment.occurredAt), momentTime(moment), stringResource(Res.string.trip_planned).takeIf { planned }).joinToString(" "),
                 style = AppTheme.typography.body,
                 color = tokens.tx2,
             )
@@ -467,15 +477,15 @@ private fun MomentDetails(
                 )
             }
             // Each part said private on its own, while the record itself is public.
-            val own = moment.extra[cc.hyoban.moments.data.spec.Entries.PART_VISIBILITY] as? kotlinx.serialization.json.JsonObject
+            val own = moment.extra[Entries.PART_VISIBILITY] as? JsonObject
             if (onPartPrivate != null && !moment.hidden) {
                 (
                     shown.mapNotNull { it.privatePart(sections) } +
                         listOfNotNull(("media" to Res.string.part_photos).takeIf { moment.media.isNotEmpty() })
                     ).forEach { (plugin, label) ->
-                    val private = (own?.get(plugin) as? kotlinx.serialization.json.JsonPrimitive)?.content == "private"
+                    val private = (own?.get(plugin) as? JsonPrimitive)?.content == "private"
                     add { shapes ->
-                        cc.hyoban.moments.ui.settings.SwitchRow(
+                        SwitchRow(
                             private,
                             AppIcons.EyeOff,
                             stringResource(Res.string.part_private, stringResource(label)),
@@ -533,7 +543,7 @@ private val TOOLBAR_CLEARANCE = 88.dp
 
 /** An action in the floating toolbar, named in a tooltip as an icon-only button is. */
 @Composable
-private fun ToolbarButton(icon: ImageVector, label: String, tag: String, tint: androidx.compose.ui.graphics.Color? = null, onClick: () -> Unit) {
+private fun ToolbarButton(icon: ImageVector, label: String, tag: String, tint: Color? = null, onClick: () -> Unit) {
     Tooltip(label) {
         IconButton(onClick = onClick, modifier = Modifier.testTag(tag)) {
             if (tint != null) Icon(icon, contentDescription = label, tint = tint) else Icon(icon, contentDescription = label)
@@ -573,7 +583,7 @@ private fun Filmstrip(moment: MomentRecord, urls: MediaUrls, pager: PagerState, 
             val corner by animateDpAsState(if (selected) Radius.large else Radius.medium, AppTheme.motionScheme.fastSpatialSpec(), label = "thumb shape")
             val dim by animateFloatAsState(if (selected) 0f else MediaOverlay.CONTROL_ALPHA, AppTheme.motionScheme.fastEffectsSpec(), label = "thumb dim")
             Box(
-                Modifier.size(56.dp).clip(cc.hyoban.moments.ui.theme.continuousRoundedRectangle(corner))
+                Modifier.size(56.dp).clip(continuousRoundedRectangle(corner))
                     .clickable { scope.launch { pager.animateScrollToPage(index) } }
                     // Named as a carousel's item is, which of how many, and whether it is the one shown.
                     .semantics {

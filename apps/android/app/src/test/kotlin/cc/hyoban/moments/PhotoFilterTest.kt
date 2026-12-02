@@ -23,6 +23,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
+import cc.hyoban.moments.data.spec.MediaType
+import cc.hyoban.moments.ui.components.BadgeKind
+import cc.hyoban.moments.ui.viewer.ViewedStill
 
 class PhotoFilterTest {
     /** A photo the filter is asked about, with only what it reads. */
@@ -35,12 +38,12 @@ class PhotoFilterTest {
         override val key = "photo/$day"
         override val source: PhotoSource get() = error("not asked")
         override suspend fun thumbnail(size: Int): ImageBitmap? = null
-        override val type get() = cc.hyoban.moments.data.spec.MediaType.IMAGE
-        @Composable override fun badge(): cc.hyoban.moments.ui.components.BadgeKind? = null
+        override val type get() = MediaType.IMAGE
+        @Composable override fun badge(): BadgeKind? = null
         @Composable override fun description() = ""
         @Composable override fun place(): String? = null
         @Composable override fun rememberDetails(): PhotoDetails? = null
-        @Composable override fun rememberStill(active: Boolean) = cc.hyoban.moments.ui.viewer.ViewedStill(1f)
+        @Composable override fun rememberStill(active: Boolean) = ViewedStill(1f)
     }
 
     private val october = LocalDate.of(2025, 10, 12)

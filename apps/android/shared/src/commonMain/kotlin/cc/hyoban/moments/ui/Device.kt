@@ -13,6 +13,17 @@ import cc.hyoban.moments.data.trips.RouteSegment
 import cc.hyoban.moments.data.trips.Stop
 import cc.hyoban.moments.ui.trips.PlaybackController
 import cc.hyoban.moments.ui.map.AtlasMapStateStore
+import cc.hyoban.moments.data.local.Fix
+import cc.hyoban.moments.data.local.PhotoRef
+import cc.hyoban.moments.data.spec.MediaType
+import cc.hyoban.moments.data.spec.Module
+import cc.hyoban.moments.data.spec.MomentMedia
+import cc.hyoban.moments.ui.map.MapTarget
+import cc.hyoban.moments.ui.picker.NasOnly
+import cc.hyoban.moments.ui.picker.PickerDevice
+import cc.hyoban.moments.ui.viewer.ViewerMotion
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /** A point on the map, in degrees. */
 data class MapPoint(val latitude: Double, val longitude: Double)
@@ -57,7 +68,7 @@ interface Device {
     @Composable fun PickerMap(
         places: Map<String, Place>,
         chosen: String?,
-        target: cc.hyoban.moments.ui.map.MapTarget?,
+        target: MapTarget?,
         onCenter: (latitude: Double, longitude: Double, byUser: Boolean) -> Unit,
         onPlace: (String) -> Unit,
         modifier: Modifier,
@@ -65,10 +76,10 @@ interface Device {
     )
 
     /** Choosing photos for a Moment, [limit] at most: what was picked told to [onPicked], or [onDismiss] with none. */
-    @Composable fun PhotoPicker(container: AppContainer, limit: Int, onDismiss: () -> Unit, onPicked: (List<cc.hyoban.moments.data.local.PhotoRef>) -> Unit)
+    @Composable fun PhotoPicker(container: AppContainer, limit: Int, onDismiss: () -> Unit, onPicked: (List<PhotoRef>) -> Unit)
 
     /** What 相册 has of the device: sharing and where it keeps photos; its sources are plugins' (`Points.photoSources`). */
-    val picker: cc.hyoban.moments.ui.picker.PickerDevice get() = cc.hyoban.moments.ui.picker.NasOnly
+    val picker: PickerDevice get() = NasOnly
 
     /** Asking for where the device is, as it asks: [onResult] hears whether it may be read. */
     @Composable fun rememberLocationAsk(onResult: (Boolean) -> Unit): LocationAsk
@@ -80,7 +91,7 @@ interface Device {
     fun canLocate(): Boolean
 
     /** Where the device is, or null when it can't tell. */
-    suspend fun currentFix(): cc.hyoban.moments.data.local.Fix?
+    suspend fun currentFix(): Fix?
 
     /** Opens the app's page in the system's settings, where what it may do is changed. */
     fun openAppSettings()
@@ -95,7 +106,7 @@ interface Device {
      * What the camera app has kept since [since] (in milliseconds), oldest first, again as more is
      * kept or one is written again; nothing where the device can't see where it keeps them.
      */
-    fun cameraShots(since: Long): kotlinx.coroutines.flow.Flow<List<CameraShot>> = kotlinx.coroutines.flow.emptyFlow()
+    fun cameraShots(since: Long): Flow<List<CameraShot>> = emptyFlow()
 
     /** Says [text] for a moment, over whatever is shown. */
     fun toast(text: String)
@@ -108,13 +119,13 @@ interface Device {
      * Every viewer plays live photos and videos by it. In a viewer that is a dialog of its own
      * ([inDialog]), a video doesn't go on in a window when the app is left.
      */
-    fun viewerMotion(type: cc.hyoban.moments.data.spec.MediaType, inDialog: Boolean): cc.hyoban.moments.ui.viewer.ViewerMotion?
+    fun viewerMotion(type: MediaType, inDialog: Boolean): ViewerMotion?
 
     /**
      * Shares the one item [media] shown in the viewer, fetched first when it is the site's, with its
      * Moment's [text] where the device can send words with it; [progress] is told how far the fetch is, 0 to 1.
      */
-    suspend fun shareMedia(media: cc.hyoban.moments.data.spec.MomentMedia, urls: MediaUrls, text: String, progress: (Float) -> Unit = {})
+    suspend fun shareMedia(media: MomentMedia, urls: MediaUrls, text: String, progress: (Float) -> Unit = {})
 
     /** Choosing a file of [types] (media types, or a name's ending): what the returned call opens, its address told to [onPicked]. */
     @Composable fun rememberFilePicker(types: List<String>, onPicked: (String) -> Unit): () -> Unit
@@ -129,7 +140,7 @@ interface Device {
     @Composable fun TimelineReady(ready: Boolean)
 
     /** Brings the device's background work in line with [module] just turned on or off. */
-    suspend fun moduleChanged(module: cc.hyoban.moments.data.spec.Module)
+    suspend fun moduleChanged(module: Module)
 
     /** Puts [text] on the clipboard. */
     fun copyText(text: String)
@@ -141,4 +152,4 @@ interface Device {
 val LocalDevice = staticCompositionLocalOf<Device> { error("No device provided") }
 
 /** A photo or video the camera app kept, [bytes] its size as now written. */
-data class CameraShot(val ref: cc.hyoban.moments.data.local.PhotoRef, val bytes: Long)
+data class CameraShot(val ref: PhotoRef, val bytes: Long)

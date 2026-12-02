@@ -57,6 +57,9 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import java.time.LocalDate
 import java.time.ZoneId
+import cc.hyoban.moments.logWarning
+import kotlinx.coroutines.CancellationException
+import org.jetbrains.compose.resources.StringResource
 
 /**
  * 对齐时间: every record whose time its photos or the footprints say otherwise, a Moment by its
@@ -127,7 +130,7 @@ fun AlignTimesScreen(container: AppContainer, onBack: () -> Unit) {
     }
 }
 
-private fun LazyListScope.fixRows(key: String, title: org.jetbrains.compose.resources.StringResource, rows: List<TimeFix>, skipped: Set<String>, toggle: (String) -> Unit) {
+private fun LazyListScope.fixRows(key: String, title: StringResource, rows: List<TimeFix>, skipped: Set<String>, toggle: (String) -> Unit) {
     if (rows.isEmpty()) return
     item(key = "$key-caption") { Caption(stringResource(title)) }
     itemsIndexed(rows, key = { _, fix -> fix.uid }) { index, fix ->
@@ -160,7 +163,7 @@ suspend fun timeFixes(container: AppContainer, progress: (NasMatch.Stage, Int, I
     val shown = container.shownMoments.value.filter { it.planned != true }
     val nas = container.nas.takeIf { it.configured }?.let { nas ->
         runCatching { nas.takenTimes(shown, container::smallStill, progress) }
-            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; cc.hyoban.moments.logWarning("Moments", "nas: photo times not read", it) }
+            .onFailure { if (it is CancellationException) throw it; logWarning("Moments", "nas: photo times not read", it) }
             .getOrNull()
     }.orEmpty()
     val moments = shown.mapNotNull { momentFix(it, nas[it.uid].orEmpty()) }

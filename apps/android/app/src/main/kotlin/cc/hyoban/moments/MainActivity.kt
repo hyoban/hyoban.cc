@@ -22,6 +22,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import cc.hyoban.moments.footprints.RecordingService
 import cc.hyoban.moments.footprints.ConnectionReminderService
+import android.graphics.Color
+import android.util.Log
+import kotlinx.coroutines.CancellationException
 
 open class MainActivity : ComponentActivity() {
     /**
@@ -35,7 +38,7 @@ open class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // No scrim behind the three-button navigation either: the glass tab bar floats over the
         // page there too, its scroll edge keeping the buttons legible.
-        enableEdgeToEdge(navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
+        enableEdgeToEdge(navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT))
         window.isNavigationBarContrastEnforced = false
         super.onCreate(savedInstanceState)
         if (handOff(savedInstanceState)) return
@@ -46,10 +49,10 @@ open class MainActivity : ComponentActivity() {
                 try {
                     RecordingService.control(this@MainActivity)
                     ConnectionReminderService.sync(this@MainActivity)
-                } catch (e: kotlinx.coroutines.CancellationException) {
+                } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    android.util.Log.w("Footprints", "Could not resume local recording", e)
+                    Log.w("Footprints", "Could not resume local recording", e)
                 }
             }
         }

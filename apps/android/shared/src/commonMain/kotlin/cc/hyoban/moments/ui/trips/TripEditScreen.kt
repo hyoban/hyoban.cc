@@ -68,6 +68,36 @@ import java.time.temporal.ChronoUnit
 import cc.hyoban.moments.ui.theme.Space
 import java.time.LocalDate
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
+import cc.hyoban.moments.data.spec.Entries
+import cc.hyoban.moments.data.spec.MediaType
+import cc.hyoban.moments.data.spec.MomentRecord
+import cc.hyoban.moments.data.spec.PlaceKind
+import cc.hyoban.moments.data.spec.TripRecord
+import cc.hyoban.moments.data.trips.epochOf
+import cc.hyoban.moments.data.trips.isInTrip
+import cc.hyoban.moments.plugins.Plugins
+import cc.hyoban.moments.ui.components.Thumbnail
+import cc.hyoban.moments.ui.design.AlertDialog
+import cc.hyoban.moments.ui.design.ListItemShapes
+import cc.hyoban.moments.ui.design.SearchField
+import cc.hyoban.moments.ui.design.Surface
+import cc.hyoban.moments.ui.design.groupedShapes
+import cc.hyoban.moments.ui.settings.Caption
+import cc.hyoban.moments.ui.theme.Corners
+import cc.hyoban.moments.ui.theme.SurfaceLevel
+import cc.hyoban.moments.ui.theme.cardBorder
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import kotlin.math.abs
 
 /**
  * 编辑旅程: its name, the days it spans (its Moments are those days', worked out, not listed),
@@ -115,14 +145,14 @@ fun TripEditScreen(
     val lastDay = end.take(10)
     // In its span: on its days, and not before it began nor after it ended where those are times.
     val inSpan = { at: String ->
-        cc.hyoban.moments.data.trips.isInTrip(
-            cc.hyoban.moments.data.spec.TripRecord("", "", firstDay, lastDay, startAt = start.takeIf { it.length > 10 }, endAt = end.takeIf { it.length > 10 }, createdAt = "", updatedAt = ""),
+        isInTrip(
+            TripRecord("", "", firstDay, lastDay, startAt = start.takeIf { it.length > 10 }, endAt = end.takeIf { it.length > 10 }, createdAt = "", updatedAt = ""),
             at,
         )
     }
-    var include by rememberSaveable { mutableStateOf(collection?.let { cc.hyoban.moments.data.spec.Entries.strings(it, "include") }.orEmpty()) }
-    var exclude by rememberSaveable { mutableStateOf(collection?.let { cc.hyoban.moments.data.spec.Entries.strings(it, "exclude") }.orEmpty()) }
-    var covers by rememberSaveable { mutableStateOf(collection?.let { cc.hyoban.moments.data.spec.Entries.coversOf(it) }.orEmpty().map { "${it.first}/${it.second}" }) }
+    var include by rememberSaveable { mutableStateOf(collection?.let { Entries.strings(it, "include") }.orEmpty()) }
+    var exclude by rememberSaveable { mutableStateOf(collection?.let { Entries.strings(it, "exclude") }.orEmpty()) }
+    var covers by rememberSaveable { mutableStateOf(collection?.let { Entries.coversOf(it) }.orEmpty().map { "${it.first}/${it.second}" }) }
     val all by container.shownMoments.collectAsStateWithLifecycle()
     // The Moments of its days and of two days either side, which can be taken in from outside.
     val nearby = remember(all, firstDay, lastDay) {
@@ -143,7 +173,7 @@ fun TripEditScreen(
     val scope = rememberCoroutineScope()
     // Ends on its days in order, and, both to the minute on one day, the end after the start.
     val valid = title.text.isNotBlank() && firstDay <= lastDay &&
-        (start.length <= 10 || end.length <= 10 || cc.hyoban.moments.data.trips.epochOf(start) <= cc.hyoban.moments.data.trips.epochOf(end))
+        (start.length <= 10 || end.length <= 10 || epochOf(start) <= epochOf(end))
     SubPage(
         when {
             choosing == "start" -> stringResource(Res.string.trip_edit_leaving)
@@ -176,7 +206,7 @@ fun TripEditScreen(
                     SegmentedGroup(
                         null,
                         null,
-                        inDays.map<cc.hyoban.moments.data.spec.MomentRecord, cc.hyoban.moments.ui.settings.Segment> { moment ->
+                        inDays.map<MomentRecord, Segment> { moment ->
                             { shapes ->
                                 val on = moment.uid !in exclude
                                 val supporting = listOfNotNull(formatDay(moment.dateKey), formatTime(moment.occurredAt)).joinToString(" ")
@@ -231,7 +261,7 @@ fun TripEditScreen(
             if (around.isNotEmpty()) SegmentedGroup(
                 stringResource(Res.string.trip_edit_around),
                 null,
-                around.map<cc.hyoban.moments.data.spec.MomentRecord, cc.hyoban.moments.ui.settings.Segment> { moment ->
+                around.map<MomentRecord, Segment> { moment ->
                     { shapes ->
                         val on = moment.uid in include
                         val toggle = { include = if (on) include - moment.uid else include + moment.uid }
@@ -260,25 +290,25 @@ fun TripEditScreen(
         }
         val rest: @Composable () -> Unit = {
             // Its covers, chosen from its records' photos in the order tapped.
-            val photos = members.flatMap { moment -> moment.media.filter { it.type != cc.hyoban.moments.data.spec.MediaType.VIDEO }.map { moment.uid to it } }
+            val photos = members.flatMap { moment -> moment.media.filter { it.type != MediaType.VIDEO }.map { moment.uid to it } }
             if (photos.isNotEmpty()) {
-                cc.hyoban.moments.ui.settings.Caption(stringResource(Res.string.trip_edit_covers))
-                androidx.compose.foundation.lazy.LazyRow(
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = Space.gutter),
+                Caption(stringResource(Res.string.trip_edit_covers))
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = Space.gutter),
                     horizontalArrangement = Arrangement.spacedBy(Space.s),
                 ) {
                     items(photos.size) { index ->
                         val (uid, media) = photos[index]
                         val key = "$uid/${media.uid}"
                         val order = covers.indexOf(key)
-                        androidx.compose.foundation.layout.Box(
+                        Box(
                             Modifier
                                 .size(88.dp)
                                 .clip(AppTheme.shapes.medium)
                                 .clickable { covers = if (order >= 0) covers - key else covers + key }
                                 .testTag("cover_${media.uid}"),
                         ) {
-                            cc.hyoban.moments.ui.components.Thumbnail(media, container.mediaUrls, size = 88)
+                            Thumbnail(media, container.mediaUrls, size = 88)
                             if (order >= 0) {
                                 Text(
                                     (order + 1).toString(),
@@ -286,7 +316,7 @@ fun TripEditScreen(
                                     color = cc.hyoban.moments.ui.theme.tokens.onAccent,
                                     modifier = Modifier
                                         .padding(Space.xs)
-                                        .background(cc.hyoban.moments.ui.theme.tokens.accent, cc.hyoban.moments.ui.theme.Corners.full)
+                                        .background(cc.hyoban.moments.ui.theme.tokens.accent, Corners.full)
                                         .padding(horizontal = Space.s, vertical = Space.xs),
                                 )
                             }
@@ -309,7 +339,7 @@ fun TripEditScreen(
             )
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = Space.gutter, vertical = Space.l),
-                horizontalArrangement = Arrangement.spacedBy(Space.s, androidx.compose.ui.Alignment.End),
+                horizontalArrangement = Arrangement.spacedBy(Space.s, Alignment.End),
             ) {
                 // Only one not yet published goes from here; the site's trips have no deleting yet.
                 if (unpublished) {
@@ -370,7 +400,7 @@ fun TripEditScreen(
         }
     }
     if (deleting && id != null) {
-        cc.hyoban.moments.ui.design.AlertDialog(
+        AlertDialog(
             onDismissRequest = { deleting = false },
             title = { Text(stringResource(Res.string.trip_delete_confirm)) },
             confirmButton = {
@@ -387,7 +417,7 @@ fun TripEditScreen(
     }
     picking?.let { which ->
         val now = if (which == "start") start else end
-        val time = now.takeIf { it.length > 10 }?.let { java.time.OffsetDateTime.parse(it) }
+        val time = now.takeIf { it.length > 10 }?.let { OffsetDateTime.parse(it) }
         DateTimeDialog(
             LocalDate.parse(now.take(10)),
             time?.hour ?: if (which == "start") 0 else 23,
@@ -410,22 +440,22 @@ private fun whenOf(at: String): String = listOfNotNull(formatDay(at.take(10)), f
 
 /** A day and a time on it as the phone's clock has it, with its offset. */
 private fun stampOf(day: LocalDate, hour: Int, minute: Int): String =
-    day.atTime(hour, minute).atZone(java.time.ZoneId.systemDefault()).toOffsetDateTime()
-        .format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+    day.atTime(hour, minute).atZone(ZoneId.systemDefault()).toOffsetDateTime()
+        .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
 
 /** A record a trip's end can follow: its uid, its time, what it is called, where, and its icon. */
-private data class EndRecord(val uid: String, val at: String, val name: String, val place: String?, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+private data class EndRecord(val uid: String, val at: String, val name: String, val place: String?, val icon: ImageVector)
 
 /** Every Moment and the modules' own stops (the check-ins), as records an end can follow. */
 @Composable
 private fun endRecords(container: AppContainer): List<EndRecord> {
     val moments by container.shownMoments.collectAsStateWithLifecycle()
-    val settings = cc.hyoban.moments.ui.LocalSettings.current
-    val stops = cc.hyoban.moments.plugins.Plugins.rememberKeptStops(container) { settings.isOn(it) }
+    val settings = LocalSettings.current
+    val stops = Plugins.rememberKeptStops(container) { settings.isOn(it) }
     val places by container.repository.places.collectAsStateWithLifecycle()
     val photos = pluralStringResource(Res.plurals.count_photos, 1, 1)
     return remember(moments, stops, places) {
-        val kindOf = { place: String? -> place?.let(places::get)?.let { cc.hyoban.moments.data.spec.PlaceKind.of(it.kind) }?.icon }
+        val kindOf = { place: String? -> place?.let(places::get)?.let { PlaceKind.of(it.kind) }?.icon }
         moments.map { moment ->
             val place = moment.places.firstNotNullOfOrNull { places[it]?.name }
             val name = moment.text.lines().firstOrNull()?.take(24)?.ifBlank { null } ?: place ?: if (moment.media.isNotEmpty()) photos else formatDay(moment.dateKey)
@@ -439,7 +469,7 @@ private fun endRecords(container: AppContainer): List<EndRecord> {
  * hand; under it which end it is.
  */
 @Composable
-private fun EndRow(container: AppContainer, uid: String?, at: String, side: String, shapes: cc.hyoban.moments.ui.design.ListItemShapes, tag: String, onClick: () -> Unit) {
+private fun EndRow(container: AppContainer, uid: String?, at: String, side: String, shapes: ListItemShapes, tag: String, onClick: () -> Unit) {
     val record = endRecords(container).firstOrNull { it.uid == uid }
     SegmentedListItem(
         onClick = onClick,
@@ -449,7 +479,7 @@ private fun EndRow(container: AppContainer, uid: String?, at: String, side: Stri
         supportingContent = { Text(side) },
         trailingContent = { Icon(AppIcons.ChevronRight, contentDescription = null, modifier = Modifier.size(20.dp)) },
         modifier = Modifier.testTag(tag),
-    ) { Text(record?.name ?: whenOf(at), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+    ) { Text(record?.name ?: whenOf(at), maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
 /**
@@ -459,27 +489,27 @@ private fun EndRow(container: AppContainer, uid: String?, at: String, side: Stri
 @Composable
 private fun EndPicker(container: AppContainer, around: String, chosen: String?, onTime: () -> Unit, onPick: (String, String) -> Unit) {
     val records = endRecords(container)
-    val query = androidx.compose.foundation.text.input.rememberTextFieldState()
+    val query = rememberTextFieldState()
     val words = query.text.toString().trim()
-    val target = cc.hyoban.moments.data.trips.epochOf(around)
+    val target = epochOf(around)
     val shown = remember(records, target, words) {
         records.filter { words.isEmpty() || it.name.contains(words, ignoreCase = true) || it.place?.contains(words, ignoreCase = true) == true }
-            .sortedBy { kotlin.math.abs(cc.hyoban.moments.data.trips.epochOf(it.at) - target) }
+            .sortedBy { abs(epochOf(it.at) - target) }
     }
     PageWidth(maxColumns = 1) { columns ->
-        androidx.compose.foundation.lazy.LazyColumn(
+        LazyColumn(
             Modifier.fillMaxSize().imePadding(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            contentPadding = PaddingValues(
                 start = columns.margin + Space.gutter,
                 end = columns.margin + Space.gutter,
                 top = LocalTopClearance.current + Space.l,
-                bottom = Space.xl + androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+                bottom = Space.xl + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
             ),
         ) {
             item(key = "time") {
                 SegmentedListItem(
                     onClick = onTime,
-                    shapes = cc.hyoban.moments.ui.design.groupedShapes(0, 1),
+                    shapes = groupedShapes(0, 1),
                     colors = segmentColors(),
                     leadingContent = { Icon(AppIcons.Calendar, contentDescription = null) },
                     supportingContent = { Text(whenOf(around)) },
@@ -488,18 +518,18 @@ private fun EndPicker(container: AppContainer, around: String, chosen: String?, 
                 ) { Text(stringResource(Res.string.trip_edit_set_time)) }
             }
             item(key = "search") {
-                cc.hyoban.moments.ui.design.Surface(
-                    shape = cc.hyoban.moments.ui.theme.Corners.full,
-                    color = cc.hyoban.moments.ui.theme.SurfaceLevel.Card.fill(),
-                    border = cc.hyoban.moments.ui.theme.cardBorder(),
+                Surface(
+                    shape = Corners.full,
+                    color = SurfaceLevel.Card.fill(),
+                    border = cardBorder(),
                     modifier = Modifier.padding(vertical = Space.l).fillMaxWidth(),
                 ) {
-                    cc.hyoban.moments.ui.design.SearchField(
+                    SearchField(
                         state = query,
                         onSearch = {},
                         placeholder = stringResource(Res.string.trip_edit_search_records),
                         leadingIcon = {
-                            androidx.compose.foundation.layout.Box(Modifier.size(48.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                                 Icon(AppIcons.Search, contentDescription = null)
                             }
                         },
@@ -511,13 +541,13 @@ private fun EndPicker(container: AppContainer, around: String, chosen: String?, 
                 val record = shown[index]
                 SegmentedListItem(
                     onClick = { onPick(record.uid, record.at) },
-                    shapes = cc.hyoban.moments.ui.design.groupedShapes(index, shown.size),
+                    shapes = groupedShapes(index, shown.size),
                     colors = segmentColors(),
                     leadingContent = { Icon(record.icon, contentDescription = null) },
                     supportingContent = { Text(whenOf(record.at)) },
                     trailingContent = if (record.uid == chosen) { { Icon(AppIcons.Check, contentDescription = null, tint = tokens.accent) } } else null,
                     modifier = Modifier.groupedRow(index, shown.size).testTag("end_${record.uid}"),
-                ) { Text(record.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+                ) { Text(record.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         }
     }
@@ -525,7 +555,7 @@ private fun EndPicker(container: AppContainer, around: String, chosen: String?, 
 
 /** A record by its first words, else by its photos, else by when it was. */
 @Composable
-private fun memberTitle(moment: cc.hyoban.moments.data.spec.MomentRecord): String =
+private fun memberTitle(moment: MomentRecord): String =
     moment.text.lines().firstOrNull()?.take(24)?.ifBlank { null }
         ?: moment.media.size.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.count_photos, it, it) }
         ?: formatTime(moment.occurredAt) ?: formatDay(moment.dateKey)

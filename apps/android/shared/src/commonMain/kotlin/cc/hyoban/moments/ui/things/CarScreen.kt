@@ -45,6 +45,7 @@ import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.tokens
 import java.text.NumberFormat
 import java.util.Locale
+import cc.hyoban.moments.ui.format.formatMinutes
 
 /** The car the 车 page shows: the one device the Zeekr statistics are imported for. */
 const val CAR_ID = "zeekr-007gt"
@@ -212,4 +213,4 @@ private fun kwh(wh: Long): String = "%.1f kWh".format(wh / 1000.0)
 
 /** `3 小时 25 分钟`, or `25 分钟`. */
 @Composable
-private fun duration(minutes: Long): String = cc.hyoban.moments.ui.format.formatMinutes(minutes)
+private fun duration(minutes: Long): String = formatMinutes(minutes)

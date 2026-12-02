@@ -9,6 +9,7 @@ import cc.hyoban.moments.footprints.TrackPoint
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.math.abs
 
 /** How a way between two stops was gone, from made-up footprints along it. */
 class WayInferenceTest {
@@ -76,7 +77,7 @@ class WayInferenceTest {
         val travel = measureWay(still + moving)!!
         assertEquals(29 * 60L, travel.seconds)
         // 29 minutes at 25 m/s, within a few metres of the made-up degree.
-        assertEquals(true, kotlin.math.abs(travel.metres - 43_500) < 500)
+        assertEquals(true, abs(travel.metres - 43_500) < 500)
         assertNull(measureWay(still))
     }
 }

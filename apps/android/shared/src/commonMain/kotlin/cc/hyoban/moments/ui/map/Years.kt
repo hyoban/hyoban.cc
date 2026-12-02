@@ -2,6 +2,7 @@ package cc.hyoban.moments.ui.map
 
 import androidx.compose.ui.graphics.Color
 import cc.hyoban.moments.ui.theme.YearColors
+import java.time.LocalDate
 
 // The site's colours for the years places were first visited in, in the same order and as they
 // are, so a place is the same colour on the phone as on the site's map: the design tokens'
@@ -17,4 +18,4 @@ fun yearColors(years: Iterable<Int>): Map<Int, Color> =
 fun yearOf(occurredAt: String): Int = occurredAt.take(4).toInt()
 
 /** The day a record's local time falls on. */
-fun dayOf(occurredAt: String): java.time.LocalDate = java.time.LocalDate.parse(occurredAt.take(10))
+fun dayOf(occurredAt: String): LocalDate = LocalDate.parse(occurredAt.take(10))

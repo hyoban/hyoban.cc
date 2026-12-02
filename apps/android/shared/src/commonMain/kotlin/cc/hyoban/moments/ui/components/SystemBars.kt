@@ -2,6 +2,7 @@ package cc.hyoban.moments.ui.components
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
  * Whether the system's bars are put away: on a phone on its side, where the design (H00) gives
@@ -32,4 +33,4 @@ expect fun fullWindowDialogProperties(): DialogProperties
 expect fun ViewerSystemBars(hidden: Boolean)
 
 /** Whether the app is in a small window of its own over others, where a video plays alone. */
-val LocalInPictureInPicture = androidx.compose.runtime.staticCompositionLocalOf { false }
+val LocalInPictureInPicture = staticCompositionLocalOf { false }

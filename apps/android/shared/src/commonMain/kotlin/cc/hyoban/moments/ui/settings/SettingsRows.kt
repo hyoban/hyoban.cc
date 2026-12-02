@@ -20,6 +20,17 @@ import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.design.SegmentedListItem
 import cc.hyoban.moments.ui.design.Text
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.CompositionLocalProvider
+import cc.hyoban.moments.ui.design.DropdownMenu
+import cc.hyoban.moments.ui.design.DropdownMenuItem
+import cc.hyoban.moments.ui.design.IconButton
+import cc.hyoban.moments.ui.design.ListItemShapes
+import cc.hyoban.moments.ui.design.RadioButton
+import cc.hyoban.moments.ui.design.Spinner
+import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
  * A row of a settings group, one of the design's kinds (the SettingsGroup card): what a plugin
@@ -136,12 +147,12 @@ sealed interface SettingsRow {
 }
 
 /** Whether rows are drawn on the page itself (我) rather than in a group's card: a page row's chevron is then in the third grey. */
-private val LocalOnPage = androidx.compose.runtime.staticCompositionLocalOf { false }
+private val LocalOnPage = staticCompositionLocalOf { false }
 
 /** [rows] on the page itself, as 我 lists them: space between them rather than a card and lines. */
 @Composable
 fun SettingsRowsOnPage(rows: List<SettingsRow>, modifier: Modifier = Modifier) {
-    androidx.compose.runtime.CompositionLocalProvider(LocalOnPage provides true) {
+    CompositionLocalProvider(LocalOnPage provides true) {
         PageRows(modifier) { shapes -> rows.forEach { SettingsRowView(it, shapes) } }
     }
 }
@@ -155,7 +166,7 @@ fun SettingsGroupView(group: SettingsGroupSpec) {
     if (group.rows.isEmpty()) {
         // No rows yet (no albums): its caption and note, no empty card.
         if (group.title == null && group.note == null) return
-        if (group.title != null) Caption(group.title) else androidx.compose.foundation.layout.Spacer(Modifier.size(Space.xl))
+        if (group.title != null) Caption(group.title) else Spacer(Modifier.size(Space.xl))
         group.note?.let {
             Text(
                 it,
@@ -170,7 +181,7 @@ fun SettingsGroupView(group: SettingsGroupSpec) {
 }
 
 @Composable
-internal fun SettingsRowView(row: SettingsRow, shapes: cc.hyoban.moments.ui.design.ListItemShapes) {
+internal fun SettingsRowView(row: SettingsRow, shapes: ListItemShapes) {
     val tagged = row.tag?.let { Modifier.testTag(it) } ?: Modifier
     when (row) {
         is SettingsRow.Switch -> SwitchRow(row.checked, row.icon, row.title, row.tag, shapes, row.supporting, row.enabled, row.onToggle)
@@ -195,7 +206,7 @@ internal fun SettingsRowView(row: SettingsRow, shapes: cc.hyoban.moments.ui.desi
             },
             supportingContent = row.supporting?.let { { Text(it, maxLines = row.maxLines, overflow = TextOverflow.Ellipsis) } },
             trailingContent = when {
-                row.busy -> { { cc.hyoban.moments.ui.design.Spinner(Modifier.size(24.dp)) } }
+                row.busy -> { { Spinner(Modifier.size(24.dp)) } }
                 else -> row.trailing?.let { { Text(it, style = AppTheme.typography.caption) } }
             },
             modifier = tagged,
@@ -212,9 +223,9 @@ internal fun SettingsRowView(row: SettingsRow, shapes: cc.hyoban.moments.ui.desi
                     trailingContent = { Icon(AppIcons.CaretDown, contentDescription = null) },
                     modifier = tagged,
                 ) { Text(row.title) }
-                cc.hyoban.moments.ui.design.DropdownMenu(open, onDismissRequest = { open = false }, offset = DpOffset(Space.l, 0.dp)) {
+                DropdownMenu(open, onDismissRequest = { open = false }, offset = DpOffset(Space.l, 0.dp)) {
                     row.options.forEach { (key, words) ->
-                        cc.hyoban.moments.ui.design.DropdownMenuItem(
+                        DropdownMenuItem(
                             text = { Text(words) },
                             onClick = { row.onChoose(key); open = false },
                             trailingIcon = if (row.chosen == key) {
@@ -251,9 +262,9 @@ internal fun SettingsRowView(row: SettingsRow, shapes: cc.hyoban.moments.ui.desi
             leadingContent = { Icon(row.icon, contentDescription = null) },
             supportingContent = row.supporting?.let { { Text(it) } },
             trailingContent = when {
-                row.busy -> { { cc.hyoban.moments.ui.design.Spinner(Modifier.size(24.dp)) } }
+                row.busy -> { { Spinner(Modifier.size(24.dp)) } }
                 row.onRemove != null -> { {
-                    cc.hyoban.moments.ui.design.IconButton(onClick = row.onRemove, modifier = row.removeTag?.let { Modifier.testTag(it) } ?: Modifier) {
+                    IconButton(onClick = row.onRemove, modifier = row.removeTag?.let { Modifier.testTag(it) } ?: Modifier) {
                         Icon(AppIcons.Close, contentDescription = row.removeLabel, tint = cc.hyoban.moments.ui.theme.tokens.tx2, modifier = Modifier.size(20.dp))
                     }
                 } }
@@ -265,12 +276,12 @@ internal fun SettingsRowView(row: SettingsRow, shapes: cc.hyoban.moments.ui.desi
             onClick = row.onClick,
             shapes = shapes,
             colors = segmentColors(),
-            trailingContent = { cc.hyoban.moments.ui.design.RadioButton(row.chosen, onClick = null) },
+            trailingContent = { RadioButton(row.chosen, onClick = null) },
             modifier = tagged,
         ) { Text(row.title) }
-        is SettingsRow.Lines -> androidx.compose.foundation.layout.Column(
+        is SettingsRow.Lines -> Column(
             Modifier.padding(Space.l),
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Space.s),
+            verticalArrangement = Arrangement.spacedBy(Space.s),
         ) {
             Text(row.headline, style = AppTheme.typography.body)
             row.lines.forEach { Text(it, style = AppTheme.typography.caption, color = cc.hyoban.moments.ui.theme.tokens.tx2) }

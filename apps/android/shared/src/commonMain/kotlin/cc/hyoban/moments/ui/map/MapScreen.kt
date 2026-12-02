@@ -142,6 +142,16 @@ import cc.hyoban.moments.ui.design.minimumInteractiveComponentSize
 import cc.hyoban.moments.ui.theme.cardBorder
 import java.time.LocalDate
 import kotlin.math.roundToInt
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.SpanStyle
+import cc.hyoban.moments.plugins.Plugins
+import cc.hyoban.moments.plugins.Points
+import cc.hyoban.moments.ui.StayAt
+import cc.hyoban.moments.ui.components.isExpandedWidth
+import cc.hyoban.moments.ui.components.isLandscape
+import cc.hyoban.moments.ui.design.LocalDesktop
+import cc.hyoban.moments.ui.picker.rememberPhotoLayer
+import androidx.compose.ui.text.buildAnnotatedString
 
 /**
  * The device's footprints as the atlas draws them, from its own store and panel: [drawing] on the
@@ -174,7 +184,7 @@ private val NoFootprints = AtlasFootprints()
  */
 class MapOverlayActions(
     val navigate: (Any) -> Unit = {},
-    val writeAt: (cc.hyoban.moments.ui.StayAt) -> Unit = {},
+    val writeAt: (StayAt) -> Unit = {},
     val openStop: (String) -> Unit = {},
 )
 
@@ -214,7 +224,7 @@ fun MapScreen(
     val content: @Composable (AtlasFootprintsOnMap?) -> Unit = { footprints ->
         MapContent(container, onMoment, onPlace, onTrip, onPlay, onSearch, focus, onFocused, footprints, onNewTrip, onSuggestedTrip, onWrite, modifier, active)
     }
-    val drawn = cc.hyoban.moments.plugins.Plugins.registry.all(cc.hyoban.moments.plugins.Points.mapOverlays).firstOrNull()
+    val drawn = Plugins.registry.all(Points.mapOverlays).firstOrNull()
     if (drawn == null) content(null) else drawn.Overlay(container, overlay, content)
 }
 
@@ -248,13 +258,13 @@ private fun MapContent(
     }
     val settings = LocalSettings.current
     // The check-ins' places among the places while 签到 is on and the layers menu keeps them.
-    val stopsOn = cc.hyoban.moments.plugins.Plugins.hasLayer(settings, TimedLayer.STOPS, shown = true)
+    val stopsOn = Plugins.hasLayer(settings, TimedLayer.STOPS, shown = true)
     val byPlace = atlas.byPlace
     val stopsByPlace = if (stopsOn) atlas.stopsByPlace else emptyMap()
-    val footprintsOn = footprints != null && cc.hyoban.moments.plugins.Plugins.dayTracks(container) { settings.isOn(it) } != null
+    val footprintsOn = footprints != null && Plugins.dayTracks(container) { settings.isOn(it) } != null
     // 地图's photos (09 地图的照片): the gallery's and the NAS's that know where they were taken,
     // read only while they are shown.
-    val photoLayer = if (settings.mapPhotos) cc.hyoban.moments.ui.picker.rememberPhotoLayer(container, onWrite) else null
+    val photoLayer = if (settings.mapPhotos) rememberPhotoLayer(container, onWrite) else null
     val mapPlaces = if (stopsOn) atlas.placesWithStops else atlas.placesWithoutStops
     val colors = if (stopsOn) atlas.colorsWithStops else atlas.colorsWithoutStops
     val mapRoutes = atlas.routes
@@ -382,11 +392,11 @@ private fun MapContent(
 
     // On a wide window the panel is a column standing at the start, the map beside it (L01); on a
     // phone on its side, a card floating beside the tabs instead, the map round it (H09).
-    val expanded = cc.hyoban.moments.ui.components.isExpandedWidth()
-    val wide = expanded || cc.hyoban.moments.ui.components.isLandscape()
+    val expanded = isExpandedWidth()
+    val wide = expanded || isLandscape()
     val floatingPanel = !expanded
     // A desktop's trips column is the design's 300 (D09).
-    val panelWidth = if (floatingPanel) FLOATING_PANEL else if (cc.hyoban.moments.ui.design.LocalDesktop.current) DESKTOP_PANEL else WIDE_PANEL
+    val panelWidth = if (floatingPanel) FLOATING_PANEL else if (LocalDesktop.current) DESKTOP_PANEL else WIDE_PANEL
     val railed = wide
     val rail = LocalRailSpace.current
     val clearance = LocalBottomClearance.current
@@ -912,9 +922,9 @@ private fun SuggestionRow(suggestion: TripSuggestion, coverSize: Int, onDismiss:
                 ).joinToString(" ")
             // Under way, said first in the accent.
             Text(
-                androidx.compose.ui.text.buildAnnotatedString {
+                buildAnnotatedString {
                     if (ongoing != null) {
-                        withStyle(androidx.compose.ui.text.SpanStyle(color = accent)) { append(ongoing) }
+                        withStyle(SpanStyle(color = accent)) { append(ongoing) }
                         append(" ")
                     }
                     append(about)
@@ -1148,7 +1158,7 @@ internal fun TimePills(times: MapTimes, layers: List<MapLayer>) {
 }
 
 @Composable
-private fun TimePill(icon: androidx.compose.ui.graphics.vector.ImageVector?, words: String, clear: String, tag: String, onClear: () -> Unit) {
+private fun TimePill(icon: ImageVector?, words: String, clear: String, tag: String, onClear: () -> Unit) {
     FloatingPill {
         Row(
             Modifier.height(LEGEND_HEIGHT).padding(start = Space.m).testTag(tag),

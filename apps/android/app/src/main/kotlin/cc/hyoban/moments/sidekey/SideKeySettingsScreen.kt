@@ -61,6 +61,8 @@ import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 import java.text.DateFormat
 import java.util.Date
+import cc.hyoban.moments.ui.design.PermissionFact
+import cc.hyoban.moments.ui.design.PermissionSheet
 
 @Composable
 internal fun SideKeySettingsScreen(onBack: () -> Unit) {
@@ -84,13 +86,13 @@ internal fun SideKeySettingsScreen(onBack: () -> Unit) {
         onDispose { Shizuku.removeRequestPermissionResultListener(listener) }
     }
     var explaining by remember { mutableStateOf(false) }
-    if (explaining) cc.hyoban.moments.ui.design.PermissionSheet(
+    if (explaining) PermissionSheet(
         icon = AppIcons.Key,
         title = stringResource(Res.string.permission_side_key_title),
         body = stringResource(Res.string.permission_side_key_body, androidx.compose.ui.res.stringResource(R.string.share_assist_service_label)),
         facts = listOf(
-            cc.hyoban.moments.ui.design.PermissionFact(AppIcons.Refresh, stringResource(Res.string.permission_side_key_restart)),
-            cc.hyoban.moments.ui.design.PermissionFact(AppIcons.Undo, stringResource(Res.string.permission_side_key_restore)),
+            PermissionFact(AppIcons.Refresh, stringResource(Res.string.permission_side_key_restart)),
+            PermissionFact(AppIcons.Undo, stringResource(Res.string.permission_side_key_restore)),
         ),
         path = stringResource(Res.string.permission_side_key_path),
         primary = stringResource(Res.string.permission_side_key_primary),
@@ -221,7 +223,7 @@ private fun ColumnScope.ActionChoices(current: String?, follow: String?, onPick:
             // A module's actions only while it is on (记录项); a gesture bound to one keeps it.
             val settings = LocalSettings.current
             val choices = SideKeyActions.choices.filterKeys { value ->
-                cc.hyoban.moments.plugins.PhonePlugins.sideKeyOwner(value)?.shownWith(settings::isOn) ?: true
+                PhonePlugins.sideKeyOwner(value)?.shownWith(settings::isOn) ?: true
             }.map { (value, label) -> value to stringResource(label) }
             val items = if (follow != null) listOf(null to stringResource(Res.string.side_key_follow_value, follow)) + choices else choices
             SettingsGroupView(SettingsGroupSpec(null, null, items.map { (value, label) ->

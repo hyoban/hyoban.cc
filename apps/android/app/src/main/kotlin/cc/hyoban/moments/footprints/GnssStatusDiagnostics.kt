@@ -1,6 +1,8 @@
 package cc.hyoban.moments.footprints
 
 import android.location.GnssStatus
+import android.os.SystemClock
+import kotlin.math.abs
 
 /**
  * Satellite status between fixes, without positions. Gaps between status callbacks show whether
@@ -16,7 +18,7 @@ internal class GnssStatusDiagnostics {
     // Lazy so the aggregation can be tested on the JVM without Android's stub classes.
     val callback by lazy {
         object : GnssStatus.Callback() {
-            override fun onSatelliteStatusChanged(status: GnssStatus) = status(summary(status), android.os.SystemClock.elapsedRealtime())
+            override fun onSatelliteStatusChanged(status: GnssStatus) = status(summary(status), SystemClock.elapsedRealtime())
         }
     }
 
@@ -34,7 +36,7 @@ internal class GnssStatusDiagnostics {
 
     /** The status nearest a fix's elapsed time, if one came within [MATCH_MS] of it. */
     fun near(elapsed: Long): GnssSummary? =
-        recent.minByOrNull { kotlin.math.abs(it.first - elapsed) }?.takeIf { kotlin.math.abs(it.first - elapsed) <= MATCH_MS }?.second
+        recent.minByOrNull { abs(it.first - elapsed) }?.takeIf { abs(it.first - elapsed) <= MATCH_MS }?.second
 
     /** Fields for one fix: the latest status and the callbacks since the previous fix. */
     fun take(now: Long): Array<Pair<String, Any?>> {

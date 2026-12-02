@@ -49,6 +49,9 @@ import java.io.IOException
 import java.io.OutputStream
 import java.security.PublicKey
 import java.util.concurrent.TimeUnit
+import cc.hyoban.moments.data.local.MotionPhotos
+import cc.hyoban.moments.data.local.Photos
+import java.nio.ByteBuffer
 
 /** Why the NAS couldn't be reached or signed in to, for the words the picker shows. */
 enum class NasFailure { NOT_FOUND, UNREACHABLE, SIGN_IN, OTHER }
@@ -512,7 +515,7 @@ class Nas(
                                 var read = 0L
                                 var told = -1
                                 while (true) {
-                                    if (!job.isActive) throw kotlinx.coroutines.CancellationException()
+                                    if (!job.isActive) throw CancellationException()
                                     val n = input.read(buffer)
                                     if (n < 0) break
                                     out.write(buffer, 0, n)
@@ -529,7 +532,7 @@ class Nas(
                     }
                 }
             } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
+                if (e is CancellationException) throw e
                 logWarning(TAG, "nas: original not read", e)
                 null
             }
@@ -596,7 +599,7 @@ class Nas(
                             val buffer = ByteArray(1 shl 16)
                             var done = 0L
                             while (true) {
-                                if (!job.isActive) throw kotlinx.coroutines.CancellationException()
+                                if (!job.isActive) throw CancellationException()
                                 val n = input.read(buffer)
                                 if (n < 0) break
                                 out.write(buffer, 0, n)
@@ -617,7 +620,7 @@ class Nas(
     suspend fun clipStart(photo: NasPhoto): Long? {
         if (photo.size <= 0) return null
         val head = head(photo) ?: throw IOException("the start of ${photo.name} not read")
-        return cc.hyoban.moments.data.local.MotionPhotos.clipStart(head, photo.size)
+        return MotionPhotos.clipStart(head, photo.size)
     }
 
     /**
@@ -630,8 +633,8 @@ class Nas(
         // A motion photo's clip is inside the copy itself; only an iPhone's is fetched.
         val inside = withContext(Dispatchers.IO) {
             runCatching {
-                cc.hyoban.moments.data.local.Photos.open(ref)?.use { it.readNBytes(HEAD) }
-                    ?.let { cc.hyoban.moments.data.local.MotionPhotos.videoLength(String(it, Charsets.ISO_8859_1)) != null }
+                Photos.open(ref)?.use { it.readNBytes(HEAD) }
+                    ?.let { MotionPhotos.videoLength(String(it, Charsets.ISO_8859_1)) != null }
             }.getOrNull()
         } ?: return null
         if (inside) return null
@@ -647,7 +650,7 @@ class Nas(
     suspend fun downloadLinked(link: NasLink, live: Boolean): PhotoRef {
         val photo = photo(link)
         val ref = download(listOf(photo)) { _, _ -> }.single()
-        if (!live || cc.hyoban.moments.data.local.Photos.read(ref).motionStart != null) return ref
+        if (!live || Photos.read(ref).motionStart != null) return ref
         if (fetchClip(photo, probing = true) != null) remember(ref, photo.copy(live = true))
         return ref
     }
@@ -661,7 +664,7 @@ class Nas(
         val photo = photo(link)
         val key = "size:${kept(photo)}"
         val known = withContext(Dispatchers.IO) {
-            keptData.bytes(key)?.takeIf { it.size == 8 }?.let { java.nio.ByteBuffer.wrap(it).long }
+            keptData.bytes(key)?.takeIf { it.size == 8 }?.let { ByteBuffer.wrap(it).long }
                 ?: cached(photo)?.length()?.takeIf { it > 0 }
         }
         val size = known ?: runCatching {
@@ -674,7 +677,7 @@ class Nas(
                 }
             }
         }.onFailure { logWarning(TAG, "nas: size not read", it) }.getOrNull()?.also { total ->
-            withContext(Dispatchers.IO) { keptData.put(key, java.nio.ByteBuffer.allocate(8).putLong(total).array()) }
+            withContext(Dispatchers.IO) { keptData.put(key, ByteBuffer.allocate(8).putLong(total).array()) }
         } ?: return null
         return photo.copy(size = size)
     }
@@ -721,7 +724,7 @@ class Nas(
                     }
                 }
             } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
+                if (e is CancellationException) throw e
                 logWarning(TAG, "nas: live clip not read", e)
                 null
             }
@@ -737,8 +740,8 @@ class Nas(
 
     /** A hash kept under [key], else [make]'s, kept for next time when there is one. */
     suspend fun remembered(key: String, make: suspend () -> Long?): Long? {
-        withContext(Dispatchers.IO) { keptData.bytes(key) }?.takeIf { it.size == 8 }?.let { return java.nio.ByteBuffer.wrap(it).long }
-        return make()?.also { hash -> withContext(Dispatchers.IO) { keptData.put(key, java.nio.ByteBuffer.allocate(8).putLong(hash).array()) } }
+        withContext(Dispatchers.IO) { keptData.bytes(key) }?.takeIf { it.size == 8 }?.let { return ByteBuffer.wrap(it).long }
+        return make()?.also { hash -> withContext(Dispatchers.IO) { keptData.put(key, ByteBuffer.allocate(8).putLong(hash).array()) } }
     }
 
     /**

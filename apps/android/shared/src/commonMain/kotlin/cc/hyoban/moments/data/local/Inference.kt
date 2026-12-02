@@ -7,6 +7,9 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import java.time.Instant
+import java.time.LocalDate
+import java.util.Locale
 
 // When and where a Moment written on the phone happened, worked out from its photos or
 // from the phone: the earliest photo's time and the first place a photo was taken at,
@@ -38,14 +41,14 @@ fun stamp(time: OffsetDateTime): String = time.truncatedTo(ChronoUnit.SECONDS).f
  * to the second, seconds always, like `2026-11-01T05:28:14Z`. When it happened keeps its
  * own offset (`stamp`); when it was written doesn't need one.
  */
-fun recordTime(): String = java.time.Instant.now().truncatedTo(ChronoUnit.SECONDS).toString()
+fun recordTime(): String = Instant.now().truncatedTo(ChronoUnit.SECONDS).toString()
 
 private val STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssxxx")
 
 /** A record's time read back, a bare day as its start; null if it is neither. */
 fun parseStamp(occurredAt: String, zone: ZoneId = ZoneId.systemDefault()): OffsetDateTime? =
     runCatching { OffsetDateTime.parse(occurredAt) }.getOrNull()
-        ?: runCatching { java.time.LocalDate.parse(occurredAt).atStartOfDay(zone).toOffsetDateTime() }.getOrNull()
+        ?: runCatching { LocalDate.parse(occurredAt).atStartOfDay(zone).toOffsetDateTime() }.getOrNull()
 
 /**
  * When a photo was taken, from its EXIF `DateTimeOriginal` (`yyyy:MM:dd HH:mm:ss`) and
@@ -87,4 +90,4 @@ private val VIDEO_FIX = Regex("""^([+-]\d+(?:\.\d+)?)([+-]\d+(?:\.\d+)?)""")
 fun newPlaceId(): String = "p-" + Ulid.next().lowercase()
 
 /** A place with no name found for it, named by where it is. */
-fun coordinatesName(fix: Fix): String = "%.4f, %.4f".format(java.util.Locale.ROOT, fix.latitude, fix.longitude)
+fun coordinatesName(fix: Fix): String = "%.4f, %.4f".format(Locale.ROOT, fix.latitude, fix.longitude)

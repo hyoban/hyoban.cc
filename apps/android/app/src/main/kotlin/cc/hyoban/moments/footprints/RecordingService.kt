@@ -27,6 +27,8 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import android.util.Log
+import java.util.UUID
 
 /** A user-enabled location foreground service; it never talks to the Moments API. */
 class RecordingService : Service() {
@@ -37,7 +39,7 @@ class RecordingService : Service() {
     private var lastActivityNanos = SystemClock.elapsedRealtimeNanos()
     /** What last woke a resting recorder, kept with the wake in the footprints' events. */
     private var wakeSource: String? = null
-    private val runId = java.util.UUID.randomUUID().toString()
+    private val runId = UUID.randomUUID().toString()
     private val manager get() = getSystemService(LocationManager::class.java)
     private val sensors get() = getSystemService(SensorManager::class.java)
     private var subscribed = false
@@ -368,7 +370,7 @@ class RecordingService : Service() {
         val policy = daily ?: return
         policyTimer?.cancel()
         if (reportedPhase != policy.phase) {
-            android.util.Log.i("Footprints", "Daily ${reportedPhase ?: "start"} -> ${policy.phase}; reason=${policy.restReason}")
+            Log.i("Footprints", "Daily ${reportedPhase ?: "start"} -> ${policy.phase}; reason=${policy.restReason}")
             diagnostic("phase", "from" to reportedPhase?.name, "to" to policy.phase.name,
                 "reason" to policy.restReason?.name, "next_check_in_ms" to (policy.nextCheck - SystemClock.elapsedRealtime()),
                 "activity_moving" to policy.activityMoving, "since_movement_ms" to (SystemClock.elapsedRealtime() - policy.lastMovementAt),
@@ -579,7 +581,7 @@ class RecordingService : Service() {
                     if (woke) {
                         diagnostic("wake", "source" to "passive_displacement")
                         wakeSource = "passive_displacement"
-                        android.util.Log.i("Footprints", "Passive displacement woke daily recording")
+                        Log.i("Footprints", "Passive displacement woke daily recording")
                         applyDailyPolicy()
                         // The fix that showed the move is a real one: keep it as the new segment's
                         // first sample, so the route starts nearer to where it left the stay.

@@ -12,6 +12,8 @@ import java.time.OffsetDateTime
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import cc.hyoban.moments.data.local.stamp
+import java.time.ZoneId
 
 /** 写动态 with nothing written but a place keeps a check-in there; one kept at a stay is that visit, until its end. */
 internal object CheckinPlaceAlone : PlaceAlone {
@@ -25,7 +27,7 @@ internal object CheckinPlaceAlone : PlaceAlone {
 
     /** Made from the stay's start, as 保存为签到 makes it. */
     override fun stayUid(stay: StayAt): String =
-        Entries.stableUlid(cc.hyoban.moments.data.local.stamp(OffsetDateTime.ofInstant(Instant.ofEpochMilli(stay.start), java.time.ZoneId.systemDefault())), "stay:${stay.start}")
+        Entries.stableUlid(stamp(OffsetDateTime.ofInstant(Instant.ofEpochMilli(stay.start), ZoneId.systemDefault())), "stay:${stay.start}")
 
     override fun stayRefused(container: AppContainer, stay: StayAt, uid: String) =
         Res.string.message_checkin_known.takeIf { container.repository.checkins.value.overlapping(stay.start, stay.end).any { it.uid != uid } }

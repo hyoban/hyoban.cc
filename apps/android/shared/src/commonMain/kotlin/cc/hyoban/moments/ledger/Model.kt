@@ -8,6 +8,7 @@ import java.time.ZoneOffset
 import kotlin.math.abs
 import kotlin.math.roundToLong
 import kotlinx.serialization.Serializable
+import java.time.format.DateTimeFormatter
 
 // The ledger: books of bills over accounts in their own currencies, kept on this phone alone.
 // Amounts are whole cents (a hundredth of the currency's unit, whatever its minor unit), always
@@ -298,4 +299,4 @@ fun noteWithTags(note: String, tags: List<String>): String {
         .filter { it.isNotEmpty() }.joinToString(" ")
 }
 
-private val AT: java.time.format.DateTimeFormatter = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX")
+private val AT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX")

@@ -10,6 +10,10 @@ import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.video.VideoFrameDecoder
 import kotlinx.coroutines.launch
+import android.util.Log
+import cc.hyoban.moments.backup.BackupArchive
+import cc.hyoban.moments.plugins.PhonePlugins
+import cc.hyoban.moments.plugins.Plugins
 
 class MomentsApplication : Application(), SingletonImageLoader.Factory {
     lateinit var container: PhoneContainer
@@ -19,13 +23,13 @@ class MomentsApplication : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         AndroidApp.context = this
         // The phone's own plugins beside every device's, before anything asks for them.
-        cc.hyoban.moments.plugins.Plugins.install(cc.hyoban.moments.plugins.PhonePlugins.all)
+        Plugins.install(PhonePlugins.all)
         // A backup fetched to restore goes in place before anything opens the databases.
-        runCatching { cc.hyoban.moments.backup.BackupArchive.restoreStaged(this) }
-            .onFailure { android.util.Log.e("Backup", "Restore failed", it) }
+        runCatching { BackupArchive.restoreStaged(this) }
+            .onFailure { Log.e("Backup", "Restore failed", it) }
         container = PhoneContainer(this)
         // What the plugins start with the app: the backups' and updates' daily work, the side key, the paired camera.
-        cc.hyoban.moments.plugins.PhonePlugins.started(this, container)
+        PhonePlugins.started(this, container)
         lastLocales = resources.configuration.locales.toLanguageTags()
     }
 

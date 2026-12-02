@@ -8,6 +8,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.OffsetDateTime
+import java.time.Instant
+import java.time.ZoneId
 
 /**
  * A check-in with neither words nor photos: when, until when for one kept from a stay, the venue
@@ -52,9 +54,9 @@ class Checkins(val all: List<Checkin> = emptyList()) {
      * Those whose time meets [start]..[end], epoch milliseconds, on the days around it: one that
      * started the day before (a night at a hotel) counts too.
      */
-    fun overlapping(start: Long, end: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): List<Checkin> {
-        val first = java.time.Instant.ofEpochMilli(start).atZone(zone).toLocalDate().minusDays(1)
-        val last = java.time.Instant.ofEpochMilli(end).atZone(zone).toLocalDate().plusDays(1)
+    fun overlapping(start: Long, end: Long, zone: ZoneId = ZoneId.systemDefault()): List<Checkin> {
+        val first = Instant.ofEpochMilli(start).atZone(zone).toLocalDate().minusDays(1)
+        val last = Instant.ofEpochMilli(end).atZone(zone).toLocalDate().plusDays(1)
         return generateSequence(first) { it.plusDays(1) }.takeWhile { !it.isAfter(last) }
             .flatMap { byDay[it.toString()].orEmpty() }
             .filter { checkin -> checkin.span?.let { it.first <= end && it.last >= start } == true }
@@ -62,7 +64,7 @@ class Checkins(val all: List<Checkin> = emptyList()) {
     }
 
     /** The check-in with a place whose time covers [time], the shortest when several do: a shop's inside a mall's. */
-    fun covering(time: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Checkin? =
+    fun covering(time: Long, zone: ZoneId = ZoneId.systemDefault()): Checkin? =
         overlapping(time, time, zone).filter { it.place != null }
             .minByOrNull { checkin -> checkin.span!!.let { it.last - it.first } }
 

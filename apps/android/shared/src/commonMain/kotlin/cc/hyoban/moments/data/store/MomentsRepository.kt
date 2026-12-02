@@ -38,6 +38,17 @@ import java.io.File
 import java.io.IOException
 import java.net.URI
 import java.security.MessageDigest
+import cc.hyoban.moments.data.copy.CopyRow
+import cc.hyoban.moments.data.local.Ulid
+import cc.hyoban.moments.data.local.recordTime
+import cc.hyoban.moments.data.spec.Cover
+import cc.hyoban.moments.data.spec.Visibility
+import cc.hyoban.moments.data.things.Checkins
+import cc.hyoban.moments.logWarning
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 
 /**
  * The records the screens show: read from the [CopyStore] first, then brought up to
@@ -69,7 +80,7 @@ class MomentsRepository(
     /** The site's places whose kind was changed on the phone, as they will be, until it is published. */
     private var changedPlaces: Map<String, Place> = emptyMap()
     /** The trips changed or made on the phone, as collections, by trip id, until published. */
-    private var changedTrips: Map<String, kotlinx.serialization.json.JsonObject> = emptyMap()
+    private var changedTrips: Map<String, JsonObject> = emptyMap()
     /** The trips as the API has them, before the phone's changes. */
     private var apiTrips: List<TripRecord> = emptyList()
     /**
@@ -77,7 +88,7 @@ class MomentsRepository(
      * devices and the rest alike, so one becomes another (a Moment cleared of its words a
      * check-in) by being saved as it now is.
      */
-    private var changedEntries: Map<String, kotlinx.serialization.json.JsonObject> = emptyMap()
+    private var changedEntries: Map<String, JsonObject> = emptyMap()
     /** The site's entries deleted on the phone, Moments among them, by uid, until published. */
     private var removedEntries: Set<String> = emptySet()
 
@@ -114,15 +125,15 @@ class MomentsRepository(
      */
     val records: StateFlow<Records> = _records.asStateFlow()
 
-    private val _entries = MutableStateFlow<Map<String, kotlinx.serialization.json.JsonObject>>(emptyMap())
+    private val _entries = MutableStateFlow<Map<String, JsonObject>>(emptyMap())
 
     /** The entries beyond the Moments, by uid, with the phone's changes to them: what the 设备, 订阅 and 车 pages read. */
-    val entries: StateFlow<Map<String, kotlinx.serialization.json.JsonObject>> = _entries.asStateFlow()
+    val entries: StateFlow<Map<String, JsonObject>> = _entries.asStateFlow()
 
-    private val _checkins = MutableStateFlow(cc.hyoban.moments.data.things.Checkins())
+    private val _checkins = MutableStateFlow(Checkins())
 
     /** The check-ins alone among [entries], by day and by place, worked out as they change rather than by each page. */
-    val checkins: StateFlow<cc.hyoban.moments.data.things.Checkins> = _checkins.asStateFlow()
+    val checkins: StateFlow<Checkins> = _checkins.asStateFlow()
 
     /** Reads the copy on the phone. */
     suspend fun load() = lock.withLock {
@@ -229,9 +240,9 @@ class MomentsRepository(
     /** The bills the site has, as the copy holds them, alone or carried by a Moment or a check-in. */
     suspend fun siteBills(): List<SiteBill> = lock.withLock {
         copyEntries.values.mapNotNull { entry ->
-            val bill = ((entry["parts"] as? kotlinx.serialization.json.JsonObject)?.get("bill") as? kotlinx.serialization.json.JsonObject) ?: return@mapNotNull null
-            val uid = (entry["uid"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: return@mapNotNull null
-            val at = (entry["at"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: return@mapNotNull null
+            val bill = ((entry["parts"] as? JsonObject)?.get("bill") as? JsonObject) ?: return@mapNotNull null
+            val uid = (entry["uid"] as? JsonPrimitive)?.content ?: return@mapNotNull null
+            val at = (entry["at"] as? JsonPrimitive)?.content ?: return@mapNotNull null
             SiteBill(uid, at, bill, momentOf(entry) != null || checkinOf(entry) != null)
         }
     }
@@ -241,15 +252,15 @@ class MomentsRepository(
      * here is told against for a time or place changed since it was published.
      */
     private fun siteSpots(): Map<String, SiteSpot> = copyEntries.values.mapNotNull { entry ->
-        val parts = entry["parts"] as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
+        val parts = entry["parts"] as? JsonObject ?: return@mapNotNull null
         if (parts["bill"] == null || momentOf(entry) != null || checkinOf(entry) != null) return@mapNotNull null
-        val uid = (entry["uid"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: return@mapNotNull null
-        val at = (entry["at"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: return@mapNotNull null
-        uid to SiteSpot(at, (entry["place"] as? kotlinx.serialization.json.JsonPrimitive)?.content, (entry["end"] as? kotlinx.serialization.json.JsonPrimitive)?.content)
+        val uid = (entry["uid"] as? JsonPrimitive)?.content ?: return@mapNotNull null
+        val at = (entry["at"] as? JsonPrimitive)?.content ?: return@mapNotNull null
+        uid to SiteSpot(at, (entry["place"] as? JsonPrimitive)?.content, (entry["end"] as? JsonPrimitive)?.content)
     }.toMap()
 
     /** The copy's entries, read once, so a sync parses only the rows it brought. */
-    private var copyEntries: Map<String, kotlinx.serialization.json.JsonObject> = emptyMap()
+    private var copyEntries: Map<String, JsonObject> = emptyMap()
 
     /**
      * What the screens are built from, read from the copy: the places, the entries with words
@@ -276,7 +287,7 @@ class MomentsRepository(
      * what they touch: the Moments of the entries that changed, every one only when a
      * collection did (it may name their trip), and the trips when a collection or a mark did.
      */
-    private fun takeRows(rows: List<cc.hyoban.moments.data.copy.CopyRow>, revision: Long) {
+    private fun takeRows(rows: List<CopyRow>, revision: Long) {
         val byTable = rows.groupBy { it.table }
         fun <T> merge(current: Map<String, T>, table: String, read: (String) -> T): Map<String, T> {
             val changed = byTable[table] ?: return current
@@ -309,7 +320,7 @@ class MomentsRepository(
     private fun parse(text: String) = Spec.json.parseToJsonElement(text).jsonObject
 
     /** An entry's Moment if it has words; a Moment a trip takes in from outside its days names that trip, as the spec's entryToMoment has it. */
-    private fun momentOf(entry: kotlinx.serialization.json.JsonObject): MomentRecord? {
+    private fun momentOf(entry: JsonObject): MomentRecord? {
         val moment = Entries.toMoment(entry) ?: return null
         val trip = _records.value.collections.entries.firstOrNull { (_, collection) ->
             moment.uid in Entries.strings(collection, "include") && moment.uid !in Entries.strings(collection, "exclude")
@@ -321,8 +332,8 @@ class MomentsRepository(
     private fun tripsOf(): List<TripRecord> =
         _records.value.collections.values.map { Entries.toTrip(it, copyEntries.values) }.sortedWith(compareBy({ it.start }, { it.id }))
 
-    private fun kotlinx.serialization.json.JsonObject.text(key: String) =
-        (this[key] as? kotlinx.serialization.json.JsonPrimitive)?.content
+    private fun JsonObject.text(key: String) =
+        (this[key] as? JsonPrimitive)?.content
 
     /**
      * The entries the pages read: the copy's beyond its Moments, with the phone's changes and
@@ -332,7 +343,7 @@ class MomentsRepository(
         val changes = changedEntries - holding
         _entries.value = _records.value.entries - (removedEntries - holding) - changes.keys - setAside +
             changes.filterValues(::isMoreThanMoment).filterKeys { it !in setAside }
-        _checkins.value = cc.hyoban.moments.data.things.Checkins.of(_entries.value.values)
+        _checkins.value = Checkins.of(_entries.value.values)
     }
 
     /** The Moments among the phone's changes, worked out again. */
@@ -342,7 +353,7 @@ class MomentsRepository(
 
     /** The phone's changes and deletions as they now are, kept on the phone. */
     private fun setChanges(
-        entries: Map<String, kotlinx.serialization.json.JsonObject> = changedEntries,
+        entries: Map<String, JsonObject> = changedEntries,
         removed: Set<String> = removedEntries,
     ) {
         changedEntries = entries
@@ -357,7 +368,7 @@ class MomentsRepository(
      * another shape than it was (a Moment as a check-in), it is that from now on. The photos the
      * app copied in for it that it no longer has go, and the places only it was at.
      */
-    suspend fun saveEntry(given: kotlinx.serialization.json.JsonObject, place: Pair<String, Place>? = null) = lock.withLock {
+    suspend fun saveEntry(given: JsonObject, place: Pair<String, Place>? = null) = lock.withLock {
         val local = checkNotNull(local) { "No store for the phone's changes" }
         withContext(io) {
             val uid = given.entryUid
@@ -380,12 +391,12 @@ class MomentsRepository(
     }
 
     /** Keeps [given] as [saveEntry] keeps each, written out once for them all (对齐时间). */
-    suspend fun saveEntries(given: Collection<kotlinx.serialization.json.JsonObject>) = lock.withLock {
+    suspend fun saveEntries(given: Collection<JsonObject>) = lock.withLock {
         checkNotNull(local) { "No store for the phone's changes" }
         if (given.isEmpty()) return@withLock
         withContext(io) {
             var changed = changedEntries
-            val befores = mutableListOf<Pair<kotlinx.serialization.json.JsonObject?, String>>()
+            val befores = mutableListOf<Pair<JsonObject?, String>>()
             for (each in given) {
                 val uid = each.entryUid
                 val stored = copyEntries[uid]
@@ -402,12 +413,12 @@ class MomentsRepository(
         }
     }
 
-    private fun keepBill(entry: kotlinx.serialization.json.JsonObject, was: kotlinx.serialization.json.JsonObject?): kotlinx.serialization.json.JsonObject {
+    private fun keepBill(entry: JsonObject, was: JsonObject?): JsonObject {
         if (checkinOf(entry) == null) return entry
-        val parts = entry["parts"] as? kotlinx.serialization.json.JsonObject ?: return entry
+        val parts = entry["parts"] as? JsonObject ?: return entry
         if ("bill" in parts) return entry
-        val bill = (was?.get("parts") as? kotlinx.serialization.json.JsonObject)?.get("bill") ?: return entry
-        return kotlinx.serialization.json.JsonObject(entry + ("parts" to kotlinx.serialization.json.JsonObject(parts + ("bill" to bill))))
+        val bill = (was?.get("parts") as? JsonObject)?.get("bill") ?: return entry
+        return JsonObject(entry + ("parts" to JsonObject(parts + ("bill" to bill))))
     }
 
     /** Deletes an entry: one only on the phone at once, one the site has once published. */
@@ -434,8 +445,8 @@ class MomentsRepository(
     }
 
     /** Whether an entry holds what the first shape's Moment of it doesn't: it is none, or has other parts. */
-    private fun isMoreThanMoment(entry: kotlinx.serialization.json.JsonObject): Boolean {
-        val parts = entry["parts"] as? kotlinx.serialization.json.JsonObject ?: return true
+    private fun isMoreThanMoment(entry: JsonObject): Boolean {
+        val parts = entry["parts"] as? JsonObject ?: return true
         return !Entries.isMoment(entry) || parts.keys.any { it !in MOMENT_PARTS }
     }
 
@@ -480,7 +491,7 @@ class MomentsRepository(
      */
     suspend fun addImported(
         moments: List<MomentRecord>,
-        entries: List<kotlinx.serialization.json.JsonObject>,
+        entries: List<JsonObject>,
         places: Map<String, Place> = emptyMap(),
     ): Int = lock.withLock {
         val local = checkNotNull(local) { "No store for the phone's changes" }
@@ -685,7 +696,7 @@ class MomentsRepository(
      * published): the photos the app copied in that it no longer has, and the places it made
      * that nothing is at any more.
      */
-    private fun letGo(before: kotlinx.serialization.json.JsonObject?, after: kotlinx.serialization.json.JsonObject?) {
+    private fun letGo(before: JsonObject?, after: JsonObject?) {
         val local = local ?: return
         before ?: return
         val kept = after?.let(Entries::toMoment)?.media.orEmpty().map { it.uid }.toSet()
@@ -753,15 +764,15 @@ class MomentsRepository(
         val checkinCarriers = lock.withLock {
             carried.filter { uid -> phone[uid] == null && all[uid] == null }.mapNotNull { uid ->
                 val entry = things[uid] ?: _entries.value[uid]?.takeIf { checkinOf(it) != null } ?: return@mapNotNull null
-                val parts = (entry["parts"] as? kotlinx.serialization.json.JsonObject).orEmpty() - "bill"
-                uid to kotlinx.serialization.json.JsonObject(entry + ("parts" to kotlinx.serialization.json.JsonObject(parts)))
+                val parts = (entry["parts"] as? JsonObject).orEmpty() - "bill"
+                uid to JsonObject(entry + ("parts" to JsonObject(parts)))
             }.toMap()
         }
         val sentThings = things + checkinCarriers
         val moments = written + carriers
         // The site's places changed here go under their own ids, which the API takes the name, point and kind of.
         // An entry that isn't a Moment, as an import's check-in, may be at one of the phone's places too.
-        val entryPlaces = things.values.mapNotNull { (it["place"] as? kotlinx.serialization.json.JsonPrimitive)?.content }
+        val entryPlaces = things.values.mapNotNull { (it["place"] as? JsonPrimitive)?.content }
         val places = (moments.flatMap { it.places } + entryPlaces).distinct().filter { it !in known }
             .associateWith { id -> own[id] ?: error("Unknown place $id") } + edits
         // A live photo sends its still and its motion, each an upload of its own; a video only
@@ -865,7 +876,7 @@ class MomentsRepository(
             val sentBills = alone.mapNotNull { bill -> bill.part?.let { bill.uid to it } }.toMap()
             val kept = extra.asKept(sentBills, applied.bills)
             val short = kept.bills.zip(extra.bills).count { (k, sent) -> k.part !== sent.part }
-            if (short > 0) cc.hyoban.moments.logWarning("Moments", "The site kept less of $short bill(s) than was sent; they stay to publish")
+            if (short > 0) logWarning("Moments", "The site kept less of $short bill(s) than was sent; they stay to publish")
             outside?.published(kept)
             lock.withLock {
                 withContext(io) {
@@ -912,7 +923,7 @@ class MomentsRepository(
     }
 
     private data class Snapshot(
-        val changes: Map<String, kotlinx.serialization.json.JsonObject>,
+        val changes: Map<String, JsonObject>,
         val known: Map<String, Place>,
         val own: Map<String, Place>,
         val deletions: List<String>,
@@ -930,10 +941,10 @@ class MomentsRepository(
         if (adopted.isEmpty()) return
         phonePlaces = phonePlaces - adopted.keys
         keptPlaces = keptPlaces - adopted.keys
-        fun moved(entry: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
-            val id = (entry["place"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: return entry
+        fun moved(entry: JsonObject): JsonObject {
+            val id = (entry["place"] as? JsonPrimitive)?.content ?: return entry
             val to = adopted[id] ?: return entry
-            return kotlinx.serialization.json.JsonObject(entry + ("place" to kotlinx.serialization.json.JsonPrimitive(to)))
+            return JsonObject(entry + ("place" to JsonPrimitive(to)))
         }
         val changed = changedEntries.mapValues { (_, entry) -> moved(entry) }
         if (changed != changedEntries) setChanges(changed)
@@ -977,8 +988,8 @@ class MomentsRepository(
             changedPlaces.mapNotNull { (id, place) -> apiPlaces[id]?.let { PlaceChange(id, it, place) } }.sortedBy { it.after.name },
             outside?.pending(siteSpots()) ?: Outside(),
             changedTrips.map { (id, collection) ->
-                val uid = (collection["uid"] as? kotlinx.serialization.json.JsonPrimitive)?.content
-                TripChange(id, apiTrips.firstOrNull { it.id == id }, collection, _records.value.collections.values.firstOrNull { (it["uid"] as? kotlinx.serialization.json.JsonPrimitive)?.content == uid })
+                val uid = (collection["uid"] as? JsonPrimitive)?.content
+                TripChange(id, apiTrips.firstOrNull { it.id == id }, collection, _records.value.collections.values.firstOrNull { (it["uid"] as? JsonPrimitive)?.content == uid })
             },
             (changes - phone.keys).map { (uid, entry) -> EntryChange(_records.value.entries[uid], entry) } +
                 removed.filter { it !in all }.mapNotNull { uid -> _records.value.entries[uid]?.let { EntryChange(it, null) } },
@@ -999,15 +1010,15 @@ class MomentsRepository(
             .map { Entries.toTrip(it, copyEntries.values) }
         _trips.value = made + apiTrips.map { trip ->
             val changed = changedTrips[trip.id] ?: return@map trip
-            val span = changed["span"] as? kotlinx.serialization.json.JsonObject
+            val span = changed["span"] as? JsonObject
             trip.copy(
                 planned = true.takeIf { Entries.isPlanned(changed) },
-                covers = Entries.coversOf(changed).map { (entry, media) -> cc.hyoban.moments.data.spec.Cover(entry, media) },
-                title = (changed["title"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: trip.title,
-                start = (span?.get("start") as? kotlinx.serialization.json.JsonPrimitive)?.content?.take(10) ?: trip.start,
-                end = (span?.get("end") as? kotlinx.serialization.json.JsonPrimitive)?.content?.take(10) ?: trip.end,
-                startAt = (span?.get("start") as? kotlinx.serialization.json.JsonPrimitive)?.content?.takeIf { it.length > 10 },
-                endAt = (span?.get("end") as? kotlinx.serialization.json.JsonPrimitive)?.content?.takeIf { it.length > 10 },
+                covers = Entries.coversOf(changed).map { (entry, media) -> Cover(entry, media) },
+                title = (changed["title"] as? JsonPrimitive)?.content ?: trip.title,
+                start = (span?.get("start") as? JsonPrimitive)?.content?.take(10) ?: trip.start,
+                end = (span?.get("end") as? JsonPrimitive)?.content?.take(10) ?: trip.end,
+                startAt = (span?.get("start") as? JsonPrimitive)?.content?.takeIf { it.length > 10 },
+                endAt = (span?.get("end") as? JsonPrimitive)?.content?.takeIf { it.length > 10 },
             )
         }.sortedByDescending { it.start }
     }
@@ -1028,7 +1039,7 @@ class MomentsRepository(
         title: String,
         start: String,
         end: String,
-        visibility: cc.hyoban.moments.data.spec.Visibility,
+        visibility: Visibility,
         include: List<String> = emptyList(),
         exclude: List<String> = emptyList(),
         covers: List<Pair<String, String>> = emptyList(),
@@ -1038,11 +1049,11 @@ class MomentsRepository(
     ): String = lock.withLock {
         val local = checkNotNull(local) { "No store for the phone's changes" }
         withContext(io) {
-            val now = cc.hyoban.moments.data.local.recordTime()
-            val base = kotlinx.serialization.json.buildJsonObject {
-                put("uid", kotlinx.serialization.json.JsonPrimitive(cc.hyoban.moments.data.local.Ulid.next()))
-                put("kind", kotlinx.serialization.json.JsonPrimitive("trip"))
-                put("createdAt", kotlinx.serialization.json.JsonPrimitive(now))
+            val now = recordTime()
+            val base = buildJsonObject {
+                put("uid", JsonPrimitive(Ulid.next()))
+                put("kind", JsonPrimitive("trip"))
+                put("createdAt", JsonPrimitive(now))
             }
             val collection = Entries.editCollection(base, title, start, end, visibility, now, include, exclude, covers, planned)
                 .let { made -> withBounds(made, from, to) }
@@ -1058,31 +1069,31 @@ class MomentsRepository(
     /** An entry's time as the phone has it now, or none once it is deleted. */
     private fun entryAt(uid: String): String? =
         (changedEntries[uid] ?: copyEntries[uid]?.takeIf { uid !in removedEntries })
-            ?.let { (it["at"] as? kotlinx.serialization.json.JsonPrimitive)?.content }
+            ?.let { (it["at"] as? JsonPrimitive)?.content }
 
     /**
      * A trip running from the record [from] to the record [to], either or both: that end of
      * its span the record's time, kept following it; without one, the end as given.
      */
-    private fun withBounds(collection: kotlinx.serialization.json.JsonObject, from: String?, to: String?): kotlinx.serialization.json.JsonObject {
-        val span = collection["span"] as? kotlinx.serialization.json.JsonObject ?: return collection
+    private fun withBounds(collection: JsonObject, from: String?, to: String?): JsonObject {
+        val span = collection["span"] as? JsonObject ?: return collection
         val start = from?.let(::entryAt)
         val end = to?.let(::entryAt)
         val kept = listOfNotNull(start?.let { "from" to from }, end?.let { "to" to to })
-        return kotlinx.serialization.json.JsonObject(
-            collection - "bounds" + ("span" to kotlinx.serialization.json.JsonObject(
-                span + listOfNotNull(start?.let { "start" to kotlinx.serialization.json.JsonPrimitive(it) }, end?.let { "end" to kotlinx.serialization.json.JsonPrimitive(it) }),
+        return JsonObject(
+            collection - "bounds" + ("span" to JsonObject(
+                span + listOfNotNull(start?.let { "start" to JsonPrimitive(it) }, end?.let { "end" to JsonPrimitive(it) }),
             )) + if (kept.isEmpty()) emptyMap() else mapOf(
-                "bounds" to kotlinx.serialization.json.JsonObject(kept.associate { (key, uid) -> key to kotlinx.serialization.json.JsonPrimitive(uid) }),
+                "bounds" to JsonObject(kept.associate { (key, uid) -> key to JsonPrimitive(uid) }),
             ),
         )
     }
 
     /** The records a trip runs between, each end's if it has one, or none. */
-    fun boundsOf(collection: kotlinx.serialization.json.JsonObject): Pair<String?, String?>? {
-        val bounds = collection["bounds"] as? kotlinx.serialization.json.JsonObject ?: return null
-        val from = (bounds["from"] as? kotlinx.serialization.json.JsonPrimitive)?.content
-        val to = (bounds["to"] as? kotlinx.serialization.json.JsonPrimitive)?.content
+    fun boundsOf(collection: JsonObject): Pair<String?, String?>? {
+        val bounds = collection["bounds"] as? JsonObject ?: return null
+        val from = (bounds["from"] as? JsonPrimitive)?.content
+        val to = (bounds["to"] as? JsonPrimitive)?.content
         return if (from == null && to == null) null else from to to
     }
 
@@ -1103,7 +1114,7 @@ class MomentsRepository(
      * brought back to what the site has is no longer a change.
      */
     private fun followBounds() {
-        val now by lazy { cc.hyoban.moments.data.local.recordTime() }
+        val now by lazy { recordTime() }
         val site = _records.value.collections
         var trips = changedTrips
         for ((id, collection) in site.filterKeys { it !in changedTrips } + changedTrips) {
@@ -1117,7 +1128,7 @@ class MomentsRepository(
             trips = if (onSite != null && JsonObjectsEqualApartFrom(onSite, followed, "updatedAt")) {
                 trips - id
             } else {
-                trips + (id to kotlinx.serialization.json.JsonObject(followed + ("updatedAt" to kotlinx.serialization.json.JsonPrimitive(now))))
+                trips + (id to JsonObject(followed + ("updatedAt" to JsonPrimitive(now))))
             }
         }
         if (trips == changedTrips) return
@@ -1127,7 +1138,7 @@ class MomentsRepository(
     }
 
     /** A trip as its collection, with the phone's change to it. */
-    fun tripCollection(id: String): kotlinx.serialization.json.JsonObject? =
+    fun tripCollection(id: String): JsonObject? =
         changedTrips[id] ?: apiTrips.firstOrNull { it.id == id }?.let { Entries.collectionOf(it, _records.value.collections[id]) }
 
     /** Keeps a change to a trip on the phone, its name, its days and who sees it, until it is published. */
@@ -1136,7 +1147,7 @@ class MomentsRepository(
         title: String,
         start: String,
         end: String,
-        visibility: cc.hyoban.moments.data.spec.Visibility,
+        visibility: Visibility,
         include: List<String>? = null,
         exclude: List<String>? = null,
         covers: List<Pair<String, String>>? = null,
@@ -1152,7 +1163,7 @@ class MomentsRepository(
                 apiTrips.firstOrNull { it.id == id } ?: error("Unknown trip $id"),
                 _records.value.collections[id],
             )
-            val now = cc.hyoban.moments.data.local.recordTime()
+            val now = recordTime()
             val edited = Entries.editCollection(
                 base, title, start, end, visibility, now,
                 include = include ?: Entries.strings(base, "include"),
@@ -1181,19 +1192,19 @@ class MomentsRepository(
                 apiTrips.firstOrNull { it.id == id } ?: error("Unknown trip $id"),
                 _records.value.collections[id],
             )
-            val route = base["route"] as? kotlinx.serialization.json.JsonObject
-            val legs = (route?.get("straightLegs") as? kotlinx.serialization.json.JsonArray).orEmpty().filterNot { leg ->
-                val o = leg as? kotlinx.serialization.json.JsonObject
-                (o?.get("from") as? kotlinx.serialization.json.JsonPrimitive)?.content == from && (o.get("to") as? kotlinx.serialization.json.JsonPrimitive)?.content == to
+            val route = base["route"] as? JsonObject
+            val legs = (route?.get("straightLegs") as? JsonArray).orEmpty().filterNot { leg ->
+                val o = leg as? JsonObject
+                (o?.get("from") as? JsonPrimitive)?.content == from && (o.get("to") as? JsonPrimitive)?.content == to
             } + listOfNotNull(by?.let { way ->
-                kotlinx.serialization.json.JsonObject(mapOf("from" to kotlinx.serialization.json.JsonPrimitive(from), "to" to kotlinx.serialization.json.JsonPrimitive(to), "by" to kotlinx.serialization.json.JsonPrimitive(way)))
+                JsonObject(mapOf("from" to JsonPrimitive(from), "to" to JsonPrimitive(to), "by" to JsonPrimitive(way)))
             })
-            val sameWayBack = route?.get("sameWayBack") ?: kotlinx.serialization.json.JsonArray(emptyList())
-            val now = cc.hyoban.moments.data.local.recordTime()
-            val edited = kotlinx.serialization.json.JsonObject(
+            val sameWayBack = route?.get("sameWayBack") ?: JsonArray(emptyList())
+            val now = recordTime()
+            val edited = JsonObject(
                 base + mapOf(
-                    "route" to kotlinx.serialization.json.JsonObject(mapOf("straightLegs" to kotlinx.serialization.json.JsonArray(legs), "sameWayBack" to sameWayBack)),
-                    "updatedAt" to kotlinx.serialization.json.JsonPrimitive(now),
+                    "route" to JsonObject(mapOf("straightLegs" to JsonArray(legs), "sameWayBack" to sameWayBack)),
+                    "updatedAt" to JsonPrimitive(now),
                 ),
             )
             val site = apiTrips.firstOrNull { it.id == id }?.let { Entries.collectionOf(it, _records.value.collections[id]) }
@@ -1302,15 +1313,15 @@ data class PendingChanges(
 }
 
 /** An entry that isn't a Moment as the site has it, [before] (null when new), and as it will be, [after] (null when deleted). */
-data class EntryChange(val before: kotlinx.serialization.json.JsonObject?, val after: kotlinx.serialization.json.JsonObject?)
+data class EntryChange(val before: JsonObject?, val after: JsonObject?)
 
 /** A trip as the site has it, [before] (none for one made on the phone), and the collection it is changed to or made as. */
 data class TripChange(
     val id: String,
     val before: TripRecord?,
-    val after: kotlinx.serialization.json.JsonObject,
+    val after: JsonObject,
     /** The collection as the site has it, to say what changed; none for one made on the phone. */
-    val site: kotlinx.serialization.json.JsonObject? = null,
+    val site: JsonObject? = null,
 )
 
 /** One of the site's places as the site has it, [before], and with the kind changed on the phone. */
@@ -1320,7 +1331,7 @@ data class PlaceChange(val id: String, val before: Place, val after: Place)
 data class Change(val before: MomentRecord?, val after: MomentRecord)
 
 /** Whether two records are the same but for [key]. */
-private fun JsonObjectsEqualApartFrom(a: kotlinx.serialization.json.JsonObject, b: kotlinx.serialization.json.JsonObject, key: String) =
+private fun JsonObjectsEqualApartFrom(a: JsonObject, b: JsonObject, key: String) =
     (a - key) == (b - key)
 
 /** The parts a Moment of the first shape holds. */

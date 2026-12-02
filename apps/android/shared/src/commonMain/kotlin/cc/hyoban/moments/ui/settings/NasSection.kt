@@ -42,6 +42,8 @@ import cc.hyoban.moments.ui.design.Text
 import cc.hyoban.moments.ui.design.TextButton
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.tokens
+import cc.hyoban.moments.plugins.NasPlugin
+import cc.hyoban.moments.ui.LocalSettings
 
 // 绿联 NAS on 服务: the NAS whose photo app 选照片 reads, by its UGREENlink ID or an
 // address, and who signs in.
@@ -50,8 +52,8 @@ import cc.hyoban.moments.ui.theme.tokens
 @Composable
 fun nasGroup(nas: Nas, linking: NasLinking?, onEdit: () -> Unit): SettingsGroupSpec {
     // 在相册里显示 first: the NAS's photos in 相册, 选照片 and 地图's photos, its sign-in kept either way.
-    val settings = cc.hyoban.moments.ui.LocalSettings.current
-    val key = cc.hyoban.moments.plugins.NasPlugin.KEY
+    val settings = LocalSettings.current
+    val key = NasPlugin.KEY
     val shown = settings.isPluginOn(key)
     val switch = SettingsRow.Switch(AppIcons.Photos, stringResource(Res.string.source_in_album), "nas_in_album", shown) { settings.changePlugin(key, !shown) }
     val account = SettingsRow.Value(

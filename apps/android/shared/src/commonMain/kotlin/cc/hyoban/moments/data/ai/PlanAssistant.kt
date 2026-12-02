@@ -24,6 +24,8 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.OkHttpClient
 import kotlin.coroutines.ContinuationInterceptor
+import java.util.Locale
+import kotlinx.coroutines.CancellationException
 
 // Planning a trip by talking it over with a model the owner chose: any service that speaks
 // OpenAI's chat completions, at the address, with the key and the model set in 服务,
@@ -305,7 +307,7 @@ class PlanAssistant(
         return try {
             tool.look(lookup, needs)
         } catch (error: Exception) {
-            if (error is kotlinx.coroutines.CancellationException) throw error
+            if (error is CancellationException) throw error
             tool.failed(lookup, error)
         }
     }
@@ -490,7 +492,7 @@ class PlanAssistant(
                                 record.planned -> "planned"
                                 else -> "moment"
                             }
-                            val at = record.fix?.let { "%.4f,%.4f".format(java.util.Locale.ROOT, it.latitude, it.longitude) }.orEmpty()
+                            val at = record.fix?.let { "%.4f,%.4f".format(Locale.ROOT, it.latitude, it.longitude) }.orEmpty()
                             listOf(record.id.orEmpty(), record.at, record.by?.let { "$kind, reached by $it" } ?: kind, record.place.orEmpty(), at, record.text.replace('\n', ' ')).joinToString("\t")
                         },
                     )

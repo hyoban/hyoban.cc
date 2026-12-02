@@ -6,6 +6,7 @@ import cc.hyoban.moments.ui.viewer.MotionCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import android.webkit.WebView
 
 /**
  * What 清理缓存 on 我 counts and empties: everything the app keeps in its cache that it can fetch
@@ -35,7 +36,7 @@ object Caches {
             diskCache?.clear()
         }
         // WebView's own, through WebView, which may have it open (Xiaohongshu's search); its sign-in stays.
-        withContext(Dispatchers.Main) { android.webkit.WebView(context).apply { clearCache(true); destroy() } }
+        withContext(Dispatchers.Main) { WebView(context).apply { clearCache(true); destroy() } }
         val cleared = MediaCache.names.toSet() + MotionCache.FOLDER + COIL + WEBVIEW
         val recent = System.currentTimeMillis() - RECENT_MS
         cacheDir.listFiles().orEmpty().filterNot { left(it) || it.name in cleared }.forEach { top ->

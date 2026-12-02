@@ -8,11 +8,14 @@ import cc.hyoban.moments.widget.weekGrid
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import cc.hyoban.moments.plugins.PhonePlugins
+import cc.hyoban.moments.plugins.Plugins
+import cc.hyoban.moments.widget.MomentsHeat
 
 /** The heatmap widget lays its days out by weeks, by months or in a row, and shades them by quartile. */
 class WidgetHeatTest {
     // The phone's plugins, as the app installs them when it starts.
-    init { cc.hyoban.moments.plugins.Plugins.install(cc.hyoban.moments.plugins.PhonePlugins.all) }
+    init { Plugins.install(PhonePlugins.all) }
 
     // A Monday.
     private val today = LocalDate.parse("2026-11-02")
@@ -60,8 +63,8 @@ class WidgetHeatTest {
 
     @Test
     fun anUnknownSourceIsMoments() {
-        assertEquals(cc.hyoban.moments.widget.MomentsHeat, HeatSource.of(null))
-        assertEquals(cc.hyoban.moments.widget.MomentsHeat, HeatSource.of("gone"))
+        assertEquals(MomentsHeat, HeatSource.of(null))
+        assertEquals(MomentsHeat, HeatSource.of("gone"))
         assertEquals("footprints", HeatSource.of("footprints").key)
     }
 }

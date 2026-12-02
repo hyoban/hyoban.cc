@@ -33,6 +33,14 @@ import cc.hyoban.moments.ui.feed.WayRow
 import cc.hyoban.moments.ui.feed.trackTime
 import cc.hyoban.moments.ui.theme.tokens
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import cc.hyoban.moments.data.trips.Routers
+import cc.hyoban.moments.data.trips.measureWay
+import cc.hyoban.moments.footprints.Footprints
+import cc.hyoban.moments.plugins.Plugins
+import cc.hyoban.moments.ui.LocalSettings
+import cc.hyoban.moments.ui.compose.formatDistance
+import cc.hyoban.moments.ui.compose.keptEntry
 
 // The ways between a timeline's stops, drawn over each as TripLegLine: on a trip's page and on the
 // timeline alike, each as its trip notes it, else as its record says, else as the footprints kept
@@ -40,7 +48,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** What the footprints said of a way gone, how and how long and far, by leg and what was kept, once a run of the app. */
 private object GoneWays {
-    val known = mutableStateMapOf<String, Pair<Way?, cc.hyoban.moments.data.trips.Routers.Travel?>>()
+    val known = mutableStateMapOf<String, Pair<Way?, Routers.Travel?>>()
 }
 
 /**
@@ -96,8 +104,8 @@ fun rememberLegLines(
         )
     }
     // The footprints only while their module is on: off, a way gone is by road, as with none recorded.
-    val settings = cc.hyoban.moments.ui.LocalSettings.current
-    val footprints = cc.hyoban.moments.plugins.Plugins.dayTracks(container) { settings.isOn(it) }
+    val settings = LocalSettings.current
+    val footprints = Plugins.dayTracks(container) { settings.isOn(it) }
     val kept = footprints?.revision?.collectAsStateWithLifecycle()?.value ?: 0L
     val scope = rememberCoroutineScope()
     return remember(legs, trips, kept, footprints) {
@@ -111,7 +119,7 @@ fun rememberLegLines(
  * footprints between its stops measure it.
  */
 @Composable
-private fun LegRow(container: AppContainer, footprints: cc.hyoban.moments.footprints.Footprints?, leg: TripLeg, track: RecordLine.Track?, openDay: (() -> Unit)?, trips: List<TripRecord>, kept: Long, scope: CoroutineScope) {
+private fun LegRow(container: AppContainer, footprints: Footprints?, leg: TripLeg, track: RecordLine.Track?, openDay: (() -> Unit)?, trips: List<TripRecord>, kept: Long, scope: CoroutineScope) {
     val trip = trips.firstOrNull { leg.fromAt.isNotEmpty() && isInTrip(it, leg.fromAt) && isInTrip(it, leg.stop.at) }
     val noted = trip?.straightLegs?.firstOrNull { it.from == leg.fromPlace && it.to == leg.stop.place }?.let { Way.of(it.by.name.lowercase()) }
     val said = Way.of(leg.stop.reachedBy)
@@ -124,7 +132,7 @@ private fun LegRow(container: AppContainer, footprints: cc.hyoban.moments.footpr
         if (!reading || footprints == null || asked in GoneWays.known) return@LaunchedEffect
         GoneWays.known[asked] = withContext(Dispatchers.Default) {
             val points = footprints.points(TrackSelection(from = span.first, to = span.last))
-            inferWay(points, footprints.activities(span.first, span.last), leg.from, leg.to) to cc.hyoban.moments.data.trips.measureWay(points)
+            inferWay(points, footprints.activities(span.first, span.last), leg.from, leg.to) to measureWay(points)
         }
     }
     val read = GoneWays.known[asked].takeIf { reading }
@@ -140,7 +148,7 @@ private fun LegRow(container: AppContainer, footprints: cc.hyoban.moments.footpr
         planned -> (routed as? Legs.Leg.Done)?.travel
         else -> read?.second
     }
-    val distance = cc.hyoban.moments.ui.compose.formatDistance(
+    val distance = formatDistance(
         travel?.metres?.toDouble() ?: track?.piece?.metres ?: if (planned && by == null) cc.hyoban.moments.data.local.distance(leg.from, leg.to) else 0.0,
     )
     val end = when {
@@ -210,7 +218,7 @@ internal fun wayName(way: Way): String = stringResource(
 )
 
 /** A way's icon. */
-internal fun wayIcon(way: Way): androidx.compose.ui.graphics.vector.ImageVector =
+internal fun wayIcon(way: Way): ImageVector =
     way.by?.let { modeOf(it).first } ?: if (way == Way.PLANE) AppIcons.Plane else AppIcons.Boat
 
 /**
@@ -222,8 +230,8 @@ private suspend fun chooseWay(container: AppContainer, trip: TripRecord?, leg: T
     val reachedBy = way.value.takeIf { way == Way.WALK || way == Way.BIKE || way == Way.TRAIN }
     if (reachedBy != leg.stop.reachedBy) {
         if (leg.stop.stop) {
-            val opened = cc.hyoban.moments.plugins.Plugins.stopAsMoment(container, leg.stop.uid)
-            if (opened != null) container.saveEntry(cc.hyoban.moments.ui.compose.keptEntry(opened.copy(reachedBy = reachedBy), null, placeChanged = false), null)
+            val opened = Plugins.stopAsMoment(container, leg.stop.uid)
+            if (opened != null) container.saveEntry(keptEntry(opened.copy(reachedBy = reachedBy), null, placeChanged = false), null)
         } else {
             container.repository.moments.value.firstOrNull { it.uid == leg.stop.uid }?.let { container.updateLocal(it.copy(reachedBy = reachedBy), null) }
         }

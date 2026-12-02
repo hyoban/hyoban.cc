@@ -11,6 +11,12 @@ import java.io.Reader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import cc.hyoban.moments.CHINA_PLACES_TENCENT
+import cc.hyoban.moments.backup.PhoneBackup
+import cc.hyoban.moments.data.local.PHOTON_URL
+import cc.hyoban.moments.data.local.PlaceSearch
+import cc.hyoban.moments.data.store.SiteSpot
+import kotlinx.coroutines.CancellationException
 
 /**
  * The Mac's container: what every device shares, kept under [root], the app's folder in the
@@ -27,7 +33,7 @@ class DesktopContainer(val root: File) : AppContainer(
 ) {
     /** The phone's latest backup, read from its WebDAV directory: the ledger and footprints shown here. */
     val phoneBackup by lazy {
-        cc.hyoban.moments.backup.PhoneBackup(
+        PhoneBackup(
             FilePrefs(File(root, "phone-backup.json")),
             File(root, "private"),
             File(root, "private/phone-backup"),
@@ -35,11 +41,11 @@ class DesktopContainer(val root: File) : AppContainer(
         )
     }
 
-    override val placeSearch = cc.hyoban.moments.data.local.PlaceSearch(
-        cc.hyoban.moments.data.local.PHOTON_URL,
+    override val placeSearch = PlaceSearch(
+        PHOTON_URL,
         tencentKey = { settings.tencentMapKey.value },
         amapKey = { settings.amapKey.value },
-        tencentFirst = { settings.chinaPlaces.value == cc.hyoban.moments.CHINA_PLACES_TENCENT },
+        tencentFirst = { settings.chinaPlaces.value == CHINA_PLACES_TENCENT },
     )
 
     private var publish: Job? = null
@@ -59,7 +65,7 @@ class DesktopContainer(val root: File) : AppContainer(
             try {
                 runPublish()
                 reportPublished()
-            } catch (error: kotlinx.coroutines.CancellationException) {
+            } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 reportPublishFailed(error)
@@ -82,6 +88,6 @@ class DesktopContainer(val root: File) : AppContainer(
 }
 
 private object NothingOutside : OutsideChanges {
-    override fun pending(site: Map<String, cc.hyoban.moments.data.store.SiteSpot>) = Outside()
+    override fun pending(site: Map<String, SiteSpot>) = Outside()
     override suspend fun published(sent: Outside) {}
 }

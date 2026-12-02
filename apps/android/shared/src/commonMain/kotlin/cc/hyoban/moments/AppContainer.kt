@@ -50,6 +50,38 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.ImageBitmap
+import cc.hyoban.moments.data.Http
+import cc.hyoban.moments.data.local.Fix
+import cc.hyoban.moments.data.local.PhotoRef
+import cc.hyoban.moments.data.local.PlaceSearch
+import cc.hyoban.moments.data.spec.Module
+import cc.hyoban.moments.data.spec.MomentMedia
+import cc.hyoban.moments.data.spec.TripRecord
+import cc.hyoban.moments.data.trips.FootprintRoutes
+import cc.hyoban.moments.data.trips.PhoneRoutes
+import cc.hyoban.moments.data.trips.RouteSegment
+import cc.hyoban.moments.data.trips.TravelCache
+import cc.hyoban.moments.data.trips.TripLeg
+import cc.hyoban.moments.data.trips.legsOf
+import cc.hyoban.moments.data.trips.requestOf
+import cc.hyoban.moments.data.trips.segmentsOf
+import cc.hyoban.moments.data.trips.stopsOf
+import cc.hyoban.moments.nas.NasMatch
+import cc.hyoban.moments.plugins.Service
+import cc.hyoban.moments.ui.feed.readTimelineTracks
+import cc.hyoban.moments.ui.map.AtlasPreparedStore
+import cc.hyoban.moments.ui.map.FogRegion
+import cc.hyoban.moments.ui.map.parseFogRegions
+import cc.hyoban.moments.ui.trips.PlanChats
+import cc.hyoban.moments.ui.viewer.MediaDetails
+import java.io.InputStream
+import java.net.URI
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
+import org.jetbrains.compose.resources.ExperimentalResourceApi
 
 /**
  * What the app shares on every device: built once when it starts, handed to the screens. The
@@ -69,45 +101,45 @@ abstract class AppContainer(
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    private val services = HashMap<cc.hyoban.moments.plugins.Service<*>, Any>()
+    private val services = HashMap<Service<*>, Any>()
 
     /**
      * The plugins' [service] as this container keeps it, [make] building it the first time it is
      * asked for: one of each for as long as the container lives ([cc.hyoban.moments.plugins.Registry.own]).
      */
     @Suppress("UNCHECKED_CAST")
-    internal fun <T : Any> kept(service: cc.hyoban.moments.plugins.Service<T>, make: () -> Any): T = synchronized(services) {
+    internal fun <T : Any> kept(service: Service<T>, make: () -> Any): T = synchronized(services) {
         // A service made from others asks for them as it is made, under the same lock.
         (services[service] ?: make().also { services[service] = it }) as T
     }
 
-    private val _sharedPhotos = MutableStateFlow<List<cc.hyoban.moments.data.local.PhotoRef>>(emptyList())
+    private val _sharedPhotos = MutableStateFlow<List<PhotoRef>>(emptyList())
 
     /** Photos shared into the app from elsewhere, or chosen in 相册 to write with, until a new Moment takes them. */
-    val sharedPhotos: StateFlow<List<cc.hyoban.moments.data.local.PhotoRef>> = _sharedPhotos
+    val sharedPhotos: StateFlow<List<PhotoRef>> = _sharedPhotos
 
     /** Photos for a new Moment to take, as those shared in: from another app, or chosen in 相册. */
-    fun offerPhotos(refs: List<cc.hyoban.moments.data.local.PhotoRef>) {
+    fun offerPhotos(refs: List<PhotoRef>) {
         _sharedPhotos.update { it + refs }
     }
 
     /** The photos shared into the app, taken so they are used once. */
-    fun takeSharedPhotos(): List<cc.hyoban.moments.data.local.PhotoRef> = _sharedPhotos.getAndUpdate { emptyList() }
+    fun takeSharedPhotos(): List<PhotoRef> = _sharedPhotos.getAndUpdate { emptyList() }
 
     /** Where the device's own records put a bill paid at [time], or null where it keeps none. */
-    open suspend fun billPointAt(time: Long): cc.hyoban.moments.data.local.Fix? = null
+    open suspend fun billPointAt(time: Long): Fix? = null
 
     /** Places by name and around a point, for a new Moment's place. */
-    abstract val placeSearch: cc.hyoban.moments.data.local.PlaceSearch
+    abstract val placeSearch: PlaceSearch
 
-    private var cities: List<cc.hyoban.moments.ui.map.FogRegion>? = null
+    private var cities: List<FogRegion>? = null
 
     /** The fog's cities as the device keeps them, to read once. */
     protected abstract fun openCities(): Reader
 
     /** The fog's cities, read the first time they're asked for and kept: the map's fog, and where the homes set by hand are. */
-    suspend fun cityRegions(): List<cc.hyoban.moments.ui.map.FogRegion> = cities ?: kotlinx.coroutines.withContext(Dispatchers.Default) {
-        openCities().use { cc.hyoban.moments.ui.map.parseFogRegions(it) }
+    suspend fun cityRegions(): List<FogRegion> = cities ?: withContext(Dispatchers.Default) {
+        openCities().use { parseFogRegions(it) }
     }.also { cities = it }
 
     // Each its own: `copy.db` the copy of what the API serves, row for row as D1 keeps it,
@@ -118,69 +150,69 @@ abstract class AppContainer(
     val localStore = DataStore(File(files, "local"))
 
     /** The plans' conversations with the model, kept beside what must not leave the device but goes in its backup. */
-    val planChats by lazy { cc.hyoban.moments.ui.trips.PlanChats(File(private, PLAN_CHATS_FILE), scope) }
+    val planChats by lazy { PlanChats(File(private, PLAN_CHATS_FILE), scope) }
 
     init {
         // The routers' answers, kept past a restart so a way is asked once; worked out again, so not backed up.
-        cc.hyoban.moments.data.trips.TravelCache.open(File(private, TRAVEL_CACHE_FILE))
+        TravelCache.open(File(private, TRAVEL_CACHE_FILE))
     }
     protected val api = MomentsApi(baseUrl = { settings.apiUrl.value }, token = { settings.apiToken.value })
     val repository = MomentsRepository(CopyStore(File(private, COPY_DATABASE), driver), api, local = localStore, writer = api, outside = outside)
 
     /** Opens what the device's file picker chose: a file's path or `file:` URI here, the phone's content address there. */
-    open fun openSource(source: String): java.io.InputStream =
-        (if (source.startsWith("file:")) File(java.net.URI(source)) else File(source)).inputStream()
+    open fun openSource(source: String): InputStream =
+        (if (source.startsWith("file:")) File(URI(source)) else File(source)).inputStream()
     val mediaUrls = MediaUrls { settings.assetOrigin.value }
 
     /** What the Moments' photos say of themselves, read once for the viewers' info panels. */
-    val mediaDetails by lazy { cc.hyoban.moments.ui.viewer.MediaDetails(this) }
+    val mediaDetails by lazy { MediaDetails(this) }
     /** The trips' routes along the roads, from the API. */
     val routes = TripRoutes({ settings.apiUrl.value }, File(files, "routes.json"), token = { settings.apiToken.value })
 
     /** The routes of the trips the API hasn't routed, as one made on the phone, worked out here the same way. */
-    val phoneRoutes = cc.hyoban.moments.data.trips.PhoneRoutes(File(files, "phone-routes.json"))
+    val phoneRoutes = PhoneRoutes(File(files, "phone-routes.json"))
 
     /** The Moments and trips the screens show: all of them, or in demo mode only the public's. */
     val shown: StateFlow<Shown> =
-        kotlinx.coroutines.flow.combine(repository.moments, repository.trips, snapshotFlow { settings.demo }) { moments, trips, demo ->
+        combine(repository.moments, repository.trips, snapshotFlow { settings.demo }) { moments, trips, demo ->
             shown(moments, trips, demo, repository::isTripPrivate)
-        }.stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, shown(repository.moments.value, repository.trips.value, settings.demo, repository::isTripPrivate))
-    val shownMoments: StateFlow<List<MomentRecord>> = shown.map { it.moments }.stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, shown.value.moments)
+        }.stateIn(scope, SharingStarted.Eagerly, shown(repository.moments.value, repository.trips.value, settings.demo, repository::isTripPrivate))
+    val shownMoments: StateFlow<List<MomentRecord>> = shown.map { it.moments }.stateIn(scope, SharingStarted.Eagerly, shown.value.moments)
     /** Of [shownMoments], those that happened (`Shown.lived`): the map and trips' pages show plans too, nothing else does. */
-    val livedMoments: StateFlow<List<MomentRecord>> = shown.map { it.lived }.stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, shown.value.lived)
-    val shownTrips: StateFlow<List<cc.hyoban.moments.data.spec.TripRecord>> = shown.map { it.trips }.stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, shown.value.trips)
+    val livedMoments: StateFlow<List<MomentRecord>> = shown.map { it.lived }.stateIn(scope, SharingStarted.Eagerly, shown.value.lived)
+    val shownTrips: StateFlow<List<TripRecord>> = shown.map { it.trips }.stateIn(scope, SharingStarted.Eagerly, shown.value.trips)
 
     /**
      * The legs of each trip the API won't route, by trip id: with an API, only one made on the
      * phone and not yet published, so the site's are never asked for while their routes load.
      */
-    private val phoneLegs: kotlinx.coroutines.flow.StateFlow<Map<String, List<cc.hyoban.moments.data.trips.TripLeg>>> =
-        kotlinx.coroutines.flow.combine(repository.trips, repository.moments, repository.places, routes.routes) { trips, moments, places, roads ->
+    private val phoneLegs: StateFlow<Map<String, List<TripLeg>>> =
+        combine(repository.trips, repository.moments, repository.places, routes.routes) { trips, moments, places, roads ->
             trips.filter { it.id !in roads && (!settings.connected || repository.isTripNew(it.id)) }.associate { trip ->
-                trip.id to cc.hyoban.moments.data.trips.legsOf(trip, cc.hyoban.moments.data.trips.stopsOf(trip, moments, trips, places))
+                trip.id to legsOf(trip, stopsOf(trip, moments, trips, places))
             }
         // Every trip's stops, its Moments sought among all of them: off the main thread, which many trips would stall.
-        }.flowOn(Dispatchers.Default).stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptyMap())
+        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
     /**
      * The routes of the trips the device kept footprints over, drawn from them: filled once
      * [start] runs, as the footprints are the device's.
      */
-    private val footprintRoutes = MutableStateFlow<Map<String, List<cc.hyoban.moments.data.trips.RouteSegment>>>(emptyMap())
+    private val footprintRoutes = MutableStateFlow<Map<String, List<RouteSegment>>>(emptyMap())
 
     /**
      * Each trip's route as the screens draw and play it: its footprints where the device kept
      * any over its time, else the route along the roads, the API's or, for a trip it hasn't
      * routed, the phone's.
      */
-    val tripRoutes: kotlinx.coroutines.flow.StateFlow<Map<String, List<cc.hyoban.moments.data.trips.RouteSegment>>> =
-        kotlinx.coroutines.flow.combine(routes.routes, phoneLegs, phoneRoutes.lines, footprintRoutes) { roads, legs, lines, tracks ->
-            val own = legs.mapValues { (_, tripLegs) -> cc.hyoban.moments.data.trips.segmentsOf(tripLegs, lines) }.filterValues { it.isNotEmpty() }
+    val tripRoutes: StateFlow<Map<String, List<RouteSegment>>> =
+        combine(routes.routes, phoneLegs, phoneRoutes.lines, footprintRoutes) { roads, legs, lines, tracks ->
+            val own = legs.mapValues { (_, tripLegs) -> segmentsOf(tripLegs, lines) }.filterValues { it.isNotEmpty() }
             roads + own + tracks
-        }.flowOn(Dispatchers.Default).stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptyMap())
+        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
     /** The atlas's record grouping and GeoJSON, prepared before its page is first visited. */
-    val atlasPrepared = cc.hyoban.moments.ui.map.AtlasPreparedStore(this, scope)
+    val atlasPrepared = AtlasPreparedStore(this, scope)
 
     /** What the device draws from the records beside its pages (a phone's widgets), drawn again once they change. */
     protected open suspend fun recordsChanged() {}
@@ -212,16 +244,16 @@ abstract class AppContainer(
      */
     protected fun start() {
         // The timeline's footprints read beside the records, so it opens with both.
-        cc.hyoban.moments.ui.feed.readTimelineTracks(this, scope)
+        readTimelineTracks(this, scope)
         // The trips' footprints, read again as they change, while the module is on: at most
         // every few seconds, as a recording adds to them that often.
         scope.launch {
-            val reader = cc.hyoban.moments.data.trips.FootprintRoutes(footprints)
-            @OptIn(kotlinx.coroutines.FlowPreview::class)
-            kotlinx.coroutines.flow.combine(
+            val reader = FootprintRoutes(footprints)
+            @OptIn(FlowPreview::class)
+            combine(
                 repository.trips,
                 footprints.revision.sample(ROUTE_SETTLE_MS),
-                snapshotFlow { settings.isOn(cc.hyoban.moments.data.spec.Module.FOOTPRINTS) },
+                snapshotFlow { settings.isOn(Module.FOOTPRINTS) },
             ) { trips, _, on -> trips.takeIf { on } }
                 .map { trips ->
                     if (trips == null) emptyMap()
@@ -233,9 +265,9 @@ abstract class AppContainer(
         }
         // The legs of the trips the API hasn't routed are routed here, once they settle.
         scope.launch {
-            @OptIn(kotlinx.coroutines.FlowPreview::class)
+            @OptIn(FlowPreview::class)
             phoneLegs.debounce(ROUTE_SETTLE_MS).collectLatest { legs ->
-                phoneRoutes.fill(legs.values.flatten().mapNotNull { cc.hyoban.moments.data.trips.requestOf(it) })
+                phoneRoutes.fill(legs.values.flatten().mapNotNull { requestOf(it) })
             }
         }
         scope.launch {
@@ -322,12 +354,12 @@ abstract class AppContainer(
     }
 
     /** [media]'s published still at a thumbnail's size, to compare how it looks; null for one not published or not read. */
-    @OptIn(org.jetbrains.compose.resources.ExperimentalResourceApi::class)
-    suspend fun smallStill(media: cc.hyoban.moments.data.spec.MomentMedia): androidx.compose.ui.graphics.ImageBitmap? {
+    @OptIn(ExperimentalResourceApi::class)
+    suspend fun smallStill(media: MomentMedia): ImageBitmap? {
         val url = mediaUrls.still(media, 320)?.takeIf { it.startsWith("https://") || it.startsWith("http://") } ?: return null
         return runCatching {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                cc.hyoban.moments.data.Http.client.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { response ->
+            withContext(Dispatchers.IO) {
+                Http.client.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { response ->
                     if (!response.isSuccessful) null
                     else response.body?.bytes()?.decodeToImageBitmap()
                 }
@@ -341,9 +373,9 @@ abstract class AppContainer(
      * be reviewed and published; [progress] says how far it is ([cc.hyoban.moments.nas.NasMatch.Stage]),
      * of how many. How many it linked.
      */
-    suspend fun linkNas(progress: (cc.hyoban.moments.nas.NasMatch.Stage, Int, Int) -> Unit): Int {
+    suspend fun linkNas(progress: (NasMatch.Stage, Int, Int) -> Unit): Int {
         val found = nas.matchMoments(repository.moments.value, ::smallStill, progress)
-        progress(cc.hyoban.moments.nas.NasMatch.Stage.SAVING, 0, found.size)
+        progress(NasMatch.Stage.SAVING, 0, found.size)
         var linked = 0
         found.forEach { (uid, photos) ->
             val moment = repository.moment(uid) ?: return@forEach
@@ -360,13 +392,13 @@ abstract class AppContainer(
      * Keeps an entry written or changed on the phone, a Moment or a check-in as the editor made
      * it, with the place it made if it made one, and draws the widgets again with it.
      */
-    suspend fun saveEntry(entry: kotlinx.serialization.json.JsonObject, place: Pair<String, Place>?) {
+    suspend fun saveEntry(entry: JsonObject, place: Pair<String, Place>?) {
         repository.saveEntry(entry, place)
         recordsChanged()
     }
 
     /** Keeps [entries] together as [saveEntry] keeps each (对齐时间), the widgets drawn again once. */
-    suspend fun saveEntries(entries: Collection<kotlinx.serialization.json.JsonObject>) {
+    suspend fun saveEntries(entries: Collection<JsonObject>) {
         repository.saveEntries(entries)
         recordsChanged()
     }
@@ -436,7 +468,7 @@ abstract class AppContainer(
             // The copy takes what was published from the rows, as D1 now has it.
             refreshAll()
         } catch (error: Exception) {
-            waits = error !is kotlinx.coroutines.CancellationException && retried(error)
+            waits = error !is CancellationException && retried(error)
             throw error
         } finally {
             if (!waits) showPublishing(run, null)

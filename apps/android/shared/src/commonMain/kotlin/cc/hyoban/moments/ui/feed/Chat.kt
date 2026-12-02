@@ -47,6 +47,25 @@ import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.cardBorder
 import cc.hyoban.moments.ui.theme.isLargeFont
 import cc.hyoban.moments.ui.theme.tokens
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import cc.hyoban.moments.ui.components.currentLocale
+import cc.hyoban.moments.ui.design.DropdownMenu
+import cc.hyoban.moments.ui.design.HorizontalDivider
+import cc.hyoban.moments.ui.design.Spinner
+import cc.hyoban.moments.ui.theme.Corners
+import java.time.LocalDate
+import java.time.format.TextStyle
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.buildAnnotatedString
 
 // The timeline and a trip as a conversation with oneself: each day opens with its date in a
 // capsule at the middle, a Moment or a check-in is a bubble sent from the right, the bills linked
@@ -154,10 +173,10 @@ fun Modifier.bubbleWidth(fill: Boolean, widest: (column: Dp) -> Dp): Modifier = 
  */
 data class PlannedBubbleShape(private val joinedAbove: Boolean, private val joinedBelow: Boolean) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = with(density) {
-        val large = androidx.compose.ui.geometry.CornerRadius(Radius.large.toPx())
-        val small = androidx.compose.ui.geometry.CornerRadius(Radius.medium.toPx())
+        val large = CornerRadius(Radius.large.toPx())
+        val small = CornerRadius(Radius.medium.toPx())
         Outline.Rounded(
-            androidx.compose.ui.geometry.RoundRect(
+            RoundRect(
                 0f, 0f, size.width - TAIL.toPx(), size.height,
                 topLeftCornerRadius = large,
                 topRightCornerRadius = if (joinedAbove) small else large,
@@ -169,18 +188,18 @@ data class PlannedBubbleShape(private val joinedAbove: Boolean, private val join
 }
 
 /** A hairline of [color], dashed, along [shape]'s outline: what a planned bubble has for its fill. */
-fun Modifier.dashedOutline(shape: Shape, color: androidx.compose.ui.graphics.Color): Modifier = drawBehind {
+fun Modifier.dashedOutline(shape: Shape, color: Color): Modifier = drawBehind {
     val width = 1.dp.toPx()
     val dash = 4.dp.toPx()
     drawOutline(
         shape.createOutline(size, layoutDirection, this),
         color,
-        style = androidx.compose.ui.graphics.drawscope.Stroke(width, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(dash, dash / 1.5f))),
+        style = Stroke(width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash / 1.5f))),
     )
 }
 
 /** The corners of a sent bubble's body, inside its tail's strip: what its photos and its press are clipped to. */
-fun sentBodyShape(joinedAbove: Boolean, joinedBelow: Boolean) = androidx.compose.foundation.shape.RoundedCornerShape(
+fun sentBodyShape(joinedAbove: Boolean, joinedBelow: Boolean) = RoundedCornerShape(
     topStart = Radius.large,
     topEnd = if (joinedAbove) Radius.medium else Radius.large,
     bottomEnd = if (joinedBelow) Radius.medium else 0.dp,
@@ -239,9 +258,9 @@ data class BubbleShape(private val sent: Boolean, private val joinedAbove: Boole
  */
 @Composable
 fun DateCapsule(day: String, onClick: (() -> Unit)?, modifier: Modifier = Modifier, note: String? = null, description: String = "") {
-    val date = java.time.LocalDate.parse(day)
-    val weekday = date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, cc.hyoban.moments.ui.components.currentLocale())
-    val label = if (date == java.time.LocalDate.now()) stringResource(Res.string.label_today) + " " + weekday else formatDay(day)
+    val date = LocalDate.parse(day)
+    val weekday = date.dayOfWeek.getDisplayName(TextStyle.SHORT, currentLocale())
+    val label = if (date == LocalDate.now()) stringResource(Res.string.label_today) + " " + weekday else formatDay(day)
     val text = listOfNotNull(note, label).joinToString(" ")
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         // At least a touch target high for its tap, the capsule itself only as tall as its words.
@@ -260,7 +279,7 @@ fun DateCapsule(day: String, onClick: (() -> Unit)?, modifier: Modifier = Modifi
                 text,
                 style = AppTheme.typography.caption,
                 color = tokens.tx2,
-                modifier = Modifier.background(tokens.fill, cc.hyoban.moments.ui.theme.Corners.full).padding(horizontal = Space.m, vertical = Space.xs),
+                modifier = Modifier.background(tokens.fill, Corners.full).padding(horizontal = Space.m, vertical = Space.xs),
             )
         }
     }
@@ -312,7 +331,7 @@ fun RecordsBubble(
                         icon = { Icon(AppIcons.Footprints, contentDescription = null, tint = tokens.tx3, modifier = Modifier.size(18.dp)) },
                         title = stringResource(Res.string.timeline_track),
                         time = trackTime(line.piece),
-                        end = androidx.compose.ui.text.AnnotatedString(stringResource(Res.string.distance_kilometres, decimals(line.piece.metres / 1000, 1))),
+                        end = AnnotatedString(stringResource(Res.string.distance_kilometres, decimals(line.piece.metres / 1000, 1))),
                         endColor = tokens.tx,
                         large = large,
                         timed = timed,
@@ -333,7 +352,7 @@ fun RecordsBubble(
 fun BubbleFoot(records: List<DayRecord>, modifier: Modifier = Modifier, time: String? = null) {
     val large = isLargeFont()
     Column(modifier.fillMaxWidth()) {
-        cc.hyoban.moments.ui.design.HorizontalDivider(Modifier.padding(bottom = Space.xs))
+        HorizontalDivider(Modifier.padding(bottom = Space.xs))
         records.forEach { it.Attached(large, time) }
     }
 }
@@ -346,9 +365,9 @@ internal fun RecordRow(
     time: String?,
     /** What follows the title, faint: a charge's energy beside its bill, a day's driving time and energy. */
     note: String? = null,
-    noteColor: androidx.compose.ui.graphics.Color = tokens.tx3,
-    end: androidx.compose.ui.text.AnnotatedString,
-    endColor: androidx.compose.ui.graphics.Color,
+    noteColor: Color = tokens.tx3,
+    end: AnnotatedString,
+    endColor: Color,
     large: Boolean,
     timed: Boolean,
     tag: String,
@@ -367,7 +386,7 @@ internal fun RecordRow(
         // no time (a device or a subscription) keeps the column empty, so the icons stay in line.
         val timeColumn: @Composable () -> Unit = {
             Box(contentAlignment = Alignment.CenterEnd) {
-                Text("00:00", style = AppTheme.typography.caption, color = androidx.compose.ui.graphics.Color.Transparent, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
+                Text("00:00", style = AppTheme.typography.caption, color = Color.Transparent, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
                 time?.let { Text(it, style = AppTheme.typography.caption, color = tokens.tx3, maxLines = 1) }
             }
         }
@@ -381,10 +400,10 @@ internal fun RecordRow(
                     Text(note, style = caption, color = noteColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             } else {
-                val text = if (note.isNullOrBlank()) androidx.compose.ui.text.AnnotatedString(title) else androidx.compose.ui.text.buildAnnotatedString {
+                val text = if (note.isNullOrBlank()) AnnotatedString(title) else buildAnnotatedString {
                     append(title)
                     append("  ")
-                    pushStyle(androidx.compose.ui.text.SpanStyle(color = noteColor, fontSize = caption.fontSize))
+                    pushStyle(SpanStyle(color = noteColor, fontSize = caption.fontSize))
                     append(note)
                     pop()
                 }
@@ -410,7 +429,7 @@ internal fun RecordRow(
  */
 @Composable
 fun WayRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     title: String,
     note: String?,
     time: String?,
@@ -420,23 +439,23 @@ fun WayRow(
     busy: Boolean = false,
     menu: (@Composable (dismiss: () -> Unit) -> Unit)?,
 ) {
-    val open = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val open = remember { mutableStateOf(false) }
     Box((if (menu != null) Modifier.clickable { open.value = true } else Modifier)) {
         RecordRow(
             icon = {
-                if (busy) cc.hyoban.moments.ui.design.Spinner(color = tokens.tx3, size = 14.dp, stroke = 2.dp, inset = 2.dp)
+                if (busy) Spinner(color = tokens.tx3, size = 14.dp, stroke = 2.dp, inset = 2.dp)
                 else Icon(icon, contentDescription = null, tint = tokens.tx3, modifier = Modifier.size(18.dp))
             },
             title = title,
             time = time,
             note = note,
-            end = androidx.compose.ui.text.AnnotatedString(end),
+            end = AnnotatedString(end),
             endColor = tokens.tx,
             large = isLargeFont(),
             timed = timed,
             tag = tag,
         )
-        menu?.let { content -> cc.hyoban.moments.ui.design.DropdownMenu(open.value, onDismissRequest = { open.value = false }) { content { open.value = false } } }
+        menu?.let { content -> DropdownMenu(open.value, onDismissRequest = { open.value = false }) { content { open.value = false } } }
     }
 }
 

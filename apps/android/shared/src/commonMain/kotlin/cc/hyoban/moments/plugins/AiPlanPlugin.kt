@@ -47,6 +47,13 @@ import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.tokens
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.Alignment
+import cc.hyoban.moments.PLAN_CHATS_FILE
+import cc.hyoban.moments.data.ai.ChatClient
+import cc.hyoban.moments.ui.format.failureReason
+import kotlinx.coroutines.CancellationException
 
 /**
  * Planning with AI, on every device: its group on 服务, the model a plan is talked over with
@@ -62,7 +69,7 @@ object AiPlanPlugin : Plugin, SettingsGroup {
     override fun Contributions.contribute() {
         add(Points.settingsGroups, this@AiPlanPlugin)
         // The plans' conversations stay on the device and in its WebDAV backup.
-        add(Points.kept, KeptFiles(files = listOf(cc.hyoban.moments.PLAN_CHATS_FILE)))
+        add(Points.kept, KeptFiles(files = listOf(PLAN_CHATS_FILE)))
     }
 
     @Composable
@@ -156,10 +163,10 @@ fun ModelDialog(
     LaunchedEffect(url, key) {
         if (!canAsk) return@LaunchedEffect
         try {
-            models = cc.hyoban.moments.data.ai.ChatClient.models(url, key)
+            models = ChatClient.models(url, key)
         } catch (error: Exception) {
-            if (error is kotlinx.coroutines.CancellationException) throw error
-            failure = textOf(Res.string.ai_models_failed, cc.hyoban.moments.ui.format.failureReason(error))
+            if (error is CancellationException) throw error
+            failure = textOf(Res.string.ai_models_failed, failureReason(error))
         }
     }
 
@@ -187,16 +194,16 @@ fun ModelDialog(
                         if (shown.isEmpty()) {
                             Text(stringResource(Res.string.ai_models_none), style = AppTheme.typography.caption, color = tokens.tx2)
                         } else {
-                            androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max = 280.dp).testTag("ai_models")) {
+                            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 280.dp).testTag("ai_models")) {
                                 items(shown.size) { index ->
                                     val model = shown[index]
-                                    androidx.compose.foundation.layout.Row(
+                                    Row(
                                         Modifier
                                             .fillMaxWidth()
                                             .heightIn(min = 48.dp)
                                             .clickable { onSave(model) }
                                             .padding(horizontal = Space.xs),
-                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                        verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(Space.m),
                                     ) {
                                         Text(model, style = AppTheme.typography.body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

@@ -16,6 +16,7 @@ import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.ui.LocalSettings
 import cc.hyoban.moments.ui.components.LocalTopClearance
 import cc.hyoban.moments.ui.picker.Places
+import cc.hyoban.moments.plugins.Plugins
 
 /**
  * 选照片's map: the atlas as 地图 draws it, the places and the routes in their years' colours, with
@@ -34,7 +35,7 @@ fun PhotoAtlas(container: AppContainer, photos: Places, modifier: Modifier = Mod
     val inputs = remember(moments, places, stops, trips, routes) { AtlasInputs(moments, places, stops, trips, routes) }
     val atlas = remember(prepared, inputs) { prepared?.takeIf { it.matches(inputs) } ?: prepareAtlas(inputs) }
     val settings = LocalSettings.current
-    val stopsOn = cc.hyoban.moments.plugins.Plugins.hasLayer(settings, TimedLayer.STOPS)
+    val stopsOn = Plugins.hasLayer(settings, TimedLayer.STOPS)
     val mapPlaces = if (stopsOn) atlas.placesWithStops else atlas.placesWithoutStops
     val colors = if (stopsOn) atlas.colorsWithStops else atlas.colorsWithoutStops
     val mapData = if (stopsOn) atlas.mapDataWithStops else atlas.mapDataWithoutStops

@@ -36,6 +36,7 @@ import kotlin.math.sqrt
 import org.maplibre.compose.map.MissingImageRequest
 import org.maplibre.compose.map.MissingImageResolver
 import org.maplibre.compose.map.ResolvedStyleImage
+import kotlin.math.exp
 
 // The places on the atlas, drawn as the site's map (packages/trip-map/src/map/place-markers.ts
 // and styles.css) and the Mac's MapKit draw them: the newest photo taken at a place, framed in
@@ -327,7 +328,7 @@ internal fun DrawScope.shadow(shape: RoundRect, blur: Float, alpha: Float, dy: F
     // being cut off.
     val reach = minOf(sigma * 3, PinSize.Pad.dp.toPx() - dy)
     val steps = ceil(reach).toInt().coerceIn(4, 32)
-    fun fall(distance: Float) = kotlin.math.exp(-(distance * distance) / (2 * sigma * sigma))
+    fun fall(distance: Float) = exp(-(distance * distance) / (2 * sigma * sigma))
     val floor = fall(reach)
     fun target(distance: Float) = alpha / 2 * (fall(distance) - floor) / (1 - floor)
     var outside = 0f

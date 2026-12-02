@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.util.Log
 
 /** Boot resumes only an explicitly enabled recorder, and only with background location access. */
 class FootprintBootReceiver : BroadcastReceiver() {
@@ -25,7 +26,7 @@ class FootprintBootReceiver : BroadcastReceiver() {
                     RecordingService.control(context)
                 }
             } catch (e: Exception) {
-                android.util.Log.w("Footprints", "Could not resume recording after boot", e)
+                Log.w("Footprints", "Could not resume recording after boot", e)
             } finally { pending.finish() }
         }
     }

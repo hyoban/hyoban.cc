@@ -62,6 +62,12 @@ import cc.hyoban.moments.ui.settings.SegmentedGroup
 import cc.hyoban.moments.ui.settings.segmentColors
 import cc.hyoban.moments.ui.theme.Space
 import kotlinx.coroutines.launch
+import cc.hyoban.moments.data.local.Fix
+import cc.hyoban.moments.footprints.BillSpot
+import cc.hyoban.moments.ledger.AutoLinks
+import cc.hyoban.moments.plugins.timeRange
+import cc.hyoban.moments.ui.compose.KeepPlace
+import cc.hyoban.moments.ui.feed.LocalCheckinNav
 
 /**
  * One bill: its amount, what it is and where it moved money, what it saved or cost besides,
@@ -81,18 +87,18 @@ fun BillScreen(container: AppContainer, id: String, nav: LedgerNav) {
     val returns = ledger.returns[txn.id].orEmpty()
     val checkins by container.repository.checkins.collectAsStateWithLifecycle()
     // The Moment or check-in its time overlaps.
-    val link = remember(txn, moments, checkins) { cc.hyoban.moments.ledger.AutoLinks(moments, checkins.all).of(txn) }
+    val link = remember(txn, moments, checkins) { AutoLinks(moments, checkins.all).of(txn) }
     val moment = link?.let { uid -> moments.firstOrNull { it.uid == uid } }
     val checkin = link?.takeIf { moment == null }?.let { uid -> checkins.all.firstOrNull { it.uid == uid } }
-    val openCheckin = cc.hyoban.moments.ui.feed.LocalCheckinNav.current
+    val openCheckin = LocalCheckinNav.current
     val placeId = txn.place ?: moment?.places?.firstOrNull() ?: checkin?.place
     val tripId = tripOfTxn(txn, trips).takeIf { txn.kind != TxnKind.TRANSFER }
     val writable = container.ledger.writable
-    val spot = if (writable) cc.hyoban.moments.ui.ledger.LocalLedgerDevice.current?.billSpot(txn) else null
+    val spot = if (writable) LocalLedgerDevice.current?.billSpot(txn) else null
     // The footprints' spot and its name, while it is being kept as a place in the place picker.
-    var keeping by remember { mutableStateOf<Pair<cc.hyoban.moments.data.local.Fix, String>?>(null) }
+    var keeping by remember { mutableStateOf<Pair<Fix, String>?>(null) }
     keeping?.let { (point, name) ->
-        cc.hyoban.moments.ui.compose.KeepPlace(container, point, name, onDismiss = { keeping = null }) { place ->
+        KeepPlace(container, point, name, onDismiss = { keeping = null }) { place ->
             container.ledger.saveTxn(txn.copy(place = place))
         }
     }
@@ -154,12 +160,12 @@ fun BillScreen(container: AppContainer, id: String, nav: LedgerNav) {
                 if (!sideways) header()
 
                 val details = buildList<@Composable (ListItemShapes) -> Unit> {
-                    add { shapes -> InfoRow(shapes, AppIcons.Calendar, stringResource(Res.string.ledger_time), formatDay(txn.at.take(10)) + " " + cc.hyoban.moments.plugins.timeRange(txn.at, txn.endAt)) }
+                    add { shapes -> InfoRow(shapes, AppIcons.Calendar, stringResource(Res.string.ledger_time), formatDay(txn.at.take(10)) + " " + timeRange(txn.at, txn.endAt)) }
                     // Where it was, for a bill with no place of its own: its check-in's place, else the
                     // footprints' spot; its day's page shows them. Taken, a known place is the bill's at
                     // once, and a spot only named is kept as a new place first.
                     spot?.let { spot ->
-                        val fromCheckin = spot.from == cc.hyoban.moments.footprints.BillSpot.From.CHECKIN
+                        val fromCheckin = spot.from == BillSpot.From.CHECKIN
                         add { shapes ->
                             SegmentedListItem(
                                 onClick = { nav.day(txn.dateKey) },

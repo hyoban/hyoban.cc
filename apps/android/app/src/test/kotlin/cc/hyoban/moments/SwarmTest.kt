@@ -20,6 +20,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import cc.hyoban.moments.data.things.Checkins
 
 /** Swarm's export, made up in its shape: what it brings in, and that bringing it in again adds nothing. */
 class SwarmTest {
@@ -178,7 +179,7 @@ class SwarmTest {
         }
         val shop = read.single { it.id == "c3" }
         val again = Swarm.entry(shop.copy(id = "c4", at = "2026-10-04T09:00:00+08:00"), now, ids["v3"])
-        val checkins = cc.hyoban.moments.data.things.Checkins.of(entries + again)
+        val checkins = Checkins.of(entries + again)
         assertEquals(setOf("2026-10-03", "2026-10-04"), checkins.byDay.keys, "Moments aren't among them")
         assertEquals(listOf("2026-10-04", "2026-10-03"), checkins.byPlace.getValue(ids.getValue("v3")).map { it.at.take(10) })
         assertEquals("Book Shop", checkins.byDay.getValue("2026-10-03").single().venue)

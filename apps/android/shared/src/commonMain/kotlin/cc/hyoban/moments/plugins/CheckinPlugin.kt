@@ -11,15 +11,33 @@ import cc.hyoban.moments.res.import_source_swarm
 import cc.hyoban.moments.res.Res
 import cc.hyoban.moments.res.module_checkin
 import cc.hyoban.moments.ui.design.AppIcons
+import androidx.compose.ui.Modifier
+import cc.hyoban.moments.data.spec.TripRecord
+import cc.hyoban.moments.data.swarm.SwarmImport
+import cc.hyoban.moments.data.things.Checkin
+import cc.hyoban.moments.data.things.Checkins
+import cc.hyoban.moments.data.things.checkinAsMoment
+import cc.hyoban.moments.ui.map.LayerSlot
+import cc.hyoban.moments.ui.map.MapLayer
+import cc.hyoban.moments.ui.map.MapStop
+import cc.hyoban.moments.ui.map.TimedLayer
+import cc.hyoban.moments.ui.trips.KeptStop
+import cc.hyoban.moments.ui.trips.LegStop
+import java.io.File
+import java.util.WeakHashMap
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import androidx.compose.runtime.snapshotFlow
 
 /** Swarm's check-ins brought in from its export, on or off. */
-val AppContainer.swarm: cc.hyoban.moments.data.swarm.SwarmImport get() = Plugins.registry.own(Services.swarm, this)
+val AppContainer.swarm: SwarmImport get() = Plugins.registry.own(Services.swarm, this)
 
 /**
  * The check-ins the screens show, as the host's `shownMoments`: all of them, or in 演示模式 only the
  * public's; one flow for the container, made as it is first asked for, whatever modules are on.
  */
-val AppContainer.shownCheckins: kotlinx.coroutines.flow.StateFlow<cc.hyoban.moments.data.things.Checkins>
+val AppContainer.shownCheckins: StateFlow<Checkins>
     get() = Plugins.registry.own(Services.shownCheckins, this)
 
 /** 签到: check-ins, from Swarm or a stay kept as one. */
@@ -29,18 +47,18 @@ object CheckinPlugin : Plugin {
     override fun Contributions.contribute() {
         add(Points.modules, ModuleCard(Module.CHECKIN, Res.string.module_checkin, AppIcons.Pin))
         provide(Services.swarm) { container ->
-            cc.hyoban.moments.data.swarm.SwarmImport(
+            SwarmImport(
                 open = container::openSource,
                 repository = container.repository,
-                mediaDirectory = java.io.File(container.localStore.root, "media"),
+                mediaDirectory = File(container.localStore.root, "media"),
                 scope = container.scope,
             )
         }
         provide(Services.shownCheckins) { container ->
             val settings = container.settings
             val checkins = container.repository.checkins
-            kotlinx.coroutines.flow.combine(checkins, androidx.compose.runtime.snapshotFlow { settings.demo }) { all, demo -> shown(all, demo) }
-                .stateIn(container.scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, shown(checkins.value, settings.demo))
+            combine(checkins, snapshotFlow { settings.demo }) { all, demo -> shown(all, demo) }
+                .stateIn(container.scope, SharingStarted.Eagerly, shown(checkins.value, settings.demo))
         }
         add(Points.searchKinds, CheckinsSearch)
         add(Points.placeAlone, CheckinPlaceAlone)
@@ -52,8 +70,8 @@ object CheckinPlugin : Plugin {
             @Composable override fun Group(container: AppContainer) = SwarmGroup(container.swarm)
         })
         add(Points.mapLayers, MapLayers { settings, _ ->
-            cc.hyoban.moments.ui.map.LayerSlot.AFTER_PLACES to
-                cc.hyoban.moments.ui.map.MapLayer(Res.string.module_checkin, AppIcons.Pin, settings.mapCheckins, "layer_checkins", cc.hyoban.moments.ui.map.TimedLayer.STOPS) {
+            LayerSlot.AFTER_PLACES to
+                MapLayer(Res.string.module_checkin, AppIcons.Pin, settings.mapCheckins, "layer_checkins", TimedLayer.STOPS) {
                     settings.changeMapCheckins(!settings.mapCheckins)
                 }
         })
@@ -65,25 +83,25 @@ object CheckinPlugin : Plugin {
     private fun mapStops(container: AppContainer) = synchronized(stops) {
         stops.getOrPut(container) {
             container.shownCheckins.map { shown -> shown.all.map(::CheckinMapStop) }
-                .stateIn(container.scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, container.shownCheckins.value.all.map(::CheckinMapStop))
+                .stateIn(container.scope, SharingStarted.Eagerly, container.shownCheckins.value.all.map(::CheckinMapStop))
         }
     }
 
     /** In 演示模式 the private check-ins are left out; otherwise they are all shown as they are. */
-    private fun shown(checkins: cc.hyoban.moments.data.things.Checkins, demo: Boolean) =
-        if (demo) cc.hyoban.moments.data.things.Checkins(checkins.all.filterNot { it.private }) else checkins
+    private fun shown(checkins: Checkins, demo: Boolean) =
+        if (demo) Checkins(checkins.all.filterNot { it.private }) else checkins
 
-    private val stops = java.util.WeakHashMap<AppContainer, kotlinx.coroutines.flow.StateFlow<List<cc.hyoban.moments.ui.map.MapStop>>>()
+    private val stops = WeakHashMap<AppContainer, StateFlow<List<MapStop>>>()
 }
 
 /** On the timeline every check-in shown; in a trip those on its days. */
 private object CheckinLegStops : LegStops {
-    @Composable override fun stops(container: AppContainer, trip: cc.hyoban.moments.data.spec.TripRecord?): List<cc.hyoban.moments.ui.trips.LegStop> {
+    @Composable override fun stops(container: AppContainer, trip: TripRecord?): List<LegStop> {
         val shown by container.shownCheckins.collectAsStateWithLifecycle()
         val all by container.repository.checkins.collectAsStateWithLifecycle()
         return androidx.compose.runtime.remember(shown, all, trip) {
             val checkins = if (trip == null) shown.all else all.byDay.filterKeys { it in trip.start..trip.end }.values.flatten()
-            checkins.map { cc.hyoban.moments.ui.trips.LegStop("checkin-${it.uid}", it.uid, it.at, it.place, it.reachedBy) }
+            checkins.map { LegStop("checkin-${it.uid}", it.uid, it.at, it.place, it.reachedBy) }
         }
     }
 }
@@ -91,23 +109,23 @@ private object CheckinLegStops : LegStops {
 private object CheckinKeptStops : KeptStops {
     override fun all(container: AppContainer) = container.repository.checkins.value.all.map { it.keptStop() }
 
-    @Composable override fun remember(container: AppContainer): List<cc.hyoban.moments.ui.trips.KeptStop> {
+    @Composable override fun remember(container: AppContainer): List<KeptStop> {
         val all by container.repository.checkins.collectAsStateWithLifecycle()
         return androidx.compose.runtime.remember(all) { all.all.map { it.keptStop() } }
     }
 
     override fun asMoment(container: AppContainer, uid: String) =
-        container.repository.entries.value[uid]?.let { cc.hyoban.moments.data.things.checkinAsMoment(it) }
+        container.repository.entries.value[uid]?.let { checkinAsMoment(it) }
 }
 
 /** A check-in as a trip's plan reads it, a stop named by its venue, told to the planner as a check-in. */
-fun cc.hyoban.moments.data.things.Checkin.keptStop() = cc.hyoban.moments.ui.trips.KeptStop(uid, at, venue, place, locked, reachedBy, "check-in")
+fun Checkin.keptStop() = KeptStop(uid, at, venue, place, locked, reachedBy, "check-in")
 
 /** A check-in on 地图: a record of its place, its row in the place's panel dated. */
-class CheckinMapStop(val checkin: cc.hyoban.moments.data.things.Checkin) : cc.hyoban.moments.ui.map.MapStop {
+class CheckinMapStop(val checkin: Checkin) : MapStop {
     override val key get() = "checkin-${checkin.uid}"
     override val at get() = checkin.at
     override val place get() = checkin.place
 
-    @Composable override fun Row(modifier: androidx.compose.ui.Modifier) = CheckinRow(checkin, modifier, withDate = true)
+    @Composable override fun Row(modifier: Modifier) = CheckinRow(checkin, modifier, withDate = true)
 }

@@ -135,6 +135,19 @@ import kotlin.math.min
 import kotlin.math.round
 import kotlin.math.sign
 import kotlin.math.sqrt
+import android.util.Log
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import cc.hyoban.moments.ui.components.PredictiveBack
+import cc.hyoban.moments.ui.components.rememberPredictiveBack
+import cc.hyoban.moments.ui.design.LocalContentColor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 // The tab bar as a pane of glass, after the iOS tab bar as Comma and FlClash (prism_ui) measured
 // it: the page blurred under a capsule, the chosen tab on a platter, and a press swelling the bar
@@ -345,7 +358,7 @@ private const val ROW_RISE = 14f
 private const val ROW_RISE_START_MS = 45L
 private const val ROW_RISE_STAGGER_MS = 32L
 private const val ROW_FADE_MS = 160
-private val ROW_FADE_EASING = androidx.compose.animation.core.CubicBezierEasing(0f, 0f, 0.58f, 1f)
+private val ROW_FADE_EASING = CubicBezierEasing(0f, 0f, 0.58f, 1f)
 /** How fast the indicator follows the finger from row to row, and fades, as time constants in seconds: no bounce. */
 private const val INDICATOR_FOLLOW = 0.05f
 private const val INDICATOR_FADE = 0.08f
@@ -654,9 +667,9 @@ internal class GlassTabBarState(private val scope: CoroutineScope, private val d
     var chosenRow = -1
 
     /** Each row's rise as the menu opens: how far it still lies below its place (1 to 0), and how much of it shows. */
-    var rowDrops: List<Animatable<Float, androidx.compose.animation.core.AnimationVector1D>> = emptyList()
+    var rowDrops: List<Animatable<Float, AnimationVector1D>> = emptyList()
         private set
-    var rowShows: List<Animatable<Float, androidx.compose.animation.core.AnimationVector1D>> = emptyList()
+    var rowShows: List<Animatable<Float, AnimationVector1D>> = emptyList()
         private set
     private var rising: Job? = null
 
@@ -664,7 +677,7 @@ internal class GlassTabBarState(private val scope: CoroutineScope, private val d
     val menuShown: Boolean get() = menuOpen || open.value > 0.001f
 
     /** The system's back gesture while the menu is open, which folds it part way under the finger. */
-    var back: cc.hyoban.moments.ui.components.PredictiveBack? = null
+    var back: PredictiveBack? = null
     /** How much of the gesture's fold the menu keeps as it closes: let go, it folds on from there. */
     private var foldKept by mutableFloatStateOf(1f)
 
@@ -740,9 +753,9 @@ internal class GlassTabBarState(private val scope: CoroutineScope, private val d
             drops.indices.forEach { index ->
                 val order = drops.size - 1 - index
                 launch {
-                    kotlinx.coroutines.delay(ROW_RISE_START_MS + ROW_RISE_STAGGER_MS * order)
+                    delay(ROW_RISE_START_MS + ROW_RISE_STAGGER_MS * order)
                     launch { drops[index].animateTo(0f, ROW) }
-                    shows[index].animateTo(1f, androidx.compose.animation.core.tween(ROW_FADE_MS, easing = ROW_FADE_EASING))
+                    shows[index].animateTo(1f, tween(ROW_FADE_MS, easing = ROW_FADE_EASING))
                 }
             }
         }
@@ -865,8 +878,8 @@ internal fun rememberGlassTabBarState(): GlassTabBarState {
     // The glass's shader made in the background once the app has settled, rather than as the
     // first press lifts the lens.
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(SHADER_WARM_DELAY_MS)
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { refractionShaders }
+        delay(SHADER_WARM_DELAY_MS)
+        withContext(Dispatchers.Default) { refractionShaders }
     }
     LaunchedEffect(state) {
         snapshotFlow { state.menuShown }.collect { shown ->
@@ -1185,7 +1198,7 @@ private fun Glyphs(geometry: BarGeometry, slots: List<BarSlot>, selected: Int, h
 @Composable
 private fun BarGlyph(geometry: BarGeometry, index: Int, slot: BarSlot, chosen: Boolean, chevron: Boolean, tint: Color?) {
     val reduced = LocalReducedMotion.current
-    val own by animateColorAsState(if (chosen) tokens.tx else tokens.tx3, if (reduced) androidx.compose.animation.core.snap() else AppTheme.motionScheme.fastEffectsSpec(), label = "tab")
+    val own by animateColorAsState(if (chosen) tokens.tx else tokens.tx3, if (reduced) snap() else AppTheme.motionScheme.fastEffectsSpec(), label = "tab")
     val color = tint ?: own
     val glyph = GlassBar.GLYPH.dp
     val extra = if (chevron) GlassBar.CHEVRON + GlassBar.CHEVRON_GAP else 0f
@@ -1212,7 +1225,7 @@ private fun BarGlyph(geometry: BarGeometry, index: Int, slot: BarSlot, chosen: B
                 val gap = 2.6.dp.toPx() * scale
                 val cx = size.width / 2f
                 val cy = size.height / 2f
-                val stroke = Stroke(1.9.dp.toPx() * scale, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+                val stroke = Stroke(1.9.dp.toPx() * scale, cap = StrokeCap.Round, join = StrokeJoin.Round)
                 val ink = color.copy(alpha = color.alpha * GlassBar.CHEVRON_ALPHA)
                 drawPath(Path().apply { moveTo(cx - reach, cy - gap); lineTo(cx, cy - gap - leg); lineTo(cx + reach, cy - gap) }, ink, style = stroke)
                 drawPath(Path().apply { moveTo(cx - reach, cy + gap); lineTo(cx, cy + gap + leg); lineTo(cx + reach, cy + gap) }, ink, style = stroke)
@@ -1458,7 +1471,7 @@ private val refractionShaders: Pair<RuntimeShader, RuntimeShader>? by lazy {
     } else {
         // A shader the device can't compile leaves the lens to the pane drawn without one.
         runCatching { RuntimeShader(LENS_GLASS) to RuntimeShader(LENS_GLASS) }
-            .onFailure { android.util.Log.w("Moments", "The tab bar's glass shader didn't compile", it) }
+            .onFailure { Log.w("Moments", "The tab bar's glass shader didn't compile", it) }
             .getOrNull()
     }
 }
@@ -1749,7 +1762,7 @@ internal fun GlassTabMenu(
         }
     }
     // Back folds the menu under the finger as the system's back gesture is made, and closes it.
-    state.back = cc.hyoban.moments.ui.components.rememberPredictiveBack(state.menuOpen) { state.closeMenu() }
+    state.back = rememberPredictiveBack(state.menuOpen) { state.closeMenu() }
     state.chosenRow = chosen
     state.ensureRows(rows.size)
     // Larger text, taller rows: the label's line grows with it, the padding round it doesn't.
@@ -1938,7 +1951,7 @@ internal fun GlassTabMenu(
                         }
                         .pointerInput(row.key) { detectTapGestures { state.pick?.invoke(index) } },
                 ) {
-                    CompositionLocalProvider(cc.hyoban.moments.ui.design.LocalContentColor provides if (on) tokens.tx else tokens.tx2) {
+                    CompositionLocalProvider(LocalContentColor provides if (on) tokens.tx else tokens.tx2) {
                         Box(Modifier.offset(GlassBar.ROW_ICON_X.dp).align(Alignment.CenterStart).size(GlassBar.GLYPH.dp)) {
                             Icon(if (on) row.selectedIcon else row.icon, contentDescription = null, Modifier.fillMaxSize())
                             if (row.dot != null) {

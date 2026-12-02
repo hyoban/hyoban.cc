@@ -45,6 +45,7 @@ import me.saket.telephoto.zoomable.rememberZoomableImageState
 import me.saket.telephoto.zoomable.rememberZoomableState
 import me.saket.telephoto.zoomable.spatial.CoordinateSpace
 import me.saket.telephoto.zoomable.zoomable
+import me.saket.telephoto.ExperimentalTelephotoApi
 
 /**
  * On the phone telephoto reads [ViewedStill.model] in tiles as it zooms, so the detail holds up as
@@ -213,7 +214,7 @@ private const val SETTLE_MS = 1500L
  * Where the content lies in the viewport's space, the whole of it even where it runs past the edges.
  * Telephoto's coordinate system replaces its bounds of old, still marked experimental.
  */
-@OptIn(me.saket.telephoto.ExperimentalTelephotoApi::class)
+@OptIn(ExperimentalTelephotoApi::class)
 private val ZoomableState.screenBounds: Rect
     get() = with(coordinateSystem) { contentBounds(false).rectIn(CoordinateSpace.Viewport) }
 

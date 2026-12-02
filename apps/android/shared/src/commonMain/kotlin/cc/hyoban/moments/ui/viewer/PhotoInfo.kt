@@ -52,6 +52,8 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 import kotlin.math.roundToInt
+import cc.hyoban.moments.data.local.MotionPhotos
+import kotlin.math.abs
 
 /**
  * What a photo says of itself, for the info panel (PhotoInfo): when, with what, where, and
@@ -129,7 +131,7 @@ data class PhotoDetails(
         /** What a photo's first bytes say of it beyond the EXIF: its gain map, its clip, its colour profile. */
         internal fun PhotoDetails.withHead(head: String): PhotoDetails = copy(
             hdr = hdr || HDR_MARKS.any { it in head },
-            live = live || cc.hyoban.moments.data.local.MotionPhotos.videoLength(head) != null,
+            live = live || MotionPhotos.videoLength(head) != null,
             colorSpace = PROFILES.firstOrNull { it in head } ?: colorSpace,
         )
 
@@ -293,7 +295,7 @@ internal fun specs(d: PhotoDetails): List<String> = listOfNotNull(
     d.aperture?.let { "ƒ/" + (if (it % 1.0 == 0.0) "${it.toInt()}" else "%.1f".format(Locale.ROOT, it)) },
     d.exposure?.let { s -> if (s >= 1.0) "${"%.1f".format(Locale.ROOT, s).removeSuffix(".0")} s" else "1/${(1 / s).roundToInt()} s" },
     d.iso?.let { "ISO $it" },
-    d.bias?.takeIf { it != 0.0 }?.let { (if (it > 0) "+" else "−") + "%.1f".format(Locale.ROOT, kotlin.math.abs(it)) + " EV" },
+    d.bias?.takeIf { it != 0.0 }?.let { (if (it > 0) "+" else "−") + "%.1f".format(Locale.ROOT, abs(it)) + " EV" },
 )
 
 @Composable

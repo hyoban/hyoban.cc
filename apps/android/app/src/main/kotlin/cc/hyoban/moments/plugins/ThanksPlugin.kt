@@ -24,6 +24,7 @@ import cc.hyoban.moments.ui.settings.SettingsRow
 import cc.hyoban.moments.ui.theme.Space
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import cc.hyoban.moments.ui.PageBuilder
 
 /** 致谢 under 关于 on 我: a page of the open-source projects the app learnt from, each opening its own. */
 internal object ThanksPlugin : Plugin, MeRowItem, PhonePageSet {
@@ -44,7 +45,7 @@ internal object ThanksPlugin : Plugin, MeRowItem, PhonePageSet {
             nav.navigate(Thanks)
         }
 
-    override fun cc.hyoban.moments.ui.PageBuilder.pages(pages: PhonePages) {
+    override fun PageBuilder.pages(pages: PhonePages) {
         screen<Thanks> { ThanksScreen(onBack = pages.back) }
     }
 }

@@ -33,6 +33,31 @@ import cc.hyoban.moments.ui.moment.ShareMenu
 import cc.hyoban.moments.ui.moment.ShareTarget
 import cc.hyoban.moments.ui.trips.PlaybackController
 import cc.hyoban.moments.ui.map.AtlasMapStateStore
+import android.content.Intent
+import android.net.Uri
+import android.provider.MediaStore
+import android.widget.Toast
+import cc.hyoban.moments.data.local.Fix
+import cc.hyoban.moments.data.local.currentLocation
+import cc.hyoban.moments.data.media.Share
+import cc.hyoban.moments.data.spec.MediaType
+import cc.hyoban.moments.data.spec.Module
+import cc.hyoban.moments.data.spec.MomentMedia
+import cc.hyoban.moments.plugins.PhonePlugins
+import cc.hyoban.moments.ui.components.PermissionWords
+import cc.hyoban.moments.ui.components.rememberPermissionAsk
+import cc.hyoban.moments.ui.design.AppIcons
+import cc.hyoban.moments.ui.design.PermissionFact
+import cc.hyoban.moments.ui.map.MapTarget
+import cc.hyoban.moments.ui.map.SharedDayTrackMap
+import cc.hyoban.moments.ui.map.SharedPickerMap
+import cc.hyoban.moments.ui.map.SharedPlaceMap
+import cc.hyoban.moments.ui.map.SharedPlaybackMap
+import cc.hyoban.moments.ui.map.SharedTripMap
+import cc.hyoban.moments.ui.picker.LocalMedia
+import cc.hyoban.moments.ui.picker.PhonePhotoPicker
+import cc.hyoban.moments.ui.picker.PhonePicker
+import cc.hyoban.moments.ui.viewer.phoneViewerMotion
 
 private val LOCATION_PERMISSIONS = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
 
@@ -42,45 +67,45 @@ class PhoneDevice(private val context: Context) : Device, AutoCloseable {
 
     @Composable
     override fun TripMap(stops: List<Stop>, segments: List<RouteSegment>, modifier: Modifier) =
-        cc.hyoban.moments.ui.map.SharedTripMap(stops, segments, modifier)
+        SharedTripMap(stops, segments, modifier)
 
     @Composable
-    override fun PlaceMap(place: Place, modifier: Modifier, topInset: Dp) = cc.hyoban.moments.ui.map.SharedPlaceMap(place, modifier, topInset)
+    override fun PlaceMap(place: Place, modifier: Modifier, topInset: Dp) = SharedPlaceMap(place, modifier, topInset)
 
     @Composable
     override fun DayTrackMap(stretches: List<List<Pair<Double, Double>>>, marks: List<DayMark>, modifier: Modifier, topInset: Dp) =
-        cc.hyoban.moments.ui.map.SharedDayTrackMap(stretches, marks, modifier, topInset)
+        SharedDayTrackMap(stretches, marks, modifier, topInset)
 
     @Composable
     override fun PlaybackMap(controller: PlaybackController, clear: List<Dp>, modifier: Modifier, credit: IntArray?) =
-        cc.hyoban.moments.ui.map.SharedPlaybackMap(controller, clear, modifier, credit)
+        SharedPlaybackMap(controller, clear, modifier, credit)
 
     @Composable
     override fun PickerMap(
         places: Map<String, Place>,
         chosen: String?,
-        target: cc.hyoban.moments.ui.map.MapTarget?,
+        target: MapTarget?,
         onCenter: (latitude: Double, longitude: Double, byUser: Boolean) -> Unit,
         onPlace: (String) -> Unit,
         modifier: Modifier,
         onDrag: (Boolean) -> Unit,
-    ) = cc.hyoban.moments.ui.map.SharedPickerMap(places, chosen, target, onCenter, onPlace, modifier, onDrag)
+    ) = SharedPickerMap(places, chosen, target, onCenter, onPlace, modifier, onDrag)
 
     @Composable
-    override fun PhotoPicker(container: AppContainer, limit: Int, onDismiss: () -> Unit, onPicked: (List<android.net.Uri>) -> Unit) =
-        cc.hyoban.moments.ui.picker.PhonePhotoPicker(container, limit, onDismiss, onPicked)
+    override fun PhotoPicker(container: AppContainer, limit: Int, onDismiss: () -> Unit, onPicked: (List<Uri>) -> Unit) =
+        PhonePhotoPicker(container, limit, onDismiss, onPicked)
 
-    override val picker = cc.hyoban.moments.ui.picker.PhonePicker(context)
+    override val picker = PhonePicker(context)
 
     // Asked with the sheet first (PermissionSheet); refused, the map waits for a drag or a search.
     @Composable
     override fun rememberLocationAsk(onResult: (Boolean) -> Unit): LocationAsk {
-        val ask = cc.hyoban.moments.ui.components.rememberPermissionAsk(LOCATION_PERMISSIONS, cc.hyoban.moments.ui.components.PermissionWords(
-            cc.hyoban.moments.ui.design.AppIcons.Locate,
+        val ask = rememberPermissionAsk(LOCATION_PERMISSIONS, PermissionWords(
+            AppIcons.Locate,
             stringResource(Res.string.permission_locate_title),
             stringResource(Res.string.permission_locate_body),
             stringResource(Res.string.permission_not_now),
-            listOf(cc.hyoban.moments.ui.design.PermissionFact(cc.hyoban.moments.ui.design.AppIcons.Pin, stringResource(Res.string.permission_locate_fact))),
+            listOf(PermissionFact(AppIcons.Pin, stringResource(Res.string.permission_locate_fact))),
         ), onResult = onResult)
         return remember(ask) { LocationAsk({ ask.asked }, { ask() }) }
     }
@@ -89,8 +114,8 @@ class PhoneDevice(private val context: Context) : Device, AutoCloseable {
 
     override fun canLocate(): Boolean = LOCATION_PERMISSIONS.any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
 
-    override suspend fun currentFix(): cc.hyoban.moments.data.local.Fix? =
-        cc.hyoban.moments.data.local.currentLocation(context)?.let { cc.hyoban.moments.data.local.Fix(it.latitude, it.longitude) }
+    override suspend fun currentFix(): Fix? =
+        currentLocation(context)?.let { Fix(it.latitude, it.longitude) }
 
     override fun openAppSettings() = context.openAppSettings()
 
@@ -99,11 +124,11 @@ class PhoneDevice(private val context: Context) : Device, AutoCloseable {
     // The phone's camera app itself, with all it can do; what it takes goes to the gallery, where
     // [cameraShots] finds it.
     override fun openCamera(): Boolean =
-        runCatching { context.startActivity(android.content.Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) }.isSuccess
+        runCatching { context.startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) }.isSuccess
 
-    override fun cameraShots(since: Long) = cc.hyoban.moments.ui.picker.LocalMedia.addedSince(context, since)
+    override fun cameraShots(since: Long) = LocalMedia.addedSince(context, since)
 
-    override fun toast(text: String) = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).show()
+    override fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 
     // The sheet of where to share stays under the page it opens, as it did when the Moment's page held both.
     @Composable
@@ -120,10 +145,10 @@ class PhoneDevice(private val context: Context) : Device, AutoCloseable {
         return { launcher.launch(mimes) }
     }
 
-    override fun viewerMotion(type: cc.hyoban.moments.data.spec.MediaType, inDialog: Boolean) = cc.hyoban.moments.ui.viewer.phoneViewerMotion(type, window = !inDialog)
+    override fun viewerMotion(type: MediaType, inDialog: Boolean) = phoneViewerMotion(type, window = !inDialog)
 
-    override suspend fun shareMedia(media: cc.hyoban.moments.data.spec.MomentMedia, urls: MediaUrls, text: String, progress: (Float) -> Unit) =
-        cc.hyoban.moments.data.media.Share.media(context, media, urls, text, progress)
+    override suspend fun shareMedia(media: MomentMedia, urls: MediaUrls, text: String, progress: (Float) -> Unit) =
+        Share.media(context, media, urls, text, progress)
 
     @Composable
     override fun EditPlace(container: AppContainer, id: String, onDismiss: () -> Unit) =
@@ -154,7 +179,7 @@ class PhoneDevice(private val context: Context) : Device, AutoCloseable {
         LaunchedEffect(ready) { if (ready) activity?.showTimeline() }
     }
 
-    override suspend fun moduleChanged(module: cc.hyoban.moments.data.spec.Module) = cc.hyoban.moments.plugins.PhonePlugins.applied(context, module)
+    override suspend fun moduleChanged(module: Module) = PhonePlugins.applied(context, module)
 
     override fun copyText(text: String) {
         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", text))

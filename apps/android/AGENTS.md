@@ -29,6 +29,9 @@ Run commands from `apps/android` with JDK 25+ and the Android SDK set in `local.
   Hold strings as `StringResource`, never `Int`. Generators write into `:shared` (`Tokens.kt`,
   `AppIcons.kt`, `CopyTables.kt`, `Modules.kt`). Paths below are packages, in whichever module
   holds them.
+- Import what code names; write a fully qualified name only where the simple one would clash
+  (two types of one name, or a scope's own member such as a pointer scope's
+  `withTimeoutOrNull`).
 
 ### Containers and devices
 

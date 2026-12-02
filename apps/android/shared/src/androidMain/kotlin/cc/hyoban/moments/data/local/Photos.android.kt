@@ -18,6 +18,7 @@ import java.security.MessageDigest
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
+import java.io.InputStream
 
 actual typealias PhotoRef = Uri
 
@@ -34,7 +35,7 @@ actual object Photos {
     actual suspend fun copy(ref: PhotoRef, directory: File, name: String, splitMotion: Boolean, poster: Boolean): CopiedPhoto =
         copy(AndroidApp.context, ref, directory, name, splitMotion, poster)
 
-    actual fun open(ref: PhotoRef): java.io.InputStream? =
+    actual fun open(ref: PhotoRef): InputStream? =
         runCatching { AndroidApp.context.contentResolver.openInputStream(ref) }.getOrNull()
 
     /** The type of what [uri] holds, as its provider says, else as its name's extension does. */

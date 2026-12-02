@@ -57,6 +57,7 @@ import cc.hyoban.moments.ui.settings.SegmentedGroup
 import cc.hyoban.moments.ui.settings.SwitchRow
 import cc.hyoban.moments.ui.theme.Space
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /** An amount that may be below zero, as an account's balance is: `-1200.5`. */
 private fun parseSigned(text: String): Long? {
@@ -106,7 +107,7 @@ fun AccountScreen(container: AppContainer, id: String, nav: LedgerNav) {
     }
 
     if (calibrating) {
-        val value = rememberTextFieldState(fieldOf(kotlin.math.abs(balance)).let { if (balance < 0) "-$it" else it })
+        val value = rememberTextFieldState(fieldOf(abs(balance)).let { if (balance < 0) "-$it" else it })
         AlertDialog(
             onDismissRequest = { calibrating = false },
             title = { Text(stringResource(Res.string.ledger_calibrate)) },

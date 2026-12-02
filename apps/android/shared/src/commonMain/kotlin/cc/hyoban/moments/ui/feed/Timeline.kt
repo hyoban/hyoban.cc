@@ -50,10 +50,37 @@ import cc.hyoban.moments.ui.format.formatTime
 import cc.hyoban.moments.ui.format.daysBetween
 import cc.hyoban.moments.ui.format.formatDate
 import java.time.LocalDate
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import cc.hyoban.moments.footprints.Footprints
+import cc.hyoban.moments.footprints.TrackPoint
+import cc.hyoban.moments.footprints.TrackSelection
+import cc.hyoban.moments.footprints.connected
+import cc.hyoban.moments.footprints.distanceMetres
+import cc.hyoban.moments.plugins.Plugins
+import cc.hyoban.moments.plugins.Points
+import cc.hyoban.moments.ui.theme.isLargeFont
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 
 
 /** Opens a device's or a subscription's sheet on its page, by its entry's uid. */
-val LocalThingNav = androidx.compose.runtime.staticCompositionLocalOf<((String) -> Unit)?> { null }
+val LocalThingNav = staticCompositionLocalOf<((String) -> Unit)?> { null }
 
 /**
  * The bills to show beside [moments], of every book the ledger keeps open (all but the archived),
@@ -67,7 +94,7 @@ fun rememberTimelineRecords(container: AppContainer, moments: List<MomentRecord>
     val off = LocalSettings.current.modulesOff
     val make: () -> TimelineRecords = {
         val span = JoinSpan.Days(filter)
-        val own = cc.hyoban.moments.plugins.Plugins.registry.contributions(cc.hyoban.moments.plugins.Points.dayRecords).filter { c -> c.module?.let { it.key !in off } ?: true }
+        val own = Plugins.registry.contributions(Points.dayRecords).filter { c -> c.module?.let { it.key !in off } ?: true }
             .flatMap { it.item.records(DayRecordsScope(entries.values) { day -> span.keep(day) }) }.groupBy { it.first }.mapValues { (_, day) -> day.map { it.second } }
         joinRecords(JoinScope(span, moments), joins).build(own)
     }
@@ -108,7 +135,7 @@ internal class Kept<T>(private val size: Int) {
 }
 
 /** When a Moment was, `15:04`, or the while it lasted, `15:04–16:30`. */
-fun momentTime(moment: cc.hyoban.moments.data.spec.MomentRecord): String? = timeSpan(moment.occurredAt, moment.end)
+fun momentTime(moment: MomentRecord): String? = timeSpan(moment.occurredAt, moment.end)
 
 /** `15:04`, or `15:04–16:30` with an [end]. */
 fun timeSpan(at: String, end: String?): String? =
@@ -150,7 +177,7 @@ fun PageRow(
         if (time != null) {
             // As wide as 00:00, the system's monospace not always keeping its digits one width.
             Box {
-                Text("00:00", style = AppTheme.typography.caption, color = androidx.compose.ui.graphics.Color.Transparent, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
+                Text("00:00", style = AppTheme.typography.caption, color = Color.Transparent, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
                 Text(time, style = AppTheme.typography.caption, color = tokens.tx3, maxLines = 1)
             }
         }
@@ -159,7 +186,7 @@ fun PageRow(
         }
         // With the system's font set large the figures go under the words, which take the row's
         // width and two lines each, rather than a column at the end leaving them a word or two.
-        val large = cc.hyoban.moments.ui.theme.isLargeFont()
+        val large = isLargeFont()
         val lines = if (large) 2 else 1
         Column(Modifier.weight(1f)) {
             Text(title, style = AppTheme.typography.body, maxLines = lines, overflow = TextOverflow.Ellipsis)
@@ -174,8 +201,8 @@ fun PageRow(
 }
 
 /** When an ISO date and time was, in epoch milliseconds; one written without an offset is read in this device's zone. */
-internal fun instantOf(at: String): Long? = runCatching { java.time.OffsetDateTime.parse(at).toInstant().toEpochMilli() }.getOrNull()
-    ?: runCatching { java.time.LocalDateTime.parse(at).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() }.getOrNull()
+internal fun instantOf(at: String): Long? = runCatching { OffsetDateTime.parse(at).toInstant().toEpochMilli() }.getOrNull()
+    ?: runCatching { LocalDateTime.parse(at).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }.getOrNull()
 
 /** Out past its edges by [by] each side, so a list row's own inset lines its content up with what is around it. */
 private fun Modifier.bleed(by: Dp): Modifier = layout { measurable, constraints ->
@@ -287,9 +314,9 @@ class DayTrack(
 
     companion object {
         /** [points] of one day, oldest first, thinned to about [budget] samples, every break and each stretch's ends kept. */
-        fun of(points: List<cc.hyoban.moments.footprints.TrackPoint>, budget: Int = 600): DayTrack? {
+        fun of(points: List<TrackPoint>, budget: Int = 600): DayTrack? {
             if (points.size < 2) return null
-            val stride = maxOf(1, kotlin.math.ceil(points.size.toDouble() / budget).toInt())
+            val stride = maxOf(1, ceil(points.size.toDouble() / budget).toInt())
             val kept = ArrayList<Int>()
             var metres = 0.0
             var moving = 0L
@@ -298,16 +325,16 @@ class DayTrack(
             val joinedAt = BooleanArray(points.size)
             points.forEachIndexed { index, point ->
                 val prev = points.getOrNull(index - 1)
-                val linked = prev != null && cc.hyoban.moments.footprints.connected(prev, point)
+                val linked = prev != null && connected(prev, point)
                 if (linked) {
-                    metres += cc.hyoban.moments.footprints.distanceMetres(prev!!, point)
+                    metres += distanceMetres(prev!!, point)
                     moving += point.time - prev.time
                 }
                 metresAt[index] = metres
                 movingAt[index] = moving
                 joinedAt[index] = linked
                 val next = points.getOrNull(index + 1)
-                val ends = !linked || next == null || !cc.hyoban.moments.footprints.connected(point, next)
+                val ends = !linked || next == null || !connected(point, next)
                 if (ends || index % stride == 0) kept += index
             }
             if (metres < MIN_TRACK_METRES) return null
@@ -352,7 +379,7 @@ class TimelineTracks(
 
     suspend fun load(day: String): DayTrack? {
         if (day !in stale && cache.containsKey(day)) return cache[day]
-        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { read(day) }.also {
+        return withContext(Dispatchers.IO) { read(day) }.also {
             cache[day] = it
             stale -= day
         }
@@ -370,8 +397,8 @@ class TimelineTracks(
  */
 private object TrackMemory {
     /** Each day read, null for one that didn't move; state, so what shows it follows a read. */
-    val cache: MutableMap<String, DayTrack?> = androidx.compose.runtime.mutableStateMapOf()
-    val stale: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    val cache: MutableMap<String, DayTrack?> = mutableStateMapOf()
+    val stale: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     @Volatile
     var days: Set<String> = emptySet()
@@ -386,16 +413,16 @@ private object TrackMemory {
 
     /** The first read, started with the app ([readTimelineTracks]) so the timeline needn't wait for it. */
     @Volatile
-    var first: kotlinx.coroutines.Deferred<Set<String>>? = null
+    var first: Deferred<Set<String>>? = null
 }
 
 /**
  * Reads the days with footprints and the newest days' lines as the app starts, beside the
  * records, so the timeline finds them read when it first shows; nothing while 足迹 is off.
  */
-fun readTimelineTracks(container: AppContainer, scope: kotlinx.coroutines.CoroutineScope) {
-    val store = cc.hyoban.moments.plugins.Plugins.dayTracks(container) { container.settings.isOn(it) } ?: return
-    TrackMemory.first = scope.async(kotlinx.coroutines.Dispatchers.IO) {
+fun readTimelineTracks(container: AppContainer, scope: CoroutineScope) {
+    val store = Plugins.dayTracks(container) { container.settings.isOn(it) } ?: return
+    TrackMemory.first = scope.async(Dispatchers.IO) {
         readFirstTracks(store).also {
             // Read before the timeline is first composed, it opens with them in that composition.
             TrackMemory.days = it
@@ -405,10 +432,10 @@ fun readTimelineTracks(container: AppContainer, scope: kotlinx.coroutines.Corout
 }
 
 /** The days with footprints, and the newest days' lines read into [TrackMemory] beside them. */
-private fun readFirstTracks(store: cc.hyoban.moments.footprints.Footprints): Set<String> {
+private fun readFirstTracks(store: Footprints): Set<String> {
     val days = store.days().toSet()
     days.sortedDescending().take(PRELOADED_DAYS).filter { !TrackMemory.cache.containsKey(it) }
-        .forEach { TrackMemory.cache[it] = DayTrack.of(store.points(cc.hyoban.moments.footprints.TrackSelection(day = it))) }
+        .forEach { TrackMemory.cache[it] = DayTrack.of(store.points(TrackSelection(day = it))) }
     return days
 }
 
@@ -422,26 +449,26 @@ fun knownDayTrack(day: String): DayTrack? = TrackMemory.cache[day]
 fun rememberTimelineTracks(container: AppContainer): TimelineTracks {
     // Each day's movement as the modules that are on keep it (记录项); with none, no day has any.
     val settings = LocalSettings.current
-    val store = cc.hyoban.moments.plugins.Plugins.dayTracks(container) { settings.isOn(it) } ?: return TimelineTracks.EMPTY
+    val store = Plugins.dayTracks(container) { settings.isOn(it) } ?: return TimelineTracks.EMPTY
     val revision by store.revision.collectAsStateWithLifecycle()
     val read: (String) -> DayTrack? = remember(store) {
         { day ->
-            DayTrack.of(store.points(cc.hyoban.moments.footprints.TrackSelection(day = day)))
+            DayTrack.of(store.points(TrackSelection(day = day)))
         }
     }
-    val days by androidx.compose.runtime.produceState(TrackMemory.days.takeIf { TrackMemory.ready }, revision) {
+    val days by produceState(TrackMemory.days.takeIf { TrackMemory.ready }, revision) {
         // The first time, the newest days' lines too, which the first screen shows, so the
         // timeline opens with them in their bubbles rather than the bubbles growing after; the
         // app has usually read them already as it started.
         // A first read that failed is read again here.
         val first = try {
             TrackMemory.first?.takeIf { !TrackMemory.ready }?.await()
-        } catch (e: kotlinx.coroutines.CancellationException) {
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             null
         }
-        value = first ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        value = first ?: withContext(Dispatchers.IO) {
             if (TrackMemory.ready) store.days().toSet() else readFirstTracks(store)
         }.also {
             TrackMemory.days = it
@@ -453,7 +480,7 @@ fun rememberTimelineTracks(container: AppContainer): TimelineTracks {
         // every other day's are as they were read.
         if (revision != TrackMemory.revision) {
             TrackMemory.revision = revision
-            TrackMemory.stale += java.time.LocalDate.now().toString()
+            TrackMemory.stale += LocalDate.now().toString()
         }
         TimelineTracks(days.orEmpty(), TrackMemory.cache, TrackMemory.stale, read, ready = days != null)
     }
@@ -468,14 +495,14 @@ fun TrackRow(day: String, piece: TrackPiece, onClick: () -> Unit, modifier: Modi
     val minutes = (piece.movingMillis / 60_000).toInt()
     PageRow(
         leading = { TrackGlyph(piece.stretches, Modifier.size(24.dp), tokens.tx2) },
-        title = org.jetbrains.compose.resources.stringResource(Res.string.timeline_track),
-        supporting = org.jetbrains.compose.resources.pluralStringResource(Res.plurals.timeline_track_moving, minutes, minutes),
+        title = stringResource(Res.string.timeline_track),
+        supporting = pluralStringResource(Res.plurals.timeline_track_moving, minutes, minutes),
         onClick = onClick,
         modifier = modifier.testTag("track_${day}_${piece.start}"),
         time = trackTime(piece),
     ) {
         Text(
-            org.jetbrains.compose.resources.stringResource(Res.string.distance_kilometres, decimals(piece.metres / 1000, 1)),
+            stringResource(Res.string.distance_kilometres, decimals(piece.metres / 1000, 1)),
             style = AppTheme.typography.body,
             color = tokens.tx2,
         )
@@ -484,15 +511,15 @@ fun TrackRow(day: String, piece: TrackPiece, onClick: () -> Unit, modifier: Modi
 
 /** When a piece of the footprints set off, as the records' times read. */
 fun trackTime(piece: TrackPiece): String =
-    java.time.Instant.ofEpochMilli(piece.start).atZone(java.time.ZoneId.systemDefault()).toLocalTime().toString().take(5)
+    Instant.ofEpochMilli(piece.start).atZone(ZoneId.systemDefault()).toLocalTime().toString().take(5)
 
 /** The day's line, where a bill's icon goes, drawn in an icon's stroke. */
 @Composable
-fun TrackGlyph(stretches: List<List<Pair<Double, Double>>>, modifier: Modifier, color: androidx.compose.ui.graphics.Color) {
-    androidx.compose.foundation.Canvas(modifier) {
+fun TrackGlyph(stretches: List<List<Pair<Double, Double>>>, modifier: Modifier, color: Color) {
+    Canvas(modifier) {
         val all = stretches.flatten()
         // Longitude shrunk by the latitude, so the line keeps the shape it has on a map.
-        val scaleX = kotlin.math.cos(Math.toRadians(all.sumOf { it.second } / all.size))
+        val scaleX = cos(Math.toRadians(all.sumOf { it.second } / all.size))
         val minX = all.minOf { it.first } * scaleX
         val maxX = all.maxOf { it.first } * scaleX
         val minY = all.minOf { it.second }
@@ -503,7 +530,7 @@ fun TrackGlyph(stretches: List<List<Pair<Double, Double>>>, modifier: Modifier, 
         val offsetX = (size.width - (maxX - minX) / span * box) / 2
         val offsetY = (size.height - (maxY - minY) / span * box) / 2
         stretches.forEach { stretch ->
-            val path = androidx.compose.ui.graphics.Path()
+            val path = Path()
             stretch.forEachIndexed { index, (lon, lat) ->
                 val x = (offsetX + (lon * scaleX - minX) / span * box).toFloat()
                 val y = (offsetY + (maxY - lat) / span * box).toFloat()
@@ -512,7 +539,7 @@ fun TrackGlyph(stretches: List<List<Pair<Double, Double>>>, modifier: Modifier, 
             drawPath(
                 path,
                 color,
-                style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round),
+                style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round),
             )
         }
     }

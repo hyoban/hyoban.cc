@@ -14,14 +14,47 @@ import cc.hyoban.moments.ui.Occasions
 import cc.hyoban.moments.ui.Things
 import cc.hyoban.moments.ui.settings.SettingsRow
 import kotlinx.coroutines.CancellationException
+import androidx.compose.ui.graphics.vector.ImageVector
+import cc.hyoban.moments.AppContainer
+import cc.hyoban.moments.footprints.FootprintSettingsScreen
+import cc.hyoban.moments.footprints.FootprintStore
+import cc.hyoban.moments.footprints.PhoneFootprintRecording
+import cc.hyoban.moments.ledger.LedgerStore
+import cc.hyoban.moments.ledger.Txn
+import cc.hyoban.moments.ledger.TxnKind
+import cc.hyoban.moments.ui.FootprintSettings
+import cc.hyoban.moments.ui.LedgerAccount
+import cc.hyoban.moments.ui.LedgerAccountEdit
+import cc.hyoban.moments.ui.LedgerBill
+import cc.hyoban.moments.ui.LedgerEntry
+import cc.hyoban.moments.ui.LedgerList
+import cc.hyoban.moments.ui.LedgerSettings
+import cc.hyoban.moments.ui.PageBuilder
+import cc.hyoban.moments.ui.ledger.AccountEditScreen
+import cc.hyoban.moments.ui.ledger.AccountScreen
+import cc.hyoban.moments.ui.ledger.BillScreen
+import cc.hyoban.moments.ui.ledger.EntryScreen
+import cc.hyoban.moments.ui.ledger.LedgerDevice
+import cc.hyoban.moments.ui.ledger.LedgerEntryArgs
+import cc.hyoban.moments.ui.ledger.LedgerFilter
+import cc.hyoban.moments.ui.ledger.LedgerImport
+import cc.hyoban.moments.ui.ledger.LedgerListScreen
+import cc.hyoban.moments.ui.ledger.LedgerNav
+import cc.hyoban.moments.ui.ledger.LedgerScreen
+import cc.hyoban.moments.ui.ledger.LedgerSettingsScreen
+import cc.hyoban.moments.ui.ledger.rememberICostImport
+import cc.hyoban.moments.ui.occasions.OccasionsScreen
+import cc.hyoban.moments.ui.onboarding.PhoneOnboardingFootprints
+import cc.hyoban.moments.widget.HeatSource
+import kotlin.reflect.KClass
 
 /** The phone's own ledger, which it writes, as its ledger plugin gives it, on or off. */
-val PhoneContainer.ledger: cc.hyoban.moments.ledger.LedgerStore
-    get() = Plugins.registry.own(Services.ledger, this) as cc.hyoban.moments.ledger.LedgerStore
+val PhoneContainer.ledger: LedgerStore
+    get() = Plugins.registry.own(Services.ledger, this) as LedgerStore
 
 /** The phone's own footprints, which it records, as its footprints plugin gives them, on or off. */
-val PhoneContainer.footprints: cc.hyoban.moments.footprints.FootprintStore
-    get() = Plugins.registry.own(Services.footprints, this) as cc.hyoban.moments.footprints.FootprintStore
+val PhoneContainer.footprints: FootprintStore
+    get() = Plugins.registry.own(Services.footprints, this) as FootprintStore
 
 /** Where a module's row on 我 goes: a page, a page gone back to if it is the one under, or the map's footprints. */
 class MeNav(val navigate: (Any) -> Unit, val goTo: (Any) -> Unit)
@@ -30,7 +63,7 @@ class MeNav(val navigate: (Any) -> Unit, val goTo: (Any) -> Unit)
 class PhonePages(
     val container: PhoneContainer,
     val back: () -> Unit,
-    val ledgerNav: cc.hyoban.moments.ui.ledger.LedgerNav,
+    val ledgerNav: LedgerNav,
     val openDay: (String) -> Unit,
 )
 
@@ -49,7 +82,7 @@ object PhonePoints {
     val sideKeys = Point<SideKeyActions>("side-keys")
 
     /** What the heatmap widget can show. */
-    val heat = Point<cc.hyoban.moments.widget.HeatSource>("heat")
+    val heat = Point<HeatSource>("heat")
 
     /** Pages in the phone's navigation, each by its route. */
     val pages = Point<PhonePageSet>("phone-pages")
@@ -68,9 +101,9 @@ object PhonePoints {
 interface MenuTabItem {
     /** The page it opens, and the type that page's route has, by which the shown page is told to be its. */
     val route: Any
-    val type: kotlin.reflect.KClass<*>
+    val type: KClass<*>
     val label: StringResource
-    val icon: androidx.compose.ui.graphics.vector.ImageVector
+    val icon: ImageVector
 
     /** Whether its row is in the menu: its module on, or whatever else its page needs. The bar is outside the pages, so this reads [PhoneContainer.settings], not `LocalSettings`. */
     @Composable fun shown(container: PhoneContainer): Boolean
@@ -114,7 +147,7 @@ interface SideKeyActions {
 }
 
 interface PhonePageSet {
-    fun cc.hyoban.moments.ui.PageBuilder.pages(pages: PhonePages)
+    fun PageBuilder.pages(pages: PhonePages)
 }
 
 /**
@@ -162,45 +195,45 @@ private object LedgerPhone : Plugin, PhonePageSet, MenuTabItem {
 
     override fun Contributions.contribute() {
         // The ledger stays on this phone, outside API sync and Android's backup; only its public bills publish.
-        provide(Services.ledger) { cc.hyoban.moments.ledger.LedgerStore((it as PhoneContainer).appContext) }
+        provide(Services.ledger) { LedgerStore((it as PhoneContainer).appContext) }
         add(PhonePoints.pages, this@LedgerPhone)
         add(PhonePoints.heat, SpendingHeat)
         add(PhonePoints.menuTabs, this@LedgerPhone)
     }
 
-    override fun cc.hyoban.moments.ui.PageBuilder.pages(pages: PhonePages) {
+    override fun PageBuilder.pages(pages: PhonePages) {
         val container = pages.container
         val ledgerNav = pages.ledgerNav
         screen<LedgerHome> { route ->
-            cc.hyoban.moments.ui.ledger.LedgerScreen(container, ledgerNav, startTab = route.tab)
+            LedgerScreen(container, ledgerNav, startTab = route.tab)
         }
         // A payment's from 自动记账's notification opening the app, with what it read.
-        screen<cc.hyoban.moments.ui.LedgerEntry> { route ->
-            cc.hyoban.moments.ui.ledger.EntryScreen(
+        screen<LedgerEntry> { route ->
+            EntryScreen(
                 container,
-                cc.hyoban.moments.ui.ledger.LedgerEntryArgs(
-                    route.edit, route.kind?.let(cc.hyoban.moments.ledger.TxnKind::of), route.related, route.moment, route.date, route.account,
+                LedgerEntryArgs(
+                    route.edit, route.kind?.let(TxnKind::of), route.related, route.moment, route.date, route.account,
                     route.amount?.toLongOrNull(), route.time?.toLongOrNull(), route.note, route.category, route.end?.toLongOrNull(),
                 ),
                 ledgerNav,
             )
         }
-        screen<cc.hyoban.moments.ui.LedgerBill> { route ->
-            cc.hyoban.moments.ui.ledger.BillScreen(container, route.id, ledgerNav)
+        screen<LedgerBill> { route ->
+            BillScreen(container, route.id, ledgerNav)
         }
-        screen<cc.hyoban.moments.ui.LedgerAccount> { route ->
-            cc.hyoban.moments.ui.ledger.AccountScreen(container, route.id, ledgerNav)
+        screen<LedgerAccount> { route ->
+            AccountScreen(container, route.id, ledgerNav)
         }
-        screen<cc.hyoban.moments.ui.LedgerAccountEdit> { route ->
-            cc.hyoban.moments.ui.ledger.AccountEditScreen(container, route.id, ledgerNav)
+        screen<LedgerAccountEdit> { route ->
+            AccountEditScreen(container, route.id, ledgerNav)
         }
-        screen<cc.hyoban.moments.ui.LedgerSettings> { route ->
-            cc.hyoban.moments.ui.ledger.LedgerSettingsScreen(container, ledgerNav, startImport = route.import)
+        screen<LedgerSettings> { route ->
+            LedgerSettingsScreen(container, ledgerNav, startImport = route.import)
         }
-        screen<cc.hyoban.moments.ui.LedgerList> { route ->
-            cc.hyoban.moments.ui.ledger.LedgerListScreen(
+        screen<LedgerList> { route ->
+            LedgerListScreen(
                 container,
-                cc.hyoban.moments.ui.ledger.LedgerFilter(route.title, route.book, route.account, route.category, route.categoryName, route.trip, route.place, route.day, route.period, route.search),
+                LedgerFilter(route.title, route.book, route.account, route.category, route.categoryName, route.trip, route.place, route.day, route.period, route.search),
                 ledgerNav,
             )
         }
@@ -208,13 +241,13 @@ private object LedgerPhone : Plugin, PhonePageSet, MenuTabItem {
 }
 
 /** The ledger's pages on the phone, which keeps the ledger to write: iCost's import, and where a bill was. */
-object PhoneLedgerDevice : cc.hyoban.moments.ui.ledger.LedgerDevice {
+object PhoneLedgerDevice : LedgerDevice {
     @Composable
-    override fun rememberImport(container: cc.hyoban.moments.AppContainer): cc.hyoban.moments.ui.ledger.LedgerImport =
-        cc.hyoban.moments.ui.ledger.rememberICostImport(container as PhoneContainer).let { cc.hyoban.moments.ui.ledger.LedgerImport(it.pick, it.Dialog) }
+    override fun rememberImport(container: AppContainer): LedgerImport =
+        rememberICostImport(container as PhoneContainer).let { LedgerImport(it.pick, it.Dialog) }
 
     @Composable
-    override fun billSpot(txn: cc.hyoban.moments.ledger.Txn) = cc.hyoban.moments.footprints.billSpot(txn)
+    override fun billSpot(txn: Txn) = cc.hyoban.moments.footprints.billSpot(txn)
 }
 
 internal object FootprintsPhone : Plugin, BackgroundWork, PhonePageSet, OnboardingStep {
@@ -222,9 +255,9 @@ internal object FootprintsPhone : Plugin, BackgroundWork, PhonePageSet, Onboardi
 
     override fun Contributions.contribute() {
         // GPS tracks stay on this phone, private; none of them publish.
-        provide(Services.footprints) { cc.hyoban.moments.footprints.FootprintStore((it as PhoneContainer).appContext) }
+        provide(Services.footprints) { FootprintStore((it as PhoneContainer).appContext) }
         // Recording them, and exporting or deleting what the store keeps, from their panel on the map.
-        provide(Services.footprintRecording) { cc.hyoban.moments.footprints.PhoneFootprintRecording((it as PhoneContainer).appContext, it.footprints) }
+        provide(Services.footprintRecording) { PhoneFootprintRecording((it as PhoneContainer).appContext, it.footprints) }
         // Its diagnostics stay on the phone, out of the backup.
         add(Points.kept, KeptFiles(left = listOf("footprint-diagnostics")))
         add(PhonePoints.heat, FootprintsHeat)
@@ -235,13 +268,13 @@ internal object FootprintsPhone : Plugin, BackgroundWork, PhonePageSet, Onboardi
         add(PhonePoints.channels, *FootprintChannels.all.toTypedArray())
     }
 
-    override fun cc.hyoban.moments.ui.PageBuilder.pages(pages: PhonePages) {
-        screen<cc.hyoban.moments.ui.FootprintSettings> { cc.hyoban.moments.footprints.FootprintSettingsScreen(pages.container, onBack = pages.back) }
+    override fun PageBuilder.pages(pages: PhonePages) {
+        screen<FootprintSettings> { FootprintSettingsScreen(pages.container, onBack = pages.back) }
     }
 
     /** Recording them, asked for in 初次打开 with what it asks of the system. */
-    @Composable override fun Step(container: cc.hyoban.moments.AppContainer, onBack: () -> Unit, onDone: () -> Unit) =
-        cc.hyoban.moments.ui.onboarding.PhoneOnboardingFootprints(container as PhoneContainer, onBack, onDone)
+    @Composable override fun Step(container: AppContainer, onBack: () -> Unit, onDone: () -> Unit) =
+        PhoneOnboardingFootprints(container as PhoneContainer, onBack, onDone)
 
     /**
      * The footprints' recording and connection reminders stop while their module is off and come
@@ -293,9 +326,9 @@ private object OccasionsPhone : Plugin, PhonePageSet, MenuTabItem {
         add(PhonePoints.menuTabs, this@OccasionsPhone)
     }
 
-    override fun cc.hyoban.moments.ui.PageBuilder.pages(pages: PhonePages) {
+    override fun PageBuilder.pages(pages: PhonePages) {
         screen<Occasions> { route ->
-            cc.hyoban.moments.ui.occasions.OccasionsScreen(pages.container, onBack = pages.back, open = route.open)
+            OccasionsScreen(pages.container, onBack = pages.back, open = route.open)
         }
     }
 }

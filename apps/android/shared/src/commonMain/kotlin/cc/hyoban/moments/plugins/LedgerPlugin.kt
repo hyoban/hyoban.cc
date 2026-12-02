@@ -13,6 +13,7 @@ import cc.hyoban.moments.ui.LedgerList
 import cc.hyoban.moments.ui.LedgerSettings
 import cc.hyoban.moments.ui.NewMoment
 import cc.hyoban.moments.ui.design.AppIcons
+import cc.hyoban.moments.ledger.LedgerSource
 
 /** 记账: the ledger's books, bills and accounts, kept on the phone. */
 object LedgerPlugin : Plugin {
@@ -38,7 +39,7 @@ object LedgerPlugin : Plugin {
 }
 
 /** The ledger the pages read, whichever device's ledger plugin gives it, on or off. */
-val AppContainer.ledger: cc.hyoban.moments.ledger.LedgerSource get() = Plugins.registry.own(Services.ledger, this)
+val AppContainer.ledger: LedgerSource get() = Plugins.registry.own(Services.ledger, this)
 
 private object LedgerPages : PageSet {
     override fun owns(route: Any) = route is LedgerHome || route is LedgerEntry || route is LedgerBill ||

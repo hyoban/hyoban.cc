@@ -5,6 +5,7 @@ import cc.hyoban.moments.nas.Nas
 import cc.hyoban.moments.nas.NasPhoto
 import cc.hyoban.moments.nas.NasProtocol
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 
 /*
  * A Moment's photo linked to the NAS, looked at in a viewer as the NAS's own photo is: the site's
@@ -40,7 +41,7 @@ suspend fun Nas.linkedClip(link: NasLink): MotionSource? =
 suspend fun Nas.viewedClip(link: NasLink, published: MotionSource?): MotionSource? =
     try {
         linkedClip(link) ?: published
-    } catch (e: kotlinx.coroutines.CancellationException) {
+    } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
         published

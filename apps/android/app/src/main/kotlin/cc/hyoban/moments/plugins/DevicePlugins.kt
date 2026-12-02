@@ -45,6 +45,26 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import cc.hyoban.moments.BuildConfig
+import cc.hyoban.moments.SharedPrefs
+import cc.hyoban.moments.Token
+import cc.hyoban.moments.accessibility.PaymentCapture
+import cc.hyoban.moments.backup.BackupWorker
+import cc.hyoban.moments.camera.CameraSettingsScreen
+import cc.hyoban.moments.data.media.Caches
+import cc.hyoban.moments.ledger.AutoBill
+import cc.hyoban.moments.nas.GalleryKeep
+import cc.hyoban.moments.nas.Nas
+import cc.hyoban.moments.sidekey.SideKeySettingsScreen
+import cc.hyoban.moments.ui.PageBuilder
+import cc.hyoban.moments.ui.ledger.autoBillGroup
+import cc.hyoban.moments.ui.picker.CameraPhotoSources
+import cc.hyoban.moments.ui.picker.GalleryPhotoSources
+import cc.hyoban.moments.ui.settings.GalleryAlbumsScreen
+import cc.hyoban.moments.ui.settings.statusText
+import cc.hyoban.moments.ui.viewer.fileSize
+import cc.hyoban.moments.update.UpdateWorker
+import java.io.File
 
 // What the phone itself brings, beside the modules: its gallery and paired camera, its side key,
 // 自动记账's reader, 准备图文's albums, its WebDAV backup and the app's own updates.
@@ -64,7 +84,7 @@ internal object AutoBillPlugin : Plugin, SettingsGroup, SideKeyActions, StartWor
     }
 
     /** On every phone: the side key asks for it where there is one, 控制中心's tile everywhere. */
-    @Composable override fun group(container: AppContainer, nav: SettingsPageNav): SettingsGroupSpec = cc.hyoban.moments.ui.ledger.autoBillGroup(container)
+    @Composable override fun group(container: AppContainer, nav: SettingsPageNav): SettingsGroupSpec = autoBillGroup(container)
 
     override val actions = mapOf("ledger:capture" to Res.string.side_key_payment)
 
@@ -72,11 +92,11 @@ internal object AutoBillPlugin : Plugin, SettingsGroup, SideKeyActions, StartWor
     override fun run(action: String, on: Boolean): Pair<String, Boolean> {
         if (!on) return textOf(Res.string.side_key_ledger_off) to true
         val result = ShareAccessibilityService.capturePayment()
-        return textOf(result.message) to (result != cc.hyoban.moments.accessibility.PaymentCapture.READING)
+        return textOf(result.message) to (result != PaymentCapture.READING)
     }
 
     /** The notification channels its notifications used to come in go. */
-    override fun started(context: Context, container: PhoneContainer) = cc.hyoban.moments.ledger.AutoBill.retireChannels(context)
+    override fun started(context: Context, container: PhoneContainer) = AutoBill.retireChannels(context)
 }
 
 /**
@@ -137,17 +157,17 @@ internal object BackupPlugin : Plugin, SettingsGroup, StartWork, MeRowItem, Phon
             supporting = when {
                 !backup.configured -> stringResource(Res.string.setting_unset)
                 running -> stringResource(Res.string.backup_running)
-                else -> status?.let { cc.hyoban.moments.ui.settings.statusText(context, it) } ?: stringResource(Res.string.backup_never)
+                else -> status?.let { statusText(context, it) } ?: stringResource(Res.string.backup_never)
             },
         ) { nav.navigate(BackupSettings) }
     }
 
-    override fun cc.hyoban.moments.ui.PageBuilder.pages(pages: PhonePages) {
+    override fun PageBuilder.pages(pages: PhonePages) {
         screen<BackupSettings> { GroupsScreen(pages.container, SettingsPage.BACKUP, onBack = pages.back) }
     }
 
     override fun started(context: Context, container: PhoneContainer) =
-        cc.hyoban.moments.backup.BackupWorker.schedule(context.applicationContext, container.backup, replace = false)
+        BackupWorker.schedule(context.applicationContext, container.backup, replace = false)
 }
 
 /**
@@ -182,16 +202,16 @@ internal object UpdatePlugin : Plugin, SettingsGroup, StartWork, MeRowItem, Phon
         return SettingsRow.Page(
             AppIcons.Download, stringResource(Res.string.section_update), "settings_updates",
             supporting = if (latest != null) stringResource(Res.string.me_update_available, latest.version)
-            else stringResource(Res.string.me_update_version, cc.hyoban.moments.BuildConfig.VERSION_NAME),
+            else stringResource(Res.string.me_update_version, BuildConfig.VERSION_NAME),
         ) { nav.navigate(UpdateSettings) }
     }
 
-    override fun cc.hyoban.moments.ui.PageBuilder.pages(pages: PhonePages) {
+    override fun PageBuilder.pages(pages: PhonePages) {
         screen<UpdateSettings> { GroupsScreen(pages.container, SettingsPage.UPDATES, onBack = pages.back) }
     }
 
     override fun started(context: Context, container: PhoneContainer) =
-        cc.hyoban.moments.update.UpdateWorker.schedule(context.applicationContext, container.updates.auto)
+        UpdateWorker.schedule(context.applicationContext, container.updates.auto)
 }
 
 /** The phone's gallery in 相册, 选照片 and 地图's photos, and 相簿 on 我 while it may be read. */
@@ -200,7 +220,7 @@ internal object GalleryPlugin : Plugin, MeRowItem, PhonePageSet {
     override val order = 0
 
     override fun Contributions.contribute() {
-        add(Points.photoSources, cc.hyoban.moments.ui.picker.GalleryPhotoSources)
+        add(Points.photoSources, GalleryPhotoSources)
         add(PhonePoints.meRows, this@GalleryPlugin)
         // Where its photos were taken, read again from the gallery, so not backed up.
         add(Points.kept, KeptFiles(left = listOf("gallery-places.tsv")))
@@ -219,8 +239,8 @@ internal object GalleryPlugin : Plugin, MeRowItem, PhonePageSet {
         ) { nav.navigate(GalleryAlbums) }
     }
 
-    override fun cc.hyoban.moments.ui.PageBuilder.pages(pages: PhonePages) {
-        screen<GalleryAlbums> { cc.hyoban.moments.ui.settings.GalleryAlbumsScreen(onBack = pages.back) }
+    override fun PageBuilder.pages(pages: PhonePages) {
+        screen<GalleryAlbums> { GalleryAlbumsScreen(onBack = pages.back) }
     }
 }
 
@@ -246,8 +266,8 @@ internal object SideKeyPlugin : Plugin, MeRowItem, PhonePageSet, StartWork {
         ) { nav.navigate(SideKeySettings) }
     }
 
-    override fun cc.hyoban.moments.ui.PageBuilder.pages(pages: PhonePages) {
-        screen<SideKeySettings> { cc.hyoban.moments.sidekey.SideKeySettingsScreen(onBack = pages.back) }
+    override fun PageBuilder.pages(pages: PhonePages) {
+        screen<SideKeySettings> { SideKeySettingsScreen(onBack = pages.back) }
     }
 
     override fun started(context: Context, container: PhoneContainer) = SideKeys.initialize(context)
@@ -268,7 +288,7 @@ object CameraPlugin : Plugin, MeRowItem, PhonePageSet, StartWork {
     override val order = 10
 
     override fun Contributions.contribute() {
-        add(Points.photoSources, cc.hyoban.moments.ui.picker.CameraPhotoSources)
+        add(Points.photoSources, CameraPhotoSources)
         add(PhonePoints.meRows, this@CameraPlugin)
         // The pairing is the phone's own, out of the backup.
         add(Points.kept, KeptFiles(left = listOf("camera.json")))
@@ -291,8 +311,8 @@ object CameraPlugin : Plugin, MeRowItem, PhonePageSet, StartWork {
         ) { nav.navigate(CameraSettings) }
     }
 
-    override fun cc.hyoban.moments.ui.PageBuilder.pages(pages: PhonePages) {
-        screen<CameraSettings> { cc.hyoban.moments.camera.CameraSettingsScreen(onBack = pages.back) }
+    override fun PageBuilder.pages(pages: PhonePages) {
+        screen<CameraSettings> { CameraSettingsScreen(onBack = pages.back) }
     }
 
     override fun started(context: Context, container: PhoneContainer) {
@@ -356,16 +376,16 @@ internal object CachePlugin : Plugin, MeRowItem {
         var size by remember { mutableStateOf<Long?>(null) }
         var clearing by remember { mutableStateOf(false) }
         // Back on 我, what was looked at since may have filled it again.
-        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { scope.launch { size = cc.hyoban.moments.data.media.Caches.size(context) } }
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { scope.launch { size = Caches.size(context) } }
         return SettingsRow.Action(
             AppIcons.Trash, stringResource(Res.string.cache_clear), "settings_cache",
-            trailing = size?.let { cc.hyoban.moments.ui.viewer.fileSize(it) },
+            trailing = size?.let { fileSize(it) },
             enabled = !clearing && (size ?: 0L) > 0L,
             busy = clearing,
         ) {
             clearing = true
             scope.launch {
-                size = runCatching { cc.hyoban.moments.data.media.Caches.clear(context) }.getOrNull() ?: size
+                size = runCatching { Caches.clear(context) }.getOrNull() ?: size
                 clearing = false
             }
         }
@@ -383,11 +403,11 @@ internal object NasPhone : Plugin {
         add(Points.kept, KeptFiles(left = listOf("nas-password")))
         provide(Services.nas) {
             val context = (it as PhoneContainer).appContext
-            cc.hyoban.moments.nas.Nas(
-                cc.hyoban.moments.SharedPrefs(context.getSharedPreferences("nas", Context.MODE_PRIVATE)),
-                cc.hyoban.moments.Token(java.io.File(context.noBackupFilesDir, "nas-password")),
+            Nas(
+                SharedPrefs(context.getSharedPreferences("nas", Context.MODE_PRIVATE)),
+                Token(File(context.noBackupFilesDir, "nas-password")),
                 context.cacheDir,
-                cc.hyoban.moments.nas.GalleryKeep(context),
+                GalleryKeep(context),
                 clientId = "here-android",
             )
         }

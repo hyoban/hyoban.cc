@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import cc.hyoban.moments.data.store.SiteBill
+import kotlinx.serialization.json.Json
 
 /**
  * The ledger on this phone: an SQLite database in `noBackupFilesDir`, outside the API's sync and
@@ -275,7 +277,7 @@ class LedgerStore(private val context: Context) : SQLiteOpenHelper(
      * the site has as a part of a Moment or a check-in keeps its id and notes that entry, to go out
      * of it at the next publish.
      */
-    suspend fun readopt(found: Map<String, cc.hyoban.moments.data.store.SiteBill>) = write { db ->
+    suspend fun readopt(found: Map<String, SiteBill>) = write { db ->
         val byId = _ledger.value.txnsById
         val ids = found.mapValues { (id, bill) -> if (bill.moment) id else bill.uid }
         for ((id, bill) in found) {
@@ -296,7 +298,7 @@ class LedgerStore(private val context: Context) : SQLiteOpenHelper(
 
 /** Where a bill deleted here waits, as it last was, for the site to have it taken off. */
 private const val GONE = "CREATE TABLE gone (id TEXT PRIMARY KEY, txn TEXT NOT NULL)"
-private val GONE_JSON = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+private val GONE_JSON = Json { ignoreUnknownKeys = true }
 
 private fun Cursor.stringOrNull(index: Int): String? = if (isNull(index)) null else getString(index)
 private fun Cursor.longOrNull(index: Int): Long? = if (isNull(index)) null else getLong(index)

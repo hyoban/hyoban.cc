@@ -120,6 +120,18 @@ import cc.hyoban.moments.ui.theme.MediaOverlay
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.dividerColor
 import cc.hyoban.moments.ui.theme.fill
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import cc.hyoban.moments.data.spec.Entries
+import cc.hyoban.moments.data.spec.NasLink
+import cc.hyoban.moments.nas.Nas
+import cc.hyoban.moments.ui.LocalDevice
+import cc.hyoban.moments.ui.feed.momentTime
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Everything kept on the phone that publishing would change on the site, to look over
@@ -136,7 +148,7 @@ fun ChangesScreen(container: AppContainer, onMoment: (String) -> Unit, onBack: (
     val publishing by container.publishing.collectAsStateWithLifecycle()
     val urls = container.mediaUrls
     val busy = publishing != null
-    val publish = cc.hyoban.moments.ui.LocalDevice.current.beforePublishing { container.publishPending() }
+    val publish = LocalDevice.current.beforePublishing { container.publishPending() }
 
     // What each module's section keeps while the page is open, and what they are drawn from.
     val sectionStates = changeSections.map { it.state() }
@@ -251,11 +263,11 @@ fun ChangesScreen(container: AppContainer, onMoment: (String) -> Unit, onBack: (
                 for ((heading, trips) in listOf(Res.string.section_new_trips to madeTrips, Res.string.section_changed_trips to changedTrips)) section(heading, trips, key = { "trip-${it.id}" }) { change ->
                     val revert = { container.scope.launch { container.repository.revertTrip(change.id) }; Unit }.takeUnless { busy }
                     val after = change.after
-                    val title = (after["title"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: change.before?.title.orEmpty()
-                    val span = after["span"] as? kotlinx.serialization.json.JsonObject
-                    val start = (span?.get("start") as? kotlinx.serialization.json.JsonPrimitive)?.content?.take(10) ?: change.before?.start.orEmpty()
-                    val end = (span?.get("end") as? kotlinx.serialization.json.JsonPrimitive)?.content?.take(10) ?: change.before?.end.orEmpty()
-                    val private = cc.hyoban.moments.data.spec.Entries.isPrivate(after)
+                    val title = (after["title"] as? JsonPrimitive)?.content ?: change.before?.title.orEmpty()
+                    val span = after["span"] as? JsonObject
+                    val start = (span?.get("start") as? JsonPrimitive)?.content?.take(10) ?: change.before?.start.orEmpty()
+                    val end = (span?.get("end") as? JsonPrimitive)?.content?.take(10) ?: change.before?.end.orEmpty()
+                    val private = Entries.isPrivate(after)
                     SwipeToRevert(revert) {
                         OutsideCard(
                             title,
@@ -668,7 +680,7 @@ private fun MomentWhole(moment: MomentRecord, places: Map<String, Place>, urls: 
 
 /** What a change changed, each under its name; all of it as it is when the site no longer has the Moment. */
 @Composable
-private fun ChangedFields(change: Change, places: Map<String, Place>, urls: MediaUrls, nas: cc.hyoban.moments.nas.Nas) {
+private fun ChangedFields(change: Change, places: Map<String, Place>, urls: MediaUrls, nas: Nas) {
     val after = change.after
     val before = change.before
     if (before == null) {
@@ -715,7 +727,7 @@ private fun ChangedFields(change: Change, places: Map<String, Place>, urls: Medi
     }
     if (before.occurredAt != after.occurredAt || before.end != after.end) {
         any = true
-        val whenOf = { moment: MomentRecord -> listOfNotNull(formatDate(moment.occurredAt), cc.hyoban.moments.ui.feed.momentTime(moment)).joinToString(" ") }
+        val whenOf = { moment: MomentRecord -> listOfNotNull(formatDate(moment.occurredAt), momentTime(moment)).joinToString(" ") }
         Field(Res.string.change_time) { FromTo(whenOf(before), whenOf(after), AppIcons.Clock) }
     }
     if (before.places != after.places) {
@@ -741,8 +753,8 @@ private fun ChangedFields(change: Change, places: Map<String, Place>, urls: Medi
     }
     // Who sees each part, where one says otherwise than the Moment: 照片私有 and the like.
     val sayOf = { moment: MomentRecord ->
-        (moment.extra[cc.hyoban.moments.data.spec.Entries.PART_VISIBILITY] as? kotlinx.serialization.json.JsonObject).orEmpty()
-            .mapValues { (it.value as? kotlinx.serialization.json.JsonPrimitive)?.content }
+        (moment.extra[Entries.PART_VISIBILITY] as? JsonObject).orEmpty()
+            .mapValues { (it.value as? JsonPrimitive)?.content }
     }
     val (saidBefore, saidAfter) = sayOf(before) to sayOf(after)
     val parts = (saidBefore.keys + saidAfter.keys).filter { saidBefore[it] != saidAfter[it] }
@@ -820,8 +832,8 @@ private fun ChangedFields(change: Change, places: Map<String, Place>, urls: Medi
  * NAS's faded, as a photo taken out does.
  */
 @Composable
-private fun NasPair(media: MomentMedia, link: cc.hyoban.moments.data.spec.NasLink, linked: Boolean, urls: MediaUrls, nas: cc.hyoban.moments.nas.Nas) {
-    val thumb by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, link) {
+private fun NasPair(media: MomentMedia, link: NasLink, linked: Boolean, urls: MediaUrls, nas: Nas) {
+    val thumb by produceState<ImageBitmap?>(null, link) {
         value = nas.thumbnail(nas.photo(link))
     }
     Row(
@@ -836,7 +848,7 @@ private fun NasPair(media: MomentMedia, link: cc.hyoban.moments.data.spec.NasLin
                 .background(tokens.fill, AppTheme.shapes.medium).clip(AppTheme.shapes.medium),
         ) {
             thumb?.let {
-                androidx.compose.foundation.Image(it, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
         }
         Text(link.name, style = AppTheme.typography.caption, color = tokens.tx2, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
@@ -845,7 +857,7 @@ private fun NasPair(media: MomentMedia, link: cc.hyoban.moments.data.spec.NasLin
 
 /** Photos whose use as covers changed, under what it changed to. */
 @Composable
-private fun CoverChange(icon: androidx.compose.ui.graphics.vector.ImageVector, label: StringResource, photos: List<MomentMedia>, urls: MediaUrls) {
+private fun CoverChange(icon: ImageVector, label: StringResource, photos: List<MomentMedia>, urls: MediaUrls) {
     Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
             Icon(icon, contentDescription = null, tint = tokens.tx2, modifier = Modifier.size(18.dp))
@@ -896,7 +908,7 @@ private fun TextChange(before: String, after: String) {
 
 /** What a field was, struck through, and what it is now. */
 @Composable
-private fun FromTo(from: String?, to: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+private fun FromTo(from: String?, to: String, icon: ImageVector) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
         Icon(icon, contentDescription = null, tint = tokens.tx2, modifier = Modifier.size(18.dp))
         // Something that wasn't said before is just what it is now, rather than from nothing.

@@ -57,6 +57,23 @@ import cc.hyoban.moments.ui.theme.fill
 import cc.hyoban.moments.ui.feed.bubbleWidth
 import cc.hyoban.moments.ui.feed.dashedOutline
 import cc.hyoban.moments.ui.design.sheetSurface
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import cc.hyoban.moments.plugins.Plugins
+import cc.hyoban.moments.plugins.Points
+import cc.hyoban.moments.ui.feed.BubbleFoot
+import cc.hyoban.moments.ui.feed.BubbleShape
+import cc.hyoban.moments.ui.feed.DayRecord
+import cc.hyoban.moments.ui.feed.PlannedBubbleShape
+import cc.hyoban.moments.ui.feed.TAIL
+import cc.hyoban.moments.ui.feed.momentTime
+import cc.hyoban.moments.ui.feed.sentBodyShape
+import cc.hyoban.moments.ui.moment.MomentMenu
+import kotlin.math.ceil
+import androidx.compose.ui.text.buildAnnotatedString
 
 /**
  * A Moment in a list, on the page itself rather than in a card: its photos in rounded corners,
@@ -80,7 +97,7 @@ fun MomentCard(
      * What the modules have go with it (the bills linked to it, the charges at its time), each
      * drawn by its module: in its card at its foot, or as a bubble at its foot inside it.
      */
-    attached: List<cc.hyoban.moments.ui.feed.DayRecord> = emptyList(),
+    attached: List<DayRecord> = emptyList(),
     /** As a bubble sent from the right, as the timeline and a trip are a conversation; its bills then at its foot inside it. */
     bubble: Boolean = false,
     /** As a bubble, whether the one above or below it is a Moment too, a run of them drawn together. */
@@ -117,12 +134,12 @@ fun MomentCard(
             }
             // What the modules that are on add under the words, as the site has it: what it cost.
             val settings = LocalSettings.current
-            cc.hyoban.moments.plugins.Plugins.registry.on(cc.hyoban.moments.plugins.Points.cardLines, settings::isOn).forEach { it.Line(moment) }
+            Plugins.registry.on(Points.cardLines, settings::isOn).forEach { it.Line(moment) }
         }
         // What goes with it in its card, at its foot, each opening itself.
         val inCard = attached.filter { it.inCard }
         if (inCard.isNotEmpty()) Column(Modifier.padding(top = Space.s)) { inCard.forEach { it.AttachedRow() } }
-        cc.hyoban.moments.ui.moment.MomentMenu(moment, urls, menu, onDismiss = { menu = null })
+        MomentMenu(moment, urls, menu, onDismiss = { menu = null })
     }
 }
 
@@ -144,12 +161,12 @@ private fun MomentBubble(
     hidePlace: String?,
     joinedAbove: Boolean,
     joinedBelow: Boolean,
-    attached: List<cc.hyoban.moments.ui.feed.DayRecord> = emptyList(),
+    attached: List<DayRecord> = emptyList(),
 ) {
     // What of its own the modules that are on put at its foot (what it cost, with its amount)
     // leads what goes with it there.
     val settings = LocalSettings.current
-    val footRecords = cc.hyoban.moments.plugins.Plugins.registry.on(cc.hyoban.moments.plugins.Points.feet, settings::isOn).mapNotNull { it.footOf(moment) } + attached
+    val footRecords = Plugins.registry.on(Points.feet, settings::isOn).mapNotNull { it.footOf(moment) } + attached
     val withBills = footRecords.isNotEmpty()
     val ring by animateColorAsState(if (selected) tokens.accent else Color.Transparent, AppTheme.motionScheme.fastEffectsSpec(), label = "selected")
     var menu by remember { mutableStateOf<DpOffset?>(null) }
@@ -160,10 +177,10 @@ private fun MomentBubble(
     // Settled by its owner: the dashed line drawn whole.
     val locked = planned && moment.locked == true
     val shape = remember(joinedAbove, joinedBelow, planned) {
-        if (planned) cc.hyoban.moments.ui.feed.PlannedBubbleShape(joinedAbove, joinedBelow)
-        else cc.hyoban.moments.ui.feed.BubbleShape(sent = true, joinedAbove, joinedBelow)
+        if (planned) PlannedBubbleShape(joinedAbove, joinedBelow)
+        else BubbleShape(sent = true, joinedAbove, joinedBelow)
     }
-    val tail = cc.hyoban.moments.ui.feed.TAIL
+    val tail = TAIL
     val surface = when {
         locked -> Modifier.clip(shape).border(1.dp, tokens.borderStrong, shape)
         planned -> Modifier.clip(shape).dashedOutline(shape, tokens.borderStrong)
@@ -184,7 +201,7 @@ private fun MomentBubble(
                     if (planned) stateDescription = plannedLabel
                 }.testTag("moment_${moment.uid}"),
             flat = true,
-            shape = remember(joinedAbove, joinedBelow) { cc.hyoban.moments.ui.feed.sentBodyShape(joinedAbove, joinedBelow) },
+            shape = remember(joinedAbove, joinedBelow) { sentBodyShape(joinedAbove, joinedBelow) },
             // Words alone wrap the bubble to them, so where and when end at its edge.
             fillWidth = moment.media.isNotEmpty() || withBills,
         ) {
@@ -196,13 +213,13 @@ private fun MomentBubble(
                 val private = moment.hidden.takeIf { it }?.let { stringResource(Res.string.visibility_private) }
                 val parts = moment.places.filter { it != hidePlace }.map { places[it]?.name ?: it } + listOfNotNull(trip?.title, private)
                 // The time in the figures' monospace, as the records bubbles beside it have theirs.
-                val time = cc.hyoban.moments.ui.feed.momentTime(moment)
+                val time = momentTime(moment)
                 val numFont = AppTheme.typography.caption.fontFamily
-                val meta = androidx.compose.ui.text.buildAnnotatedString {
+                val meta = buildAnnotatedString {
                     append(parts.joinToString(" "))
                     if (time != null) {
                         if (length > 0) append(" ")
-                        pushStyle(androidx.compose.ui.text.SpanStyle(fontFamily = numFont))
+                        pushStyle(SpanStyle(fontFamily = numFont))
                         append(time)
                         pop()
                     }
@@ -223,15 +240,15 @@ private fun MomentBubble(
                     // As Telegram has it, where and when follow the last line of the words, on
                     // a line of their own only when they don't fit there.
                     TrailingFoot(if (moment.media.isNotEmpty() || withBills) Modifier.fillMaxWidth() else Modifier, foot) {
-                        Text(moment.text, style = AppTheme.typography.body, color = if (planned) tokens.tx2 else androidx.compose.ui.graphics.Color.Unspecified, maxLines = 8, overflow = TextOverflow.Ellipsis, onTextLayout = it)
+                        Text(moment.text, style = AppTheme.typography.body, color = if (planned) tokens.tx2 else Color.Unspecified, maxLines = 8, overflow = TextOverflow.Ellipsis, onTextLayout = it)
                     }
                 } else {
                     Box(Modifier.align(Alignment.End)) { foot() }
                 }
                 // What the meal cost and its linked bills at its foot, each bill opening its bill.
-                if (withBills) cc.hyoban.moments.ui.feed.BubbleFoot(footRecords, Modifier.padding(top = Space.xs), time = time)
+                if (withBills) BubbleFoot(footRecords, Modifier.padding(top = Space.xs), time = time)
             }
-            cc.hyoban.moments.ui.moment.MomentMenu(moment, urls, menu, onDismiss = { menu = null })
+            MomentMenu(moment, urls, menu, onDismiss = { menu = null })
         }
     }
 }
@@ -245,11 +262,11 @@ private fun MomentBubble(
 private fun TrailingFoot(
     modifier: Modifier,
     foot: @Composable () -> Unit,
-    text: @Composable ((androidx.compose.ui.text.TextLayoutResult) -> Unit) -> Unit,
+    text: @Composable ((TextLayoutResult) -> Unit) -> Unit,
 ) {
-    val layout = remember { arrayOfNulls<androidx.compose.ui.text.TextLayoutResult>(1) }
+    val layout = remember { arrayOfNulls<TextLayoutResult>(1) }
     val gap = Space.m
-    androidx.compose.ui.layout.Layout(
+    Layout(
         contents = listOf({ text { layout[0] = it } }, foot),
         modifier = modifier,
     ) { (words, feet), constraints ->
@@ -259,13 +276,13 @@ private fun TrailingFoot(
         val result = layout[0]
         val gapPx = gap.roundToPx()
         val last = result?.let { it.lineCount - 1 }
-        val lastRight = if (result != null && last != null) kotlin.math.ceil(result.getLineRight(last)).toInt() else w.width
+        val lastRight = if (result != null && last != null) ceil(result.getLineRight(last)).toInt() else w.width
         val inline = result != null && last != null && lastRight + gapPx + f.width <= constraints.maxWidth
         val width = maxOf(constraints.minWidth, w.width, if (inline) lastRight + gapPx + f.width else f.width).coerceAtMost(constraints.maxWidth)
         // On the same line, the foot's baseline on the last line's; else just under the words.
-        val footBaseline = f[androidx.compose.ui.layout.FirstBaseline]
+        val footBaseline = f[FirstBaseline]
         val footY = if (inline && result != null && last != null) {
-            if (footBaseline != androidx.compose.ui.layout.AlignmentLine.Unspecified) result.getLineBaseline(last).toInt() - footBaseline
+            if (footBaseline != AlignmentLine.Unspecified) result.getLineBaseline(last).toInt() - footBaseline
             else result.getLineBottom(last).toInt() - f.height
         } else w.height + Space.xs.roundToPx()
         val height = maxOf(w.height, footY + f.height)
@@ -284,7 +301,7 @@ private fun TrailingFoot(
 @Composable
 fun MomentSubhead(moment: MomentRecord, places: Map<String, Place>, trip: TripRecord?, showDate: Boolean = false, hidePlace: String? = null) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-        val time = listOfNotNull(if (showDate) formatDate(moment.occurredAt) else null, cc.hyoban.moments.ui.feed.momentTime(moment)).joinToString(" ")
+        val time = listOfNotNull(if (showDate) formatDate(moment.occurredAt) else null, momentTime(moment)).joinToString(" ")
         // Private is said in the faint line itself, as the design has it.
         val private = moment.hidden.takeIf { it }?.let { stringResource(Res.string.visibility_private) }
         val parts = listOfNotNull(time.ifEmpty { null }) + moment.places.filter { it != hidePlace }.map { places[it]?.name ?: it } + listOfNotNull(trip?.title, private)
@@ -359,7 +376,7 @@ fun RisingSheet(modifier: Modifier = Modifier, content: @Composable () -> Unit) 
 
 /** A line of secondary text under a Moment's words, behind its icon. */
 @Composable
-internal fun QuietLine(icon: androidx.compose.ui.graphics.vector.ImageVector, line: String) {
+internal fun QuietLine(icon: ImageVector, line: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
         Icon(icon, contentDescription = null, tint = tokens.tx2, modifier = Modifier.size(18.dp))
         Text(line, style = AppTheme.typography.body, color = tokens.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)

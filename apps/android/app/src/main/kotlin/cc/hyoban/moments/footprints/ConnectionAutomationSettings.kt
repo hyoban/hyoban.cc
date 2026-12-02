@@ -37,6 +37,10 @@ import cc.hyoban.moments.ui.settings.SettingsRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import cc.hyoban.moments.ui.components.PermissionWords
+import cc.hyoban.moments.ui.components.rememberPermissionAsk
+import cc.hyoban.moments.ui.design.PermissionFact
+import kotlinx.coroutines.CancellationException
 
 /** Starting and pausing by Wi-Fi and Bluetooth, on the footprint settings page; all identifiers stay on this phone. */
 @Composable
@@ -62,7 +66,7 @@ fun ConnectionAutomationSettings(container: PhoneContainer) {
             busy = true
             error = null
             try { block() }
-            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: CancellationException) { throw e }
             catch (_: Exception) { error = Res.string.connection_automation_error }
             finally { busy = false }
         }
@@ -100,14 +104,14 @@ fun ConnectionAutomationSettings(container: PhoneContainer) {
         pending = null
     }
     // Bluetooth's Nearby devices is said first (35); location and notifications go on as they did.
-    val nearby = cc.hyoban.moments.ui.components.rememberPermissionAsk(
+    val nearby = rememberPermissionAsk(
         if (Build.VERSION.SDK_INT >= 31) arrayOf(Manifest.permission.BLUETOOTH_CONNECT) else emptyArray(),
-        cc.hyoban.moments.ui.components.PermissionWords(
+        PermissionWords(
             AppIcons.Bluetooth,
             stringResource(Res.string.permission_bluetooth_title),
             stringResource(Res.string.permission_bluetooth_body),
             stringResource(Res.string.permission_not_now),
-            listOf(cc.hyoban.moments.ui.design.PermissionFact(AppIcons.Block, stringResource(Res.string.permission_bluetooth_fact))),
+            listOf(PermissionFact(AppIcons.Block, stringResource(Res.string.permission_bluetooth_fact))),
         ),
         isGranted = { it.bluetoothAllowed() },
     ) { afterPermission("bluetooth") }
@@ -136,7 +140,7 @@ fun ConnectionAutomationSettings(container: PhoneContainer) {
         // Returning from system settings never opts the user in by itself.
         scope.launch {
             try { ConnectionReminderService.sync(context) }
-            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: CancellationException) { throw e }
             catch (_: Exception) { error = Res.string.connection_automation_error }
         }
     }

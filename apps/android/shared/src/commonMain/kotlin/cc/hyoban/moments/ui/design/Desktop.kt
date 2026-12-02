@@ -26,6 +26,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import cc.hyoban.moments.ui.theme.tokens
+import androidx.compose.ui.unit.Dp
+import cc.hyoban.moments.ui.theme.ShadowElevation
 
 // The design system's desktop parts (its Toolbar, Inspector and DesktopDialog cards): what a
 // computer's window draws in place of the phone's floating circles, bottom sheets and whole-page
@@ -122,7 +124,7 @@ internal fun ToolbarIconButton(
  * on the scrim is [onDismiss], as Esc is.
  */
 @Composable
-fun DesktopDialog(width: androidx.compose.ui.unit.Dp, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+fun DesktopDialog(width: Dp, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     Box(
         Modifier.fillMaxSize().background(tokens.scrim)
             .clickable(interactionSource = null, indication = null, onClick = onDismiss),
@@ -130,7 +132,7 @@ fun DesktopDialog(width: androidx.compose.ui.unit.Dp, onDismiss: () -> Unit, con
     ) {
         Box(
             Modifier.padding(24.dp).width(width).fillMaxHeight(0.9f)
-                .softShadow(cc.hyoban.moments.ui.theme.ShadowElevation, AppTheme.shapes.large)
+                .softShadow(ShadowElevation, AppTheme.shapes.large)
                 .clip(AppTheme.shapes.large)
                 .background(tokens.surface)
                 .border(1.dp, tokens.border, AppTheme.shapes.large)

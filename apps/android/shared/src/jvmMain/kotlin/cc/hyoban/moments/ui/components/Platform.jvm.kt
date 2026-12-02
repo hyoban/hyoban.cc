@@ -5,6 +5,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import java.util.Locale
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.remember
 
 actual fun Modifier.testTagsAsResources(): Modifier = this
 
@@ -20,10 +24,10 @@ actual fun imeVisible(): Boolean = false
  */
 @Composable
 actual fun BackHandler(enabled: Boolean, onBack: () -> Unit) {
-    val current by androidx.compose.runtime.rememberUpdatedState(onBack)
-    val handler = androidx.compose.runtime.remember { DesktopBack.Handler { current() } }
+    val current by rememberUpdatedState(onBack)
+    val handler = remember { DesktopBack.Handler { current() } }
     handler.enabled = enabled
-    androidx.compose.runtime.DisposableEffect(handler) {
+    DisposableEffect(handler) {
         DesktopBack.add(handler)
         onDispose { DesktopBack.remove(handler) }
     }
@@ -32,7 +36,7 @@ actual fun BackHandler(enabled: Boolean, onBack: () -> Unit) {
 /** The back handlers of what is shown, newest last, which a computer's Esc goes to before its shell. */
 object DesktopBack {
     class Handler(val onBack: () -> Unit) {
-        var enabled by androidx.compose.runtime.mutableStateOf(true)
+        var enabled by mutableStateOf(true)
     }
 
     private val handlers = mutableListOf<Handler>()

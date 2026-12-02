@@ -62,6 +62,7 @@ import cc.hyoban.moments.ui.settings.SettingsRow
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.tokens
 import kotlinx.coroutines.launch
+import cc.hyoban.moments.ui.LocalSettings
 
 /**
  * 相机 (38): the a7C II paired with this phone. Unpaired, what to turn on in the camera and the
@@ -231,8 +232,8 @@ internal fun rememberCameraPermissionAsk(
 /** 在相册里显示: the camera's photos in 相册 and 选照片, its pairing and location kept either way. */
 @Composable
 private fun inAlbumRow(): SettingsRow.Switch {
-    val settings = cc.hyoban.moments.ui.LocalSettings.current
-    val key = cc.hyoban.moments.plugins.CameraPlugin.KEY
+    val settings = LocalSettings.current
+    val key = CameraPlugin.KEY
     val shown = settings.isPluginOn(key)
     return SettingsRow.Switch(AppIcons.Photos, stringResource(Res.string.source_in_album), "camera_in_album", shown) {
         settings.changePlugin(key, !shown)

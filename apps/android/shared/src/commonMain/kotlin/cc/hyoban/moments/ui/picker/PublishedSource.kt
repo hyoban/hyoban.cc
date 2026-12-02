@@ -40,6 +40,12 @@ import androidx.compose.foundation.layout.padding
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import java.time.LocalDate
+import cc.hyoban.moments.ui.design.AppTheme
+import cc.hyoban.moments.ui.design.Text
+import cc.hyoban.moments.ui.theme.Space
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.coroutineScope
 
 /**
  * 已发布 in 相册's title: every photo and video of the Moments, the private ones too and, in 演示模式,
@@ -81,7 +87,7 @@ class PublishedSource(val container: AppContainer, val context: PlatformContext,
     /** How many photos linked to the NAS have been looked at, of how many, while they are. */
     var looking by mutableStateOf<Pair<Int, Int>?>(null)
         private set
-    private var lookingJob: kotlinx.coroutines.Job? = null
+    private var lookingJob: Job? = null
 
     /**
      * Looks at every published photo linked to the NAS ([lesserThanNas]), [AT_ONCE] at a time: one
@@ -95,8 +101,8 @@ class PublishedSource(val container: AppContainer, val context: PlatformContext,
             val found = mutableSetOf<String>()
             var done = 0
             looking = 0 to linked.size
-            val gate = kotlinx.coroutines.sync.Semaphore(AT_ONCE)
-            kotlinx.coroutines.coroutineScope {
+            val gate = Semaphore(AT_ONCE)
+            coroutineScope {
                 linked.forEach { media ->
                     launch {
                         val less = gate.withPermit { container.lesserThanNas(media) }
@@ -194,11 +200,11 @@ class LesserListing(override val source: PublishedSource) : Listing {
         val looking = source.looking
         grid(looking?.let { (done, total) ->
             {
-                cc.hyoban.moments.ui.design.Text(
+                Text(
                     stringResource(Res.string.album_lesser_looking, done, total),
-                    style = cc.hyoban.moments.ui.design.AppTheme.typography.caption,
+                    style = AppTheme.typography.caption,
                     color = cc.hyoban.moments.ui.theme.tokens.tx2,
-                    modifier = Modifier.padding(horizontal = cc.hyoban.moments.ui.theme.Space.gutter, vertical = cc.hyoban.moments.ui.theme.Space.s),
+                    modifier = Modifier.padding(horizontal = Space.gutter, vertical = Space.s),
                 )
             }
         }, null)

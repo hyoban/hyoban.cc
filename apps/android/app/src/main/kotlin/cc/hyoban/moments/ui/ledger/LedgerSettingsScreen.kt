@@ -88,6 +88,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import cc.hyoban.moments.plugins.SettingsPage
+import cc.hyoban.moments.ui.settings.PluginGroups
 
 /**
  * 记账, a page under 我, as segmented lists: its books, each opening a sheet with its name,
@@ -189,7 +191,7 @@ fun LedgerSettingsScreen(container: PhoneContainer, nav: LedgerNav, startImport:
                 )
                 BookVisibilityGroup(container)
                 // The groups the plugins bring (自动记账).
-                cc.hyoban.moments.ui.settings.PluginGroups(container, cc.hyoban.moments.plugins.SettingsPage.LEDGER)
+                PluginGroups(container, SettingsPage.LEDGER)
                 SettingsGroupView(
                     SettingsGroupSpec(
                         stringResource(Res.string.ledger_data),

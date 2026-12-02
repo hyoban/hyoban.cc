@@ -19,6 +19,8 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.coroutineScope
 
 /**
  * Where the gallery's photos were taken, for 地图's photos: the media store keeps no place, so
@@ -119,10 +121,10 @@ internal class GalleryPlaces(private val gallery: GallerySource, private val loc
 
     override suspend fun load() {
         // Every read shown as it comes, and the photos taken since read after them.
-        kotlinx.coroutines.coroutineScope {
+        coroutineScope {
             val shown = launch { locations.located.collect { located = it } }
             val known = launch { locations.read.collect { read = it } }
-            androidx.compose.runtime.snapshotFlow { gallery.items }.collect { items -> if (items.isNotEmpty()) locations.scan(items) }
+            snapshotFlow { gallery.items }.collect { items -> if (items.isNotEmpty()) locations.scan(items) }
             shown.cancel()
             known.cancel()
         }

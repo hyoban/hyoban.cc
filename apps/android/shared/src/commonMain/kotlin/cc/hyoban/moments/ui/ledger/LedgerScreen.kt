@@ -80,6 +80,19 @@ import cc.hyoban.moments.ui.settings.SegmentedGroup
 import cc.hyoban.moments.ui.settings.segmentColors
 import cc.hyoban.moments.ui.theme.Space
 import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.Color
+import cc.hyoban.moments.data.spec.FoodVerdict
+import cc.hyoban.moments.data.spec.MomentRecord
+import cc.hyoban.moments.ui.design.ListItem
+import cc.hyoban.moments.ui.design.ListItemDefaults
+import cc.hyoban.moments.ui.feed.DayHeader
+import cc.hyoban.moments.ui.format.costMoney
+import cc.hyoban.moments.ui.format.costTitle
+import cc.hyoban.moments.ui.format.costVerdictLabel
+import java.time.LocalDate
+import kotlin.math.abs
+import kotlin.math.round
+import org.jetbrains.compose.resources.pluralStringResource
 
 private enum class LedgerTab(val label: StringResource, val tag: String) {
     BILLS(Res.string.ledger_tab_bills, "ledger_bills"),
@@ -113,7 +126,7 @@ fun LedgerScreen(
     val currency = book?.currency ?: "CNY"
     val bills = remember(ledger) { ledger.txns.filter { it.book in shown } }
     val month = remember(ledger) {
-        val today = java.time.LocalDate.now().withDayOfMonth(1)
+        val today = LocalDate.now().withDayOfMonth(1)
         book?.let { summarize(ledger.entries.filter { it.txn.book in shown }, ledger.rates, currency, today, today.plusMonths(1)) }
     }
     val subtitle = if (month != null) {
@@ -295,7 +308,7 @@ private sealed interface BillLine {
     }
 
     /** A Moment's cost, by its time among the bills; the day's sums leave it out. */
-    data class Cost(val moment: cc.hyoban.moments.data.spec.MomentRecord) : BillLine {
+    data class Cost(val moment: MomentRecord) : BillLine {
         override val key get() = "c${moment.uid}"
     }
 }
@@ -310,7 +323,7 @@ private fun linesOf(
     bills: List<Txn>,
     currency: String,
     refundsWithExpense: Boolean = false,
-    costs: List<cc.hyoban.moments.data.spec.MomentRecord> = emptyList(),
+    costs: List<MomentRecord> = emptyList(),
 ): List<BillLine> {
     val ids = bills.map { it.id }.toSet()
     val entries = ledger.entries.mapNotNull { entry ->
@@ -331,15 +344,15 @@ private fun linesOf(
         val key = at.take(10)
         if (key.take(7) != month) {
             month = key.take(7)
-            val days = { map: Map<java.time.LocalDate, Long> -> map.filterKeys { it.toString().startsWith(month!!) }.values.sum() }
+            val days = { map: Map<LocalDate, Long> -> map.filterKeys { it.toString().startsWith(month!!) }.values.sum() }
             out += BillLine.Month(month!!, days(sums.expenseByDay), days(sums.incomeByDay))
         }
         if (key != day) {
             day = key
-            val date = java.time.LocalDate.parse(key)
+            val date = LocalDate.parse(key)
             out += BillLine.Day(key, sums.expenseByDay[date] ?: 0, sums.incomeByDay[date] ?: 0)
         }
-        out += if (item is Txn) BillLine.Bill(item) else BillLine.Cost(item as cc.hyoban.moments.data.spec.MomentRecord)
+        out += if (item is Txn) BillLine.Bill(item) else BillLine.Cost(item as MomentRecord)
     }
     return out
 }
@@ -347,7 +360,7 @@ private fun linesOf(
 /** What a day came to, signed: earned less spent, or nothing when it had neither. */
 @Composable
 private fun dayTotal(expense: Long, income: Long, currency: String): String? =
-    if (expense == 0L && income == 0L) null else (income - expense).let { signedMoney(kotlin.math.abs(it), currency, it > 0) }
+    if (expense == 0L && income == 0L) null else (income - expense).let { signedMoney(abs(it), currency, it > 0) }
 
 /** Bills newest first, under months and days with their sums. */
 @Composable
@@ -361,7 +374,7 @@ fun BillList(
     /** Count each refund with its bill in the list, the refunds themselves not in it. */
     refundsWithExpense: Boolean = false,
     /** Moments whose costs go among the bills by their time, opening the Moment. */
-    costs: List<cc.hyoban.moments.data.spec.MomentRecord> = emptyList(),
+    costs: List<MomentRecord> = emptyList(),
 ) {
     val lines = remember(ledger, bills, currency, refundsWithExpense, costs) { linesOf(ledger, bills, currency, refundsWithExpense, costs) }
     // Bills of more than one book say which each is in.
@@ -378,7 +391,7 @@ fun BillList(
                     is BillLine.Month -> MonthTotals(line.month, line.expense, line.income, currency)
                     // Days set apart by space alone under their header rows, the day's total at
                     // the end: a list of rows alone, so the section gap rather than the day's.
-                    is BillLine.Day -> cc.hyoban.moments.ui.feed.DayHeader(
+                    is BillLine.Day -> DayHeader(
                         line.date,
                         "",
                         onClick = { nav.day(line.date) },
@@ -401,49 +414,49 @@ fun BillList(
  * how it was and how many it was for, and at the end what it came to and when.
  */
 @Composable
-private fun CostRow(moment: cc.hyoban.moments.data.spec.MomentRecord, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun CostRow(moment: MomentRecord, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val cost = moment.cost ?: return
     val amount = cost.amount ?: return
-    cc.hyoban.moments.ui.design.ListItem(
+    ListItem(
         headlineContent = {
             Text(
                 cost.items.takeIf { it.isNotEmpty() }?.joinToString(stringResource(Res.string.separator_list))
-                    ?: stringResource(cc.hyoban.moments.ui.format.costTitle(cost)),
+                    ?: stringResource(costTitle(cost)),
                 maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                overflow = TextOverflow.Ellipsis,
             )
         },
         supportingContent = {
             Text(
                 listOfNotNull(
-                    cc.hyoban.moments.data.spec.FoodVerdict.of(cost.verdict)?.let { stringResource(cc.hyoban.moments.ui.format.costVerdictLabel(cost, it)) },
-                    cost.people?.takeIf { it > 1 }?.let { org.jetbrains.compose.resources.pluralStringResource(Res.plurals.count_food_people, it, it) },
-                    cost.people?.takeIf { it > 1 }?.let { stringResource(Res.string.cost_share, cc.hyoban.moments.ui.format.costMoney(amount / it, cost.currency)) },
+                    FoodVerdict.of(cost.verdict)?.let { stringResource(costVerdictLabel(cost, it)) },
+                    cost.people?.takeIf { it > 1 }?.let { pluralStringResource(Res.plurals.count_food_people, it, it) },
+                    cost.people?.takeIf { it > 1 }?.let { stringResource(Res.string.cost_share, costMoney(amount / it, cost.currency)) },
                 ).joinToString(" "),
                 maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                overflow = TextOverflow.Ellipsis,
             )
         },
         leadingContent = { LeadingIcon(if (cost.meal) AppIcons.Food else AppIcons.Cash) },
         trailingContent = {
             Column(horizontalAlignment = Alignment.End) {
-                Text(cc.hyoban.moments.ui.format.costMoney(amount, cost.currency), style = AppTheme.typography.body.strong)
+                Text(costMoney(amount, cost.currency), style = AppTheme.typography.body.strong)
                 moment.occurredAt.takeIf { it.length > 10 }?.let {
                     Text(it.substring(11, 16), style = AppTheme.typography.caption, color = tokens.tx2, maxLines = 1)
                 }
             }
         },
-        colors = cc.hyoban.moments.ui.design.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = modifier.clickableRow(onClick).testTag("cost_${moment.uid}"),
     )
 }
 
 /** What [moments]' costs came to in [currency], each one's own share where it was for several. */
-fun costsSpent(moments: List<cc.hyoban.moments.data.spec.MomentRecord>, ledger: Ledger, currency: String): Long = moments.sumOf { moment ->
+fun costsSpent(moments: List<MomentRecord>, ledger: Ledger, currency: String): Long = moments.sumOf { moment ->
     val cost = moment.cost ?: return@sumOf 0L
     val share = (cost.amount ?: return@sumOf 0L) / maxOf(cost.people ?: 1, 1)
-    val cents = kotlin.math.round(share * 100).toLong()
-    ledger.rates.convert(cents, cost.currency ?: "CNY", currency, java.time.LocalDate.parse(moment.occurredAt.take(10))) ?: cents
+    val cents = round(share * 100).toLong()
+    ledger.rates.convert(cents, cost.currency ?: "CNY", currency, LocalDate.parse(moment.occurredAt.take(10))) ?: cents
 }
 
 @Composable

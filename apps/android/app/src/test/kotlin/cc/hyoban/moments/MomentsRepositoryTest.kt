@@ -32,6 +32,22 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import cc.hyoban.moments.data.spec.Visibility
+import cc.hyoban.moments.data.store.BillChange
+import cc.hyoban.moments.data.store.Outside
+import cc.hyoban.moments.data.store.OutsideChanges
+import cc.hyoban.moments.data.store.SiteSpot
+import cc.hyoban.moments.data.trips.momentsOf
+import cc.hyoban.moments.ledger.Txn
+import cc.hyoban.moments.ledger.TxnKind
+import java.io.IOException
+import java.security.MessageDigest
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 
 /** The copy on the phone follows the API's rows, page by page, and survives a restart. */
 class MomentsRepositoryTest {
@@ -97,9 +113,9 @@ class MomentsRepositoryTest {
         /** The revision the next write says it took. */
         var revision: Long? = null
         /** The trips the last change set sent, as collections. */
-        var collections: List<kotlinx.serialization.json.JsonObject> = emptyList()
+        var collections: List<JsonObject> = emptyList()
         /** The entries beside the Moments the last change set sent. */
-        var entries: List<kotlinx.serialization.json.JsonObject> = emptyList()
+        var entries: List<JsonObject> = emptyList()
         /** Runs as a change set is sent, before the API answers. */
         var sending: (suspend () -> Unit)? = null
 
@@ -108,7 +124,7 @@ class MomentsRepositoryTest {
 
         override suspend fun uploaded(momentUid: String, mediaUid: String, part: UploadPart): String? =
             uploads[key(mediaUid, part)]?.let { text ->
-                java.security.MessageDigest.getInstance("MD5").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+                MessageDigest.getInstance("MD5").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
             }
 
         override suspend fun upload(momentUid: String, mediaUid: String, part: UploadPart, file: File, contentType: String, onSent: (Long) -> Unit) {
@@ -116,7 +132,7 @@ class MomentsRepositoryTest {
             if (drops > 0) {
                 drops--
                 onSent(2)
-                throw java.io.IOException("connection closed")
+                throw IOException("connection closed")
             }
             uploads[key(mediaUid, part)] = file.readText()
             onSent(file.length())
@@ -423,12 +439,12 @@ class MomentsRepositoryTest {
         repository.load()
         val mine = moment("L", "2026-10-02", text = "湖边", published = false).copy(places = listOf("p-made"))
         repository.addLocal(mine, "p-made" to Place("湖边", 32.0, 118.8))
-        val checkin = kotlinx.serialization.json.JsonObject(
-            Entries.fromMoment(mine) + ("parts" to kotlinx.serialization.json.buildJsonObject {
-                put("checkin", kotlinx.serialization.json.buildJsonObject {
-                    put("v", kotlinx.serialization.json.JsonPrimitive(1))
-                    put("venue", kotlinx.serialization.json.JsonPrimitive("湖边"))
-                    put("source", kotlinx.serialization.json.buildJsonObject { put("app", kotlinx.serialization.json.JsonPrimitive("phone")) })
+        val checkin = JsonObject(
+            Entries.fromMoment(mine) + ("parts" to buildJsonObject {
+                put("checkin", buildJsonObject {
+                    put("v", JsonPrimitive(1))
+                    put("venue", JsonPrimitive("湖边"))
+                    put("source", buildJsonObject { put("app", JsonPrimitive("phone")) })
                 })
             }),
         )
@@ -616,13 +632,13 @@ class MomentsRepositoryTest {
         val repository = MomentsRepository(copy(), api, Dispatchers.Unconfined, local = DataStore(localDirectory), writer = writer)
         repository.load()
         repository.addLocal(moment("L", "2026-10-02", text = "written here", published = false))
-        lateinit var publishing: kotlinx.coroutines.Job
+        lateinit var publishing: Job
         writer.sending = {
             publishing.cancel()
-            kotlinx.coroutines.delay(10)
+            delay(10)
         }
         // Started only once it is assigned, so the writer can't reach it first.
-        publishing = launch(Dispatchers.Default, start = kotlinx.coroutines.CoroutineStart.LAZY) { repository.publishPending() }
+        publishing = launch(Dispatchers.Default, start = CoroutineStart.LAZY) { repository.publishPending() }
         publishing.start()
         publishing.join()
 
@@ -785,11 +801,11 @@ class MomentsRepositoryTest {
         val part = Entries.billPart("expense", 32.0, "CNY", "餐饮", null)
         val stop = """{"uid":"STOP","at":"2026-10-02T12:00:00+08:00","place":"nanjing","parts":{"checkin":{"v":1,"venue":"Noodles","source":{"app":"phone"}},"bill":$part},"createdAt":"2026-10-02T04:00:00Z","updatedAt":"2026-10-02T04:00:00Z"}"""
         api.putRow("entries", "STOP", stop)
-        val txn = cc.hyoban.moments.ledger.Txn("BILL", "book", cc.hyoban.moments.ledger.TxnKind.EXPENSE, 1_790_000_000_000L, 480, 3200, "CNY", carrier = "STOP", published = part.toString())
-        var waiting = cc.hyoban.moments.data.store.Outside(listOf(cc.hyoban.moments.data.store.BillChange(txn, part, "餐饮")))
-        val outside = object : cc.hyoban.moments.data.store.OutsideChanges {
-            override fun pending(site: Map<String, cc.hyoban.moments.data.store.SiteSpot>) = waiting
-            override suspend fun published(sent: cc.hyoban.moments.data.store.Outside) { waiting = cc.hyoban.moments.data.store.Outside() }
+        val txn = Txn("BILL", "book", TxnKind.EXPENSE, 1_790_000_000_000L, 480, 3200, "CNY", carrier = "STOP", published = part.toString())
+        var waiting = Outside(listOf(BillChange(txn, part, "餐饮")))
+        val outside = object : OutsideChanges {
+            override fun pending(site: Map<String, SiteSpot>) = waiting
+            override suspend fun published(sent: Outside) { waiting = Outside() }
         }
         val repository = MomentsRepository(copy(), api, Dispatchers.Unconfined, local = DataStore(localDirectory), writer = writer, outside = outside)
         repository.load()
@@ -799,17 +815,17 @@ class MomentsRepositoryTest {
 
         val sent = writer.entries.associateBy { it["uid"]?.toString()?.trim('"') }
         assertEquals(setOf("BILL", "STOP"), sent.keys)
-        assertEquals(setOf("bill"), (sent.getValue("BILL").getValue("parts") as kotlinx.serialization.json.JsonObject).keys)
-        assertEquals(setOf("checkin"), (sent.getValue("STOP").getValue("parts") as kotlinx.serialization.json.JsonObject).keys, "taken out of the check-in")
+        assertEquals(setOf("bill"), (sent.getValue("BILL").getValue("parts") as JsonObject).keys)
+        assertEquals(setOf("checkin"), (sent.getValue("STOP").getValue("parts") as JsonObject).keys, "taken out of the check-in")
 
         // A check-in the site has with a bill (as an older app published it) keeps it through an edit made without it.
         api.putRow("entries", "STOP", stop)
         repository.refresh()
-        val edited = Spec.json.parseToJsonElement(stop.replace("Noodles", "Ramen").replace(",\"bill\":$part", "")).let { it as kotlinx.serialization.json.JsonObject }
+        val edited = Spec.json.parseToJsonElement(stop.replace("Noodles", "Ramen").replace(",\"bill\":$part", "")).let { it as JsonObject }
         repository.saveEntry(edited)
         repository.publishPending()
         val again = writer.entries.single()
-        assertEquals(setOf("checkin", "bill"), (again.getValue("parts") as kotlinx.serialization.json.JsonObject).keys)
+        assertEquals(setOf("checkin", "bill"), (again.getValue("parts") as JsonObject).keys)
     }
 
     @Test
@@ -838,18 +854,18 @@ class MomentsRepositoryTest {
         repository.addLocal(moment("M", "2026-10-02", published = false))
         repository.addLocal(moment("O", "2026-10-06", published = false))
 
-        val id = repository.createTrip("江南", "2026-10-01", "2026-10-03", cc.hyoban.moments.data.spec.Visibility.PUBLIC, include = listOf("O"))
+        val id = repository.createTrip("江南", "2026-10-01", "2026-10-03", Visibility.PUBLIC, include = listOf("O"))
         val made = repository.trips.value.single()
         assertEquals(id, made.id)
         assertTrue(repository.isTripNew(id))
         assertEquals(
             listOf("M", "O"),
-            cc.hyoban.moments.data.trips.momentsOf(made, repository.moments.value, repository.trips.value).map { it.uid },
+            momentsOf(made, repository.moments.value, repository.trips.value).map { it.uid },
             "its days' Moments and the one taken in from outside them",
         )
         assertEquals(null, repository.pending.value.trips.single().before)
 
-        repository.editTrip(id, "江南游", "2026-10-01", "2026-10-03", cc.hyoban.moments.data.spec.Visibility.PRIVATE)
+        repository.editTrip(id, "江南游", "2026-10-01", "2026-10-03", Visibility.PRIVATE)
         assertTrue(repository.isTripPrivate(id))
         val restarted = repository()
         restarted.load()
@@ -859,11 +875,11 @@ class MomentsRepositoryTest {
         assertEquals(emptyList(), restarted.trips.value)
         assertEquals(0, restarted.pending.value.size - restarted.pending.value.added.size)
 
-        val again = restarted.createTrip("江南", "2026-10-01", "2026-10-03", cc.hyoban.moments.data.spec.Visibility.PUBLIC)
+        val again = restarted.createTrip("江南", "2026-10-01", "2026-10-03", Visibility.PUBLIC)
         restarted.publishPending()
         val sent = writer.collections.single()
         assertEquals(again, Entries.collectionKey(sent), "the API knows it by its uid in lowercase, as the phone did")
-        assertEquals("trip", (sent["kind"] as kotlinx.serialization.json.JsonPrimitive).content)
+        assertEquals("trip", (sent["kind"] as JsonPrimitive).content)
         assertEquals(listOf(again), restarted.trips.value.map { it.id }, "still in sight until the copy has it")
         assertTrue(restarted.pending.value.trips.isEmpty())
         assertTrue(!restarted.isTripNew(again))
@@ -873,24 +889,24 @@ class MomentsRepositoryTest {
     fun `a trip between check-ins follows their times until its days are set by hand`() = runBlocking {
         val repository = MomentsRepository(copy(), api, Dispatchers.Unconfined, local = DataStore(localDirectory), writer = FakeWriter())
         repository.load()
-        fun checkin(uid: String, at: String) = kotlinx.serialization.json.buildJsonObject {
-            put("uid", kotlinx.serialization.json.JsonPrimitive(uid))
-            put("at", kotlinx.serialization.json.JsonPrimitive(at))
-            put("parts", kotlinx.serialization.json.buildJsonObject {
-                put("checkin", kotlinx.serialization.json.buildJsonObject {
-                    put("venue", kotlinx.serialization.json.JsonPrimitive("家"))
-                    put("source", kotlinx.serialization.json.buildJsonObject { put("app", kotlinx.serialization.json.JsonPrimitive("phone")) })
+        fun checkin(uid: String, at: String) = buildJsonObject {
+            put("uid", JsonPrimitive(uid))
+            put("at", JsonPrimitive(at))
+            put("parts", buildJsonObject {
+                put("checkin", buildJsonObject {
+                    put("venue", JsonPrimitive("家"))
+                    put("source", buildJsonObject { put("app", JsonPrimitive("phone")) })
                 })
             })
-            put("createdAt", kotlinx.serialization.json.JsonPrimitive(at))
-            put("updatedAt", kotlinx.serialization.json.JsonPrimitive(at))
+            put("createdAt", JsonPrimitive(at))
+            put("updatedAt", JsonPrimitive(at))
         }
         val span: (String) -> Triple<String, String, Boolean> = { id ->
             val collection = repository.tripCollection(id)!!
-            val span = collection["span"] as kotlinx.serialization.json.JsonObject
+            val span = collection["span"] as JsonObject
             Triple(
-                (span["start"] as kotlinx.serialization.json.JsonPrimitive).content,
-                (span["end"] as kotlinx.serialization.json.JsonPrimitive).content,
+                (span["start"] as JsonPrimitive).content,
+                (span["end"] as JsonPrimitive).content,
                 collection.containsKey("bounds"),
             )
         }
@@ -898,7 +914,7 @@ class MomentsRepositoryTest {
         repository.saveEntry(checkin("01KA0000000000000000000002", "2026-10-03T21:00:00+08:00"))
         val leaving = "01KA0000000000000000000001"
         val back = "01KA0000000000000000000002"
-        val private = cc.hyoban.moments.data.spec.Visibility.PRIVATE
+        val private = Visibility.PRIVATE
 
         val id = repository.createTrip("江南", "2026-10-01", "2026-10-03", private, from = leaving, to = back)
         assertEquals(Triple("2026-10-01T08:00:00+08:00", "2026-10-03T21:00:00+08:00", true), span(id), "at the records' times")
@@ -932,7 +948,7 @@ class MomentsRepositoryTest {
         val hill = MomentMedia("hill", MediaType.IMAGE)
         repository.addLocal(moment("M", "2026-10-02T09:00:00+08:00", published = false).copy(media = listOf(sea, hill)))
         repository.addLocal(moment("N", "2026-10-02T10:00:00+08:00", published = false).copy(media = listOf(MomentMedia("lake", MediaType.IMAGE))))
-        val private = cc.hyoban.moments.data.spec.Visibility.PRIVATE
+        val private = Visibility.PRIVATE
         val id = repository.createTrip("江南", "2026-10-01", "2026-10-03", private, covers = listOf("M" to "sea", "M" to "hill", "N" to "lake"))
         val covers = { Entries.coversOf(repository.tripCollection(id)!!) }
 

@@ -13,6 +13,7 @@ import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import cc.hyoban.moments.data.spec.Entries
 
 /** Which check-ins a stay or a bill's time meets, as the footprints and the ledger ask. */
 class CheckinsTest {
@@ -82,11 +83,11 @@ class CheckinsTest {
         assertEquals("CAFE", parts(written).getValue("checkin").jsonObject["venue"]?.toString()?.trim('"'), "its venue kept while its place is the same")
         assertNull(checkinOf(written), "a Moment, not a check-in alone")
 
-        val cleared = editedEntry(cc.hyoban.moments.data.spec.Entries.toMoment(written)!!.copy(text = ""), "咖啡馆", placeChanged = true)
+        val cleared = editedEntry(Entries.toMoment(written)!!.copy(text = ""), "咖啡馆", placeChanged = true)
         assertEquals(setOf("checkin"), parts(cleared).keys)
         assertEquals("咖啡馆", checkinOf(cleared)?.venue, "renamed after the place it moved to")
 
-        val nowhere = editedEntry(cc.hyoban.moments.data.spec.Entries.toMoment(written)!!.copy(places = emptyList()), null, placeChanged = true)
+        val nowhere = editedEntry(Entries.toMoment(written)!!.copy(places = emptyList()), null, placeChanged = true)
         assertEquals(setOf("text"), parts(nowhere).keys, "a check-in goes with its place")
     }
 }

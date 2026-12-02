@@ -12,6 +12,8 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import cc.hyoban.moments.plugins.Plugins
+import cc.hyoban.moments.plugins.Points
 
 /** What a section of a module's on 待发布 is drawn from: the changes waiting, the places, and whether it is publishing. */
 class ChangesScope(val container: AppContainer, val pending: PendingChanges, val places: Map<String, Place>, val busy: Boolean)
@@ -41,7 +43,7 @@ interface ChangeSection {
 
 /** Every module's section, in their order. */
 internal val changeSections: List<ChangeSection> by lazy {
-    cc.hyoban.moments.plugins.Plugins.registry.all(cc.hyoban.moments.plugins.Points.changes).sortedBy { it.order }
+    Plugins.registry.all(Points.changes).sortedBy { it.order }
 }
 
 /** What a change to an entry changed of each part it has, as the part's plugin says, then what any entry's change does: who sees it, how it is reached, planned or locked. */

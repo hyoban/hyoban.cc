@@ -1,6 +1,7 @@
 package cc.hyoban.moments.data.ai
 
 import androidx.compose.runtime.State
+import java.io.IOException
 
 // Reading what people wrote about a place, for planning: Xiaohongshu's notes, searched on its
 // website in the owner's own signed-in session on the phone, by the words the model names.
@@ -21,7 +22,7 @@ data class FoundNote(
 )
 
 /** The site wants the owner signed in again before it searches. */
-class NoteSignInNeeded : java.io.IOException("Not signed in to Xiaohongshu")
+class NoteSignInNeeded : IOException("Not signed in to Xiaohongshu")
 
 /** Where the device searches notes: Xiaohongshu's website, once the owner has signed in to it. */
 interface NoteSearch {

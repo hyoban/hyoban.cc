@@ -11,6 +11,10 @@ import cc.hyoban.moments.ui.format.formatDate
 import cc.hyoban.moments.ui.format.formatTime
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
+import cc.hyoban.moments.data.ai.PlanAssistant
+import cc.hyoban.moments.data.trips.Routers
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * One field of an entry the phone changed: its name, what it was (null when it wasn't said) and
@@ -63,10 +67,10 @@ internal fun commonEntryDiffs(before: JsonObject, after: JsonObject): List<Entry
         diffs += EntryDiff(Res.string.section_visibility, if (wasPrivate) private else public, if (nowPrivate) private else public, if (nowPrivate) AppIcons.EyeOff else AppIcons.Eye)
     }
     // How it is reached from the place before it, as a Moment's.
-    val reached = { entry: JsonObject -> (entry["reachedBy"] as? kotlinx.serialization.json.JsonPrimitive)?.content }
+    val reached = { entry: JsonObject -> (entry["reachedBy"] as? JsonPrimitive)?.content }
     if ((reached(before) ?: "drive") != (reached(after) ?: "drive")) diffs += EntryDiff(Res.string.change_reached_by, reachedByName(reached(before)), reachedByName(reached(after)), AppIcons.Route)
     // Planned or lived, and locked or not, as a Moment's are.
-    val flagOf = { entry: JsonObject, key: String -> (entry[key] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true" }
+    val flagOf = { entry: JsonObject, key: String -> (entry[key] as? JsonPrimitive)?.content == "true" }
     if (flagOf(before, "planned") != flagOf(after, "planned")) {
         diffs += EntryDiff(Res.string.trip_planned, flag(flagOf(before, "planned")), flag(flagOf(after, "planned")), AppIcons.Calendar)
     }
@@ -80,10 +84,10 @@ internal fun commonEntryDiffs(before: JsonObject, after: JsonObject): List<Entry
 /** How a planned record is reached, by name: driving when it doesn't say. */
 @Composable
 fun reachedByName(by: String?): String = stringResource(
-    when (cc.hyoban.moments.data.ai.PlanAssistant.byOf(by)) {
-        cc.hyoban.moments.data.trips.Routers.By.WALK -> Res.string.plan_by_walk
-        cc.hyoban.moments.data.trips.Routers.By.BIKE -> Res.string.plan_by_bike
-        cc.hyoban.moments.data.trips.Routers.By.TRAIN -> Res.string.plan_by_train
+    when (PlanAssistant.byOf(by)) {
+        Routers.By.WALK -> Res.string.plan_by_walk
+        Routers.By.BIKE -> Res.string.plan_by_bike
+        Routers.By.TRAIN -> Res.string.plan_by_train
         else -> Res.string.plan_by_drive
     },
 )
@@ -99,9 +103,9 @@ fun tripDiffs(before: JsonObject, after: JsonObject, venueOf: (String) -> String
     val none = stringResource(Res.string.change_none)
     val yes = stringResource(Res.string.change_yes)
     val no = stringResource(Res.string.change_no)
-    fun text(o: JsonObject?, key: String) = (o?.get(key) as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+    fun text(o: JsonObject?, key: String) = (o?.get(key) as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
     fun obj(o: JsonObject, key: String) = o[key] as? JsonObject
-    fun count(o: JsonObject?, key: String) = (o?.get(key) as? kotlinx.serialization.json.JsonArray)?.size ?: 0
+    fun count(o: JsonObject?, key: String) = (o?.get(key) as? JsonArray)?.size ?: 0
     fun add(label: StringResource, from: String?, to: String?, icon: ImageVector, words: Boolean = false) {
         if (from != to) diffs += EntryDiff(label, from ?: none, to ?: none, icon, words)
     }

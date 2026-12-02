@@ -2,6 +2,7 @@ package cc.hyoban.moments.data.local
 
 import java.io.File
 import java.time.OffsetDateTime
+import java.io.InputStream
 
 /** What draws [ref]: the site's photos by their address, the device's by however it keeps them. */
 fun imageModel(ref: PhotoRef): Any = ref.toString().let { address ->
@@ -89,7 +90,7 @@ expect object Photos {
     suspend fun copy(ref: PhotoRef, directory: File, name: String, splitMotion: Boolean = false, poster: Boolean = false): CopiedPhoto
 
     /** The bytes at [ref], to read what it says of itself (its EXIF); null where it can't be opened. */
-    fun open(ref: PhotoRef): java.io.InputStream?
+    fun open(ref: PhotoRef): InputStream?
 
     /** Whether a video can be copied in ([copy]) on this device, so chosen for a Moment. */
     val copiesVideos: Boolean

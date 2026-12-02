@@ -29,6 +29,12 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import cc.hyoban.moments.data.spec.MomentRecord
 import kotlin.math.roundToInt
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import cc.hyoban.moments.data.spec.Entries
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * A charge on the timeline: when it started, AC or DC, how much went in and for how long, and
@@ -40,18 +46,18 @@ data class Charge(val uid: String, val at: String, val dc: Boolean, val kwh: Dou
 data class DriveDay(val date: String, val km: Double, val minutes: Int?, val kwh: Double?)
 
 /** The car's charges among the API's [entries], on the days [keep] takes. */
-fun chargesOf(entries: Collection<kotlinx.serialization.json.JsonObject>, keep: (String) -> Boolean): List<Charge> = entries.mapNotNull { entry ->
-    val charge = (entry["parts"] as? kotlinx.serialization.json.JsonObject)?.get("charge") as? kotlinx.serialization.json.JsonObject
+fun chargesOf(entries: Collection<JsonObject>, keep: (String) -> Boolean): List<Charge> = entries.mapNotNull { entry ->
+    val charge = (entry["parts"] as? JsonObject)?.get("charge") as? JsonObject
         ?: return@mapNotNull null
-    val at = (entry["at"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: return@mapNotNull null
+    val at = (entry["at"] as? JsonPrimitive)?.content ?: return@mapNotNull null
     if (!keep(at.take(10))) return@mapNotNull null
-    val text = { key: String -> (charge[key] as? kotlinx.serialization.json.JsonPrimitive)?.content }
+    val text = { key: String -> (charge[key] as? JsonPrimitive)?.content }
     Charge(
-        (entry["uid"] as kotlinx.serialization.json.JsonPrimitive).content,
+        (entry["uid"] as JsonPrimitive).content,
         at,
         text("type") == "DC",
         text("energyWh")?.toDoubleOrNull()?.div(1000),
-        cc.hyoban.moments.data.spec.Entries.chargeMinutes(charge)?.toInt(),
+        Entries.chargeMinutes(charge)?.toInt(),
     )
 }
 
@@ -60,13 +66,13 @@ fun chargesOf(entries: Collection<kotlinx.serialization.json.JsonObject>, keep: 
  * the days [keep] takes: each day's distance, driving time and energy, every car's summed. A day
  * only parked, using energy standing, isn't one.
  */
-fun drivesOf(months: Collection<kotlinx.serialization.json.JsonObject>, keep: (String) -> Boolean): Map<String, DriveDay> {
+fun drivesOf(months: Collection<JsonObject>, keep: (String) -> Boolean): Map<String, DriveDay> {
     val days = mutableMapOf<String, DriveDay>()
     for (month in months) {
-        for (day in (month["days"] as? kotlinx.serialization.json.JsonArray).orEmpty()) {
-            val fields = day as? kotlinx.serialization.json.JsonObject ?: continue
-            val number = { key: String -> (fields[key] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull() }
-            val date = (fields["date"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: continue
+        for (day in (month["days"] as? JsonArray).orEmpty()) {
+            val fields = day as? JsonObject ?: continue
+            val number = { key: String -> (fields[key] as? JsonPrimitive)?.content?.toDoubleOrNull() }
+            val date = (fields["date"] as? JsonPrimitive)?.content ?: continue
             val metres = number("distanceMeters") ?: 0.0
             if (metres <= 0 || !keep(date)) continue
             val seconds = number("durationSeconds")
@@ -157,7 +163,7 @@ class DriveRecord(val drive: DriveDay) : DayRecord {
         noteBelow = true,
         // Known by its day alone: the time's column stays, empty.
         time = null,
-        end = androidx.compose.ui.text.AnnotatedString(stringResource(Res.string.distance_kilometres, decimals(drive.km, if (drive.km < 10) 1 else 0))),
+        end = AnnotatedString(stringResource(Res.string.distance_kilometres, decimals(drive.km, if (drive.km < 10) 1 else 0))),
         endColor = tokens.tx,
         large = large,
         timed = timed,
@@ -174,16 +180,16 @@ fun ChargeRow(charge: Charge, modifier: Modifier = Modifier, ledger: Ledger? = n
     val bill = charge.bill?.takeIf { ledger != null }
     PageRow(
         leading = { Icon(AppIcons.Ev, contentDescription = null) },
-        title = if (bill != null) cc.hyoban.moments.ui.ledger.txnTitle(bill, ledger!!) else org.jetbrains.compose.resources.stringResource(Res.string.timeline_charge),
+        title = if (bill != null) txnTitle(bill, ledger!!) else stringResource(Res.string.timeline_charge),
         supporting = listOfNotNull(
-            org.jetbrains.compose.resources.stringResource(if (charge.dc) Res.string.charge_dc else Res.string.charge_ac),
+            stringResource(if (charge.dc) Res.string.charge_dc else Res.string.charge_ac),
             charge.kwh?.let { "%.1f kWh".format(it) },
-            charge.minutes?.let { org.jetbrains.compose.resources.pluralStringResource(Res.plurals.charge_minutes, it, it) },
+            charge.minutes?.let { pluralStringResource(Res.plurals.charge_minutes, it, it) },
         ).joinToString(" "),
         onClick = null,
         modifier = modifier.testTag("charge_${charge.uid}"),
         time = charge.at.drop(11).take(5),
-        trailing = { if (bill != null) Text(cc.hyoban.moments.ui.ledger.billAmount(bill, ledger!!), style = AppTheme.typography.body, color = cc.hyoban.moments.ui.ledger.amountColor(bill)) },
+        trailing = { if (bill != null) Text(billAmount(bill, ledger!!), style = AppTheme.typography.body, color = amountColor(bill)) },
     )
 }
 
@@ -192,8 +198,8 @@ fun ChargeRow(charge: Charge, modifier: Modifier = Modifier, ledger: Ledger? = n
 fun DriveRow(drive: DriveDay, modifier: Modifier = Modifier) {
     PageRow(
         leading = { Icon(AppIcons.Car, contentDescription = null) },
-        title = org.jetbrains.compose.resources.stringResource(Res.string.timeline_drive) + " " +
-            org.jetbrains.compose.resources.stringResource(Res.string.distance_kilometres, decimals(drive.km, if (drive.km < 10) 1 else 0)),
+        title = stringResource(Res.string.timeline_drive) + " " +
+            stringResource(Res.string.distance_kilometres, decimals(drive.km, if (drive.km < 10) 1 else 0)),
         supporting = driveNote(drive).ifEmpty { null },
         onClick = null,
         modifier = modifier.testTag("drive_${drive.date}"),
@@ -205,7 +211,7 @@ fun DriveRow(drive: DriveDay, modifier: Modifier = Modifier) {
  * faint after it and what it cost at the end; alone, 充电 and its energy at the end.
  */
 @Composable
-internal fun ChargeRecordRow(charge: Charge, ledger: Ledger?, large: Boolean, timed: Boolean, timeAtEnd: Boolean, noteColor: androidx.compose.ui.graphics.Color) {
+internal fun ChargeRecordRow(charge: Charge, ledger: Ledger?, large: Boolean, timed: Boolean, timeAtEnd: Boolean, noteColor: Color) {
     val energy = charge.kwh?.let { "%.1f kWh".format(it) } ?: charge.minutes?.let { pluralStringResource(Res.plurals.charge_minutes, it, it) }.orEmpty()
     val bill = charge.bill?.takeIf { ledger != null }
     RecordRow(
@@ -214,7 +220,7 @@ internal fun ChargeRecordRow(charge: Charge, ledger: Ledger?, large: Boolean, ti
         note = energy.takeIf { bill != null },
         noteColor = noteColor,
         time = charge.at.drop(11).take(5).ifEmpty { null },
-        end = if (bill != null) billAmount(bill, ledger!!) else androidx.compose.ui.text.AnnotatedString(energy),
+        end = if (bill != null) billAmount(bill, ledger!!) else AnnotatedString(energy),
         endColor = if (bill != null) amountColor(bill) else tokens.tx,
         large = large,
         timed = timed,

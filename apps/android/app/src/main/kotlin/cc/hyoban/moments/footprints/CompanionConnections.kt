@@ -19,6 +19,7 @@ import org.json.JSONObject
 import java.io.File
 import java.util.Locale
 import cc.hyoban.moments.camera.CameraLink
+import kotlinx.coroutines.CancellationException
 
 /** The system owns associations. Existing paired-device rules work without an association. */
 internal object CompanionConnections {
@@ -109,7 +110,7 @@ class FootprintCompanionService : CompanionDeviceService() {
                 container.footprintDiagnostics.record("companion_connection", mapOf("connected" to connected, "initial" to (previous == null)))
                 ConnectionReminderService.companionEvent(this@FootprintCompanionService,
                     ConnectionSignal(ConnectionKind.BLUETOOTH, address, connected), previous)
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 container.footprintDiagnostics.record("companion_event_failed", mapOf("exception" to e.javaClass.simpleName))
             }

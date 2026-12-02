@@ -83,6 +83,8 @@ import java.time.YearMonth
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.ExperimentalFoundationApi
+import cc.hyoban.moments.ui.components.MediaBadge
 
 /** How many photos across at each step of the grid's density, upright and on its side. */
 private val Upright = listOf(3, 4, 6)
@@ -95,7 +97,7 @@ private val Sideways = listOf(6, 8, 12)
  * circles. A handle at the right (DateScrubber) goes through them by the month, and [jump] takes
  * it to a day picked from the calendar.
  */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Grid(
     shown: List<Pick>,
@@ -331,7 +333,7 @@ fun Grid(
                             .semantics { contentDescription = label; selected = index >= 0 }
                             .clickable(enabled = pick.openable, onClickLabel = viewLabel) { onOpen(pick) },
                     ) {
-                        if (!byMonth) corner?.let { cc.hyoban.moments.ui.components.MediaBadge(it, Modifier.align(Alignment.BottomStart).padding(6.dp)) }
+                        if (!byMonth) corner?.let { MediaBadge(it, Modifier.align(Alignment.BottomStart).padding(6.dp)) }
                         // In a Moment already: published, or waiting to be.
                         if (!byMonth && pick.linkedMoment != null) Icon(
                             AppIcons.Cloud, contentDescription = inMomentLabel, tint = MediaOverlay.content,

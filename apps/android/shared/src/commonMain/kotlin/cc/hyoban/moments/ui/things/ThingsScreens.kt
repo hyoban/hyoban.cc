@@ -83,6 +83,7 @@ import cc.hyoban.moments.ui.theme.tokens
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import kotlin.math.roundToLong
+import androidx.compose.ui.graphics.Color
 
 // 设备 and 订阅, two pages under 我: what is owned and what it costs a day, and what digital life
 // costs a month and a year. Each device and subscription is an entry; a change waits on the
@@ -112,7 +113,7 @@ fun Figures(vararg figures: Triple<String, String, String?>, modifier: Modifier 
 
 /** A row on the page: its name, what it is under it, a figure at its end; tapped, it opens. */
 @Composable
-private fun ThingRow(title: String, supporting: String?, figure: String, tag: String, dim: Boolean = false, supportingColor: androidx.compose.ui.graphics.Color? = null, onClick: () -> Unit) {
+private fun ThingRow(title: String, supporting: String?, figure: String, tag: String, dim: Boolean = false, supportingColor: Color? = null, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(title, color = if (dim) tokens.tx2 else tokens.tx) },
         supportingContent = supporting?.let { { Text(it, color = supportingColor ?: tokens.tx2) } },

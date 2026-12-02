@@ -8,6 +8,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import cc.hyoban.moments.AppContainer
+import cc.hyoban.moments.ui.components.DialogPane
 
 /**
  * 选照片 (39) over the page that asked: the gallery and the paired camera in one, and, when the
@@ -15,14 +19,14 @@ import androidx.compose.runtime.setValue
  * taken. It stays here while the documents picker is open, so its answer has somewhere to come back to.
  */
 @Composable
-fun PhonePhotoPicker(container: cc.hyoban.moments.AppContainer, limit: Int, onDismiss: () -> Unit, onPicked: (List<Uri>) -> Unit) {
+fun PhonePhotoPicker(container: AppContainer, limit: Int, onDismiss: () -> Unit, onPicked: (List<Uri>) -> Unit) {
     val documents = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { picked -> onPicked(picked) }
     var browsing by remember { mutableStateOf(true) }
-    if (browsing) androidx.compose.ui.window.Dialog(
+    if (browsing) Dialog(
         onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        cc.hyoban.moments.ui.components.DialogPane {
+        DialogPane {
             PhotoPickerScreen(
                 container,
                 limit = limit,

@@ -26,6 +26,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import cc.hyoban.moments.data.local.CallsUsedUp
+import cc.hyoban.moments.data.spec.Place
+import cc.hyoban.moments.data.spec.Spec
+import cc.hyoban.moments.ui.compose.PlaceChoice
+import java.io.File
+import kotlin.math.abs
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.coroutines.runBlocking
 
 /** Photon's answers read as places, and a pin named after what is around it. */
 class PlaceSearchTest {
@@ -101,12 +110,12 @@ class PlaceSearchTest {
             """.trimIndent(),
         )
         assertEquals(listOf("某某面馆(某商场店)", "某某大厦"), found.map { it.name })
-        assertTrue(kotlin.math.abs(found[0].fix.latitude - here.latitude) < 1e-6 && kotlin.math.abs(found[0].fix.longitude - here.longitude) < 1e-6, "shifted back to WGS 84")
+        assertTrue(abs(found[0].fix.latitude - here.latitude) < 1e-6 && abs(found[0].fix.longitude - here.longitude) < 1e-6, "shifted back to WGS 84")
         assertEquals("某路 1 号 B1 层", found[0].address)
         assertEquals(PlaceKind.FOOD, kindOf(found[0]))
         assertEquals(PlaceKind.WORK, kindOf(found[1]))
         assertEquals(found, landmarks(found), "every one of them a landmark")
-        assertFailsWith<cc.hyoban.moments.data.local.CallsUsedUp>("calls used up are an error, so Photon answers") {
+        assertFailsWith<CallsUsedUp>("calls used up are an error, so Photon answers") {
             parseTencent("""{"status":121,"message":"此key每日调用量已达到上限"}""")
         }
     }
@@ -124,7 +133,7 @@ class PlaceSearchTest {
             """.trimIndent(),
         )
         assertEquals(listOf("某某面馆(某商场店)", "某某大厦"), around.map { it.name })
-        assertTrue(kotlin.math.abs(around[0].fix.latitude - here.latitude) < 1e-6 && kotlin.math.abs(around[0].fix.longitude - here.longitude) < 1e-6, "shifted back to WGS 84")
+        assertTrue(abs(around[0].fix.latitude - here.latitude) < 1e-6 && abs(around[0].fix.longitude - here.longitude) < 1e-6, "shifted back to WGS 84")
         assertEquals("某路 1 号 B1 层", around[0].address)
         assertNull(around[1].address, "an empty field comes as []")
         assertEquals(PlaceSource("amap", "B0TEST0001"), around[0].source)
@@ -140,7 +149,7 @@ class PlaceSearchTest {
             """.trimIndent(),
         )
         assertEquals(listOf("某某咖啡"), tips.map { it.name })
-        assertFailsWith<cc.hyoban.moments.data.local.CallsUsedUp>("calls used up are an error, so Tencent or Photon answers") {
+        assertFailsWith<CallsUsedUp>("calls used up are an error, so Tencent or Photon answers") {
             parseAmap("""{"status":"0","info":"DAILY_QUERY_OVER_LIMIT","infocode":"10003"}""")
         }
     }
@@ -193,14 +202,14 @@ class PlaceSearchTest {
         }.build()
         fun search(tencentFirst: Boolean) = PlaceSearch({ "https://photon.invalid" }, { "t" }, { "a" }, { tencentFirst }, client)
         val places = search(tencentFirst = false)
-        val first = kotlinx.coroutines.runBlocking { places.china(Fix(31.2, 121.4)) }
+        val first = runBlocking { places.china(Fix(31.2, 121.4)) }
         assertEquals(listOf("某某店"), first?.map { it.name })
         assertEquals(listOf("/v5/place/around", "/ws/place/v1/explore", "/v3/geocode/regeo", "/ws/geocoder/v1/"), asked)
         asked.clear()
-        kotlinx.coroutines.runBlocking { places.china(Fix(31.3, 121.5)) }
+        runBlocking { places.china(Fix(31.3, 121.5)) }
         assertEquals(listOf("/v3/geocode/regeo", "/ws/geocoder/v1/"), asked, "the used-up place searches aren't asked again today")
         asked.clear()
-        kotlinx.coroutines.runBlocking { search(tencentFirst = true).china(Fix(31.2, 121.4)) }
+        runBlocking { search(tencentFirst = true).china(Fix(31.2, 121.4)) }
         assertEquals(listOf("/ws/place/v1/explore", "/v5/place/around", "/ws/geocoder/v1/"), asked, "Tencent chosen, each pair turns round")
     }
 
@@ -219,7 +228,7 @@ class PlaceSearchTest {
             okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("OK")
                 .body(body.toResponseBody()).build()
         }.build()
-        fun search(tencentFirst: Boolean, emptyHost: String = "") = kotlinx.coroutines.runBlocking {
+        fun search(tencentFirst: Boolean, emptyHost: String = "") = runBlocking {
             asked.clear()
             PlaceSearch({ "https://photon.invalid" }, { "t" }, { "a" }, { tencentFirst }, client(emptyHost)).search("某店", Fix(31.2, 121.4)).map { it.name }
         }
@@ -233,20 +242,20 @@ class PlaceSearchTest {
 
     @Test
     fun `a place picked from a map service keeps its id, and is found by it again`() {
-        val picked = cc.hyoban.moments.ui.compose.PlaceChoice.New("某某咖啡", Fix(31.2, 121.4), PlaceKind.CAFE, PlaceSource("amap", "B0TEST0002"))
+        val picked = PlaceChoice.New("某某咖啡", Fix(31.2, 121.4), PlaceKind.CAFE, PlaceSource("amap", "B0TEST0002"))
         val place = picked.toPlace("2026-11-04T12:00:00+08:00")
-        val text = cc.hyoban.moments.data.spec.Spec.json.encodeToString(cc.hyoban.moments.data.spec.Place.serializer(), place)
-        val source = kotlinx.serialization.json.Json.parseToJsonElement(text).jsonObject["source"]!!.jsonObject
+        val text = Spec.json.encodeToString(Place.serializer(), place)
+        val source = Json.parseToJsonElement(text).jsonObject["source"]!!.jsonObject
         assertEquals("amap", source["app"]!!.jsonPrimitive.content)
         assertEquals("B0TEST0002", source["venue"]!!.jsonPrimitive.content)
-        val read = cc.hyoban.moments.data.spec.Spec.json.decodeFromString(cc.hyoban.moments.data.spec.Place.serializer(), text)
+        val read = Spec.json.decodeFromString(Place.serializer(), text)
         assertEquals("cafe", read.kind)
-        assertEquals(mapOf(PlaceSource("amap", "B0TEST0002") to "p1"), bySource(mapOf("p1" to read, "p2" to read.copy(extra = kotlinx.serialization.json.JsonObject(emptyMap())))))
+        assertEquals(mapOf(PlaceSource("amap", "B0TEST0002") to "p1"), bySource(mapOf("p1" to read, "p2" to read.copy(extra = JsonObject(emptyMap())))))
     }
 
     @Test
     fun `the app's kinds are the spec's, in its order`() {
-        val schema = java.io.File("../../../data/schema/places.schema.json").readText()
+        val schema = File("../../../data/schema/places.schema.json").readText()
         val kinds = Regex("\"kind\"\\s*:\\s*\\{[^}]*?\"enum\"\\s*:\\s*\\[([^\\]]*)\\]").find(schema)!!.groupValues[1]
             .split(',').map { it.trim().trim('"') }
         assertEquals(kinds, PlaceKind.entries.map { it.value })

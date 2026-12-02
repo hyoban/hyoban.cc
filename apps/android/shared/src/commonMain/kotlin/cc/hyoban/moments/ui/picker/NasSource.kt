@@ -55,22 +55,35 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
+import cc.hyoban.moments.AppContainer
+import cc.hyoban.moments.data.local.Photos
+import cc.hyoban.moments.data.spec.MomentRecord
+import cc.hyoban.moments.nas.NasOption
+import cc.hyoban.moments.nas.NasQuery
+import cc.hyoban.moments.ui.LocalDevice
+import cc.hyoban.moments.ui.LocalSettings
+import cc.hyoban.moments.ui.viewer.MotionSource
+import cc.hyoban.moments.ui.viewer.PLAYED_VIDEOS
+import cc.hyoban.moments.ui.viewer.ReadAhead
+import cc.hyoban.moments.ui.viewer.ViewedMedia
+import cc.hyoban.moments.ui.viewer.ViewedStill
+import java.io.IOException
 
 /** The NAS's photos, asked for only once they are listed, and its albums then, for the title's menu. */
 @Composable
-fun rememberNas(container: cc.hyoban.moments.AppContainer, deletion: Deletion): NasSource {
-    val device = cc.hyoban.moments.ui.LocalDevice.current
+fun rememberNas(container: AppContainer, deletion: Deletion): NasSource {
+    val device = LocalDevice.current
     val scope = rememberCoroutineScope()
     val source = remember { NasSource(container.nas, device::toast, scope, deletion) }
     val moments by container.shownMoments.collectAsStateWithLifecycle()
     source.linked = remember(moments) { nasLinked(moments) }
     // While 地点 is drawn, a photo in a Moment is on the map as that Moment's place already.
-    source.hideLinked = cc.hyoban.moments.ui.LocalSettings.current.mapPlaces
+    source.hideLinked = LocalSettings.current.mapPlaces
     return source
 }
 
 /** Each NAS photo a Moment's photo or video is linked to, by its id there, and that Moment's uid. */
-fun nasLinked(moments: List<cc.hyoban.moments.data.spec.MomentRecord>): Map<Long, String> = buildMap {
+fun nasLinked(moments: List<MomentRecord>): Map<Long, String> = buildMap {
     moments.forEach { record -> record.media.forEach { media -> media.nas?.let { put(it.id, record.uid) } } }
 }
 
@@ -100,7 +113,7 @@ class NasSource(
      * The timeline's days under each of the NAS's own conditions, while the page is open: another
      * time chosen lays the timeline out from them at once, rather than asking again.
      */
-    private val timelineDays = mutableMapOf<cc.hyoban.moments.nas.NasQuery, List<NasDay>>()
+    private val timelineDays = mutableMapOf<NasQuery, List<NasDay>>()
 
     /** Each album's days seen so far, whatever the time chosen, for the filter's years: an album has no days to ask for. */
     val albumDays = mutableMapOf<String, MutableSet<LocalDate>>()
@@ -304,10 +317,10 @@ data class NasListing(val nas: NasSource, val album: NasAlbum?) : Listing {
     }
 
     @Composable
-    override fun exifOptions(filter: PhotoFilter): Map<String, List<cc.hyoban.moments.nas.NasOption>>? {
+    override fun exifOptions(filter: PhotoFilter): Map<String, List<NasOption>>? {
         if (album != null) return null
         val query = filter.nasQuery
-        return produceState<Map<String, List<cc.hyoban.moments.nas.NasOption>>?>(null, query) {
+        return produceState<Map<String, List<NasOption>>?>(null, query) {
             value = try { nas.nas.options(query) } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 logWarning("Moments", "nas: filter options not read", e)
@@ -360,7 +373,7 @@ data class NasSlot(val list: NasList, val index: Int, override val day: LocalDat
     @Composable override fun description() = stringResource(Res.string.section_nas)
     @Composable override fun place(): String? = null
     @Composable override fun rememberDetails(): PhotoDetails? = null
-    @Composable override fun rememberStill(active: Boolean) = cc.hyoban.moments.ui.viewer.ViewedStill(1f)
+    @Composable override fun rememberStill(active: Boolean) = ViewedStill(1f)
 }
 
 /** A photo of the NAS's; in its timeline, under the day the timeline puts it, [listedDay]. */
@@ -370,7 +383,7 @@ data class NasPick(val photo: NasPhoto, override val source: NasSource, val list
     override val linkedMoment get() = source.linked[photo.id]
 
     /** A video only where the device can add one; elsewhere it is looked at alone. */
-    override val choosable get() = !photo.video || cc.hyoban.moments.data.local.Photos.copiesVideos
+    override val choosable get() = !photo.video || Photos.copiesVideos
     override val kind get() = when {
         photo.video -> PhotoKind.VIDEO
         photo.live -> PhotoKind.LIVE
@@ -385,23 +398,23 @@ data class NasPick(val photo: NasPhoto, override val source: NasSource, val list
         else -> MediaType.IMAGE
     }
 
-    override val playable get() = photo.mime in cc.hyoban.moments.ui.viewer.PLAYED_VIDEOS
+    override val playable get() = photo.mime in PLAYED_VIDEOS
 
     /**
      * A video played from the NAS, as much of it as is watched; a live photo's clip once its page is
      * first shown, read as a Moment's linked to it is ([clipOf]).
      */
     @Composable
-    override fun rememberClip(active: Boolean): cc.hyoban.moments.ui.viewer.MotionSource? =
-        produceState<cc.hyoban.moments.ui.viewer.MotionSource?>(null, key, active) {
+    override fun rememberClip(active: Boolean): MotionSource? =
+        produceState<MotionSource?>(null, key, active) {
             if (!active || value != null) return@produceState
             value = when {
                 photo.video -> if (playable) runCatching { source.nas.original(photo) }.getOrNull()
-                    ?.let { (url, headers) -> cc.hyoban.moments.ui.viewer.MotionSource(url, headers = headers) } else null
+                    ?.let { (url, headers) -> MotionSource(url, headers = headers) } else null
                 // Not read at all is tried again next time rather than taken for a still.
                 photo.live -> try {
                     source.nas.clipOf(photo)
-                } catch (e: kotlinx.coroutines.CancellationException) {
+                } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
                     null
@@ -416,7 +429,7 @@ data class NasPick(val photo: NasPhoto, override val source: NasSource, val list
      * the fetch stops.
      */
     @Composable
-    override fun rememberStill(active: Boolean): cc.hyoban.moments.ui.viewer.ViewedStill {
+    override fun rememberStill(active: Boolean): ViewedStill {
         val small by rememberThumb(this)
         val large by rememberThumb(this, size = 1440)
         val shown = large ?: small
@@ -440,7 +453,7 @@ data class NasPick(val photo: NasPhoto, override val source: NasSource, val list
                 }
             }
         }
-        return cc.hyoban.moments.ui.viewer.ViewedStill(shape, thumb = shown, model = original, loading = loading)
+        return ViewedStill(shape, thumb = shown, model = original, loading = loading)
     }
 
     /** One read already, at once, so a tile scrolled back to shows it in its first frame rather than blank. */
@@ -452,7 +465,7 @@ data class NasPick(val photo: NasPhoto, override val source: NasSource, val list
         source.nas.thumbnail(photo, if (size > 320) NasProtocol.BIG else NasProtocol.SMALL)
 
     /** Its big thumbnail and the start of its original (its EXIF, kept), then the original itself, fetched ahead so turning to it shows it whole. */
-    override fun ahead(from: cc.hyoban.moments.ui.viewer.ViewedMedia, reading: cc.hyoban.moments.ui.viewer.ReadAhead) {
+    override fun ahead(from: ViewedMedia, reading: ReadAhead) {
         source.prefetch(photo)
         (from as? NasPick)?.let { source.prefetchOriginal(photo, after = it.photo) }
     }
@@ -509,7 +522,7 @@ class NasPlaces(private val source: NasSource, private val scope: CoroutineScope
     /** When its photos were taken, but those in a Moment while the places show them, as the NAS's clock had it there, read as this device's zone. */
     override val taken: Map<Long, Long>? by derivedStateOf {
         val linked = if (source.hideLinked) source.linked else emptyMap()
-        val zone = java.time.ZoneId.systemDefault()
+        val zone = ZoneId.systemDefault()
         timeline?.values?.mapNotNull { photo ->
             photo.taken?.takeIf { !photo.video && photo.id !in linked }?.let { photo.id to it.atZone(zone).toInstant().toEpochMilli() }
         }?.toMap()
@@ -541,7 +554,7 @@ class NasPlaces(private val source: NasSource, private val scope: CoroutineScope
             if (e is CancellationException) throw e
             logWarning("Moments", "nas: places not read", e)
             // Away from the NAS, what was kept stays without a word.
-            if (this.read == null) failure = (e as? NasException)?.failure ?: if (e is java.io.IOException) NasFailure.UNREACHABLE else NasFailure.OTHER
+            if (this.read == null) failure = (e as? NasException)?.failure ?: if (e is IOException) NasFailure.UNREACHABLE else NasFailure.OTHER
         }
         if (failure == null) try {
             timeline = nas.everyPhoto().associateBy { it.id }
@@ -735,7 +748,7 @@ class NasList(
             if (e is CancellationException) throw e
             logWarning("Moments", "nas: photos not read", e)
             // Only a listing with nothing read says so; a page further on is asked for again when it is come to.
-            if (photos.none { it != null }) failure = (e as? NasException)?.failure ?: if (e is java.io.IOException) NasFailure.UNREACHABLE else NasFailure.OTHER
+            if (photos.none { it != null }) failure = (e as? NasException)?.failure ?: if (e is IOException) NasFailure.UNREACHABLE else NasFailure.OTHER
         } finally { reading -= page }
     }
 
@@ -767,7 +780,7 @@ class NasList(
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             logWarning("Moments", "nas: photos not read", e)
-            if (photos.isEmpty()) failure = (e as? NasException)?.failure ?: if (e is java.io.IOException) NasFailure.UNREACHABLE else NasFailure.OTHER
+            if (photos.isEmpty()) failure = (e as? NasException)?.failure ?: if (e is IOException) NasFailure.UNREACHABLE else NasFailure.OTHER
         } finally { reading -= SIFTING }
     }
 

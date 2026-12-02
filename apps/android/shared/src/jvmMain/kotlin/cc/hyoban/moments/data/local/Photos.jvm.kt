@@ -15,6 +15,7 @@ import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneId
 import javax.imageio.ImageIO
+import java.io.InputStream
 
 /** A file on the computer, by its `file:` address, as the records keep a local copy's. */
 actual abstract class PhotoRef {
@@ -41,7 +42,7 @@ actual object Photos {
     /** A video isn't made a poster of here yet, so it isn't added. */
     actual val copiesVideos = false
 
-    actual fun open(ref: PhotoRef): java.io.InputStream? = runCatching { ref.file.inputStream() }.getOrNull()
+    actual fun open(ref: PhotoRef): InputStream? = runCatching { ref.file.inputStream() }.getOrNull()
 
     actual suspend fun read(ref: PhotoRef): PhotoInfo = withContext(Dispatchers.IO) {
         val file = ref.file

@@ -8,6 +8,10 @@ import kotlinx.serialization.json.JsonObject
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.time.OffsetDateTime
+import kotlin.math.abs
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 
 // What publishing sends beside the Moments, from the store that is the phone's own: the
 // ledger's public bills. Each is private until said public; what is public of it is worked out
@@ -49,8 +53,8 @@ fun Outside.asKept(sent: Map<String, JsonObject>, kept: Map<String, JsonObject>)
 /** Whether two bill parts say the same, a figure the same whether written `88` or `88.0`. */
 fun samePart(a: JsonObject, b: JsonObject): Boolean = a.keys == b.keys && a.all { (key, value) ->
     val other = b.getValue(key)
-    val x = (value as? kotlinx.serialization.json.JsonPrimitive)?.takeUnless { it.isString }?.content?.toDoubleOrNull()
-    val y = (other as? kotlinx.serialization.json.JsonPrimitive)?.takeUnless { it.isString }?.content?.toDoubleOrNull()
+    val x = (value as? JsonPrimitive)?.takeUnless { it.isString }?.content?.toDoubleOrNull()
+    val y = (other as? JsonPrimitive)?.takeUnless { it.isString }?.content?.toDoubleOrNull()
     if (x != null && y != null) x == y else value == other
 }
 
@@ -115,7 +119,7 @@ val BillChange.onlyMoves: Boolean
  */
 private fun JsonObject?.isPublished(published: String?): Boolean {
     if (this == null || published == null) return this == null && published == null
-    val site = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(published) as? JsonObject }.getOrNull() ?: return false
+    val site = runCatching { Json.parseToJsonElement(published) as? JsonObject }.getOrNull() ?: return false
     return samePart(this, site)
 }
 
@@ -125,8 +129,8 @@ private fun JsonObject?.isPublished(published: String?): Boolean {
  * site has it.
  */
 private fun SiteSpot.movedFrom(txn: Txn): Boolean {
-    val at = runCatching { java.time.OffsetDateTime.parse(at).toEpochSecond() }.getOrNull() ?: return false
-    val ended = end?.let { runCatching { java.time.OffsetDateTime.parse(it).toEpochSecond() }.getOrNull() }
+    val at = runCatching { OffsetDateTime.parse(at).toEpochSecond() }.getOrNull() ?: return false
+    val ended = end?.let { runCatching { OffsetDateTime.parse(it).toEpochSecond() }.getOrNull() }
     return at != Math.floorDiv(txn.time, 1000L) || place != txn.place || ended != txn.end?.let { Math.floorDiv(it, 1000L) }
 }
 
@@ -154,7 +158,7 @@ fun Ledger.reverted(change: BillChange, now: Long = System.currentTimeMillis()):
     if (writtenSincePublished(change)) return null
     change.undo()?.let { return change.txn.copy(visibility = it, updatedAt = now) }
     val txn = txnsById[change.txn.id] ?: change.txn
-    val site = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(txn.published ?: return null) as? JsonObject }.getOrNull() ?: return null
+    val site = runCatching { Json.parseToJsonElement(txn.published ?: return null) as? JsonObject }.getOrNull() ?: return null
     fun text(key: String) = site.text(key)?.takeIf(String::isNotBlank)
     val kind = text("kind")?.let { k -> TxnKind.entries.firstOrNull { it.value == k } } ?: txn.kind
     val amount = text("amount")?.toDoubleOrNull()?.let { Math.round(it * 100) } ?: txn.amount
@@ -175,10 +179,10 @@ fun Ledger.reverted(change: BillChange, now: Long = System.currentTimeMillis()):
         updatedAt = now,
     )
     val moved = change.site?.let { spot ->
-        runCatching { java.time.OffsetDateTime.parse(spot.at) }.getOrNull()?.let { at ->
+        runCatching { OffsetDateTime.parse(spot.at) }.getOrNull()?.let { at ->
             back.copy(
                 time = at.toInstant().toEpochMilli(), offsetMinutes = at.offset.totalSeconds / 60, place = spot.place,
-                end = spot.end?.let { runCatching { java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() },
+                end = spot.end?.let { runCatching { OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() },
             )
         }
     }
@@ -208,7 +212,7 @@ data class SiteBill(val uid: String, val at: String, val part: JsonObject, val m
 fun Ledger.readoptions(site: List<SiteBill>): Map<String, SiteBill> {
     val taken = (txns.map(Txn::id) + gone.map(Txn::id) + txns.mapNotNull(Txn::carrier)).toSet()
     val open = site.filter { it.uid !in taken }
-        .mapNotNull { bill -> runCatching { java.time.OffsetDateTime.parse(bill.at).toInstant().toEpochMilli() }.getOrNull()?.let { it to bill } }
+        .mapNotNull { bill -> runCatching { OffsetDateTime.parse(bill.at).toInstant().toEpochMilli() }.getOrNull()?.let { it to bill } }
         .toMutableList()
     val out = mutableMapOf<String, SiteBill>()
     val siteUids = site.mapTo(HashSet()) { it.uid }
@@ -216,10 +220,10 @@ fun Ledger.readoptions(site: List<SiteBill>): Map<String, SiteBill> {
         // One the site has under its own id is its already.
         if (txn.published != null || txn.id in siteUids || (txn.kind != TxnKind.EXPENSE && txn.kind != TxnKind.INCOME)) continue
         val same = open.filter { (time, bill) ->
-            kotlin.math.abs(time - txn.time) <= SAME_BILL_MS &&
+            abs(time - txn.time) <= SAME_BILL_MS &&
                 bill.part.text("kind") == txn.kind.value && bill.part.text("currency") == txn.currency &&
-                bill.part.text("amount")?.toDoubleOrNull()?.let { kotlin.math.abs(it * 100 - txn.amount) < 0.5 } == true
-        }.minByOrNull { (time, _) -> kotlin.math.abs(time - txn.time) } ?: continue
+                bill.part.text("amount")?.toDoubleOrNull()?.let { abs(it * 100 - txn.amount) < 0.5 } == true
+        }.minByOrNull { (time, _) -> abs(time - txn.time) } ?: continue
         open.remove(same)
         out[txn.id] = same.second
     }
@@ -229,7 +233,7 @@ fun Ledger.readoptions(site: List<SiteBill>): Map<String, SiteBill> {
 /** How far apart a bill here and the site's can be and still be the same, as an import finds them. */
 private const val SAME_BILL_MS = 10 * 60_000L
 
-private fun JsonObject.text(key: String) = (get(key) as? kotlinx.serialization.json.JsonPrimitive)?.content
+private fun JsonObject.text(key: String) = (get(key) as? JsonPrimitive)?.content
 
 /** A bill alone as an entry, at its local time. */
 fun BillChange.entry(): JsonObject = Entries.bill(

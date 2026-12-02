@@ -54,6 +54,14 @@ import cc.hyoban.moments.data.money.formatMoney
 import cc.hyoban.moments.ui.LocalSettings
 import cc.hyoban.moments.ui.format.formatDay
 import java.time.format.DateTimeFormatter
+import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.text.style.TextAlign
+import cc.hyoban.moments.plugins.timeRange
+import cc.hyoban.moments.ui.design.LocalContentColor
+import cc.hyoban.moments.ui.design.LocalDesktop
+import cc.hyoban.moments.ui.design.LocalIconSize
+import cc.hyoban.moments.ui.theme.Corners
 
 /** Where the ledger's pages lead, to each other and to the Moments' own. */
 class LedgerNav(
@@ -155,7 +163,7 @@ fun RefundTag(txn: Txn, ledger: Ledger, modifier: Modifier = Modifier) {
         style = AppTheme.typography.caption,
         color = tokens.tx2,
         maxLines = 1,
-        modifier = modifier.padding(top = Space.xs).background(tokens.fill, cc.hyoban.moments.ui.theme.Corners.full).padding(horizontal = Space.s),
+        modifier = modifier.padding(top = Space.xs).background(tokens.fill, Corners.full).padding(horizontal = Space.s),
     )
 }
 
@@ -407,7 +415,7 @@ fun txnTitle(txn: Txn, ledger: Ledger): String = when (txn.kind) {
 val TIME = DateTimeFormatter.ofPattern("HH:mm")
 
 /** A bill's time as its rows show it: `10:02`, or with its end `10:02–12:40` (the end's day too when it is another). */
-fun Txn.timeText(): String = cc.hyoban.moments.plugins.timeRange(at, endAt)
+fun Txn.timeText(): String = timeRange(at, endAt)
 
 /**
  * What is said under a bill's name: its note, its account and its time, what sets it apart;
@@ -438,7 +446,7 @@ fun txnSupporting(txn: Txn, ledger: Ledger, showDate: Boolean = false, withTime:
  */
 @Composable
 fun TxnRow(txn: Txn, ledger: Ledger, onClick: () -> Unit, modifier: Modifier = Modifier, showDate: Boolean = false, showBook: Boolean = false) {
-    if (cc.hyoban.moments.ui.design.LocalDesktop.current) {
+    if (LocalDesktop.current) {
         DesktopTxnRow(txn, ledger, onClick, modifier, showDate, showBook)
         return
     }
@@ -478,7 +486,7 @@ fun Modifier.clickableRow(onClick: () -> Unit): Modifier = clickable(onClick = o
  */
 @Composable
 private fun DesktopTxnRow(txn: Txn, ledger: Ledger, onClick: () -> Unit, modifier: Modifier, showDate: Boolean, showBook: Boolean) {
-    androidx.compose.foundation.layout.Row(
+    Row(
         modifier.fillMaxWidth().heightIn(min = 40.dp).clickableRow(onClick).padding(horizontal = 12.dp).testTag("bill_${txn.id}"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -490,7 +498,7 @@ private fun DesktopTxnRow(txn: Txn, ledger: Ledger, onClick: () -> Unit, modifie
             // A bill that ended takes its range, its column wider for it.
             modifier = Modifier.width((if (showDate) 88.dp else 44.dp) + (if (txn.end != null) 52.dp else 0.dp)),
         )
-        androidx.compose.runtime.CompositionLocalProvider(cc.hyoban.moments.ui.design.LocalIconSize provides 18.dp, cc.hyoban.moments.ui.design.LocalContentColor provides tokens.tx2) {
+        CompositionLocalProvider(LocalIconSize provides 18.dp, LocalContentColor provides tokens.tx2) {
             Icon(txnIcon(txn, ledger), contentDescription = null)
         }
         Text(
@@ -513,7 +521,7 @@ private fun DesktopTxnRow(txn: Txn, ledger: Ledger, onClick: () -> Unit, modifie
             billAmount(txn, ledger),
             style = AppTheme.typography.body,
             color = amountColor(txn),
-            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            textAlign = TextAlign.End,
             maxLines = 1,
             modifier = Modifier.widthIn(min = 110.dp),
         )

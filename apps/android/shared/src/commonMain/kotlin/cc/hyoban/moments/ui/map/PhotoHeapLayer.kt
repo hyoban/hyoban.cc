@@ -62,6 +62,8 @@ import org.maplibre.compose.util.MaplibreComposable
 import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.Point
+import java.time.LocalDate
+import org.maplibre.compose.layers.FeaturesClickHandler
 
 // 地图's photos (09 地图的照片) as the atlas draws them: symbol layers of their own, so they
 // move with the map in the frame it draws rather than following its camera a frame or more
@@ -126,13 +128,13 @@ internal class PhotoHeaps(
 
 /** [places]' photos laid out for the atlas off the main thread; null until they are read. */
 @Composable
-internal fun rememberPhotoHeaps(places: Places?, days: ClosedRange<java.time.LocalDate>?, names: PhotoNames): PhotoHeaps? {
+internal fun rememberPhotoHeaps(places: Places?, days: ClosedRange<LocalDate>?, names: PhotoNames): PhotoHeaps? {
     LaunchedEffect(places) { places?.load() }
     val all = places?.spots
     var heaps by remember { mutableStateOf<PhotoHeaps?>(null) }
     LaunchedEffect(places, all, days) {
         heaps = if (places == null || all == null) null else withContext(Dispatchers.Default) {
-            val spots = if (days == null) all else all.filter { spot -> spot.day?.let { java.time.LocalDate.ofEpochDay(it) in days } == true }
+            val spots = if (days == null) all else all.filter { spot -> spot.day?.let { LocalDate.ofEpochDay(it) in days } == true }
             val numbers = names.name(spots)
             val nameOf = HashMap<Pair<Int, Long>, Int>(spots.size * 2)
             val features = spots.mapIndexed { i, spot ->
@@ -171,7 +173,7 @@ internal fun PhotoHeapLayer(heaps: PhotoHeaps) {
         )
     }
     val cover = feature["k"].asNumber() % const(NameSpan.toInt())
-    val onClick: org.maplibre.compose.layers.FeaturesClickHandler = { features ->
+    val onClick: FeaturesClickHandler = { features ->
         val hit = features.firstOrNull()
         val handle = mapState.style.sources[source]
         if (hit == null || handle == null) {

@@ -3,6 +3,7 @@ package cc.hyoban.moments.footprints
 import java.io.Writer
 import java.time.Instant
 import kotlin.math.*
+import cc.hyoban.moments.data.local.greatCircleMetres
 
 /** Original WGS84 fixes, kept independently of the site's places and inferred routes. */
 data class TrackPoint(
@@ -34,7 +35,7 @@ const val TRACK_GAP_MS = 45_000L
 const val MAX_TRACK_ACCURACY = 50.0
 
 fun distanceMetres(a: TrackPoint, b: TrackPoint): Double =
-    cc.hyoban.moments.data.local.greatCircleMetres(a.latitude, a.longitude, b.latitude, b.longitude)
+    greatCircleMetres(a.latitude, a.longitude, b.latitude, b.longitude)
 
 enum class FixDecision {
     ACCEPT, NOT_RECORDING, INVALID_COORDINATES, INACCURATE, STALE, FUTURE,

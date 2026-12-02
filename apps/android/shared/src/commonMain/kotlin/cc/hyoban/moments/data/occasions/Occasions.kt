@@ -10,6 +10,8 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import com.nlf.calendar.Solar
+import kotlin.math.abs
 
 // The occasions (packages/data-spec's `occasion` part), each on an entry of the day it started: a
 // birthday on the day of birth, an anniversary on the day the thing happened, a deadline on its
@@ -162,7 +164,7 @@ data class OccasionEdit(
 /** The Chinese lunar calendar as China publishes it (lunar-java's tables); a leap month is negative there. */
 object ChineseLunar : Lunar {
     override fun of(day: LocalDate): LunarDay {
-        val lunar = com.nlf.calendar.Solar.fromYmd(day.year, day.monthValue, day.dayOfMonth).lunar
-        return LunarDay(month = kotlin.math.abs(lunar.month), day = lunar.day, leap = lunar.month < 0)
+        val lunar = Solar.fromYmd(day.year, day.monthValue, day.dayOfMonth).lunar
+        return LunarDay(month = abs(lunar.month), day = lunar.day, leap = lunar.month < 0)
     }
 }

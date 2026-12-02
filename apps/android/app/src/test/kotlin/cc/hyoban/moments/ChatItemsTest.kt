@@ -12,6 +12,8 @@ import cc.hyoban.moments.ui.feed.at
 import cc.hyoban.moments.ui.feed.chatItems
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import cc.hyoban.moments.data.spec.MomentRecord
+import cc.hyoban.moments.ledger.AutoLinks
 
 class ChatItemsTest {
     private fun bill(id: String, minute: Long) = Txn(id, "book", TxnKind.EXPENSE, 1_700_000_000_000L + minute * 60_000L, 480, 100, "CNY")
@@ -40,14 +42,14 @@ class ChatItemsTest {
     @Test
     fun `a bill goes with the one Moment or check-in its time overlaps, and with none when several do`() {
         val at = "2023-11-14T22:13:20Z" // 1_700_000_000_000
-        val moment = cc.hyoban.moments.data.spec.MomentRecord(uid = "m", occurredAt = at, text = "noodles", createdAt = at, updatedAt = at)
-        val links = cc.hyoban.moments.ledger.AutoLinks(listOf(moment), listOf(Checkin("t", "2023-11-14T22:14:20Z", "Shop")))
+        val moment = MomentRecord(uid = "m", occurredAt = at, text = "noodles", createdAt = at, updatedAt = at)
+        val links = AutoLinks(listOf(moment), listOf(Checkin("t", "2023-11-14T22:14:20Z", "Shop")))
         assertEquals("m", links.of(bill("a", 0)))
         assertEquals("t", links.of(bill("b", 1)))
         assertEquals(null, links.of(bill("c", 2)), "a minute off overlaps nothing")
         val lasting = bill("d", 0).let { it.copy(end = it.time + 60_000) }
         assertEquals(null, links.of(lasting), "over both")
-        val same = cc.hyoban.moments.ledger.AutoLinks(listOf(moment), listOf(Checkin("s", at, "Cafe")))
+        val same = AutoLinks(listOf(moment), listOf(Checkin("s", at, "Cafe")))
         assertEquals(null, same.of(bill("e", 0)), "a Moment and a check-in at its time")
     }
 
@@ -55,7 +57,7 @@ class ChatItemsTest {
     fun `a bill goes with the stay its time overlaps to the minute, ends included, unless another record's does too`() {
         val mall = Checkin("mall", "2023-11-14T22:00:00Z", "Mall", end = "2023-11-14T23:00:00Z")
         val shop = Checkin("shop", "2023-11-14T22:10:00Z", "Shop", end = "2023-11-14T22:20:00Z")
-        val links = cc.hyoban.moments.ledger.AutoLinks(emptyList(), listOf(mall, shop))
+        val links = AutoLinks(emptyList(), listOf(mall, shop))
         assertEquals(null, links.of(bill("a", 0)), "in the shop, so in the mall too")
         assertEquals("mall", links.of(bill("b", 30)))
         assertEquals(null, links.of(bill("c", 70)), "after the stay")
@@ -63,9 +65,9 @@ class ChatItemsTest {
         // Told apart to the minute: a bill written at 22:10 is in a stay that began at 22:10:28.
         val late = Checkin("late", "2023-11-14T22:10:28Z", "Noodles", end = "2023-11-14T22:34:00Z")
         val written = Txn("w", "book", TxnKind.EXPENSE, 1_700_000_000_000L - 200_000L, 480, 100, "CNY") // 22:10:00
-        assertEquals("late", cc.hyoban.moments.ledger.AutoLinks(emptyList(), listOf(late)).of(written))
-        assertEquals(null, cc.hyoban.moments.ledger.AutoLinks(emptyList(), listOf(late)).of(written.copy(time = written.time - 60_000)), "a minute before")
+        assertEquals("late", AutoLinks(emptyList(), listOf(late)).of(written))
+        assertEquals(null, AutoLinks(emptyList(), listOf(late)).of(written.copy(time = written.time - 60_000)), "a minute before")
         val plain = Checkin("p", "2023-11-14T22:10:00Z", "Cafe")
-        assertEquals(null, cc.hyoban.moments.ledger.AutoLinks(emptyList(), listOf(plain)).of(bill("e", 0)), "a check-in with no end covers only its very minute")
+        assertEquals(null, AutoLinks(emptyList(), listOf(plain)).of(bill("e", 0)), "a check-in with no end covers only its very minute")
     }
 }

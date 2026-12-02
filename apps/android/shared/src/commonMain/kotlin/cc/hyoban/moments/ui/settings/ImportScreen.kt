@@ -23,6 +23,7 @@ import cc.hyoban.moments.ui.design.Text
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.tokens
 import org.jetbrains.compose.resources.stringResource
+import cc.hyoban.moments.plugins.Points
 
 /** 导入: Swarm's export into the check-ins; the ledger's and the footprints' imports are on their own settings. */
 @Composable
@@ -40,7 +41,7 @@ fun ImportScreen(container: AppContainer, onBack: () -> Unit) {
             ) {
                 // Each source under the module it feeds, so one turned off (记录项) isn't offered.
                 val settings = LocalSettings.current
-                cc.hyoban.moments.plugins.Plugins.registry.on(cc.hyoban.moments.plugins.Points.imports, settings::isOn).forEach { it.Group(container) }
+                Plugins.registry.on(Points.imports, settings::isOn).forEach { it.Group(container) }
                 // Opened by a link with every one of them off: why there is nothing here.
                 if (!Plugins.imports(settings)) Text(
                     stringResource(Res.string.import_none),

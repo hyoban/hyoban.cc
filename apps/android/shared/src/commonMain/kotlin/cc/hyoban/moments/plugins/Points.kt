@@ -28,6 +28,16 @@ import cc.hyoban.moments.ui.trips.LegStop
 import cc.hyoban.moments.ui.trips.TripFacet
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.StringResource
+import cc.hyoban.moments.data.ai.NoteSearch
+import cc.hyoban.moments.data.ai.PlanTool
+import cc.hyoban.moments.data.swarm.SwarmImport
+import cc.hyoban.moments.data.things.Checkins
+import cc.hyoban.moments.footprints.FootprintRecording
+import cc.hyoban.moments.ledger.LedgerSource
+import cc.hyoban.moments.nas.Nas
+import cc.hyoban.moments.ui.map.AtlasFootprintsOnMap
+import cc.hyoban.moments.ui.map.MapOverlayActions
+import cc.hyoban.moments.ui.publish.PartDiff
 
 /** The points every device's pages read, each listed with what goes in it. */
 object Points {
@@ -86,10 +96,10 @@ object Points {
     val tripFacets = Point<TripFacet>("trip-facets")
 
     /** What 发布更改 lists of a part that changed, field by field: one for each part but the words and photos. */
-    val partDiffs = Point<cc.hyoban.moments.ui.publish.PartDiff>("part-diffs")
+    val partDiffs = Point<PartDiff>("part-diffs")
 
     /** What 和 AI 规划's model may look up, offered after suggest_plan in their order. */
-    val planTools = Point<cc.hyoban.moments.data.ai.PlanTool>("plan-tools")
+    val planTools = Point<PlanTool>("plan-tools")
 
     /** A group on a settings page after the page's own, by its order there. */
     val settingsGroups = Point<SettingsGroup>("settings-groups")
@@ -113,29 +123,29 @@ object Services {
     val dayTracks = Service<Footprints>("day-tracks")
 
     /** The ledger: the phone's own store, written there; the phone backup's on the Mac, only read. */
-    val ledger = Service<cc.hyoban.moments.ledger.LedgerSource>("ledger")
+    val ledger = Service<LedgerSource>("ledger")
 
     /** The footprints: the phone's own store; the phone backup's on the Mac. */
     val footprints = Service<Footprints>("footprints")
 
     /** Recording the footprints, and exporting or deleting them: the phone's; none on the Mac, which only shows them. */
-    val footprintRecording = Service<cc.hyoban.moments.footprints.FootprintRecording>("footprint-recording")
+    val footprintRecording = Service<FootprintRecording>("footprint-recording")
 
     /** The owner's UGREEN NAS, whose photos 相册 lists, kept as the device keeps its settings. */
-    val nas = Service<cc.hyoban.moments.nas.Nas>("nas")
+    val nas = Service<Nas>("nas")
 
     /** Swarm's check-ins brought in from its export, their photos beside the device's own Moments'. */
-    val swarm = Service<cc.hyoban.moments.data.swarm.SwarmImport>("swarm")
+    val swarm = Service<SwarmImport>("swarm")
 
     /** Where planning with AI searches Xiaohongshu's notes: the phone's website session; none on the Mac. */
-    val noteSearch = Service<cc.hyoban.moments.data.ai.NoteSearch>("note-search")
+    val noteSearch = Service<NoteSearch>("note-search")
 
     /** The check-ins the screens show: all of them, or in 演示模式 only the public's; the check-ins' own. */
-    val shownCheckins = Service<StateFlow<cc.hyoban.moments.data.things.Checkins>>("shown-checkins")
+    val shownCheckins = Service<StateFlow<Checkins>>("shown-checkins")
 }
 
 /** Where planning with AI searches Xiaohongshu's notes on this device, or null where none is given. */
-val AppContainer.noteSearch: cc.hyoban.moments.data.ai.NoteSearch?
+val AppContainer.noteSearch: NoteSearch?
     get() = Plugins.registry.service(Services.noteSearch, this, settings::isOn)
 
 /** A module as 记录项 and the rows naming it show it. */
@@ -253,7 +263,7 @@ interface OnboardingStep {
 interface MapOverlay {
     @Composable fun Overlay(
         container: AppContainer,
-        actions: cc.hyoban.moments.ui.map.MapOverlayActions,
-        content: @Composable (cc.hyoban.moments.ui.map.AtlasFootprintsOnMap?) -> Unit,
+        actions: MapOverlayActions,
+        content: @Composable (AtlasFootprintsOnMap?) -> Unit,
     )
 }

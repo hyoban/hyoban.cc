@@ -12,6 +12,7 @@ import cc.hyoban.moments.ui.design.LinearProgressIndicator
 import cc.hyoban.moments.ui.theme.MediaOverlay
 import cc.hyoban.moments.ui.theme.Space
 import org.jetbrains.compose.resources.StringResource
+import kotlinx.coroutines.CoroutineScope
 
 /**
  * One photo or video as the viewer shows it, whichever source it comes from: a Moment's, one being
@@ -68,7 +69,7 @@ interface ViewedMedia {
  * What a viewer reads ahead with: the image loader's [context], the screen's longest side in pixels
  * ([screen]), and a [scope] that outlives the page that asked, so what comes is kept for the next one.
  */
-class ReadAhead(val context: coil3.PlatformContext, val screen: Int, val scope: kotlinx.coroutines.CoroutineScope)
+class ReadAhead(val context: coil3.PlatformContext, val screen: Int, val scope: CoroutineScope)
 
 /**
  * A still as far as it is had: [shape] width over height, [thumb] drawn at once while [model] is

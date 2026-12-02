@@ -11,6 +11,7 @@ import cc.hyoban.moments.data.local.Fix
 import cc.hyoban.moments.data.local.newPlaceId
 import cc.hyoban.moments.data.local.recordTime
 import kotlinx.coroutines.launch
+import cc.hyoban.moments.ui.components.fullWindowDialogProperties
 
 /**
  * A spot of the footprints kept as a place, in the new Moment's place picker: it opens on [at]
@@ -75,7 +76,7 @@ fun ChoosePlace(
             } finally { onDismiss() }
         }
     }
-    Dialog(onDismiss, cc.hyoban.moments.ui.components.fullWindowDialogProperties()) {
+    Dialog(onDismiss, fullWindowDialogProperties()) {
         PlacePicker(
             current = current,
             fix = fix,

@@ -28,6 +28,8 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.Base64
 import javax.crypto.Cipher
+import cc.hyoban.moments.data.spec.NasLink
+import java.net.InetAddress
 
 // What the UGREEN NAS's photo app (UGOS Pro's 相册) says and wants, apart from the network:
 // its addresses from UGREENlink, the sign-in's RSA, and its photos and albums. Its API is
@@ -57,7 +59,7 @@ data class NasPhoto(
     val key get() = "nas/$id"
 
     /** What a Moment's photo kept from it keeps of it ([NasLink]). */
-    val link get() = cc.hyoban.moments.data.spec.NasLink(id, uploaded, name)
+    val link get() = NasLink(id, uploaded, name)
     val extension get() = name.substringAfterLast('.', "").lowercase()
     val mime: String get() = when (extension) {
         "jpg", "jpeg" -> "image/jpeg"
@@ -124,17 +126,17 @@ object NasProtocol {
      * asking DNS, which a VPN on the phone may answer with an address of its own and route through
      * itself; null for any other name. The name stays the host, so its certificate still matches.
      */
-    fun addressIn(host: String): java.net.InetAddress? {
+    fun addressIn(host: String): InetAddress? {
         if (!host.contains(".lan.")) return null
         val parts = host.substringBefore('.').split('-')
         if (parts.size != 4) return null
         val bytes = parts.map { it.toIntOrNull()?.takeIf { n -> n in 0..255 } ?: return null }
-        return java.net.InetAddress.getByAddress(host, ByteArray(4) { bytes[it].toByte() })
+        return InetAddress.getByAddress(host, ByteArray(4) { bytes[it].toByte() })
     }
 
     /** DNS for the NAS client: home-network names by [addressIn], the rest as the system resolves them. */
     val homeDns = object : okhttp3.Dns {
-        override fun lookup(hostname: String): List<java.net.InetAddress> =
+        override fun lookup(hostname: String): List<InetAddress> =
             addressIn(hostname)?.let { listOf(it) } ?: okhttp3.Dns.SYSTEM.lookup(hostname)
     }
 

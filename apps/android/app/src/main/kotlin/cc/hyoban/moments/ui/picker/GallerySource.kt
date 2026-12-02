@@ -58,6 +58,16 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
+import cc.hyoban.moments.Settings
+import cc.hyoban.moments.plugins.GalleryNeeds
+import cc.hyoban.moments.ui.viewer.MotionSource
+import cc.hyoban.moments.ui.viewer.PLAYED_VIDEOS
+import cc.hyoban.moments.ui.viewer.ReadAhead
+import cc.hyoban.moments.ui.viewer.ViewedMedia
+import cc.hyoban.moments.ui.viewer.ViewedStill
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import androidx.compose.runtime.snapshotFlow
 
 /**
  * The phone's [gallery] on a page: asked for once, with where its photos were taken; refused,
@@ -68,7 +78,7 @@ import java.time.ZoneId
 @Composable
 internal fun rememberGallery(gallery: GallerySource, deletion: Deletion, onFallback: () -> Unit): GallerySource {
     val ask = rememberPermissionAsk(
-        cc.hyoban.moments.plugins.GalleryNeeds.photos.permissions,
+        GalleryNeeds.photos.permissions,
         PermissionWords(
             AppIcons.Photos,
             stringResource(Res.string.permission_gallery_title),
@@ -79,7 +89,7 @@ internal fun rememberGallery(gallery: GallerySource, deletion: Deletion, onFallb
                 PermissionFact(AppIcons.Shield, stringResource(Res.string.permission_photo_candidate)),
             ),
         ),
-        isGranted = { cc.hyoban.moments.plugins.GalleryNeeds.photos.given(it) },
+        isGranted = { GalleryNeeds.photos.given(it) },
         onDecline = onFallback,
     ) { granted ->
         gallery.checkAccess()
@@ -117,7 +127,7 @@ internal fun rememberGallery(gallery: GallerySource, deletion: Deletion, onFallb
  * The phone's gallery, one for the app: its photos read once and followed as they change while any
  * page shows them, without the albums hidden in 相簿, and its motion photos listed once for them all.
  */
-internal class GallerySource(val context: Context, private val settings: cc.hyoban.moments.Settings) : PhotoSource {
+internal class GallerySource(val context: Context, private val settings: Settings) : PhotoSource {
     /** What a page showing the gallery lends it: the system's prompts, opened from that page. */
     class Page(val reselect: () -> Unit, val moveToBin: (List<LocalItem>) -> Unit)
 
@@ -136,8 +146,8 @@ internal class GallerySource(val context: Context, private val settings: cc.hyob
     val items: List<LocalItem> get() = shown.value
 
     private val pages = mutableListOf<Page>()
-    private val scope = kotlinx.coroutines.MainScope()
-    private var following: kotlinx.coroutines.Job? = null
+    private val scope = MainScope()
+    private var following: Job? = null
 
     /**
      * [page] showing the gallery, until the returned call: the photos are read and followed while
@@ -146,7 +156,7 @@ internal class GallerySource(val context: Context, private val settings: cc.hyob
     fun attach(page: Page): () -> Unit {
         pages += page
         if (following == null) following = scope.launch {
-            androidx.compose.runtime.snapshotFlow { access }.collectLatest { access ->
+            snapshotFlow { access }.collectLatest { access ->
                 if (access == GalleryAccess.NONE) read = emptyList() else LocalMedia.items(context).collect { read = it }
             }
         }
@@ -264,35 +274,35 @@ internal data class GalleryPick(val item: LocalItem, override val source: Galler
     }
 
     /** Only what the players read: MP4 and its kin; another kind shows a frame. */
-    override val playable get() = item.mime in cc.hyoban.moments.ui.viewer.PLAYED_VIDEOS
+    override val playable get() = item.mime in PLAYED_VIDEOS
 
     /**
      * A video plays from the file, silent until asked; a motion photo's clip is read from the media
      * store where it starts after its still, played once and again with its sound while held.
      */
     @Composable
-    override fun rememberClip(active: Boolean): cc.hyoban.moments.ui.viewer.MotionSource? {
+    override fun rememberClip(active: Boolean): MotionSource? {
         val context = LocalContext.current
-        if (item.video) return remember(key) { if (playable) cc.hyoban.moments.ui.viewer.MotionSource(item.uri.toString()) else null }
-        return produceState<cc.hyoban.moments.ui.viewer.MotionSource?>(null, key, active) {
+        if (item.video) return remember(key) { if (playable) MotionSource(item.uri.toString()) else null }
+        return produceState<MotionSource?>(null, key, active) {
             if (!active || value != null) return@produceState
             value = withContext(Dispatchers.IO) { MotionPhotos.videoStart(context, item.uri) }
-                ?.let { cc.hyoban.moments.ui.viewer.MotionSource(item.uri.toString(), it) }
+                ?.let { MotionSource(item.uri.toString(), it) }
         }.value
     }
 
     /** Its large thumbnail over its small one, then the file itself, read in tiles as it zooms; a video's frame, large. */
     @Composable
-    override fun rememberStill(active: Boolean): cc.hyoban.moments.ui.viewer.ViewedStill {
+    override fun rememberStill(active: Boolean): ViewedStill {
         val small by rememberThumb(this)
         val large by rememberThumb(this, size = LARGE)
         val shape = if (item.width != null && item.height != null && item.height > 0) item.width.toFloat() / item.height
             else small?.let { it.width.toFloat() / it.height } ?: 1f
-        return cc.hyoban.moments.ui.viewer.ViewedStill(shape, thumb = large ?: small, model = if (item.video) null else item.uri)
+        return ViewedStill(shape, thumb = large ?: small, model = if (item.video) null else item.uri)
     }
 
     /** Its large thumbnail, read ahead so turning to it shows it at once; the file itself is on the phone already. */
-    override fun ahead(from: cc.hyoban.moments.ui.viewer.ViewedMedia, reading: cc.hyoban.moments.ui.viewer.ReadAhead) {
+    override fun ahead(from: ViewedMedia, reading: ReadAhead) {
         if (cachedThumb(LARGE) == null) reading.scope.launch { thumbnail(LARGE) }
     }
 

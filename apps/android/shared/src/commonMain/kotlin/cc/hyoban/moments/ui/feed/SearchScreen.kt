@@ -86,6 +86,13 @@ import cc.hyoban.moments.ui.format.formatTime
 import cc.hyoban.moments.ui.theme.Corners
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.fill
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.lazy.LazyRow
+import cc.hyoban.moments.plugins.Points
+import cc.hyoban.moments.ui.components.imeVisible
+import cc.hyoban.moments.ui.design.FilterChip
+import cc.hyoban.moments.ui.design.LocalDesktop
+import java.time.LocalDate
 
 /**
  * Searching everything recorded, full screen on a phone: a destination of its own, the field
@@ -95,7 +102,7 @@ import cc.hyoban.moments.ui.theme.fill
  * matches by its words, the names of its places or its trip's title, a bill by its category
  * and note, a check-in by its venue or its place's name; with nothing typed, a filter chosen lists all it lets through.
  */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(container: AppContainer, onMoment: (String) -> Unit, onBack: () -> Unit) {
     // What happened: a plan is found on the map and in its trip.
@@ -107,7 +114,7 @@ fun SearchScreen(container: AppContainer, onMoment: (String) -> Unit, onBack: ()
     var kind by rememberSaveable { mutableStateOf(KIND_ALL) }
     // The kinds to choose from: everything, the Moments, and those of the modules that are on (记录项).
     val settings = LocalSettings.current
-    val moduleKinds = cc.hyoban.moments.plugins.Plugins.registry.on(cc.hyoban.moments.plugins.Points.searchKinds, settings::isOn)
+    val moduleKinds = Plugins.registry.on(Points.searchKinds, settings::isOn)
     val kinds = listOf(KIND_ALL, KIND_MOMENTS) + moduleKinds.map { it.key }
     LaunchedEffect(kinds) { if (kind !in kinds) kind = KIND_ALL }
     var year by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -175,7 +182,7 @@ fun SearchScreen(container: AppContainer, onMoment: (String) -> Unit, onBack: ()
         // One kind's chip: its name and, searching, how many it found.
         val kindChip: @Composable (String) -> Unit = { option ->
             val count = counts.getValue(option)
-            cc.hyoban.moments.ui.design.FilterChip(
+            FilterChip(
                 selected = option == kind,
                 onClick = { kind = option },
                 // Its name, and how many it found in figures.
@@ -210,7 +217,7 @@ fun SearchScreen(container: AppContainer, onMoment: (String) -> Unit, onBack: ()
         // On a phone on its side, the keyboard down, the kinds and the time stand in a column at
         // the start, wrapped rather than scrolled, the results beside them (H06).
         // A desktop has them so too, its kinds and years in a column on the left (D06).
-        val sideways = cc.hyoban.moments.ui.design.LocalDesktop.current || (isPhoneLandscape() && !cc.hyoban.moments.ui.components.imeVisible())
+        val sideways = LocalDesktop.current || (isPhoneLandscape() && !imeVisible())
         val results: @Composable ColumnScope.() -> Unit = {
             // What the search found, said as it changes, so a screen reader hears it too; shown only
             // when there is nothing to list, as the kinds' counts say how many there are.
@@ -257,7 +264,7 @@ fun SearchScreen(container: AppContainer, onMoment: (String) -> Unit, onBack: ()
                                     stringResource(Res.string.filter_year, year.toInt()),
                                     style = AppTheme.typography.caption,
                                     color = tokens.tx2,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    textAlign = TextAlign.Center,
                                     softWrap = false,
                                     modifier = Modifier.width(LEAD).semantics { heading() },
                                 )
@@ -287,7 +294,7 @@ fun SearchScreen(container: AppContainer, onMoment: (String) -> Unit, onBack: ()
             }
         } else {
             // What kind and when: everything until one is chosen.
-            androidx.compose.foundation.lazy.LazyRow(
+            LazyRow(
                 contentPadding = PaddingValues(horizontal = Space.gutter),
                 horizontalArrangement = Arrangement.spacedBy(Space.s),
                 modifier = Modifier.padding(vertical = Space.xs),
@@ -372,7 +379,7 @@ private fun SearchResult(
 }
 
 /** A day in its own year, for a date said without its year: the year's caption above it says that. */
-fun ownYear(at: String): java.time.LocalDate = java.time.LocalDate.parse(at.take(10))
+fun ownYear(at: String): LocalDate = LocalDate.parse(at.take(10))
 
 /** How wide what leads a result is: a Moment's photo, or an icon in the middle of the same room, so every result's words start on one edge. */
 val LEAD = 56.dp

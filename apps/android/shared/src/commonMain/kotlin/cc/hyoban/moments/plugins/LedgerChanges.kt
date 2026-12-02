@@ -44,20 +44,22 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import org.jetbrains.compose.resources.stringResource
+import cc.hyoban.moments.ui.publish.PartDiff
+import java.time.OffsetDateTime
 
 /**
  * A bill's part on 发布更改: it has no entry's lines, as the ledger publishes its bills itself and
  * [billSection]'s rows mark what changed of each, its category, amount, refunds, note, time and place.
  */
-internal object BillDiff : cc.hyoban.moments.ui.publish.PartDiff {
+internal object BillDiff : PartDiff {
     override val part = LedgerPlugin.BILL_PART
 }
 
 /** A bill's time as its rows show it, `12:30`, or with its end `12:30–14:10` (the end's day too when it is another). */
 fun timeRange(at: String, end: String?): String {
-    val start = runCatching { java.time.OffsetDateTime.parse(at) }.getOrNull() ?: return at
+    val start = runCatching { OffsetDateTime.parse(at) }.getOrNull() ?: return at
     val hours = DateTimeFormatter.ofPattern("HH:mm")
-    val until = end?.let { runCatching { java.time.OffsetDateTime.parse(it) }.getOrNull() } ?: return start.format(hours)
+    val until = end?.let { runCatching { OffsetDateTime.parse(it) }.getOrNull() } ?: return start.format(hours)
     val endText = if (until.toLocalDate() == start.toLocalDate()) until.format(hours) else "${formatDate(until.toLocalDate().toString())} ${until.format(hours)}"
     return "${start.format(hours)}–$endText"
 }
@@ -233,7 +235,7 @@ private fun BillRow(change: BillChange, onRevert: (() -> Unit)?, onOpen: (() -> 
     val clock = "${formatDate(txn.at.take(10))} " + timeRange(txn.at, txn.endAt)
     // Moved since the site had it: when and where it was there, struck through before when and where it is.
     val site = change.site
-    val siteClock = site?.let { spot -> runCatching { java.time.OffsetDateTime.parse(spot.at) }.getOrNull()?.let { "${formatDate(it.toLocalDate().toString())} " + timeRange(spot.at, spot.end) } }
+    val siteClock = site?.let { spot -> runCatching { OffsetDateTime.parse(spot.at) }.getOrNull()?.let { "${formatDate(it.toLocalDate().toString())} " + timeRange(spot.at, spot.end) } }
     val clockLine = if (site != null && siteClock != null) marked(siteClock, clock) else AnnotatedString(clock)
     val placeLine = site?.takeIf { it.place != txn.place }?.let {
         marked(it.place?.let(placeName) ?: it.place, txn.place?.let(placeName) ?: txn.place)

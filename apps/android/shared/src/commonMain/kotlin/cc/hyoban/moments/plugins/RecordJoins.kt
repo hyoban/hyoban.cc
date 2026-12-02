@@ -31,6 +31,9 @@ import cc.hyoban.moments.res.Res
 import cc.hyoban.moments.res.ledger_expense_short
 import cc.hyoban.moments.res.ledger_spent
 import org.jetbrains.compose.resources.stringResource
+import cc.hyoban.moments.data.spec.TripRecord
+import cc.hyoban.moments.ui.feed.MarkScope
+import cc.hyoban.moments.ui.ledger.txnIcon
 
 /**
  * The check-ins with neither words nor photos, stops of their own among the Moments: on the
@@ -49,7 +52,7 @@ internal object CheckinJoin : TimelineJoin {
     }
 
     override fun join(scope: JoinScope, input: Any?, into: JoinBuilder) {
-        @Suppress("UNCHECKED_CAST") val (all, shown, trips) = input as Triple<Checkins, Checkins, List<cc.hyoban.moments.data.spec.TripRecord>>
+        @Suppress("UNCHECKED_CAST") val (all, shown, trips) = input as Triple<Checkins, Checkins, List<TripRecord>>
         val checkins = when (val span = scope.span) {
             // Days show only what happened; a plan's are its trip's and the map's.
             is JoinSpan.Days -> all.byDay.filterKeys(span::keep)
@@ -70,7 +73,7 @@ internal object CheckinJoin : TimelineJoin {
 internal fun joinedCheckins(of: (Module) -> Map<String, List<Checkin>>?): Map<String, List<Checkin>> = of(Module.CHECKIN).orEmpty()
 
 private object CheckinMarks : DayMarks {
-    override fun marks(scope: cc.hyoban.moments.ui.feed.MarkScope): List<DayMark> =
+    override fun marks(scope: MarkScope): List<DayMark> =
         joinedCheckins { scope.records.of(it) }[scope.day].orEmpty().mapNotNull { checkin ->
             val at = scope.placed(checkin.place) ?: checkin.span?.let { scope.tracked((it.first + it.last) / 2) } ?: return@mapNotNull null
             DayMark(at, DayMark.Kind.STOP, scope.kindIcon(checkin.place) ?: AppIcons.Flag)
@@ -165,7 +168,7 @@ private const val LINKS_SHOWN = "links-shown"
  * or check-in it goes with, else that of the check-in it was paid near, else where the footprints were then.
  */
 private object BillMarks : DayMarks {
-    override fun marks(scope: cc.hyoban.moments.ui.feed.MarkScope): List<DayMark> {
+    override fun marks(scope: MarkScope): List<DayMark> {
         val joined = scope.records.of<LedgerJoined>(Module.LEDGER) ?: return emptyList()
         val checkins = joinedCheckins { scope.records.of(it) }[scope.day].orEmpty()
         val dayBills = (joined.loose[scope.day].orEmpty() + (scope.moments.map { it.uid } + checkins.map { it.uid }).flatMap { joined.linked[it].orEmpty() }).distinctBy { it.id }
@@ -179,7 +182,7 @@ private object BillMarks : DayMarks {
                 ?: scope.placed(checkins.filter { it.place != null && it.span?.contains(txn.shownTime) == true }.minByOrNull { it.span!!.last - it.span!!.first }?.place)
                 ?: scope.tracked(txn.shownTime)
                 ?: return@mapNotNull null
-            DayMark(at, DayMark.Kind.RECORD, cc.hyoban.moments.ui.ledger.txnIcon(txn, joined.ledger))
+            DayMark(at, DayMark.Kind.RECORD, txnIcon(txn, joined.ledger))
         }
     }
 }

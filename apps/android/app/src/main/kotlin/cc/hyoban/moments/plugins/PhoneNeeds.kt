@@ -21,6 +21,7 @@ import cc.hyoban.moments.ui.picker.GalleryAccess
 import cc.hyoban.moments.ui.picker.LocalMedia
 import org.jetbrains.compose.resources.StringResource
 import rikka.shizuku.Shizuku
+import android.content.pm.PackageManager
 
 /**
  * One thing a plugin needs of the phone: Android permissions the app asks for, or a setting only the
@@ -172,7 +173,7 @@ object SideKeyNeeds {
     val shizuku = PhoneNeed(
         "sidekey_shizuku", AppIcons.Key, Res.string.side_key_shizuku,
         check = {
-            runCatching { Shizuku.pingBinder() && Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED }.getOrDefault(false)
+            runCatching { Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED }.getOrDefault(false)
         },
         opens = { context ->
             val intent = context.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")

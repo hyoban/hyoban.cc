@@ -21,6 +21,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import kotlin.coroutines.resume
+import android.webkit.CookieManager
+import android.webkit.WebResourceRequest
+import kotlinx.coroutines.CancellationException
 
 /**
  * Xiaohongshu's website, read in a WebView no one sees, in the session the owner signed in to on
@@ -70,7 +73,7 @@ class Xiaohongshu(context: Context) : NoteSearch {
                         load(view, XiaohongshuPage.noteUrl(card)) {
                             XiaohongshuPage.noteOf(evaluate(view, XiaohongshuPage.noteScript(card.id)))?.takeIf { it.text != null }
                         }
-                    }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Log.w(TAG, "Couldn't read a Xiaohongshu note", it) }.getOrNull()
+                    }.onFailure { if (it is CancellationException) throw it; Log.w(TAG, "Couldn't read a Xiaohongshu note", it) }.getOrNull()
                     XiaohongshuPage.noteFound(card, note)
                 }
             } finally {
@@ -120,10 +123,10 @@ class Xiaohongshu(context: Context) : NoteSearch {
                 displayZoomControls = false
                 userAgentString = desktopAgent(WebSettings.getDefaultUserAgent(view.context))
             }
-            android.webkit.CookieManager.getInstance().setAcceptCookie(true)
+            CookieManager.getInstance().setAcceptCookie(true)
             view.webViewClient = object : WebViewClient() {
                 // The site's redirects to plain http, which Android won't load, followed over https instead.
-                override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     if (!request.isForMainFrame) return false
                     val secured = XiaohongshuPage.secured(request.url.toString()) ?: return false
                     view.loadUrl(secured)

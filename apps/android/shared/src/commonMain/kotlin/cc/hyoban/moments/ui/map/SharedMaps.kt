@@ -72,6 +72,8 @@ import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.LineString
 import org.maplibre.spatialk.geojson.Point
 import org.maplibre.spatialk.geojson.Position
+import kotlinx.serialization.json.JsonObject
+import org.maplibre.spatialk.geojson.Geometry
 
 private val China = CameraPosition(center = Position(longitude = 110.0, latitude = 32.0), zoom = 3.0)
 private const val Closest = 12.0
@@ -134,8 +136,8 @@ private fun SharedPointsMap(
     padding: Dp,
     modifier: Modifier,
     interactive: Boolean,
-    color: androidx.compose.ui.graphics.Color = tokens.accent,
-    gapColor: androidx.compose.ui.graphics.Color = color,
+    color: Color = tokens.accent,
+    gapColor: Color = color,
     width: Dp = 3.dp,
     rings: List<Position> = emptyList(),
     topInset: Dp = 0.dp,
@@ -355,7 +357,7 @@ fun SharedPickerMap(
         } ?: China,
     ) {
         val source = rememberGeoJsonSource(data)
-        val click = { features: List<Feature<org.maplibre.spatialk.geojson.Geometry, kotlinx.serialization.json.JsonObject?>> ->
+        val click = { features: List<Feature<Geometry, JsonObject?>> ->
             val id = features.firstOrNull()?.properties?.get("id")?.let { it as? JsonPrimitive }?.contentOrNull
             if (id == null) {
                 ClickResult.Pass

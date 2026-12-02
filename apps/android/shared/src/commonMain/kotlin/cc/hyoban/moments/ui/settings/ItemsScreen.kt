@@ -24,6 +24,7 @@ import cc.hyoban.moments.ui.components.PageWidth
 import cc.hyoban.moments.ui.components.SubPage
 import cc.hyoban.moments.ui.theme.Space
 import kotlinx.coroutines.launch
+import cc.hyoban.moments.ui.LocalDevice
 
 /**
  * 记录项: the modules the spec defines (`Module`), each on or off as one: off, its rows, pages and
@@ -34,7 +35,7 @@ import kotlinx.coroutines.launch
 fun ItemsScreen(container: AppContainer, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val settings = LocalSettings.current
-    val device = cc.hyoban.moments.ui.LocalDevice.current
+    val device = LocalDevice.current
     SubPage(stringResource(Res.string.items_title), onBack, Modifier.background(AppColors.page)) {
         PageWidth(maxColumns = 1) { columns ->
             Column(

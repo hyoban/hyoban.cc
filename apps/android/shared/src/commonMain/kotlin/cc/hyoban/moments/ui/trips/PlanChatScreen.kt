@@ -130,6 +130,83 @@ import org.jetbrains.compose.resources.stringResource
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollDispatcher
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
+import cc.hyoban.moments.data.trips.TravelCache
+import cc.hyoban.moments.data.trips.isInTrip
+import cc.hyoban.moments.data.trips.momentsOf
+import cc.hyoban.moments.logWarning
+import cc.hyoban.moments.plugins.Plugins
+import cc.hyoban.moments.ui.LocalDevice
+import cc.hyoban.moments.ui.LocalMessages
+import cc.hyoban.moments.ui.LocalSettings
+import cc.hyoban.moments.ui.LocalSnackbarLift
+import cc.hyoban.moments.ui.components.Tooltip
+import cc.hyoban.moments.ui.compose.formatDistance
+import cc.hyoban.moments.ui.compose.keptEntry
+import cc.hyoban.moments.ui.design.AlertDialog
+import cc.hyoban.moments.ui.design.ButtonDefaults
+import cc.hyoban.moments.ui.design.DropdownMenuItem
+import cc.hyoban.moments.ui.design.MenuPopup
+import cc.hyoban.moments.ui.design.ModalBottomSheet
+import cc.hyoban.moments.ui.design.PressIndication
+import cc.hyoban.moments.ui.design.SnackbarDuration
+import cc.hyoban.moments.ui.design.SnackbarResult
+import cc.hyoban.moments.ui.design.TextButton
+import cc.hyoban.moments.ui.design.anchoredMenu
+import cc.hyoban.moments.ui.design.rememberFieldState
+import cc.hyoban.moments.ui.format.formatDate
+import cc.hyoban.moments.ui.format.formatMinutes
+import cc.hyoban.moments.ui.publish.DiffPart
+import cc.hyoban.moments.ui.publish.diffText
+import cc.hyoban.moments.ui.rememberShowMessage
+import java.io.IOException
+import java.time.Duration
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZonedDateTime
+import java.util.Collections
+import kotlin.math.abs
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonObject
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.text.buildAnnotatedString
+import kotlinx.coroutines.coroutineScope
 
 // 和 AI 规划: a plan talked over with the model set in 服务. The owner writes; the model
 // answers, and what it suggests stands under its words a line each, added to the plan one by one
@@ -276,7 +353,7 @@ class PlanChat(val trip: String) {
     var thinking: Boolean by mutableStateOf(false)
 
     /** What the model remembers, each answered turn's messages as sent; kept across services. */
-    val memory: MutableList<List<kotlinx.serialization.json.JsonObject>> = java.util.Collections.synchronizedList(mutableListOf())
+    val memory: MutableList<List<JsonObject>> = Collections.synchronizedList(mutableListOf())
 
     /** The ways the model looked up in this conversation, to reuse rather than ask again. */
     val lookedUpWays: List<PlanLookup.Way> get() = turns.flatMap { (it as? PlanTurn.Answered)?.lookups.orEmpty() }.filterIsInstance<PlanLookup.Way>()
@@ -285,7 +362,7 @@ class PlanChat(val trip: String) {
     var changed: () -> Unit = {}
 
     /** The answer being asked for, to stop. */
-    var asking: kotlinx.coroutines.Job? = null
+    var asking: Job? = null
     private var assistant: Pair<Triple<String, String, String>, PlanAssistant>? = null
 
     /** Goes back to before the question at [index]: it and all after it go, from the page and from the model's memory. */
@@ -340,8 +417,8 @@ private const val KEPT_BY_NAME_METRES = 2_000.0
 private const val FOUND_WITHIN_METRES = 30_000.0
 
 /** Whether [at], a time or a day alone, is still to come: a record of it written down ahead. */
-fun isAhead(at: String, now: java.time.Instant = java.time.Instant.now()): Boolean =
-    if (at.length > 10) runCatching { java.time.OffsetDateTime.parse(at).toInstant().isAfter(now) }.getOrDefault(false)
+fun isAhead(at: String, now: Instant = Instant.now()): Boolean =
+    if (at.length > 10) runCatching { OffsetDateTime.parse(at).toInstant().isAfter(now) }.getOrDefault(false)
     else runCatching { LocalDate.parse(at).isAfter(now.atZone(ZoneId.systemDefault()).toLocalDate()) }.getOrDefault(false)
 
 /** A record the model may change, as what it lists is matched against it: its day, time, words and place. */
@@ -392,7 +469,7 @@ fun matchPlan(item: PlanItem, plan: List<PlanTarget>, claimed: Set<String> = emp
     val edits = { target: PlanTarget -> if (target.locked) PlanMatch.Settled(target.uid) else PlanMatch.Edits(target.uid) }
     there.firstOrNull { it.time == item.time }?.let { return if (unchanged(it)) PlanMatch.Same(it.uid) else edits(it) }
     val wanted = minutesOf(item.time) ?: return edits(there.first())
-    return edits(there.minBy { kotlin.math.abs((minutesOf(it.time) ?: wanted) - wanted) })
+    return edits(there.minBy { abs((minutesOf(it.time) ?: wanted) - wanted) })
 }
 
 /** Whether [suggestion], a change, leaves its record as it is: the same day, time and words, its place found to be the record's. */
@@ -435,9 +512,9 @@ fun planRecords(
     stops: List<KeptStop>,
     trips: List<TripRecord>,
     places: Map<String, Place>,
-    now: java.time.Instant = java.time.Instant.now(),
+    now: Instant = Instant.now(),
 ): List<PlanRecord> {
-    val own = cc.hyoban.moments.data.trips.momentsOf(trip, moments, trips)
+    val own = momentsOf(trip, moments, trips)
     val uids = own.mapTo(HashSet()) { it.uid }
     val written = own.map { moment ->
         val place = moment.places.firstOrNull()?.let { places[it] }
@@ -446,7 +523,7 @@ fun planRecords(
         val locked = planned && moment.locked == true
         PlanRecord(moment.occurredAt, stop = null, moment.text.trim(), place?.name, planned, place?.fix(), id = moment.uid.takeIf { planned && !locked }, locked = locked, by = moment.reachedBy.takeIf { planned })
     }
-    val checkedIn = stops.filter { it.uid !in uids && cc.hyoban.moments.data.trips.isInTrip(trip, it.at) }
+    val checkedIn = stops.filter { it.uid !in uids && isInTrip(trip, it.at) }
         .map { checkin ->
             val place = checkin.place?.let { places[it] }
             // One still to come was written down ahead, as part of the plan, and may be changed.
@@ -507,7 +584,7 @@ fun PlanChatScreen(container: AppContainer, id: String, onBack: () -> Unit, onMo
     }
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
-    val messages = cc.hyoban.moments.ui.LocalMessages.current
+    val messages = LocalMessages.current
     // Whether the list keeps to its foot as the answer grows: until the reader scrolls up, and again once back down or sending.
     var following by remember { mutableStateOf(true) }
 
@@ -520,9 +597,9 @@ fun PlanChatScreen(container: AppContainer, id: String, onBack: () -> Unit, onMo
                 text,
                 actionLabel = retry?.let { retryLabel },
                 withDismissAction = retry != null,
-                duration = if (retry != null) cc.hyoban.moments.ui.design.SnackbarDuration.Indefinite else cc.hyoban.moments.ui.design.SnackbarDuration.Short,
+                duration = if (retry != null) SnackbarDuration.Indefinite else SnackbarDuration.Short,
             )
-            if (result == cc.hyoban.moments.ui.design.SnackbarResult.ActionPerformed) retry?.invoke()
+            if (result == SnackbarResult.ActionPerformed) retry?.invoke()
         }
         Unit
     }
@@ -532,9 +609,9 @@ fun PlanChatScreen(container: AppContainer, id: String, onBack: () -> Unit, onMo
         val text = chat.draft.trim()
         if (text.isEmpty() || chat.thinking || !settings.aiReady) return@send
         messages.currentSnackbarData?.dismiss()
-        val stops = cc.hyoban.moments.plugins.Plugins.keptStops(container) { settings.isOn(it) }
+        val stops = Plugins.keptStops(container) { settings.isOn(it) }
         val records = planRecords(trip, container.repository.moments.value, stops, trips, places)
-        val now = java.time.ZonedDateTime.now()
+        val now = ZonedDateTime.now()
         val context = PlanContext(trip.title, trip.start, trip.end, records, now = "${now.toOffsetDateTime().withNano(0)} ${now.zone.id}", notes = settings.aiNotes.value)
         // What came of each earlier list, told to the model in its memory of it.
         chat.noteOutcomes { outcomeOf(it.suggestions.toList()) }
@@ -554,17 +631,17 @@ fun PlanChatScreen(container: AppContainer, id: String, onBack: () -> Unit, onMo
         val askedAt = System.currentTimeMillis()
         // Each suggestion's place looked for as soon as it is written in full.
         // What the plan holds now that may be changed: its planned Moments, by uid.
-        val plannedNow = cc.hyoban.moments.data.trips.momentsOf(trip, container.repository.moments.value, trips)
+        val plannedNow = momentsOf(trip, container.repository.moments.value, trips)
             .filter { it.planned == true && it.locked != true }.associateBy { it.uid }
         // And the modules' own stops still to come (the check-ins), as the Moments the editor opens them as: those to change, and those locked.
         val ahead = stops.mapNotNull { stop ->
-            if (!isAhead(stop.at) || !cc.hyoban.moments.data.trips.isInTrip(trip, stop.at)) return@mapNotNull null
-            cc.hyoban.moments.plugins.Plugins.stopAsMoment(container, stop.uid)?.let { stop.uid to it }
+            if (!isAhead(stop.at) || !isInTrip(trip, stop.at)) return@mapNotNull null
+            Plugins.stopAsMoment(container, stop.uid)?.let { stop.uid to it }
         }.toMap()
         val checkinsAhead = ahead.filterValues { it.locked != true }
         // Those records as what the model lists is matched against them.
         // Locked ones among them, so what the model still lists against one is let go rather than added again.
-        val lockedNow = cc.hyoban.moments.data.trips.momentsOf(trip, container.repository.moments.value, trips)
+        val lockedNow = momentsOf(trip, container.repository.moments.value, trips)
             .filter { it.planned == true && it.locked == true }.associateBy { it.uid } + ahead.filterValues { it.locked == true }
         val targets = (plannedNow + checkinsAhead + lockedNow).values.map { moment ->
             val place = moment.places.firstOrNull()?.let { places[it] }
@@ -658,7 +735,7 @@ fun PlanChatScreen(container: AppContainer, id: String, onBack: () -> Unit, onMo
                 answered.doneThinking(askedAt)
                 answered.text = answer.text
                 answer.items.filter { it !in seen }.forEach(suggest)
-            } catch (stopped: kotlinx.coroutines.CancellationException) {
+            } catch (stopped: CancellationException) {
                 // What came stays, said to be stopped; the model remembers only the question, left
                 // unanswered, so what the owner writes next reads as about it.
                 answered.doneThinking(askedAt)
@@ -668,7 +745,7 @@ fun PlanChatScreen(container: AppContainer, id: String, onBack: () -> Unit, onMo
                 throw stopped
             } catch (error: Exception) {
                 // Why, as the service said it, for the log; the owner is told in words.
-                cc.hyoban.moments.logWarning("Moments", "Plan chat failed", error)
+                logWarning("Moments", "Plan chat failed", error)
                 answered.doneThinking(askedAt)
                 val retry = if (answered.worked || answered.text.isNotEmpty() || answered.suggestions.isNotEmpty()) {
                     // What it did stays, said to have come to no answer; trying again asks the same anew, in its place.
@@ -722,7 +799,7 @@ fun PlanChatScreen(container: AppContainer, id: String, onBack: () -> Unit, onMo
     val addAll = { suggestions: List<PlanSuggestion> ->
         scope.launch {
             suggestions.filter { it.added == null && !it.adding }.sortedWith(BY_TIME).forEach { suggestion ->
-                androidx.compose.runtime.snapshotFlow { suggestion.spot }.first { it != PlanSpot.Finding }
+                snapshotFlow { suggestion.spot }.first { it != PlanSpot.Finding }
                 apply(suggestion)
             }
         }
@@ -736,45 +813,45 @@ fun PlanChatScreen(container: AppContainer, id: String, onBack: () -> Unit, onMo
     val growth = last?.let { turn ->
         turn.text.length + turn.steps.sumOf { (it as? PlanStep.Thought)?.text?.length ?: 1 } + turn.suggestions.size + (if (turn.workingsOpen) 1 else 0)
     } ?: 0
-    androidx.compose.runtime.SideEffect {
+    SideEffect {
         // The note first, then the turns, the last of them the list's last item.
         if (following && chat.turns.isNotEmpty() && !list.isScrollInProgress) list.requestScrollToItem(chat.turns.size, FOLD_ALL.toInt())
     }
     // Scrolled from here, not by a finger, the list tells the top bar as a finger's scroll would:
     // its large title folds away once the conversation passes under it, so nothing shows behind it.
-    val nested = remember { androidx.compose.ui.input.nestedscroll.NestedScrollDispatcher() }
+    val nested = remember { NestedScrollDispatcher() }
     LaunchedEffect(chat.turns.size, growth) {
         if (following && list.canScrollBackward) {
-            val source = androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput
-            nested.dispatchPreScroll(androidx.compose.ui.geometry.Offset(0f, -FOLD_ALL), source)
-            nested.dispatchPostScroll(androidx.compose.ui.geometry.Offset(0f, -1f), androidx.compose.ui.geometry.Offset.Zero, source)
+            val source = NestedScrollSource.UserInput
+            nested.dispatchPreScroll(Offset(0f, -FOLD_ALL), source)
+            nested.dispatchPostScroll(Offset(0f, -1f), Offset.Zero, source)
         }
     }
     // The reader's finger scrolling or flinging up lets go of the foot at once; back at the foot
     // once their scroll ends there.
     val reader = remember {
-        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
-            override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
-                if (source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput && available.y > 0f) following = false
-                return androidx.compose.ui.geometry.Offset.Zero
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y > 0f) following = false
+                return Offset.Zero
             }
 
-            override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+            override suspend fun onPreFling(available: Velocity): Velocity {
                 if (available.y > 0f) following = false
-                return androidx.compose.ui.unit.Velocity.Zero
+                return Velocity.Zero
             }
         }
     }
     LaunchedEffect(list) {
-        androidx.compose.runtime.snapshotFlow { list.isScrollInProgress }.collect { scrolling ->
+        snapshotFlow { list.isScrollInProgress }.collect { scrolling ->
             if (!scrolling) following = !list.canScrollForward
         }
     }
     // The snackbar stands over the composer while the page is shown.
-    val lift = cc.hyoban.moments.ui.LocalSnackbarLift.current
-    val density = androidx.compose.ui.platform.LocalDensity.current
+    val lift = LocalSnackbarLift.current
+    val density = LocalDensity.current
     var composerHeight by remember { mutableStateOf(0.dp) }
-    androidx.compose.runtime.DisposableEffect(lift, composerHeight) {
+    DisposableEffect(lift, composerHeight) {
         lift.value = composerHeight
         onDispose { lift.value = 0.dp }
     }
@@ -808,7 +885,7 @@ fun PlanChatScreen(container: AppContainer, id: String, onBack: () -> Unit, onMo
         subtitle = subtitle,
         actions = {
             if (chat.turns.isNotEmpty()) {
-                cc.hyoban.moments.ui.components.Tooltip(clearLabel, below = true) {
+                Tooltip(clearLabel, below = true) {
                     IconButton(onClick = { clearing = true }, modifier = Modifier.testTag("plan_chat_clear")) {
                         Icon(AppIcons.Trash, contentDescription = clearLabel)
                     }
@@ -819,7 +896,7 @@ fun PlanChatScreen(container: AppContainer, id: String, onBack: () -> Unit, onMo
         PageWidth(maxColumns = 1) { columns ->
             Column(Modifier.fillMaxSize().imePadding()) {
                 LazyColumn(
-                    Modifier.weight(1f).fillMaxWidth().nestedScroll(reader).nestedScroll(remember { object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {} }, nested).testTag("plan_chat"),
+                    Modifier.weight(1f).fillMaxWidth().nestedScroll(reader).nestedScroll(remember { object : NestedScrollConnection {} }, nested).testTag("plan_chat"),
                     state = list,
                     contentPadding = PaddingValues(
                         start = columns.margin + Space.xs,
@@ -882,7 +959,7 @@ fun PlanChatScreen(container: AppContainer, id: String, onBack: () -> Unit, onMo
             }
         }
     }
-    val lookedUpWays by remember(chat) { androidx.compose.runtime.derivedStateOf { chat.lookedUpWays } }
+    val lookedUpWays by remember(chat) { derivedStateOf { chat.lookedUpWays } }
     sheet?.let { open ->
         PlanSheet(
             open,
@@ -900,12 +977,12 @@ fun PlanChatScreen(container: AppContainer, id: String, onBack: () -> Unit, onMo
         )
     }
     if (clearing) {
-        cc.hyoban.moments.ui.design.AlertDialog(
+        AlertDialog(
             onDismissRequest = { clearing = false },
             title = { Text(stringResource(Res.string.plan_clear_title)) },
             text = { Text(stringResource(Res.string.plan_clear_body)) },
             confirmButton = {
-                cc.hyoban.moments.ui.design.TextButton(
+                TextButton(
                     onClick = {
                         clearing = false
                         sheet = null
@@ -914,7 +991,7 @@ fun PlanChatScreen(container: AppContainer, id: String, onBack: () -> Unit, onMo
                     modifier = Modifier.testTag("plan_chat_clear_confirm"),
                 ) { Text(stringResource(Res.string.plan_clear_confirm), color = tokens.danger) }
             },
-            dismissButton = { cc.hyoban.moments.ui.design.TextButton(onClick = { clearing = false }) { Text(stringResource(Res.string.action_cancel)) } },
+            dismissButton = { TextButton(onClick = { clearing = false }) { Text(stringResource(Res.string.action_cancel)) } },
         )
     }
 }
@@ -923,7 +1000,7 @@ fun PlanChatScreen(container: AppContainer, id: String, onBack: () -> Unit, onMo
 @Composable
 private fun AskBubble(text: String, onRewind: () -> Unit) {
     val shape = remember { BubbleShape(sent = true, joinedAbove = false, joinedBelow = false) }
-    var menu by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+    var menu by remember { mutableStateOf<Offset?>(null) }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
         Box {
             Text(
@@ -953,30 +1030,30 @@ private fun AskBubble(text: String, onRewind: () -> Unit) {
  * What a long press, or a mouse's right click, does here: [onHold] is told where, from the bottom
  * start of what was held, as a menu over it is offset; pressed, it washes as a card does.
  */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Modifier.held(enabled: Boolean = true, onHold: (androidx.compose.ui.geometry.Offset) -> Unit): Modifier {
+private fun Modifier.held(enabled: Boolean = true, onHold: (Offset) -> Unit): Modifier {
     if (!enabled) return this
     val down = remember { floatArrayOf(0f, 0f) }
-    val hold by androidx.compose.runtime.rememberUpdatedState(onHold)
+    val hold by rememberUpdatedState(onHold)
     val label = stringResource(Res.string.action_more)
     return this
         .pointerInput(Unit) {
             awaitEachGesture {
-                val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                if (event.type != androidx.compose.ui.input.pointer.PointerEventType.Press) return@awaitEachGesture
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.type != PointerEventType.Press) return@awaitEachGesture
                 event.changes.firstOrNull()?.position?.let { down[0] = it.x; down[1] = it.y - size.height }
                 if (event.buttons.isSecondaryPressed) {
                     event.changes.forEach { it.consume() }
-                    hold(androidx.compose.ui.geometry.Offset(down[0], down[1]))
+                    hold(Offset(down[0], down[1]))
                 }
             }
         }
         .combinedClickable(
-            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-            indication = cc.hyoban.moments.ui.design.PressIndication,
+            interactionSource = remember { MutableInteractionSource() },
+            indication = PressIndication,
             onClick = {},
-            onLongClick = { hold(androidx.compose.ui.geometry.Offset(down[0], down[1])) },
+            onLongClick = { hold(Offset(down[0], down[1])) },
             onLongClickLabel = label,
         )
 }
@@ -986,25 +1063,25 @@ private fun Modifier.held(enabled: Boolean = true, onHold: (androidx.compose.ui.
  * 复制文字, copying [copy], and then [choices], each a label, an icon and what it does.
  */
 @Composable
-private fun HeldMenu(at: androidx.compose.ui.geometry.Offset?, onDismiss: () -> Unit, copy: String, choices: List<Triple<String, androidx.compose.ui.graphics.vector.ImageVector, () -> Unit>> = emptyList()) {
-    val device = cc.hyoban.moments.ui.LocalDevice.current
-    val show = cc.hyoban.moments.ui.rememberShowMessage()
+private fun HeldMenu(at: Offset?, onDismiss: () -> Unit, copy: String, choices: List<Triple<String, ImageVector, () -> Unit>> = emptyList()) {
+    val device = LocalDevice.current
+    val show = rememberShowMessage()
     val copied = stringResource(Res.string.message_text_copied)
     // Kept while it closes, so it doesn't jump to the corner as it goes.
-    var shownAt by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    var shownAt by remember { mutableStateOf(Offset.Zero) }
     if (at != null) shownAt = at
     val position = remember(shownAt) {
         val x = shownAt.x.toInt()
         val y = shownAt.y.toInt()
-        cc.hyoban.moments.ui.design.anchoredMenu(
+        anchoredMenu(
             { anchor, menu -> listOf(anchor.left + x, anchor.left + x - menu.width) },
             { anchor, menu -> listOf(anchor.bottom + y, anchor.bottom + y - menu.height) },
         )
     }
     val all = listOf(Triple(stringResource(Res.string.action_copy_text), AppIcons.Copy) { device.copyText(copy); show(copied) }) + choices
-    cc.hyoban.moments.ui.design.MenuPopup(expanded = at != null, onDismissRequest = onDismiss, positionProvider = position) {
+    MenuPopup(expanded = at != null, onDismissRequest = onDismiss, positionProvider = position) {
         all.forEach { (text, icon, act) ->
-            cc.hyoban.moments.ui.design.DropdownMenuItem(
+            DropdownMenuItem(
                 onClick = {
                     onDismiss()
                     act()
@@ -1024,7 +1101,7 @@ private fun HeldMenu(at: androidx.compose.ui.geometry.Offset?, onDismiss: () -> 
 @Composable
 private fun PlanAnswer(turn: PlanTurn.Answered, growing: Boolean, onSheet: () -> Unit) {
     // Held once it has anything to copy: its words and its changes, a line each.
-    var menu by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+    var menu by remember { mutableStateOf<Offset?>(null) }
     val copyable = turn.text.isNotEmpty() || turn.suggestions.isNotEmpty()
     val deletePrefix = stringResource(Res.string.plan_copy_delete)
     val changePrefix = stringResource(Res.string.plan_copy_change)
@@ -1069,7 +1146,7 @@ private fun PlanAnswer(turn: PlanTurn.Answered, growing: Boolean, onSheet: () ->
             }
             val place = suggestion.placeName
             listOfNotNull(
-                listOfNotNull(cc.hyoban.moments.ui.format.formatDate(suggestion.day), suggestion.time).joinToString(" "),
+                listOfNotNull(formatDate(suggestion.day), suggestion.time).joinToString(" "),
                 prefix + suggestion.text,
                 place,
             ).joinToString(APART)
@@ -1088,8 +1165,8 @@ private fun Words(text: String, caret: Boolean) {
     val style = AppTheme.typography.body
     val markerWidth = with(LocalDensity.current) { (style.fontSize * 1.4f).toDp() }
     val inline = mapOf(
-        "caret" to androidx.compose.foundation.text.InlineTextContent(
-            androidx.compose.ui.text.Placeholder(4.sp, 16.sp, androidx.compose.ui.text.PlaceholderVerticalAlign.TextCenter),
+        "caret" to InlineTextContent(
+            Placeholder(4.sp, 16.sp, PlaceholderVerticalAlign.TextCenter),
         ) {
             Box(Modifier.fillMaxSize().padding(start = 2.dp).background(tokens.tx2))
         },
@@ -1100,7 +1177,7 @@ private fun Words(text: String, caret: Boolean) {
                 if (index in 1 until lines.lastIndex) Spacer(Modifier.height(Space.s))
                 return@forEachIndexed
             }
-            val words = androidx.compose.ui.text.buildAnnotatedString {
+            val words = buildAnnotatedString {
                 line.runs.forEach { run ->
                     if (run.strong || line.heading) withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(run.text) }
                     else append(run.text)
@@ -1118,7 +1195,7 @@ private fun Words(text: String, caret: Boolean) {
             }
         }
         // Nothing come yet but the caret.
-        if (caret && last < 0) Text(androidx.compose.ui.text.buildAnnotatedString { appendInlineContent("caret", " ") }, style = style, inlineContent = inline)
+        if (caret && last < 0) Text(buildAnnotatedString { appendInlineContent("caret", " ") }, style = style, inlineContent = inline)
     }
 }
 
@@ -1146,7 +1223,7 @@ private fun Workings(turn: PlanTurn.Answered) {
             .then(
                 if (toggles) {
                     Modifier
-                        .clickable(role = androidx.compose.ui.semantics.Role.Button) { turn.thinkingOpen = !open }
+                        .clickable(role = Role.Button) { turn.thinkingOpen = !open }
                         .semantics { stateDescription = state }
                 } else {
                     Modifier
@@ -1172,7 +1249,7 @@ private fun Workings(turn: PlanTurn.Answered) {
         Column(
             Modifier
                 .padding(start = 7.dp, top = Space.xs, bottom = Space.s)
-                .drawBehind { drawRect(rule, size = androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height)) }
+                .drawBehind { drawRect(rule, size = Size(2.dp.toPx(), size.height)) }
                 .padding(start = Space.m),
         ) {
             // In the order it went: a round's thinking, then what that round looked up.
@@ -1235,7 +1312,7 @@ private fun LookupRow(lookup: PlanLookup) {
             style = AppTheme.typography.caption,
             color = tokens.tx2,
             maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
         if (pending) SmallSpinner(14.dp, tokens.tx3)
@@ -1244,8 +1321,8 @@ private fun LookupRow(lookup: PlanLookup) {
 
 /** A spinner of [size] set in a line of text: Spinner with a thinner stroke and no inset. */
 @Composable
-private fun SmallSpinner(size: androidx.compose.ui.unit.Dp, color: androidx.compose.ui.graphics.Color) =
-    cc.hyoban.moments.ui.design.Spinner(color = color, size = size, stroke = 2.dp, inset = 0.dp)
+private fun SmallSpinner(size: Dp, color: Color) =
+    Spinner(color = color, size = size, stroke = 2.dp, inset = 0.dp)
 
 /** How many of an answer's notes are listed before 显示全部. */
 private const val NOTES_SHOWN = 5
@@ -1277,7 +1354,7 @@ private fun NotesRead(turn: PlanTurn.Answered) {
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .clickable(role = androidx.compose.ui.semantics.Role.Button) { openNote(uris, note.link!!) }
+                    .clickable(role = Role.Button) { openNote(uris, note.link!!) }
                     .semantics(mergeDescendants = true) {}
                     .padding(vertical = Space.s)
                     .testTag("plan_note"),
@@ -1298,7 +1375,7 @@ private fun NotesRead(turn: PlanTurn.Answered) {
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .clickable(role = androidx.compose.ui.semantics.Role.Button) { all = true }
+                    .clickable(role = Role.Button) { all = true }
                     .testTag("plan_notes_all"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.xs),
@@ -1319,11 +1396,11 @@ private fun openNote(uris: UriHandler, link: String) {
 
 /** A way's time as it is read: minutes, or hours and minutes, never under one. */
 @Composable
-internal fun duration(seconds: Long): String = cc.hyoban.moments.ui.format.formatMinutes(((seconds + 30) / 60).coerceAtLeast(1))
+internal fun duration(seconds: Long): String = formatMinutes(((seconds + 30) / 60).coerceAtLeast(1))
 
 /** A way's time and length, as a lookup and a leg both write them. */
 @Composable
-internal fun travelWords(travel: Routers.Travel): String = duration(travel.seconds) + APART + cc.hyoban.moments.ui.compose.formatDistance(travel.metres.toDouble())
+internal fun travelWords(travel: Routers.Travel): String = duration(travel.seconds) + APART + formatDistance(travel.metres.toDouble())
 
 /** A mode's icon and name. */
 internal fun modeOf(by: Routers.By) = when (by) {
@@ -1340,13 +1417,13 @@ internal fun modeOf(by: Routers.By) = when (by) {
  */
 suspend fun travelBetween(search: PlaceSearch, from: Fix, to: Fix, by: Routers.By): Routers.Travel? {
     // A way asked before, past a restart too, isn't asked again.
-    cc.hyoban.moments.data.trips.TravelCache.known(from, to, by)?.let { return it.travel }
+    TravelCache.known(from, to, by)?.let { return it.travel }
     val travel = try {
         Routers.travel(from.longitude to from.latitude, to.longitude to to.latitude, by)
-    } catch (unreached: java.io.IOException) {
+    } catch (unreached: IOException) {
         search.travel(from, to, by) ?: throw unreached
     }
-    cc.hyoban.moments.data.trips.TravelCache.keep(from, to, by, travel)
+    TravelCache.keep(from, to, by, travel)
     return travel
 }
 
@@ -1381,7 +1458,7 @@ private fun PlanSummary(turn: PlanTurn.Answered, growing: Boolean, onClick: () -
             .heightIn(min = 56.dp)
             .border(1.dp, tokens.border, shape)
             .clip(shape)
-            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) {}
             .padding(start = Space.m, top = Space.s, bottom = Space.s, end = Space.s)
             .testTag("plan_summary"),
@@ -1428,8 +1505,8 @@ fun planDays(
     val handled = suggestions.flatMap { listOfNotNull(it.target?.uid, it.added) }.toSet()
     val days = sortedSetOf<String>().apply {
         runCatching {
-            var day = java.time.LocalDate.parse(trip.start)
-            val last = java.time.LocalDate.parse(trip.end)
+            var day = LocalDate.parse(trip.start)
+            val last = LocalDate.parse(trip.end)
             while (!day.isAfter(last)) {
                 add(day.toString())
                 day = day.plusDays(1)
@@ -1437,13 +1514,13 @@ fun planDays(
         }
         suggestions.mapNotNullTo(this) { it.day.takeIf { day -> day.length == 10 } }
     }
-    val own = cc.hyoban.moments.data.trips.momentsOf(trip, moments, trips)
+    val own = momentsOf(trip, moments, trips)
     val uids = own.mapTo(HashSet()) { it.uid }
     return days.map { day ->
         val kept = own.filter { it.occurredAt.take(10) == day && it.uid !in handled }.map { moment ->
             val place = moment.places.firstOrNull()
             DayEntry.Kept(formatTime(moment.occurredAt).orEmpty(), moment.text.trim().ifEmpty { places[place]?.name.orEmpty() }, places[place]?.name, fixOf(place), locked = moment.planned == true && moment.locked == true, by = PlanAssistant.byOf(moment.reachedBy))
-        } + stops.filter { it.uid !in uids && it.uid !in handled && it.at.take(10) == day && cc.hyoban.moments.data.trips.isInTrip(trip, it.at) }.map { checkin ->
+        } + stops.filter { it.uid !in uids && it.uid !in handled && it.at.take(10) == day && isInTrip(trip, it.at) }.map { checkin ->
             DayEntry.Kept(formatTime(checkin.at).orEmpty(), checkin.name, null, fixOf(checkin.place), locked = checkin.locked, by = PlanAssistant.byOf(checkin.reachedBy))
         }
         val changes = suggestions.filter { it.day == day }.map { suggestion ->
@@ -1470,7 +1547,7 @@ private fun KeptRow(entry: DayEntry.Kept) {
         verticalAlignment = Alignment.Top,
     ) {
         Box(Modifier.padding(top = 3.dp), contentAlignment = Alignment.CenterEnd) {
-            Text("00:00", style = AppTheme.typography.caption, color = androidx.compose.ui.graphics.Color.Transparent, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
+            Text("00:00", style = AppTheme.typography.caption, color = Color.Transparent, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
             Text(entry.time, style = AppTheme.typography.caption, color = tokens.tx3, maxLines = 1)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1510,14 +1587,14 @@ internal object Legs {
         data object Failed : Leg
     }
 
-    val known = androidx.compose.runtime.mutableStateMapOf<Triple<Fix, Fix, Routers.By>, Leg>()
+    val known = mutableStateMapOf<Triple<Fix, Fix, Routers.By>, Leg>()
 
     /** The way [key] as it stands: the model's lookup of it in [ways], else as worked out here, if it was. */
     fun shown(key: Triple<Fix, Fix, Routers.By>, ways: List<PlanLookup.Way>): Leg? =
         lookedUpWay(ways, key.first, key.second, key.third)?.let { Leg.Done(it.travel) } ?: known[key]
 
     /** The ways being worked out, for anyone else after the same one to wait for rather than ask again. */
-    private val working = mutableMapOf<Triple<Fix, Fix, Routers.By>, kotlinx.coroutines.CompletableDeferred<Leg>>()
+    private val working = mutableMapOf<Triple<Fix, Fix, Routers.By>, CompletableDeferred<Leg>>()
 
     /**
      * The way [key], worked out now unless it was or is being, kept in [known] as it goes; on the
@@ -1526,12 +1603,12 @@ internal object Legs {
     suspend fun work(key: Triple<Fix, Fix, Routers.By>, search: PlaceSearch): Leg {
         (known[key] as? Leg.Done)?.let { return it }
         working[key]?.let { return it.await() }
-        val waiting = kotlinx.coroutines.CompletableDeferred<Leg>()
+        val waiting = CompletableDeferred<Leg>()
         working[key] = waiting
         known[key] = Leg.Working
         val leg = try {
             Leg.Done(travelBetween(search, key.first, key.second, key.third))
-        } catch (stopped: kotlinx.coroutines.CancellationException) {
+        } catch (stopped: CancellationException) {
             // Whoever else waits goes without it; it is asked again when next wanted.
             known.remove(key)
             working.remove(key)
@@ -1539,7 +1616,7 @@ internal object Legs {
             throw stopped
         } catch (error: Exception) {
             // Why, for the log: a router turning the phone away says so here.
-            cc.hyoban.moments.logWarning("Moments", "Plan leg failed", error)
+            logWarning("Moments", "Plan leg failed", error)
             Leg.Failed
         }
         known[key] = leg
@@ -1611,7 +1688,7 @@ data class TripLeg(
  * has none, and is passed over.
  */
 fun tripLegs(stops: List<PlanStop>, nextDayOnly: Boolean = false): Map<String, TripLeg> {
-    val millis = { at: String -> runCatching { java.time.OffsetDateTime.parse(at).toInstant().toEpochMilli() }.getOrNull() }
+    val millis = { at: String -> runCatching { OffsetDateTime.parse(at).toInstant().toEpochMilli() }.getOrNull() }
     val ordered = stops.sortedWith(compareBy({ it.at.take(10) }, { millis(it.at) }))
     val legs = mutableMapOf<String, TripLeg>()
     var before: PlanStop? = null
@@ -1619,7 +1696,7 @@ fun tripLegs(stops: List<PlanStop>, nextDayOnly: Boolean = false): Map<String, T
         val at = stop.fix ?: return@forEach
         // Where the stop before is further back than the night before, on a timeline that asks, no way is drawn.
         val near = { last: PlanStop ->
-            !nextDayOnly || runCatching { !java.time.LocalDate.parse(last.at.take(10)).plusDays(1).isBefore(java.time.LocalDate.parse(stop.at.take(10))) }.getOrDefault(false)
+            !nextDayOnly || runCatching { !LocalDate.parse(last.at.take(10)).plusDays(1).isBefore(LocalDate.parse(stop.at.take(10))) }.getOrDefault(false)
         }
         before?.takeIf { it.fix != at && near(it) }?.let { last ->
             val (start, end) = millis(last.at) to millis(stop.at)
@@ -1637,14 +1714,14 @@ fun totalOf(travels: List<Routers.Travel?>): Routers.Travel? =
 
 /** How long and far each of [days] is driven, by its drives, those [ways] the model looked up taken as they came; a day not worked out in time left out. */
 private suspend fun drivingByDay(days: List<Pair<String, List<DayEntry>>>, ways: List<PlanLookup.Way>, search: PlaceSearch): Map<String, Routers.Travel> =
-    kotlinx.coroutines.coroutineScope {
+    coroutineScope {
         days.zip(dayStarts(days)).map { (dayEntries, start) ->
             val (day, entries) = dayEntries
             async {
                 val drives = dayWays(entries, start).filter { it.third == Routers.By.DRIVE }
                 val travels = drives.map { key ->
                     async {
-                        kotlinx.coroutines.withTimeoutOrNull(DRIVING_WAIT_MILLIS) {
+                        withTimeoutOrNull(DRIVING_WAIT_MILLIS) {
                             ((Legs.shown(key, ways) as? Legs.Leg.Done) ?: (Legs.work(key, search) as? Legs.Leg.Done))?.travel
                         }
                     }
@@ -1678,7 +1755,7 @@ private fun LegRow(from: Fix, to: Fix, by: Routers.By, search: PlaceSearch, ways
             ?: (APART + stringResource(Res.string.plan_lookup_no_way))
     }
     Row(Modifier.fillMaxWidth().height(24.dp).testTag("plan_leg"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-        Text("00:00", style = AppTheme.typography.caption, color = androidx.compose.ui.graphics.Color.Transparent, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
+        Text("00:00", style = AppTheme.typography.caption, color = Color.Transparent, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(icon, contentDescription = null, tint = tokens.tx3, modifier = Modifier.size(14.dp))
             Text(words, style = AppTheme.typography.caption, color = tokens.tx3, maxLines = 1)
@@ -1704,23 +1781,23 @@ private fun PlanSheet(
     onDismiss: () -> Unit,
 ) {
     val moments by container.repository.moments.collectAsStateWithLifecycle()
-    val settings = cc.hyoban.moments.ui.LocalSettings.current
-    val stops = cc.hyoban.moments.plugins.Plugins.rememberKeptStops(container) { settings.isOn(it) }
+    val settings = LocalSettings.current
+    val stops = Plugins.rememberKeptStops(container) { settings.isOn(it) }
     val trips by container.repository.trips.collectAsStateWithLifecycle()
     val places by container.repository.places.collectAsStateWithLifecycle()
     // The whole plan, every day, as it would be after this answer's changes.
     // Worked out again only when the plan or this answer's rows change, not with every frame of the page under it.
     val days by remember(turn, trip, moments, stops, trips, places) {
-        androidx.compose.runtime.derivedStateOf { planDays(turn.suggestions.toList(), trip, moments, stops, trips, places) }
+        derivedStateOf { planDays(turn.suggestions.toList(), trip, moments, stops, trips, places) }
     }
-    val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    cc.hyoban.moments.ui.design.ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("plan_sheet")) {
+    val window = LocalWindowInfo.current.containerSize.height
+    val density = LocalDensity.current
+    ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("plan_sheet")) {
         Column(
             Modifier
                 .fillMaxWidth()
                 .heightIn(max = with(density) { (window * 0.9f).toDp() })
-                .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                .verticalScroll(rememberScrollState())
                 .padding(start = Space.gutter, end = Space.gutter, bottom = Space.l),
         ) {
             PlanSheetTitle(turn, onAddAll)
@@ -1761,9 +1838,9 @@ private fun PlanSheetTitle(turn: PlanTurn.Answered, onAddAll: () -> Unit) {
         }
         // 全部加入 while any is still to apply.
         if (!turn.retired && turn.suggestions.any { it.added == null && !it.adding }) {
-            cc.hyoban.moments.ui.design.TextButton(
+            TextButton(
                 onClick = onAddAll,
-                colors = cc.hyoban.moments.ui.design.ButtonDefaults.textButtonColors(tokens.accent),
+                colors = ButtonDefaults.textButtonColors(tokens.accent),
                 modifier = Modifier.offset(x = Space.s).heightIn(min = 36.dp).testTag("plan_add_all"),
             ) { Text(stringResource(Res.string.plan_add_all)) }
         }
@@ -1774,8 +1851,8 @@ private fun PlanSheetTitle(turn: PlanTurn.Answered, onAddAll: () -> Unit) {
 @Composable
 private fun PlanDayLine(label: String, driven: Routers.Travel?, first: Boolean) {
     // The driving at the line's end, or under the day when the two don't fit.
-    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-    androidx.compose.foundation.layout.FlowRow(
+    @OptIn(ExperimentalLayoutApi::class)
+    FlowRow(
         Modifier.fillMaxWidth().padding(top = if (first) Space.s else Space.xl, bottom = Space.xs),
         horizontalArrangement = Arrangement.SpaceBetween,
         itemVerticalAlignment = Alignment.Bottom,
@@ -1808,7 +1885,7 @@ private fun SuggestionRow(suggestion: PlanSuggestion, onAdd: (PlanSuggestion) ->
     val item = suggestion.item
     val kind = suggestion.kind
     val gone = kind == PlanChange.Delete
-    val struck = AppTheme.typography.body.copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)
+    val struck = AppTheme.typography.body.copy(textDecoration = TextDecoration.LineThrough)
     Row(
         Modifier.fillMaxWidth().padding(vertical = Space.s).testTag("plan_suggestion"),
         horizontalArrangement = Arrangement.spacedBy(Space.s),
@@ -1819,11 +1896,11 @@ private fun SuggestionRow(suggestion: PlanSuggestion, onAdd: (PlanSuggestion) ->
         val wasDay = target?.occurredAt?.take(10)
         val wasTime = target?.let { formatTime(it.occurredAt) }
         val dayMoved = wasDay != null && wasDay != item.day
-        val strikeCaption = AppTheme.typography.caption.copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)
+        val strikeCaption = AppTheme.typography.caption.copy(textDecoration = TextDecoration.LineThrough)
         // As wide as 00:00, as RecordsBubble's column, lined up with the words' first line.
         Column(Modifier.padding(top = 3.dp), horizontalAlignment = Alignment.End) {
             Box(contentAlignment = Alignment.CenterEnd) {
-                Text("00:00", style = AppTheme.typography.caption, color = androidx.compose.ui.graphics.Color.Transparent, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
+                Text("00:00", style = AppTheme.typography.caption, color = Color.Transparent, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
                 suggestion.time?.let { Text(it, style = if (gone) strikeCaption else AppTheme.typography.caption, color = tokens.tx3, maxLines = 1) }
             }
             if (target != null && !dayMoved && wasTime != null && wasTime != item.time) Text(wasTime, style = strikeCaption, color = tokens.tx3, maxLines = 1)
@@ -1833,16 +1910,16 @@ private fun SuggestionRow(suggestion: PlanSuggestion, onAdd: (PlanSuggestion) ->
                 // The words as changed, as 发布更改 shows them: what went struck through on the fill, what came on accent-soft.
                 val before = target.text.trim()
                 val after = item.text.trim()
-                val parts = remember(before, after) { cc.hyoban.moments.ui.publish.diffText(before, after) }
-                val removed = androidx.compose.ui.text.SpanStyle(color = tokens.tx, background = tokens.fill, textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)
-                val added = androidx.compose.ui.text.SpanStyle(color = tokens.tx, background = tokens.accentSoft)
+                val parts = remember(before, after) { diffText(before, after) }
+                val removed = SpanStyle(color = tokens.tx, background = tokens.fill, textDecoration = TextDecoration.LineThrough)
+                val added = SpanStyle(color = tokens.tx, background = tokens.accentSoft)
                 Text(
-                    androidx.compose.ui.text.buildAnnotatedString {
+                    buildAnnotatedString {
                         parts.forEach { part ->
                             when (part.kind) {
-                                cc.hyoban.moments.ui.publish.DiffPart.Kind.SAME -> append(part.text)
-                                cc.hyoban.moments.ui.publish.DiffPart.Kind.REMOVED -> withStyle(removed) { append(part.text) }
-                                cc.hyoban.moments.ui.publish.DiffPart.Kind.ADDED -> withStyle(added) { append(part.text) }
+                                DiffPart.Kind.SAME -> append(part.text)
+                                DiffPart.Kind.REMOVED -> withStyle(removed) { append(part.text) }
+                                DiffPart.Kind.ADDED -> withStyle(added) { append(part.text) }
                             }
                         }
                     },
@@ -1868,7 +1945,7 @@ private fun SuggestionRow(suggestion: PlanSuggestion, onAdd: (PlanSuggestion) ->
                 PlanSpot.Nowhere -> {}
             }
             if (dayMoved) {
-                Text(listOfNotNull(cc.hyoban.moments.ui.format.formatDate(wasDay), wasTime).joinToString(" "), style = strikeCaption, color = tokens.tx3, maxLines = 1)
+                Text(listOfNotNull(formatDate(wasDay), wasTime).joinToString(" "), style = strikeCaption, color = tokens.tx3, maxLines = 1)
             }
         }
         // A 48 button whose 24 icon centres on the words' first line, taking 36 by 24 of the row:
@@ -1931,10 +2008,10 @@ private fun ChatComposer(
     onSend: () -> Unit,
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
-    margin: androidx.compose.ui.unit.Dp = 0.dp,
+    margin: Dp = 0.dp,
 ) {
     val page = AppColors.page
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(24.dp)
     Box(
         modifier
             .fillMaxWidth()
@@ -1942,9 +2019,9 @@ private fun ChatComposer(
             .drawBehind {
                 val fade = Space.l.toPx()
                 drawRect(
-                    androidx.compose.ui.graphics.Brush.verticalGradient(listOf(page.copy(alpha = 0f), page), startY = -fade, endY = 0f),
-                    topLeft = androidx.compose.ui.geometry.Offset(0f, -fade),
-                    size = androidx.compose.ui.geometry.Size(size.width, fade),
+                    Brush.verticalGradient(listOf(page.copy(alpha = 0f), page), startY = -fade, endY = 0f),
+                    topLeft = Offset(0f, -fade),
+                    size = Size(size.width, fade),
                 )
             }
             .background(page)
@@ -1964,13 +2041,13 @@ private fun ChatComposer(
         ) {
             val style = AppTheme.typography.body.copy(color = tokens.tx)
             // The draft kept in the chat, so a suggestion or a sent message can fill or clear it.
-            val field = cc.hyoban.moments.ui.design.rememberFieldState(text, onText)
+            val field = rememberFieldState(text, onText)
             val hint = stringResource(Res.string.plan_chat_hint)
-            androidx.compose.foundation.text.BasicTextField(
+            BasicTextField(
                 field,
                 textStyle = style,
-                lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(tokens.tx),
+                lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
+                cursorBrush = SolidColor(tokens.tx),
                 modifier = Modifier
                     .weight(1f)
                     .semantics { hintText = hint }
@@ -1995,18 +2072,18 @@ private fun ChatComposer(
                 Modifier
                     .size(36.dp)
                     .layout { measurable, constraints ->
-                        val touch = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(48.dp.roundToPx(), 48.dp.roundToPx()))
+                        val touch = measurable.measure(Constraints.fixed(48.dp.roundToPx(), 48.dp.roundToPx()))
                         val side = 36.dp.roundToPx()
                         layout(side, side) { touch.place((side - touch.width) / 2, (side - touch.height) / 2) }
                     }
-                    .clip(androidx.compose.foundation.shape.CircleShape)
-                    .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button) { if (answering) onStop() else onSend() }
+                    .clip(CircleShape)
+                    .clickable(enabled = enabled, role = Role.Button) { if (answering) onStop() else onSend() }
                     .semantics { contentDescription = label }
                     .testTag(if (answering) "plan_chat_stop" else "plan_chat_send"),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
-                    Modifier.size(36.dp).background(if (enabled) tokens.tx else tokens.fill, androidx.compose.foundation.shape.CircleShape),
+                    Modifier.size(36.dp).background(if (enabled) tokens.tx else tokens.fill, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -2050,7 +2127,7 @@ private suspend fun applyToPlan(container: AppContainer, trip: TripRecord, sugge
     val by = item.by?.takeUnless { it == Routers.By.DRIVE }?.name?.lowercase()
     // One that lasted keeps how long it lasts, moved with its start.
     val end = target?.end?.let { end ->
-        runCatching { stamp(at.plus(java.time.Duration.between(java.time.OffsetDateTime.parse(target.occurredAt), java.time.OffsetDateTime.parse(end)))) }.getOrNull()
+        runCatching { stamp(at.plus(Duration.between(OffsetDateTime.parse(target.occurredAt), OffsetDateTime.parse(end)))) }.getOrNull()
     }
     val moment = target?.copy(
         occurredAt = stamp(at),
@@ -2069,6 +2146,6 @@ private suspend fun applyToPlan(container: AppContainer, trip: TripRecord, sugge
         createdAt = now,
         updatedAt = now,
     )
-    container.saveEntry(cc.hyoban.moments.ui.compose.keptEntry(moment, spot?.name, placeChanged = target == null || placeIds != target.places), newPlace)
+    container.saveEntry(keptEntry(moment, spot?.name, placeChanged = target == null || placeIds != target.places), newPlace)
     return moment.uid
 }

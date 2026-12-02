@@ -27,10 +27,23 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import androidx.compose.runtime.mutableStateOf
+import cc.hyoban.moments.data.ai.FoundNote
+import cc.hyoban.moments.data.ai.NoteSearch
+import cc.hyoban.moments.data.ai.NoteSignInNeeded
+import cc.hyoban.moments.data.ai.PlanTool
+import cc.hyoban.moments.plugins.NoteSearchTool
+import cc.hyoban.moments.plugins.PhonePlugins
+import cc.hyoban.moments.plugins.Plugins
+import cc.hyoban.moments.plugins.Points
+import cc.hyoban.moments.plugins.Registry
+import java.time.Instant
+import kotlinx.serialization.json.JsonArray
+import kotlinx.coroutines.runBlocking
 
 /** What a model's answer suggests, and what of the owner's places it is told. */
 class PlanAssistantTest {
-    init { cc.hyoban.moments.plugins.Plugins.install(cc.hyoban.moments.plugins.PhonePlugins.all) }
+    init { Plugins.install(PhonePlugins.all) }
 
     private fun message(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
 
@@ -167,7 +180,7 @@ class PlanAssistantTest {
     }
 
     @Test
-    fun remembersAQuestionStoppedUnanswered() = kotlinx.coroutines.runBlocking {
+    fun remembersAQuestionStoppedUnanswered() = runBlocking {
         val sent = mutableListOf<String>()
         val memory = mutableListOf<List<JsonObject>>(PlanAssistant.unanswered("会花多少钱"))
         PlanAssistant(
@@ -181,7 +194,7 @@ class PlanAssistantTest {
             }.build(),
             turns = memory,
         ).ask("我说景德镇", PlanContext("东京", "2026-12-24", "2026-12-29"), counting)
-        val messages = (Json.parseToJsonElement(sent.single()).jsonObject["messages"] as kotlinx.serialization.json.JsonArray).map { it.jsonObject }
+        val messages = (Json.parseToJsonElement(sent.single()).jsonObject["messages"] as JsonArray).map { it.jsonObject }
         // The stopped question, then what it was told of it, then the new one.
         assertEquals(listOf("system", "user", "assistant", "user"), messages.map { (it["role"] as JsonPrimitive).content })
         assertEquals("会花多少钱", (messages[1]["content"] as JsonPrimitive).content)
@@ -196,7 +209,7 @@ class PlanAssistantTest {
         )
         assertEquals(listOf(PlanLookup.Notes("n", "东京 拉面 推荐")), read.lookups)
         // Read only where a plugin brings the tool: every device's alone don't.
-        val shared = cc.hyoban.moments.plugins.Registry(cc.hyoban.moments.plugins.Plugins.shared).all(cc.hyoban.moments.plugins.Points.planTools)
+        val shared = Registry(Plugins.shared).all(Points.planTools)
         assertEquals(emptyList(), PlanAssistant.read(
             message("""{"role":"assistant","content":"x","tool_calls":[{"id":"n","type":"function","function":{"name":"search_notes","arguments":$search}}]}"""),
             shared,
@@ -204,7 +217,7 @@ class PlanAssistantTest {
     }
 
     @Test
-    fun searchesNotesOnlyWhereTheDeviceCan() = kotlinx.coroutines.runBlocking {
+    fun searchesNotesOnlyWhereTheDeviceCan() = runBlocking {
         val answer = """{"choices":[{"message":{"role":"assistant","content":"好。"}}]}"""
         val without = mutableListOf<String>()
         scripted(without, notes(signedIn = false)) { answer }.ask("规划", PlanContext("东京", "2026-12-24", "2026-12-29"), counting)
@@ -220,60 +233,60 @@ class PlanAssistantTest {
     }
 
     @Test
-    fun tellsTheModelTheNotesRead() = kotlinx.coroutines.runBlocking {
+    fun tellsTheModelTheNotesRead() = runBlocking {
         val sent = mutableListOf<String>()
         val search = JsonPrimitive("""{"query":"东京 拉面"}""")
         val reading = notes {
             listOf(
-                cc.hyoban.moments.data.ai.FoundNote("一兰真的好吃", author = "某人", likes = "1.2万", text = "排了半小时".repeat(400), posted = "2026-10-01"),
-                cc.hyoban.moments.data.ai.FoundNote("别去这家"),
+                FoundNote("一兰真的好吃", author = "某人", likes = "1.2万", text = "排了半小时".repeat(400), posted = "2026-10-01"),
+                FoundNote("别去这家"),
             )
         }
-        val progress = mutableListOf<cc.hyoban.moments.data.ai.PlanProgress>()
+        val progress = mutableListOf<PlanProgress>()
         scripted(sent, reading) { index ->
             if (index == 0) """{"choices":[{"message":{"role":"assistant","content":"","tool_calls":[{"id":"n","type":"function","function":{"name":"search_notes","arguments":$search}}]}}]}"""
             else """{"choices":[{"message":{"role":"assistant","content":"去一兰。"}}]}"""
         }.ask("想吃拉面", PlanContext("东京", "2026-12-24", "2026-12-29"), counting) { progress += it }
-        val told = Json.parseToJsonElement(sent[1]).jsonObject["messages"]!!.let { it as kotlinx.serialization.json.JsonArray }
+        val told = Json.parseToJsonElement(sent[1]).jsonObject["messages"]!!.let { it as JsonArray }
             .last().jsonObject["content"]!!.let { (it as JsonPrimitive).content }
-        val notes = Json.parseToJsonElement(told) as kotlinx.serialization.json.JsonArray
+        val notes = Json.parseToJsonElement(told) as JsonArray
         assertEquals("一兰真的好吃", (notes[0].jsonObject["title"] as JsonPrimitive).content)
         assertEquals("1.2万", (notes[0].jsonObject["likes"] as JsonPrimitive).content)
         // A long note is cut, not sent whole.
         assertEquals(true, (notes[0].jsonObject["text"] as JsonPrimitive).content.length < 1300)
-        assertEquals(2, ((progress.last { it is cc.hyoban.moments.data.ai.PlanProgress.Looked } as cc.hyoban.moments.data.ai.PlanProgress.Looked).lookup as PlanLookup.Notes).found?.size)
+        assertEquals(2, ((progress.last { it is PlanProgress.Looked } as PlanProgress.Looked).lookup as PlanLookup.Notes).found?.size)
     }
 
     @Test
-    fun aSearchSignedOutSaysSo() = kotlinx.coroutines.runBlocking {
+    fun aSearchSignedOutSaysSo() = runBlocking {
         val sent = mutableListOf<String>()
         val search = JsonPrimitive("""{"query":"东京 拉面"}""")
-        val signedOut = notes { throw cc.hyoban.moments.data.ai.NoteSignInNeeded() }
-        val progress = mutableListOf<cc.hyoban.moments.data.ai.PlanProgress>()
+        val signedOut = notes { throw NoteSignInNeeded() }
+        val progress = mutableListOf<PlanProgress>()
         scripted(sent, signedOut) { index ->
             if (index == 0) """{"choices":[{"message":{"role":"assistant","content":"","tool_calls":[{"id":"n","type":"function","function":{"name":"search_notes","arguments":$search}}]}}]}"""
             else """{"choices":[{"message":{"role":"assistant","content":"先这样。"}}]}"""
         }.ask("想吃拉面", PlanContext("东京", "2026-12-24", "2026-12-29"), counting) { progress += it }
-        val done = (progress.last { it is cc.hyoban.moments.data.ai.PlanProgress.Looked } as cc.hyoban.moments.data.ai.PlanProgress.Looked).lookup as PlanLookup.Notes
+        val done = (progress.last { it is PlanProgress.Looked } as PlanProgress.Looked).lookup as PlanLookup.Notes
         assertEquals(true, done.signedOut)
         assertEquals(true, sent[1].contains("sign in again"))
     }
 
     /** Xiaohongshu as the phone reads it, [signedIn] or not, its searches finding what [found] gives. */
-    private fun notes(signedIn: Boolean = true, found: suspend (String) -> List<cc.hyoban.moments.data.ai.FoundNote> = { emptyList() }) =
-        object : cc.hyoban.moments.data.ai.NoteSearch {
-            override val signedIn = androidx.compose.runtime.mutableStateOf(signedIn)
+    private fun notes(signedIn: Boolean = true, found: suspend (String) -> List<FoundNote> = { emptyList() }) =
+        object : NoteSearch {
+            override val signedIn = mutableStateOf(signedIn)
             override suspend fun search(query: String) = found(query)
         }
 
     /** The phone's planning tools, its note search [search] where given. */
-    private fun phoneTools(search: cc.hyoban.moments.data.ai.NoteSearch?): () -> List<cc.hyoban.moments.data.ai.PlanTool> = {
-        cc.hyoban.moments.plugins.Plugins.registry.all(cc.hyoban.moments.plugins.Points.planTools)
-            .map { if (it.name == "search_notes") cc.hyoban.moments.plugins.NoteSearchTool { search } else it }
+    private fun phoneTools(search: NoteSearch?): () -> List<PlanTool> = {
+        Plugins.registry.all(Points.planTools)
+            .map { if (it.name == "search_notes") NoteSearchTool { search } else it }
     }
 
     /** An assistant whose model answers [reply] to the request with each index, the requests' bodies kept in [sent], Xiaohongshu read through [search]. */
-    private fun scripted(sent: MutableList<String>, search: cc.hyoban.moments.data.ai.NoteSearch? = null, reply: (Int) -> String) = PlanAssistant(
+    private fun scripted(sent: MutableList<String>, search: NoteSearch? = null, reply: (Int) -> String) = PlanAssistant(
         "https://example.test/v1",
         "key",
         "model",
@@ -298,7 +311,7 @@ class PlanAssistantTest {
     }
 
     @Test
-    fun answersOnceItMayLookNoMore() = kotlinx.coroutines.runBlocking {
+    fun answersOnceItMayLookNoMore() = runBlocking {
         val sent = mutableListOf<String>()
         val items = JsonPrimitive("""{"items":[{"date":"2026-12-25","time":"10:00","text":"充电","place":{"name":"充电站","lat":35.66,"lng":139.75}}]}""")
         // It looks things up past the last round, then answers once told it may not.
@@ -316,18 +329,18 @@ class PlanAssistantTest {
     }
 
     @Test
-    fun failsWhenItNeverAnswers() = kotlinx.coroutines.runBlocking {
+    fun failsWhenItNeverAnswers() = runBlocking {
         val sent = mutableListOf<String>()
         val failed = runCatching {
             scripted(sent) { stillLooking }.ask("规划下充电", PlanContext("东京", "2026-12-24", "2026-12-29"), counting)
         }.exceptionOrNull()
-        assertEquals(true, failed is cc.hyoban.moments.data.ai.ChatAnswerException)
+        assertEquals(true, failed is ChatAnswerException)
         // Told once it may look no more, and asked once more after that, then given up on.
         assertEquals(PlanAssistant.MAX_LOOKUP_ROUNDS + 2, sent.size)
     }
 
     @Test
-    fun looksUpThenAnswers() = kotlinx.coroutines.runBlocking {
+    fun looksUpThenAnswers() = runBlocking {
         val place = JsonPrimitive("""{"name":"东京塔","lat":35.66,"lng":139.75}""")
         val items = JsonPrimitive("""{"items":[{"date":"2026-12-25","time":"17:00","text":"去东京塔","place":{"name":"东京塔","lat":35.6586,"lng":139.7454}}]}""")
         val answers = ArrayDeque(
@@ -377,7 +390,7 @@ class PlanAssistantTest {
     }
 
     @Test
-    fun keepsOnlyTheLastList() = kotlinx.coroutines.runBlocking {
+    fun keepsOnlyTheLastList() = runBlocking {
         val place = JsonPrimitive("""{"name":"东京塔","lat":35.66,"lng":139.75}""")
         val first = JsonPrimitive("""{"items":[{"date":"2026-12-25","text":"先这样"}]}""")
         val last = JsonPrimitive("""{"items":[{"date":"2026-12-25","text":"改成这样"},{"edit":"m-1","delete":true}]}""")
@@ -405,7 +418,7 @@ class PlanAssistantTest {
     }
 
     @Test
-    fun forgetsWhatCameAfter() = kotlinx.coroutines.runBlocking {
+    fun forgetsWhatCameAfter() = runBlocking {
         val sent = mutableListOf<String>()
         val client = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
             val buffer = okio.Buffer()
@@ -459,7 +472,7 @@ class PlanAssistantTest {
             moment("3", "2026-11-01T10:00:00+08:00", "station"),
         )
         val checkins = listOf(Checkin("c1", "2026-12-24T06:30:00+08:00", "车站", place = "station", private = true))
-        val records = planRecords(plan, moments, checkins.map { it.keptStop() }, listOf(plan), places, now = java.time.Instant.parse("2026-11-20T00:00:00Z"))
+        val records = planRecords(plan, moments, checkins.map { it.keptStop() }, listOf(plan), places, now = Instant.parse("2026-11-20T00:00:00Z"))
         // Private ones too, oldest first; nothing from outside the plan.
         assertEquals(listOf("车站", "车站", "寺"), records.map { it.place })
         assertEquals(listOf(true, false, false), records.map { it.stop != null })
@@ -474,7 +487,7 @@ class PlanAssistantTest {
         val places = mapOf("temple" to Place("寺", 35.7, 139.8))
         val plan = TripRecord("t-plan", "东京", "2026-12-24", "2026-12-29", planned = true, createdAt = "2026-11-01T00:00:00Z", updatedAt = "2026-11-01T00:00:00Z")
         val moments = listOf(moment("1", "2026-12-25T08:30:00+09:00", "temple").copy(text = "去寺里", planned = true, locked = true))
-        val records = planRecords(plan, moments, emptyList(), listOf(plan), places, now = java.time.Instant.parse("2026-11-20T00:00:00Z"))
+        val records = planRecords(plan, moments, emptyList(), listOf(plan), places, now = Instant.parse("2026-11-20T00:00:00Z"))
         // No id to change it by, and said to be settled.
         assertEquals(listOf<String?>(null), records.map { it.id })
         assertEquals(listOf(true), records.map { it.locked })

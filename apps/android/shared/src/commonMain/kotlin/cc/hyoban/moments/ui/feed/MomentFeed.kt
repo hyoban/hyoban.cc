@@ -91,6 +91,15 @@ import cc.hyoban.moments.ui.theme.fill
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.lazy.LazyListDefaults
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshots.Snapshot
+import cc.hyoban.moments.ui.components.currentLocale
+import cc.hyoban.moments.ui.trips.LegLines
+import java.time.LocalDate
+import java.time.format.TextStyle
 
 /**
  * What goes above a feed's Moments, a row at a time, each by its key: the page's header,
@@ -132,7 +141,7 @@ fun MomentFeed(
     state: LazyListState = rememberLazyListState(),
     gridState: LazyStaggeredGridState = rememberLazyStaggeredGridState(),
     /** How much of the list beyond the screen is composed ahead while it is idle. */
-    cacheWindow: LazyLayoutCacheWindow = androidx.compose.foundation.lazy.LazyListDefaults.cacheWindow(state),
+    cacheWindow: LazyLayoutCacheWindow = LazyListDefaults.cacheWindow(state),
     months: Boolean = true,
     dayLabel: (String) -> String = ::formatDayOfMonth,
     showTrip: Boolean = true,
@@ -173,7 +182,7 @@ fun MomentFeed(
     /** Called once a [fromEnd] list has first been taken to its end, so the page can wait to be shown until then. */
     onAtEnd: () -> Unit = {},
     /** The ways between the conversation's stops: in the footprints' lines before a stop, else a bubble of their own. */
-    legs: cc.hyoban.moments.ui.trips.LegLines? = null,
+    legs: LegLines? = null,
     leading: FeedLeading.() -> Unit = {},
 ) {
     val days = remember(moments) { keptDays.get(moments) { moments.groupBy { it.dateKey }.toList() } }
@@ -251,7 +260,7 @@ fun MomentFeed(
             if (fromEnd) {
                 // At its end until it is scrolled away from, and again once scrolled back to it.
                 var atEnd by rememberSaveable { mutableStateOf(true) }
-                val currentOnAtEnd by androidx.compose.runtime.rememberUpdatedState(onAtEnd)
+                val currentOnAtEnd by rememberUpdatedState(onAtEnd)
                 fun target() = state.layoutInfo.totalItemsCount - 1
                 LaunchedEffect(state) {
                     launch {
@@ -350,8 +359,8 @@ fun MomentFeed(
                                     top = if (index == 0) 0.dp else if (joinedAbove && alone == null) Space.xs else Space.m,
                                     bottom = if (item.key == lastChat) Space.s else 0.dp,
                                 )
-                                androidx.compose.foundation.layout.Column(itemModifier.fillMaxWidth()) {
-                                if (alone != null) androidx.compose.foundation.layout.Box(Modifier.padding(bottom = Space.m)) { alone.Alone(item.key) }
+                                Column(itemModifier.fillMaxWidth()) {
+                                if (alone != null) Box(Modifier.padding(bottom = Space.m)) { alone.Alone(item.key) }
                                 val itemModifier = Modifier
                                 when (item) {
                                     // Where a trip's banner marks its days, the bubbles within them needn't name it.
@@ -434,7 +443,7 @@ fun MomentFeed(
                 if (fromEnd && !opened.done) {
                     opened.done = true
                     val end = count - 1
-                    androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation {
+                    Snapshot.withoutReadObservation {
                         if (end > 0 && state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0) state.requestScrollToItem(end)
                     }
                 }
@@ -481,11 +490,11 @@ private suspend fun LazyListState.showEnd(index: Int, animated: Boolean) {
  * ([note]), which drops under them when it doesn't fit. Tapped for the whole day, which grows
  * out of it. No line or dot joins one day to the next.
  */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DayHeader(day: String, description: String, onClick: (() -> Unit)?, modifier: Modifier = Modifier, note: String? = null, noteFigures: Boolean = false) {
-    val date = java.time.LocalDate.parse(day)
-    val weekday = date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, cc.hyoban.moments.ui.components.currentLocale())
+    val date = LocalDate.parse(day)
+    val weekday = date.dayOfWeek.getDisplayName(TextStyle.SHORT, currentLocale())
     // At least a touch target high, the row's words at its foot, so the target's extra height
     // falls in the gap above the day rather than between the header and what it heads.
     Box(
@@ -497,7 +506,7 @@ fun DayHeader(day: String, description: String, onClick: (() -> Unit)?, modifier
             .testTag("day_header_$day"),
         contentAlignment = Alignment.BottomStart,
     ) {
-        androidx.compose.foundation.layout.FlowRow(
+        FlowRow(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Space.s),
             itemVerticalAlignment = Alignment.Bottom,

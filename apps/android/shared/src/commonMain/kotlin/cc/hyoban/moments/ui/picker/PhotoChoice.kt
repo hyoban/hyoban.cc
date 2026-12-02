@@ -60,6 +60,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import cc.hyoban.moments.ui.LocalDevice
+import cc.hyoban.moments.ui.rememberShowMessage
+import cc.hyoban.moments.ui.viewer.ViewerActionButton
 
 /**
  * What is chosen of the photos shown and what is done with it, wherever they are shown: 相册's and
@@ -292,7 +295,7 @@ enum class ViewerAction { SHARE, SAVE, SAVE_NAS }
 fun rememberPhotoChoice(limit: Int, alwaysChoosing: Boolean, onWrite: ((List<PhotoRef>) -> Unit)?): PhotoChoice {
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
-    val device = cc.hyoban.moments.ui.LocalDevice.current.picker
+    val device = LocalDevice.current.picker
     return remember { PhotoChoice(scope, haptics, limit, alwaysChoosing, device, onWrite) }
 }
 
@@ -357,7 +360,7 @@ fun PhotoChoice.ViewerOver(
 ) {
     val viewable = remember(shown) { shown.filter { it.openable } }
     val start = viewing?.let { key -> viewable.indexOfFirst { it.key == key } }?.takeIf { it >= 0 } ?: return
-    val show = cc.hyoban.moments.ui.rememberShowMessage()
+    val show = rememberShowMessage()
     LaunchedEffect(notice) {
         notice?.let { show(textOf(it)); notice = null }
     }
@@ -429,7 +432,7 @@ fun PhotoChoice.ViewerOver(
 @Composable
 private fun PhotoChoice.RingButton(pick: Pick, action: ViewerAction, icon: ImageVector, words: String, tag: String, onClick: () -> Unit) {
     val busy = viewerRun == ViewerRun(pick.key, action)
-    cc.hyoban.moments.ui.viewer.ViewerActionButton(
+    ViewerActionButton(
         icon,
         words,
         busy = busy,

@@ -5,6 +5,9 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import java.time.DayOfWeek
+import java.time.Month
+import java.time.YearMonth
 
 // Dates as a reader of the app's language says them, Chinese or English; the year only
 // when it isn't this one.
@@ -69,13 +72,13 @@ fun formatMonth(dateKey: String, locale: Locale = Locale.getDefault()): Pair<Str
 }
 
 /** `2026年10月` or `October 2026`, for a month among the years. */
-fun formatYearMonth(month: java.time.YearMonth, locale: Locale = Locale.getDefault()): String =
+fun formatYearMonth(month: YearMonth, locale: Locale = Locale.getDefault()): String =
     if (locale.chinese()) "${month.year}年${month.monthValue}月" else "${month.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)} ${month.year}"
 
 /** A month of the year by its number, for a filter's choice: `10 月`, `Oct`. */
 fun formatMonthOnly(month: Int, locale: Locale = Locale.getDefault()): String =
-    if (locale.chinese()) "$month 月" else java.time.Month.of(month).getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
+    if (locale.chinese()) "$month 月" else Month.of(month).getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
 
 /** The weekdays' one-letter names from Monday, for a calendar's header: `一`…`日`, `M`…`S`. */
 fun weekdayLetters(locale: Locale = Locale.getDefault()): List<String> =
-    java.time.DayOfWeek.entries.map { it.getDisplayName(TextStyle.NARROW, if (locale.chinese()) Locale.CHINESE else Locale.ENGLISH) }
+    DayOfWeek.entries.map { it.getDisplayName(TextStyle.NARROW, if (locale.chinese()) Locale.CHINESE else Locale.ENGLISH) }

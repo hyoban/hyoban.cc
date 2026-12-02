@@ -48,6 +48,7 @@ import cc.hyoban.moments.ui.design.Sticker
 import cc.hyoban.moments.ui.design.rememberHaptics
 import cc.hyoban.moments.ui.theme.MediaOverlay
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.geometry.Offset
 
 /**
  * 打码's patches over [photo], picked for a Moment, laid on it in the viewer at its size, each
@@ -163,7 +164,7 @@ private fun rememberStickerPaths(sticker: Sticker): List<Path> =
 /** [sticker] drawn [unit] to a grid unit, the point ([x], [y]) of its grid at the centre. */
 private fun DrawScope.drawSticker(sticker: Sticker, paths: List<Path>, unit: Float, x: Float, y: Float) {
     translate(size.width / 2, size.height / 2) {
-        scale(unit, unit, pivot = androidx.compose.ui.geometry.Offset.Zero) {
+        scale(unit, unit, pivot = Offset.Zero) {
             translate(-x, -y) {
                 sticker.layers.forEachIndexed { index, layer ->
                     layer.fill?.let { drawPath(paths[index], Color(it)) }

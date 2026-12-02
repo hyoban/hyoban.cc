@@ -12,6 +12,8 @@ import kotlinx.serialization.json.longOrNull
 import java.net.URLEncoder
 import java.time.Instant
 import java.time.ZoneId
+import java.net.URI
+import kotlinx.serialization.json.JsonElement
 
 // What Here reads off Xiaohongshu's website, and how: the scripts run in its pages, and what
 // they hand back. The site's search results are cards linking to each note with the token its
@@ -41,7 +43,7 @@ object XiaohongshuPage {
      * redirects a search to http, which Android won't load.
      */
     fun secured(url: String): String? {
-        val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return null
+        val uri = runCatching { URI(url) }.getOrNull() ?: return null
         val host = uri.host ?: return null
         if (uri.scheme != "http" || !(host == "xiaohongshu.com" || host.endsWith(".xiaohongshu.com"))) return null
         return "https" + url.substring(4)
@@ -195,8 +197,8 @@ object XiaohongshuPage {
     private fun parsed(result: String?): JsonObject? =
         unquoted(result)?.let { runCatching { json.parseToJsonElement(it).jsonObject }.getOrNull() }
 
-    private fun text(element: kotlinx.serialization.json.JsonElement?) =
+    private fun text(element: JsonElement?) =
         (element as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
 
-    private fun bool(element: kotlinx.serialization.json.JsonElement?) = (element as? JsonPrimitive)?.booleanOrNull == true
+    private fun bool(element: JsonElement?) = (element as? JsonPrimitive)?.booleanOrNull == true
 }

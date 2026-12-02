@@ -43,6 +43,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
+import cc.hyoban.moments.ui.components.currentLocale
 
 /**
  * Picking a day and the time on it in one dialog: a month of days, stepped through by its
@@ -129,7 +130,7 @@ private fun TimePart(value: String, onChange: (String) -> Unit, tag: String) {
 /** A month's days under its name and the weekdays, Monday first, [chosen] in the ink, [marked] dotted. */
 @Composable
 private fun MonthGrid(month: YearMonth, chosen: LocalDate, onMonth: (YearMonth) -> Unit, onDay: (LocalDate) -> Unit, marked: Set<LocalDate> = emptySet()) {
-    val locale = cc.hyoban.moments.ui.components.currentLocale()
+    val locale = currentLocale()
     val today = remember { LocalDate.now() }
     val title = month.format(DateTimeFormatter.ofPattern(if (locale.language == "zh") "yyyy年M月" else "MMMM yyyy", locale))
     Column {

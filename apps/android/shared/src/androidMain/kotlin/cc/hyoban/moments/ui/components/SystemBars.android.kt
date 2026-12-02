@@ -53,7 +53,7 @@ actual fun ViewerSystemBars(hidden: Boolean) {
     val window = (view.context as? Activity)?.window ?: return
     val controller = remember(window, view) { WindowCompat.getInsetsController(window, view) }
     // On its side the system's bars stay put away after the viewer closes, as the app has them there.
-    val landscape by rememberUpdatedState(cc.hyoban.moments.ui.components.hidesSystemBars())
+    val landscape by rememberUpdatedState(hidesSystemBars())
 
     DisposableEffect(controller) {
         // The status bar's icons follow what is under them, white over the black.

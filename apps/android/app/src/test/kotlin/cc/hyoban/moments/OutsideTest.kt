@@ -32,6 +32,24 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import cc.hyoban.moments.data.spec.MomentCost
+import cc.hyoban.moments.data.spec.MomentRecord
+import cc.hyoban.moments.data.spec.TripRecord
+import cc.hyoban.moments.ledger.Account
+import cc.hyoban.moments.ledger.LedgerBackup
+import cc.hyoban.moments.ledger.Payment
+import cc.hyoban.moments.ledger.spendingOf
+import cc.hyoban.moments.ledger.txnsOfTrip
+import cc.hyoban.moments.plugins.BillGroup
+import cc.hyoban.moments.ui.ledger.QuickBillState
+import cc.hyoban.moments.ui.ledger.costsSpent
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** What of the ledger and the footprints goes public: a bill by its book's say or its own, a span simplified. */
 class OutsideTest {
@@ -66,9 +84,9 @@ class OutsideTest {
     fun `a bill the sheet updates with a new note waits to publish`() {
         val published = txn.copy(published = ledger(txn, public = true).publicPart(txn).toString())
         val ledger = ledger(published, public = true)
-        val state = cc.hyoban.moments.ui.ledger.QuickBillState(ledger, published.time)
-        state.fill(ledger, cc.hyoban.moments.ledger.Payment(published.amount, "奶茶 少冰", published.time, "wallet", "S"), published)
-        val at = java.time.OffsetDateTime.parse(state.draft.time)
+        val state = QuickBillState(ledger, published.time)
+        state.fill(ledger, Payment(published.amount, "奶茶 少冰", published.time, "wallet", "S"), published)
+        val at = OffsetDateTime.parse(state.draft.time)
         val written = state.draft.toTxn(ledger, at, published, null, null) { error(it.key) }!!
         val updated = cc.hyoban.moments.ui.ledger.updated(published, written)
         assertEquals("奶茶 少冰", updated.note)
@@ -98,7 +116,7 @@ class OutsideTest {
         assertTrue(change.deleted)
         assertEquals(published.id, gone.reverted(change)!!.id)
         val moved = published.copy(time = time + 3_600_000)
-        val site = mapOf(published.id to SiteSpot(java.time.Instant.ofEpochMilli(time).atOffset(java.time.ZoneOffset.ofHours(8)).toString(), "p-1"))
+        val site = mapOf(published.id to SiteSpot(Instant.ofEpochMilli(time).atOffset(ZoneOffset.ofHours(8)).toString(), "p-1"))
         val here = ledger(moved, public = true)
         val back = here.reverted(here.pendingBills(site).single())!!
         assertEquals(time, back.time)
@@ -126,11 +144,11 @@ class OutsideTest {
 
     @Test
     fun `a bill's end must come after its start`() {
-        val ledger = ledger(txn, public = true).copy(accounts = listOf(cc.hyoban.moments.ledger.Account("wallet", "钱包")))
-        val state = cc.hyoban.moments.ui.ledger.QuickBillState(ledger, time)
+        val ledger = ledger(txn, public = true).copy(accounts = listOf(Account("wallet", "钱包")))
+        val state = QuickBillState(ledger, time)
         state.draft.amount = "12.5"
         state.draft.account = "wallet"
-        val at = java.time.OffsetDateTime.parse(state.draft.time)
+        val at = OffsetDateTime.parse(state.draft.time)
         state.draft.end = at.minusMinutes(5).toString()
         var said: String? = null
         assertNull(state.draft.toTxn(ledger, at, null, null, null) { said = it.key })
@@ -142,11 +160,11 @@ class OutsideTest {
     @Test
     fun `a bill that ended is shown and counted at its end, published from its start`() {
         // From 23:00 to 01:30 the next day, at +08:00.
-        val start = java.time.OffsetDateTime.parse("2026-11-28T23:00:00+08:00")
+        val start = OffsetDateTime.parse("2026-11-28T23:00:00+08:00")
         val overnight = txn.copy(time = start.toInstant().toEpochMilli(), end = start.plusMinutes(150).toInstant().toEpochMilli())
         assertEquals(overnight.end, overnight.shownTime)
         assertEquals("2026-11-29", overnight.dateKey)
-        assertEquals(java.time.LocalTime.of(1, 30), overnight.local.toLocalTime())
+        assertEquals(LocalTime.of(1, 30), overnight.local.toLocalTime())
         assertEquals("2026-11-28T23:00:00+08:00", overnight.at)
         assertEquals("2026-11-29T01:30:00+08:00", overnight.endAt)
         // Without an end, its start, as before.
@@ -186,7 +204,7 @@ class OutsideTest {
     @Test
     fun `a book public from a day makes only bills of that day on public`() {
         val day = txn.date
-        val from = { start: java.time.LocalDate -> Ledger(books = listOf(book.copy(visibility = "public", publicFrom = start.toString())), txns = listOf(txn)) }
+        val from = { start: LocalDate -> Ledger(books = listOf(book.copy(visibility = "public", publicFrom = start.toString())), txns = listOf(txn)) }
         assertTrue(from(day).isPublic(txn))
         assertTrue(from(day.minusDays(1)).isPublic(txn))
         assertFalse(from(day.plusDays(1)).isPublic(txn))
@@ -198,14 +216,14 @@ class OutsideTest {
     fun `a bill waiting is new, changed or going off, the site's part read back`() {
         val public = ledger(txn, public = true)
         val new = public.pendingBills().single()
-        assertEquals(cc.hyoban.moments.plugins.BillGroup.NEW, new.group)
+        assertEquals(BillGroup.NEW, new.group)
         val published = txn.copy(published = new.part.toString(), amount = 1300)
         val changed = ledger(published, public = true).pendingBills().single()
-        assertEquals(cc.hyoban.moments.plugins.BillGroup.CHANGED, changed.group)
+        assertEquals(BillGroup.CHANGED, changed.group)
         assertEquals(1250L, changed.before?.cents)
         assertEquals(1300L, changed.after?.cents)
         assertEquals("餐饮 › 零食", changed.before?.category)
-        assertEquals(cc.hyoban.moments.plugins.BillGroup.OFF, ledger(published).pendingBills().single().group)
+        assertEquals(BillGroup.OFF, ledger(published).pendingBills().single().group)
     }
 
     @Test
@@ -231,7 +249,7 @@ class OutsideTest {
     @Test
     fun `a bill an import gave a new id takes back the site's`() {
         val part = ledger(txn, public = true).publicPart(txn)!!
-        val at = java.time.Instant.ofEpochMilli(txn.time).atOffset(java.time.ZoneOffset.ofHours(8)).toString()
+        val at = Instant.ofEpochMilli(txn.time).atOffset(ZoneOffset.ofHours(8)).toString()
         val site = listOf(
             SiteBill("OLD", at, part, moment = false),
             SiteBill("M1", at, part, moment = true),
@@ -281,34 +299,34 @@ class OutsideTest {
     fun `a trip's or a day's spending counts a refund with its expense, wherever either was written`() {
         val refund = Txn(id = "R1", book = "B", kind = TxnKind.REFUND, time = time + 86_400_000, offsetMinutes = 480, amount = 500, currency = "CNY", related = txn.id)
         val books = ledger(txn, refund)
-        assertEquals(750L, cc.hyoban.moments.ledger.spendingOf(books, listOf(txn), "CNY").expense)
-        assertEquals(0L, cc.hyoban.moments.ledger.spendingOf(books, listOf(refund), "CNY").expense)
-        assertEquals(750L, cc.hyoban.moments.ledger.spendingOf(books, listOf(txn, refund), "CNY").expense)
+        assertEquals(750L, spendingOf(books, listOf(txn), "CNY").expense)
+        assertEquals(0L, spendingOf(books, listOf(refund), "CNY").expense)
+        assertEquals(750L, spendingOf(books, listOf(txn, refund), "CNY").expense)
         val alone = refund.copy(related = null)
-        assertEquals(-500L, cc.hyoban.moments.ledger.spendingOf(ledger(txn, alone), listOf(alone), "CNY").expense)
+        assertEquals(-500L, spendingOf(ledger(txn, alone), listOf(alone), "CNY").expense)
     }
 
     @Test
     fun `a trip's bills are its public expenses and incomes, a refund counted with its expense`() {
         val day = txn.date.toString()
-        val trip = cc.hyoban.moments.data.spec.TripRecord("T", "T", day, day, createdAt = day, updatedAt = day)
+        val trip = TripRecord("T", "T", day, day, createdAt = day, updatedAt = day)
         val refund = Txn(id = "R1", book = "B", kind = TxnKind.REFUND, time = time + 60_000, offsetMinutes = 480, amount = 500, currency = "CNY", related = txn.id)
         val hidden = txn.copy(id = "P1", time = time + 120_000, visibility = "private")
         val books = ledger(txn, refund, hidden, public = true)
-        val bills = cc.hyoban.moments.ledger.txnsOfTrip(books, trip)
+        val bills = txnsOfTrip(books, trip)
         assertEquals(listOf(txn.id), bills.map { it.id })
-        assertEquals(750L, cc.hyoban.moments.ledger.spendingOf(books, bills, "CNY").expense)
-        assertTrue(cc.hyoban.moments.ledger.txnsOfTrip(ledger(txn, refund), trip).isEmpty())
+        assertEquals(750L, spendingOf(books, bills, "CNY").expense)
+        assertTrue(txnsOfTrip(ledger(txn, refund), trip).isEmpty())
     }
 
     @Test
     fun `what a trip's Moments cost is each one's own share`() {
-        fun moment(uid: String, cost: cc.hyoban.moments.data.spec.MomentCost?) =
-            cc.hyoban.moments.data.spec.MomentRecord(uid, "2026-11-14T12:00:00+08:00", emptyList(), "", cost = cost, createdAt = "2026-11-14", updatedAt = "2026-11-14")
-        val meal = moment("A", cc.hyoban.moments.data.spec.MomentCost(amount = 120.0, people = 3, kind = "food"))
-        val ticket = moment("B", cc.hyoban.moments.data.spec.MomentCost(amount = 45.5))
+        fun moment(uid: String, cost: MomentCost?) =
+            MomentRecord(uid, "2026-11-14T12:00:00+08:00", emptyList(), "", cost = cost, createdAt = "2026-11-14", updatedAt = "2026-11-14")
+        val meal = moment("A", MomentCost(amount = 120.0, people = 3, kind = "food"))
+        val ticket = moment("B", MomentCost(amount = 45.5))
         val none = moment("C", null)
-        assertEquals(8550L, cc.hyoban.moments.ui.ledger.costsSpent(listOf(meal, ticket, none), ledger(), "CNY"))
+        assertEquals(8550L, costsSpent(listOf(meal, ticket, none), ledger(), "CNY"))
     }
 
     @Test
@@ -322,13 +340,13 @@ class OutsideTest {
 
     @Test
     fun `a backup keeps who sees each book and bill, and what of each was published`() {
-        val backup = cc.hyoban.moments.ledger.LedgerBackup(
+        val backup = LedgerBackup(
             books = listOf(book.copy(visibility = "public", publicFrom = "2026-11-15")),
             accounts = emptyList(),
             categories = listOf(food, snack),
             txns = listOf(txn.copy(visibility = "private", published = "{}")),
         )
-        val back = cc.hyoban.moments.ledger.LedgerBackup.decode(cc.hyoban.moments.ledger.LedgerBackup.encode(backup))
+        val back = LedgerBackup.decode(LedgerBackup.encode(backup))
         assertEquals("public", back.books.single().visibility)
         assertEquals("2026-11-15", back.books.single().publicFrom)
         assertEquals("private", back.txns.single().visibility)
@@ -347,7 +365,7 @@ class OutsideTest {
         assertEquals(1, Ledger(books = listOf(book.copy(visibility = "public")), categories = listOf(food, snack), txns = listOf(noted, refundOf(txn, 500))).pendingBills().size)
         // Kept whole, or the same figures written another way, it is the site's as sent.
         assertEquals(withRefund, Outside(listOf(sent)).asKept(mapOf(txn.id to withRefund), mapOf(txn.id to withRefund)).bills.single().part)
-        val rewritten = kotlinx.serialization.json.JsonObject(withRefund + ("amount" to kotlinx.serialization.json.JsonPrimitive(12.50)))
+        val rewritten = JsonObject(withRefund + ("amount" to JsonPrimitive(12.50)))
         assertTrue(samePart(withRefund, rewritten))
         assertEquals(withRefund, Outside(listOf(sent)).asKept(mapOf(txn.id to withRefund), mapOf(txn.id to rewritten)).bills.single().part)
     }
@@ -358,14 +376,14 @@ class OutsideTest {
     fun `a published bill moved to another time or place waits to publish again`() {
         val part = ledger(txn, public = true).publicPart(txn)!!
         val published = txn.copy(published = part.toString())
-        val at = java.time.Instant.ofEpochMilli(txn.time).atOffset(java.time.ZoneOffset.ofHours(8)).toString()
-        val earlier = java.time.Instant.ofEpochMilli(txn.time - 120_000).atOffset(java.time.ZoneOffset.ofHours(8)).toString()
+        val at = Instant.ofEpochMilli(txn.time).atOffset(ZoneOffset.ofHours(8)).toString()
+        val earlier = Instant.ofEpochMilli(txn.time - 120_000).atOffset(ZoneOffset.ofHours(8)).toString()
         val public = { bill: Txn -> ledger(bill, public = true) }
         // Where the site has it as it is here, nothing waits.
         assertTrue(public(published).pendingBills(mapOf(txn.id to SiteSpot(at, null))).isEmpty())
         // Two minutes later here than there, it waits, the site's time beside it.
         val moved = public(published).pendingBills(mapOf(txn.id to SiteSpot(earlier, null))).single()
-        assertEquals(cc.hyoban.moments.plugins.BillGroup.CHANGED, moved.group)
+        assertEquals(BillGroup.CHANGED, moved.group)
         assertEquals(earlier, moved.site?.at)
         // So does one at a place the site doesn't have.
         assertEquals(1, public(published.copy(place = "p-shop")).pendingBills(mapOf(txn.id to SiteSpot(at, null))).size)

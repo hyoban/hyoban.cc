@@ -38,6 +38,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import cc.hyoban.moments.plugins.FOOTPRINTS_DATABASE
+import cc.hyoban.moments.plugins.LEDGER_DATABASE
+import kotlinx.coroutines.CancellationException
 
 /** The last backup read, when the phone made it; or why it couldn't be read. */
 data class BackupRead(val madeAt: LocalDateTime?, val failure: String? = null)
@@ -94,7 +97,7 @@ class PhoneBackup(prefs: Prefs, secrets: File, private val folder: File, private
             ledger.reload()
             footprints.reload()
         } catch (error: Exception) {
-            if (error is kotlinx.coroutines.CancellationException) throw error
+            if (error is CancellationException) throw error
             _read.value = BackupRead(_read.value?.madeAt, error.message ?: error::class.simpleName)
         } finally {
             _busy.value = false
@@ -208,8 +211,8 @@ class PhoneBackup(prefs: Prefs, secrets: File, private val folder: File, private
     }
 
     private companion object {
-        const val LEDGER = cc.hyoban.moments.plugins.LEDGER_DATABASE
-        const val FOOTPRINTS = cc.hyoban.moments.plugins.FOOTPRINTS_DATABASE
+        const val LEDGER = LEDGER_DATABASE
+        const val FOOTPRINTS = FOOTPRINTS_DATABASE
 
         /** The name of the backup read last, beside its databases. */
         const val MADE = "backup-name"

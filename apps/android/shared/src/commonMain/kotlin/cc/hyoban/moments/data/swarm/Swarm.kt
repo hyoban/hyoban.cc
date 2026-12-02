@@ -36,6 +36,7 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.zip.ZipInputStream
+import cc.hyoban.moments.logWarning
 
 // Swarm's (Foursquare's) data export, a zip of JSON files and a `pix/` of the photos: the
 // check-ins (`checkins<n>.json`), the photos of them (`photos<n>.json`), and more that isn't
@@ -311,7 +312,7 @@ class SwarmImport(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                cc.hyoban.moments.logWarning("Moments", "Swarm import failed", error)
+                logWarning("Moments", "Swarm import failed", error)
                 State.Failed
             }
         }

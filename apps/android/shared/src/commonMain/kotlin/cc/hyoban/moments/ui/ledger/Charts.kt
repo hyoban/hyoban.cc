@@ -74,6 +74,7 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
+import java.time.YearMonth
 
 // The ledger's charts, drawn on a canvas: thin marks from one baseline, a 2dp gap of the card
 // between touching marks, a single series in the primary and categories in a fixed order of
@@ -507,7 +508,7 @@ fun YearHeatmap(year: Int, byDay: Map<LocalDate, Long>, selected: LocalDate?, on
                     val cell = (size.width - left) / 31f
                     val row = (offset.y / (size.height / 12f)).toInt().coerceIn(0, 11)
                     val column = ((offset.x - left) / cell).toInt()
-                    val month = java.time.YearMonth.of(year, row + 1)
+                    val month = YearMonth.of(year, row + 1)
                     val date = if (column in 0 until month.lengthOfMonth()) month.atDay(column + 1) else null
                     if (date != null && date != picked) haptics.tick()
                     select(if (date == picked) null else date)
@@ -520,7 +521,7 @@ fun YearHeatmap(year: Int, byDay: Map<LocalDate, Long>, selected: LocalDate?, on
         val gap = 2.dp.toPx()
         val radius = CornerRadius(2.dp.toPx())
         for (month in 1..12) {
-            val ym = java.time.YearMonth.of(year, month)
+            val ym = YearMonth.of(year, month)
             if (month % 3 == 1) {
                 val text = measurer.measure("$month", labelStyle.copy(color = labelColor))
                 drawText(text, topLeft = Offset(0f, (month - 1) * cellHeight + (cellHeight - text.size.height) / 2))

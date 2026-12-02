@@ -9,6 +9,7 @@ import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.data.local.fix
 import cc.hyoban.moments.data.spec.PlaceKind
 import kotlinx.coroutines.launch
+import cc.hyoban.moments.ui.components.fullWindowDialogProperties
 
 /**
  * A place kept already, changed in the place picker: it opens on the place as it is, its pin
@@ -20,7 +21,7 @@ fun EditPlace(container: AppContainer, id: String, onDismiss: () -> Unit) {
     val places by container.repository.places.collectAsStateWithLifecycle()
     val place = places[id] ?: return
     val scope = rememberCoroutineScope()
-    Dialog(onDismiss, cc.hyoban.moments.ui.components.fullWindowDialogProperties()) {
+    Dialog(onDismiss, fullWindowDialogProperties()) {
         PlacePicker(
             current = PlaceChoice.New(place.name, place.fix(), PlaceKind.of(place.kind)),
             fix = place.fix(),

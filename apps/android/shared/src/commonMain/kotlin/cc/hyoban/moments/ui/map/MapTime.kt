@@ -40,6 +40,9 @@ import cc.hyoban.moments.ui.theme.tokens
 import java.time.LocalDate
 import org.jetbrains.compose.resources.stringResource
 import java.time.YearMonth
+import cc.hyoban.moments.data.spec.TripRecord
+import cc.hyoban.moments.footprints.TrackSelection
+import java.time.ZoneId
 
 /**
  * The time a map layer shows (09 地图的时间): every time, one that moves with today (today,
@@ -293,7 +296,7 @@ class AtlasKept(
 fun keptIn(
     timeOf: (TimedLayer) -> MapTime,
     places: List<MapPlace>,
-    trips: List<cc.hyoban.moments.data.spec.TripRecord>,
+    trips: List<TripRecord>,
     stops: Boolean,
     today: LocalDate = LocalDate.now(),
     /** Whether 地点 is drawn: off, the places are kept by the modules' stops there (their check-ins) alone. */
@@ -316,11 +319,11 @@ fun keptIn(
 }
 
 /** What the footprints' store reads for [time]: a trip's session, one day, a span of whole days, or every point. */
-fun footprintSelection(time: MapTime, today: LocalDate = LocalDate.now(), zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): cc.hyoban.moments.footprints.TrackSelection {
-    if (time is MapTime.Trip) return cc.hyoban.moments.footprints.TrackSelection(session = time.id)
-    val days = time.days(today) ?: return cc.hyoban.moments.footprints.TrackSelection()
-    if (days.start == days.endInclusive) return cc.hyoban.moments.footprints.TrackSelection(day = days.start.toString())
-    return cc.hyoban.moments.footprints.TrackSelection(
+fun footprintSelection(time: MapTime, today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): TrackSelection {
+    if (time is MapTime.Trip) return TrackSelection(session = time.id)
+    val days = time.days(today) ?: return TrackSelection()
+    if (days.start == days.endInclusive) return TrackSelection(day = days.start.toString())
+    return TrackSelection(
         from = days.start.atStartOfDay(zone).toInstant().toEpochMilli(),
         to = days.endInclusive.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1,
     )

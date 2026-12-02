@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import cc.hyoban.moments.plugins.Points
+import java.util.WeakHashMap
 
 /**
  * A stop of a module's own at a place (a check-in), as 地图 has it: a place's record beside its
@@ -25,7 +27,7 @@ interface MapStop {
     @Composable fun Row(modifier: Modifier)
 }
 
-private val stopsOf = java.util.WeakHashMap<AppContainer, StateFlow<List<MapStop>>>()
+private val stopsOf = WeakHashMap<AppContainer, StateFlow<List<MapStop>>>()
 
 /**
  * Every module's stops at places, as they are shown (演示模式 leaving out what is private), one
@@ -34,7 +36,7 @@ private val stopsOf = java.util.WeakHashMap<AppContainer, StateFlow<List<MapStop
  */
 fun mapStops(container: AppContainer): StateFlow<List<MapStop>> = synchronized(stopsOf) {
     stopsOf.getOrPut(container) {
-        val flows = cc.hyoban.moments.plugins.Plugins.registry.all(cc.hyoban.moments.plugins.Points.mapStops).map { it.stops(container) }
+        val flows = Plugins.registry.all(Points.mapStops).map { it.stops(container) }
         when (flows.size) {
             0 -> MutableStateFlow(emptyList())
             1 -> flows.single()

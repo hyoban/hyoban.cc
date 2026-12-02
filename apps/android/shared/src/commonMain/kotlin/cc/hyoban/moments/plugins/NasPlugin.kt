@@ -13,9 +13,10 @@ import cc.hyoban.moments.ui.settings.NasDialog
 import cc.hyoban.moments.ui.settings.NasLinking
 import cc.hyoban.moments.ui.settings.SettingsGroupSpec
 import cc.hyoban.moments.ui.settings.nasGroup
+import cc.hyoban.moments.nas.Nas
 
 /** The owner's NAS client, as the device's NAS plugin gives it from where the device keeps its settings. */
-val AppContainer.nas: cc.hyoban.moments.nas.Nas get() = Plugins.registry.own(Services.nas, this)
+val AppContainer.nas: Nas get() = Plugins.registry.own(Services.nas, this)
 
 /** The NAS: its photos in 相册, 选照片 and 地图's photos, and its group on 服务 with the dialog it opens, on every device. */
 object NasPlugin : Plugin, SettingsGroup {

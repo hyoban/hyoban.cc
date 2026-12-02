@@ -3,6 +3,9 @@ package cc.hyoban.moments.ui.picker
 import cc.hyoban.moments.plugins.nas
 import androidx.compose.runtime.Composable
 import cc.hyoban.moments.AppContainer
+import cc.hyoban.moments.Settings
+import cc.hyoban.moments.plugins.Plugins
+import cc.hyoban.moments.plugins.Points
 
 /**
  * What a plugin brings to 相册, 选照片 and 地图's photos: its sources of photos, made for each
@@ -32,9 +35,9 @@ interface PhotoSources {
  * The sources the plugins that are on bring, in their order. A device whose only sources are
  * turned off (the Mac, its NAS off) still lists them, as 相册 and 选照片 need one to show.
  */
-internal fun photoSources(settings: cc.hyoban.moments.Settings): List<PhotoSources> {
-    val registry = cc.hyoban.moments.plugins.Plugins.registry
-    val point = cc.hyoban.moments.plugins.Points.photoSources
+internal fun photoSources(settings: Settings): List<PhotoSources> {
+    val registry = Plugins.registry
+    val point = Points.photoSources
     return registry.on(point, settings).ifEmpty { registry.all(point) }.sortedBy { it.order }
 }
 

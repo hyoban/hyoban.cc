@@ -54,6 +54,7 @@ import cc.hyoban.moments.ui.theme.SurfaceLevel
 import cc.hyoban.moments.ui.theme.cardBorder
 import cc.hyoban.moments.ui.theme.fill
 import cc.hyoban.moments.ui.theme.tokens
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * 家: the saved places that count as home, any number of them, each with the city and district
@@ -79,8 +80,8 @@ fun HomesScreen(container: AppContainer, onBack: () -> Unit) {
             val note = { id: String, at: String -> if ((get(id) ?: "") < at) put(id, at) }
             moments.forEach { moment -> moment.places.forEach { note(it, moment.occurredAt) } }
             entries.values.forEach { entry ->
-                val id = (entry["place"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: return@forEach
-                val at = (entry["at"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: return@forEach
+                val id = (entry["place"] as? JsonPrimitive)?.content ?: return@forEach
+                val at = (entry["at"] as? JsonPrimitive)?.content ?: return@forEach
                 note(id, at)
             }
         }

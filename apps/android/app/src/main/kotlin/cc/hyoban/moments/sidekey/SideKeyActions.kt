@@ -2,13 +2,15 @@ package cc.hyoban.moments.sidekey
 
 import org.jetbrains.compose.resources.StringResource
 import cc.hyoban.moments.res.*
+import cc.hyoban.moments.plugins.PhonePoints
+import cc.hyoban.moments.plugins.Plugins
 
 
 internal object SideKeyActions {
     /** Every action, the modules' own after 无 whether they are on or off, so a gesture bound to one keeps it. */
     val choices: Map<String, StringResource> get() = linkedMapOf(
         "none" to Res.string.side_key_none,
-    ) + cc.hyoban.moments.plugins.Plugins.registry.all(cc.hyoban.moments.plugins.PhonePoints.sideKeys).flatMap { it.actions.entries.map { (key, label) -> key to label } } + linkedMapOf(
+    ) + Plugins.registry.all(PhonePoints.sideKeys).flatMap { it.actions.entries.map { (key, label) -> key to label } } + linkedMapOf(
         "device:torch" to Res.string.side_key_torch,
         "app" to Res.string.side_key_app,
         "uri" to Res.string.side_key_link,

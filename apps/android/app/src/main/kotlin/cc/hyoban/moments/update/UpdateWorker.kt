@@ -23,6 +23,7 @@ import cc.hyoban.moments.MainActivity
 import cc.hyoban.moments.MomentsApplication
 import cc.hyoban.moments.R
 import java.util.concurrent.TimeUnit
+import android.os.Build
 
 /** 每天检查更新: asks GitHub once a day and, the first time a release is newer, says so in a notification that opens 更新. */
 class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -52,7 +53,7 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         }
 
         private fun notify(context: Context, release: Release) {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
             ) {
                 return

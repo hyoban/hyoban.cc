@@ -76,6 +76,9 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import cc.hyoban.moments.ledger.Entry
+import cc.hyoban.moments.ui.theme.isLargeFont
+import java.time.DayOfWeek
 
 /** How long a stretch the sums are over. */
 private enum class Span(val label: StringResource) {
@@ -320,7 +323,7 @@ private fun Totals(summary: Summary, currency: String, average: Long?, compared:
             }
             // Three in a row, or one under another with the system's font set large, where a third
             // of the width would cut a sum short.
-            if (cc.hyoban.moments.ui.theme.isLargeFont()) {
+            if (isLargeFont()) {
                 figures.forEach { figure(it, Modifier) }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.l)) { figures.forEach { figure(it, Modifier.weight(1f)) } }
@@ -513,7 +516,7 @@ private fun Weekdays(byDay: Map<LocalDate, Long>, start: LocalDate, end: LocalDa
     var picked by remember(key) { mutableStateOf<Int?>(null) }
     val values = remember(byDay, start, end, today) { weekdayAverages(byDay, start, end, today) }
     val locale = currentLocale()
-    val weekday = { i: Int -> java.time.DayOfWeek.of(i + 1).getDisplayName(TextStyle.FULL, if (locale.language == "zh") Locale.CHINESE else Locale.ENGLISH) }
+    val weekday = { i: Int -> DayOfWeek.of(i + 1).getDisplayName(TextStyle.FULL, if (locale.language == "zh") Locale.CHINESE else Locale.ENGLISH) }
     val at = picked ?: values.indices.maxBy { values[it] }
     val readout = stringResource(Res.string.ledger_weekday_average, weekday(at), money(values[at], currency))
     ChartCard(stringResource(Res.string.ledger_chart_weekdays), readout) {
@@ -566,7 +569,7 @@ private fun Categories(
 @Composable
 private fun CategoriesOverTime(
     ledger: Ledger,
-    entries: List<cc.hyoban.moments.ledger.Entry>,
+    entries: List<Entry>,
     yearly: Boolean,
     year: Int,
     first: Int,

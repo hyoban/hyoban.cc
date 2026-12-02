@@ -25,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.InputStream
+import org.xml.sax.SAXException
 
 /** What became of a track import: what it added and passed over, or that it failed. */
 private sealed interface TrackState {
@@ -65,7 +66,7 @@ internal fun TrackImportGroup(container: PhoneContainer) {
     }
     val gpx = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         // Not a GPX at all reads as one with nothing in it.
-        import(listOfNotNull(uri)) { try { readGpx(it) } catch (_: org.xml.sax.SAXException) { emptyList() } }
+        import(listOfNotNull(uri)) { try { readGpx(it) } catch (_: SAXException) { emptyList() } }
     }
     val csv = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         import(uris, ::readFootprintCsv)

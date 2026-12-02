@@ -5,6 +5,8 @@ import androidx.compose.ui.Modifier
 import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.ui.DayMark
 import cc.hyoban.moments.ui.MapPoint
+import androidx.compose.ui.graphics.vector.ImageVector
+import kotlinx.serialization.json.JsonObject
 
 // What the modules put beside the Moments, on the timeline, a trip's page, a place's and a day's:
 // records of their own (a bill, a charge, a device bought, a day's driving), loose on their day or
@@ -48,7 +50,7 @@ interface DayRecord {
 }
 
 /** What a module's records on the timeline are read from: the entries, and which days are shown. */
-class DayRecordsScope(val entries: Collection<kotlinx.serialization.json.JsonObject>, val inDay: (String) -> Boolean)
+class DayRecordsScope(val entries: Collection<JsonObject>, val inDay: (String) -> Boolean)
 
 /**
  * A stop a module puts among the Moments (a check-in): sent from the right in the conversation as a
@@ -90,7 +92,7 @@ class MarkScope(
     val placed: (String?) -> MapPoint?,
     val tracked: (Long?) -> MapPoint?,
     /** The icon of a place's kind, as its rows show it. */
-    val kindIcon: (String?) -> androidx.compose.ui.graphics.vector.ImageVector?,
+    val kindIcon: (String?) -> ImageVector?,
     val records: TimelineRecords,
 )
 

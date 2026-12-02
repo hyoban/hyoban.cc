@@ -15,6 +15,10 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import cc.hyoban.moments.data.trips.isInTrip
+import cc.hyoban.moments.ledger.spendingOf
+import cc.hyoban.moments.ui.ledger.billsOf
+import cc.hyoban.moments.ui.ledger.money
 
 /** How much the car charged in the trip's time, in kWh, and how many times. */
 internal object ChargingFacet : TripFacet {
@@ -27,7 +31,7 @@ internal object ChargingFacet : TripFacet {
             records.entries.values.mapNotNull { entry ->
                 val at = (entry["at"] as? JsonPrimitive)?.content ?: return@mapNotNull null
                 val charge = (entry["parts"] as? JsonObject)?.get("charge") as? JsonObject
-                if (charge == null || !cc.hyoban.moments.data.trips.isInTrip(trip, at)) null
+                if (charge == null || !isInTrip(trip, at)) null
                 else (charge["energyWh"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: 0.0
             }
         }
@@ -48,9 +52,9 @@ internal object SpendingFacet : TripFacet {
         val trip = scope.trip
         val currency = ledger.book?.currency ?: "CNY"
         val spent = remember(ledger, moments, trips, trip) {
-            val bills = cc.hyoban.moments.ui.ledger.billsOf(SpendingOf.Trip(trip.id), ledger, moments.associateBy { it.uid }, trips)
-            if (bills.isEmpty()) null else cc.hyoban.moments.ledger.spendingOf(ledger, bills, currency).expense
+            val bills = billsOf(SpendingOf.Trip(trip.id), ledger, moments.associateBy { it.uid }, trips)
+            if (bills.isEmpty()) null else spendingOf(ledger, bills, currency).expense
         } ?: return null
-        return TripFigure(cc.hyoban.moments.ui.ledger.money(spent, currency), stringResource(Res.string.facet_spent), scope.onBills)
+        return TripFigure(money(spent, currency), stringResource(Res.string.facet_spent), scope.onBills)
     }
 }

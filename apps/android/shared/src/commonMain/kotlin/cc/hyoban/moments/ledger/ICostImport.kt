@@ -4,6 +4,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
+import java.time.LocalDate
 
 /**
  * A bill export of iCost (https://help.icostapp.com), read into the ledger. iCost writes one
@@ -77,7 +78,7 @@ object ICostImport {
         val value = text.trim()
         for (format in TIME_FORMATS) {
             runCatching { return LocalDateTime.parse(value, format) }
-            runCatching { return java.time.LocalDate.parse(value, format).atStartOfDay() }
+            runCatching { return LocalDate.parse(value, format).atStartOfDay() }
         }
         // A spreadsheet's own date, days since 1899-12-30 and the time as a fraction of a day.
         value.toDoubleOrNull()?.takeIf { it > 20000 }?.let { serial ->

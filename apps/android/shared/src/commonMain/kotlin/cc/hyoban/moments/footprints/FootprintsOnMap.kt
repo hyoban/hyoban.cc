@@ -51,6 +51,16 @@ import kotlin.math.roundToInt
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import cc.hyoban.moments.ui.StayAt
+import cc.hyoban.moments.ui.map.MapTime
+import cc.hyoban.moments.ui.map.MapTimes
+import cc.hyoban.moments.ui.map.TimedLayer
+import cc.hyoban.moments.ui.map.footprintSelection
+import cc.hyoban.moments.ui.map.timeWords
+import cc.hyoban.moments.ui.settings.Segment
+import cc.hyoban.moments.ui.settings.SettingsGroupSpec
+import cc.hyoban.moments.ui.settings.SettingsGroupView
+import cc.hyoban.moments.ui.settings.SettingsRow
 
 private data class TrackView(
     val state: RecordingState = RecordingState(),
@@ -95,7 +105,7 @@ data class FootprintsMapState(
 fun FootprintsOnMap(
     container: AppContainer,
     onSettings: () -> Unit,
-    onWriteAtStay: (cc.hyoban.moments.ui.StayAt) -> Unit,
+    onWriteAtStay: (StayAt) -> Unit,
     onCheckin: (String) -> Unit,
     content: @Composable (FootprintsMapState) -> Unit,
 ) {
@@ -119,9 +129,9 @@ fun FootprintsOnMap(
     val revision by store.revision.collectAsStateWithLifecycle()
     val status by (recording?.status ?: NoStatus).collectAsStateWithLifecycle()
     // What they show is the 足迹 layer's time, chosen in the map's layers menu with every other layer's.
-    val times = remember(settings) { cc.hyoban.moments.ui.map.MapTimes(settings) }
-    val time = times.of(cc.hyoban.moments.ui.map.TimedLayer.TRACK)
-    val selection = remember(time, LocalDate.now()) { cc.hyoban.moments.ui.map.footprintSelection(time) }
+    val times = remember(settings) { MapTimes(settings) }
+    val time = times.of(TimedLayer.TRACK)
+    val selection = remember(time, LocalDate.now()) { footprintSelection(time) }
     val day = selection.day
     val session = selection.session
     LaunchedEffect(selection) { focus = null }
@@ -143,7 +153,7 @@ fun FootprintsOnMap(
     fun control(action: String) = work {
         val recording = recording ?: return@work
         recording.control(action)
-        if (action == "start_trip") withContext(Dispatchers.IO) { store.state().session }?.let { times.setOwn(cc.hyoban.moments.ui.map.TimedLayer.TRACK, cc.hyoban.moments.ui.map.MapTime.Trip(it)) }
+        if (action == "start_trip") withContext(Dispatchers.IO) { store.state().session }?.let { times.setOwn(TimedLayer.TRACK, MapTime.Trip(it)) }
     }
 
     LaunchedEffect(revision, selection) {
@@ -201,7 +211,7 @@ fun FootprintsOnMap(
             }
         }
         // Kept as a check-in only while check-ins are on (记录项).
-        KeepPlace(container, Fix(stay.latitude, stay.longitude), "", onDismiss = { keeping = null }, alternative = keepCheckin.takeIf { LocalSettings.current.isOn(Module.CHECKIN) }?.let { org.jetbrains.compose.resources.stringResource(Res.string.action_save_checkin) to it })
+        KeepPlace(container, Fix(stay.latitude, stay.longitude), "", onDismiss = { keeping = null }, alternative = keepCheckin.takeIf { LocalSettings.current.isOn(Module.CHECKIN) }?.let { stringResource(Res.string.action_save_checkin) to it })
     }
     // Recording asks first for what it needs; exporting saves to a file the owner names. Both are the recording device's.
     val enable = recording?.rememberEnable(
@@ -229,7 +239,7 @@ fun FootprintsOnMap(
             val kept = keptStays[start]
             when {
                 kept != null -> onCheckin(kept.uid)
-                stay != null -> onWriteAtStay(cc.hyoban.moments.ui.StayAt(stay.start, stay.end, stay.latitude, stay.longitude))
+                stay != null -> onWriteAtStay(StayAt(stay.start, stay.end, stay.latitude, stay.longitude))
             }
         },
     ))
@@ -252,20 +262,20 @@ fun FootprintsOnMap(
                 }
             }
             if (recording != null) item {
-                cc.hyoban.moments.ui.settings.SettingsGroupView(cc.hyoban.moments.ui.settings.SettingsGroupSpec(
+                SettingsGroupView(SettingsGroupSpec(
                     stringResource(Res.string.footprints_section_recording),
                     error?.let { stringResource(it) } ?: stringResource(Res.string.footprints_local_note),
                     listOfNotNull(
-                        cc.hyoban.moments.ui.settings.SettingsRow.Switch(AppIcons.Refresh, stringResource(Res.string.footprints_daily), "footprints_daily", state.daily,
+                        SettingsRow.Switch(AppIcons.Refresh, stringResource(Res.string.footprints_daily), "footprints_daily", state.daily,
                             supporting = stringResource(Res.string.footprints_daily_note), enabled = loaded && !busy) {
                             if (!state.daily) enable("daily_on") else control("daily_off")
                         },
-                        cc.hyoban.moments.ui.settings.SettingsRow.Switch(AppIcons.Flag, stringResource(Res.string.footprints_trip), "footprints_trip", state.session != null,
+                        SettingsRow.Switch(AppIcons.Flag, stringResource(Res.string.footprints_trip), "footprints_trip", state.session != null,
                             supporting = stringResource(if (state.session != null) Res.string.footprints_trip_note else Res.string.footprints_trip_off_note),
                             enabled = loaded && !busy) {
                             if (state.session == null) enable("start_trip") else control("end_trip")
                         },
-                        if (state.requested) cc.hyoban.moments.ui.settings.SettingsRow.Action(
+                        if (state.requested) SettingsRow.Action(
                             if (resumable) AppIcons.Play else AppIcons.Pause,
                             stringResource(if (resumable) Res.string.footprints_resume else Res.string.footprints_pause),
                             "footprints_pause",
@@ -280,7 +290,7 @@ fun FootprintsOnMap(
                 SegmentedGroup(
                     stringResource(Res.string.footprints_section_tracks),
                     stringResource(Res.string.footprints_quality_note),
-                    listOf<cc.hyoban.moments.ui.settings.Segment>(
+                    listOf<Segment>(
                         { shapes ->
                             // What is chosen, and a tap shows the whole of it on the map.
                             SegmentedListItem(
@@ -300,10 +310,10 @@ fun FootprintsOnMap(
                                 } else null,
                                 modifier = Modifier.testTag("footprints_frame"),
                             ) {
-                                Text(if (selectedTrip == null) cc.hyoban.moments.ui.map.timeWords(time) else stamp(selectedTrip.started) + " – " + (selectedTrip.ended?.let(::stamp) ?: stringResource(Res.string.footprints_active_trip)))
+                                Text(if (selectedTrip == null) timeWords(time) else stamp(selectedTrip.started) + " – " + (selectedTrip.ended?.let(::stamp) ?: stringResource(Res.string.footprints_active_trip)))
                             }
                         },
-                    ) + if (recording == null) emptyList() else listOf<cc.hyoban.moments.ui.settings.Segment>(
+                    ) + if (recording == null) emptyList() else listOf<Segment>(
                         { shapes ->
                             ActionRow(AppIcons.Download, stringResource(Res.string.footprints_export), shapes,
                                 enabled = loaded && !busy && view.points.isNotEmpty()) {
@@ -347,7 +357,7 @@ fun FootprintsOnMap(
                 SegmentedGroup(
                     stringResource(Res.string.footprints_section_parts),
                     null,
-                    view.parts.map<TrackPart, cc.hyoban.moments.ui.settings.Segment> { part ->
+                    view.parts.map<TrackPart, Segment> { part ->
                         { shapes ->
                             val span = clock(part.start, days) + "–" + clock(part.end, days)
                             val (icon, title, supporting) = when (part) {
@@ -402,7 +412,7 @@ fun FootprintsOnMap(
                 deleting = null
                 work {
                     withContext(Dispatchers.IO) { recording?.delete(target) }
-                    if (target.session != null) times.reset(cc.hyoban.moments.ui.map.TimedLayer.TRACK)
+                    if (target.session != null) times.reset(TimedLayer.TRACK)
                 }
             }) { Text(stringResource(Res.string.footprints_delete)) } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(Res.string.footprints_cancel)) } },

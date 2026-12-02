@@ -1,6 +1,7 @@
 package cc.hyoban.moments.data.money
 
 import kotlin.math.abs
+import java.util.Locale
 
 // How an amount and its currency are written, the same for a bill, a Moment's cost and a device's price.
 
@@ -9,7 +10,7 @@ fun formatCents(cents: Long, always: Boolean = false): String {
     val sign = if (cents < 0) "-" else ""
     val whole = abs(cents) / 100
     val part = abs(cents) % 100
-    val grouped = "%,d".format(java.util.Locale.ROOT, whole)
+    val grouped = "%,d".format(Locale.ROOT, whole)
     return if (part == 0L && !always) "$sign$grouped" else "$sign$grouped.${part.toString().padStart(2, '0')}"
 }
 

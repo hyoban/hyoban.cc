@@ -22,6 +22,8 @@ import kotlinx.serialization.json.Json
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
+import android.util.Log
+import cc.hyoban.moments.data.HttpException
 
 /** A release of the app on GitHub: its version, the code it installs as, and its APK. */
 @Serializable
@@ -86,7 +88,7 @@ class Updates(private val context: Context) {
             _state.value = _state.value.copy(checking = false)
             throw error
         } catch (error: Exception) {
-            android.util.Log.w("Moments", "Update check failed", error)
+            Log.w("Moments", "Update check failed", error)
             _state.value = _state.value.copy(checking = false, failure = failureOf(error))
             null
         }
@@ -95,7 +97,7 @@ class Updates(private val context: Context) {
     private suspend fun feed(): String = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(RELEASES).header("Accept", "application/atom+xml").build()
         Http.client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw cc.hyoban.moments.data.HttpException(response.code, "GET $RELEASES answered ${response.code}")
+            if (!response.isSuccessful) throw HttpException(response.code, "GET $RELEASES answered ${response.code}")
             response.body?.string() ?: throw IOException("GET $RELEASES answered without a body")
         }
     }
@@ -123,7 +125,7 @@ class Updates(private val context: Context) {
             _state.value = _state.value.copy(downloading = null)
             throw error
         } catch (error: Exception) {
-            android.util.Log.w("Moments", "Update failed", error)
+            Log.w("Moments", "Update failed", error)
             _state.value = _state.value.copy(downloading = null, failure = failureOf(error))
         }
     }
@@ -138,7 +140,7 @@ class Updates(private val context: Context) {
         directory.mkdirs()
         val file = File(directory, "here-${release.version}.apk")
         Http.client.newCall(Request.Builder().url(release.apk).build()).execute().use { response ->
-            if (!response.isSuccessful) throw cc.hyoban.moments.data.HttpException(response.code, response.message)
+            if (!response.isSuccessful) throw HttpException(response.code, response.message)
             val body = response.body ?: throw IOException("No body")
             val total = body.contentLength()
             body.byteStream().use { input ->
@@ -231,7 +233,7 @@ class Updates(private val context: Context) {
         fun isNewer(release: Release) = release.code > BuildConfig.VERSION_CODE
 
         fun failureOf(error: Exception) = when (error) {
-            is cc.hyoban.moments.data.HttpException -> UpdateFailure.Server
+            is HttpException -> UpdateFailure.Server
             is IOException -> UpdateFailure.Unreachable
             else -> UpdateFailure.Server
         }

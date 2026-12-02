@@ -3,6 +3,7 @@ package cc.hyoban.moments.footprints
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.StringWriter
+import java.io.File
 
 class TrackImportTest {
     private val now = 1_800_000_000_000L
@@ -79,7 +80,7 @@ class TrackImportTest {
     /** A real export, read where it lies and never committed: `FOOTPRINT_CSV=<file>`. */
     @Test fun readsARealFootprintExport() {
         val path = System.getenv("FOOTPRINT_CSV") ?: return
-        val file = java.io.File(path)
+        val file = File(path)
         val rows = file.useLines { it.count() } - 1
         val read = file.inputStream().use(::readFootprintCsv)
         assertEquals(rows, read.size)

@@ -5,12 +5,13 @@ import cc.hyoban.moments.res.Res
 import cc.hyoban.moments.res.car_title
 import cc.hyoban.moments.ui.Things
 import cc.hyoban.moments.ui.design.AppIcons
+import cc.hyoban.moments.ui.publish.PartDiff
 
 /**
  * A charge's part on 发布更改: it has no lines, as a charge comes from the car's import alone and
  * nothing on the phone changes it.
  */
-internal object ChargeDiff : cc.hyoban.moments.ui.publish.PartDiff {
+internal object ChargeDiff : PartDiff {
     override val part = "charge"
 }
 

@@ -50,6 +50,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import cc.hyoban.moments.footprints.Footprints
+import cc.hyoban.moments.footprints.TrackSelection
+import cc.hyoban.moments.plugins.Plugins
+import cc.hyoban.moments.ui.map.MapBack
+import java.time.Instant
+import java.time.ZoneId
+import kotlinx.coroutines.FlowPreview
 
 /**
  * Several sources' places as one: their spots together, each marked with the source it is of, a
@@ -59,7 +66,7 @@ import org.jetbrains.compose.resources.stringResource
  */
 class MergedPlaces(
     private val all: List<Places>,
-    private val footprints: () -> cc.hyoban.moments.footprints.Footprints? = { null },
+    private val footprints: () -> Footprints? = { null },
 ) : Places {
     /** Each source's photos without a place of their own, placed by time. */
     private var placed by mutableStateOf<List<List<Spot>>>(emptyList())
@@ -71,13 +78,13 @@ class MergedPlaces(
     override val spots: List<Spot>?
         get() {
             val placed = placed
-            val zone = java.time.ZoneId.systemDefault()
+            val zone = ZoneId.systemDefault()
             // Each its day where its source says when it was taken, for the photos' time.
             val read = all.mapIndexedNotNull { i, places ->
                 val taken = places.taken
                 places.spots?.let { own ->
                     own.map { spot ->
-                        spot.copy(from = i, day = spot.day ?: taken?.get(spot.id)?.let { java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toEpochDay() })
+                        spot.copy(from = i, day = spot.day ?: taken?.get(spot.id)?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toEpochDay() })
                     } + placed.getOrNull(i).orEmpty()
                 }
             }
@@ -94,14 +101,14 @@ class MergedPlaces(
     }
 
     /** Places the photos without one again whenever a source reads more, once it has settled. */
-    @OptIn(kotlinx.coroutines.FlowPreview::class)
+    @OptIn(FlowPreview::class)
     private suspend fun place() {
         snapshotFlow { all.map { it.spots to it.taken } to footprints() }
             .debounce(PLACE_SETTLE_MS)
             .collectLatest { (read, prints) -> placed = withContext(Dispatchers.IO) { place(read, prints) } }
     }
 
-    private fun place(read: List<Pair<List<Spot>?, Map<Long, Long>?>>, prints: cc.hyoban.moments.footprints.Footprints?): List<List<Spot>> {
+    private fun place(read: List<Pair<List<Spot>?, Map<Long, Long>?>>, prints: Footprints?): List<List<Spot>> {
         val located = read.flatMap { (spots, taken) ->
             if (taken == null) emptyList() else spots.orEmpty().mapNotNull { spot -> taken[spot.id]?.let { TimedPlace(it, spot.latitude, spot.longitude) } }
         }.sortedBy { it.time }
@@ -110,16 +117,16 @@ class MergedPlaces(
             else spots.mapTo(HashSet()) { it.id }.let { own -> taken.filterKeys { it !in own } }
         }
         if (prints != null) readFootprints(placeless.flatMap { it.values }, prints)
-        val zone = java.time.ZoneId.systemDefault()
+        val zone = ZoneId.systemDefault()
         return placeless.mapIndexed { i, times ->
             TimePlaces.place(times, located) { time -> if (prints != null) nearestFootprint[time] else null }.map { (id, at) ->
-                java.time.Instant.ofEpochMilli(times.getValue(id)).atZone(zone).toLocalDate().let { day -> Spot(id, at.latitude, at.longitude, day.year, from = i, day = day.toEpochDay()) }
+                Instant.ofEpochMilli(times.getValue(id)).atZone(zone).toLocalDate().let { day -> Spot(id, at.latitude, at.longitude, day.year, from = i, day = day.toEpochDay()) }
             }
         }
     }
 
     /** Finds the footprint nearest each of [times] not found yet, a [TimePlaces.BUCKET] of them read at a time. */
-    private fun readFootprints(times: List<Long>, prints: cc.hyoban.moments.footprints.Footprints) {
+    private fun readFootprints(times: List<Long>, prints: Footprints) {
         val revision = prints.revision.value
         if (revision != footprintRevision) {
             nearestFootprint.clear()
@@ -131,7 +138,7 @@ class MergedPlaces(
             read.keys.removeAll { it < buckets.first }
             val near = buckets.flatMap { bucket ->
                 read.getOrPut(bucket) {
-                    prints.points(cc.hyoban.moments.footprints.TrackSelection(from = bucket * TimePlaces.BUCKET, to = (bucket + 1) * TimePlaces.BUCKET - 1))
+                    prints.points(TrackSelection(from = bucket * TimePlaces.BUCKET, to = (bucket + 1) * TimePlaces.BUCKET - 1))
                         .map { TimedPlace(it.time, it.latitude, it.longitude) }
                 }
             }
@@ -183,7 +190,7 @@ fun rememberPhotoLayer(container: AppContainer, onWrite: () -> Unit): PhotoLayer
 internal fun rememberPhotoPlaces(container: AppContainer, choice: PhotoChoice, listed: List<PhotoSource>?): MergedPlaces {
     val all = photoSources(container.settings).flatMap { it.places(container, choice.deletion, listed) }
     return remember(all) {
-        MergedPlaces(all) { cc.hyoban.moments.plugins.Plugins.dayTracks(container) { container.settings.isOn(it) } }
+        MergedPlaces(all) { Plugins.dayTracks(container) { container.settings.isOn(it) } }
     }
 }
 
@@ -197,7 +204,7 @@ fun BoxScope.PhotoLayerSheet(container: AppContainer, layer: PhotoLayer, onMomen
     val places = layer.places
     val choice = layer.choice
     val opened = places.opened
-    cc.hyoban.moments.ui.map.MapBack({ active() && opened != null && !choice.choosing }) { places.open(null) }
+    MapBack({ active() && opened != null && !choice.choosing }) { places.open(null) }
     choice.TabsGiveWay()
     LaunchedEffect(opened) { if (opened == null) choice.stop() }
     if (opened != null) key(opened.first()) {

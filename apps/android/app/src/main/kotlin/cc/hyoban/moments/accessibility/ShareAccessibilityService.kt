@@ -29,6 +29,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import cc.hyoban.moments.MomentsApplication
+import java.io.FileDescriptor
+import java.io.PrintWriter
 
 /**
  * One service executes one explicitly requested adapter flow at a time. While none is running and
@@ -44,7 +47,7 @@ open class ShareAccessibilityService : AccessibilityService() {
     private var reading: Job? = null
     private val quickBill = QuickBillOverlay(this)
 
-    override fun dump(fd: java.io.FileDescriptor, writer: java.io.PrintWriter, args: Array<out String>) {
+    override fun dump(fd: FileDescriptor, writer: PrintWriter, args: Array<out String>) {
         // State only: no destination, caption, or third-party screen contents in diagnostics.
         writer.println("assist=${assistState.value}, stage=${session?.request?.flow?.stage ?: "idle"}, billReading=${reading?.isActive == true}")
         writer.println("sideKey=${SideKeys.state.value.phase}, gesture=${SideKeys.state.value.lastGesture}, restorePending=${SideKeys.state.value.restorePending}")
@@ -92,7 +95,7 @@ open class ShareAccessibilityService : AccessibilityService() {
         if (quickBill.shown) return PaymentCapture.SHEET_OPEN
         val (app, words) = pageInFront() ?: return PaymentCapture.NOT_FOUND
         val seenAt = System.currentTimeMillis()
-        val container = (applicationContext as cc.hyoban.moments.MomentsApplication).container
+        val container = (applicationContext as MomentsApplication).container
         val state = QuickBillState(container.ledger.ledger.value, seenAt)
         quickBill.show(
             container, state,

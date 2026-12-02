@@ -27,6 +27,8 @@ import cc.hyoban.moments.ui.ledger.txnSupporting
 import cc.hyoban.moments.ui.ledger.timeText
 import cc.hyoban.moments.ui.ledger.txnTitle
 import cc.hyoban.moments.ui.theme.tokens
+import cc.hyoban.moments.footprints.footprintPlace
+import cc.hyoban.moments.ui.ledger.RefundTag
 
 /** What the timeline lists of the ledger: money out and in, and money back. */
 val SHOWN_KINDS = setOf(TxnKind.EXPENSE, TxnKind.INCOME, TxnKind.REFUND, TxnKind.REIMBURSEMENT)
@@ -92,13 +94,13 @@ fun BillRow(txn: Txn, ledger: Ledger, onClick: () -> Unit, modifier: Modifier = 
     PageRow(
         leading = { Icon(txnIcon(txn, ledger), contentDescription = null) },
         title = txnTitle(txn, ledger),
-        supporting = listOfNotNull(txn.end?.let { txn.timeText() }, txnSupporting(txn, ledger, withTime = false, place = cc.hyoban.moments.footprints.footprintPlace(txn)).ifBlank { null }).joinToString(" "),
+        supporting = listOfNotNull(txn.end?.let { txn.timeText() }, txnSupporting(txn, ledger, withTime = false, place = footprintPlace(txn)).ifBlank { null }).joinToString(" "),
         onClick = onClick,
         modifier = modifier.testTag("bill_${txn.id}"),
         time = txn.local.format(TIME),
-        below = { cc.hyoban.moments.ui.ledger.RefundTag(txn, ledger) },
+        below = { RefundTag(txn, ledger) },
     ) {
-        Text(cc.hyoban.moments.ui.ledger.billAmount(txn, ledger), style = AppTheme.typography.body, color = amountColor(txn))
+        Text(billAmount(txn, ledger), style = AppTheme.typography.body, color = amountColor(txn))
     }
 }
 

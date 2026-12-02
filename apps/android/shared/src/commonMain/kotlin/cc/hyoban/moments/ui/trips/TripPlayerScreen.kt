@@ -156,6 +156,10 @@ import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.SurfaceLevel
 import cc.hyoban.moments.ui.theme.fill
 import kotlin.math.roundToInt
+import cc.hyoban.moments.ui.LocalDevice
+import cc.hyoban.moments.ui.components.mediaOnLeft
+import cc.hyoban.moments.ui.format.daysBetween
+import cc.hyoban.moments.ui.moment.MomentMenu
 
 /** Keeps the playback while a Moment opened from it is read, and drops it with the page. */
 class PlaybackHolder : ViewModel() {
@@ -197,7 +201,7 @@ fun TripPlayerScreen(container: AppContainer, id: String, onMoment: (String) -> 
     val top = with(density) { WindowInsets.statusBars.getTop(this).toDp() } + FLOATING_BAR + Space.l
     // On its side the map keeps the camera's side, running under the cutout, and the card stands
     // across from it (H12); without a cutout, the card at the right.
-    val cardLeft = landscape && !cc.hyoban.moments.ui.components.mediaOnLeft()
+    val cardLeft = landscape && !mediaOnLeft()
     val safe = WindowInsets.safeDrawing
     val cutLeft = with(density) { safe.getLeft(this, LayoutDirection.Ltr).toDp() }
     val cutRight = with(density) { safe.getRight(this, LayoutDirection.Ltr).toDp() }
@@ -256,7 +260,7 @@ fun TripPlayerScreen(container: AppContainer, id: String, onMoment: (String) -> 
         } else {
             null
         }
-        cc.hyoban.moments.ui.LocalDevice.current.PlaybackMap(controller, clear, Modifier.fillMaxSize().semantics { contentDescription = routeMap }, credit)
+        LocalDevice.current.PlaybackMap(controller, clear, Modifier.fillMaxSize().semantics { contentDescription = routeMap }, credit)
         // With the card down the left, back stands in its corner instead, so the card has the height.
         if (!cardLeft) FloatingBack(onBack, Modifier.align(Alignment.TopStart))
 
@@ -661,7 +665,7 @@ private fun StopCard(slide: PlaybackSlide.Stop, controller: PlaybackController, 
                         ) { onMoment(moment.uid) }
                         .padding(horizontal = Space.xs),
                 )
-                cc.hyoban.moments.ui.moment.MomentMenu(moment, urls, menu, onDismiss = { menu = null })
+                MomentMenu(moment, urls, menu, onDismiss = { menu = null })
             }
         }
     }
@@ -683,7 +687,7 @@ private fun SummaryCard(trip: TripRecord, playback: TripPlayback, covers: List<M
             Text(stringResource(Res.string.playback_look_back), style = AppTheme.typography.label, color = tokens.accent)
             Text(trip.title, style = AppTheme.typography.titlePage, modifier = Modifier.semantics { heading() })
         }
-        val days = cc.hyoban.moments.ui.format.daysBetween(trip.start, trip.end)
+        val days = daysBetween(trip.start, trip.end)
         val km = remember(playback) { playback.route.drivenKm() }.roundToInt()
         // The driving ones only when there was driving, as the site's.
         val stats = listOfNotNull(
