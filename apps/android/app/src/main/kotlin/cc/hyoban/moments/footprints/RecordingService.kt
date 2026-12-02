@@ -13,10 +13,7 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationRequest
 import android.location.LocationManager
-import android.hardware.Sensor
 import android.hardware.SensorManager
-import android.hardware.TriggerEvent
-import android.hardware.TriggerEventListener
 import android.os.*
 import androidx.core.content.edit
 import androidx.core.app.ServiceCompat
@@ -54,14 +51,9 @@ class RecordingService : Service() {
     private var segmentId: String? = null
     private var segmentStartNanos = 0L
     private var lastDeliveredNanos = 0L
-    private var fallback: CancellationSignal? = null
-    private var fallbackPolicy: DailyRecordingPolicy? = null
-    private var departure: CancellationSignal? = null
     private var daily: DailyRecordingPolicy? = null
     private var policyTimer: Job? = null
     private var tripWatchdog: Job? = null
-    private var motionListener: TriggerEventListener? = null
-    private var passiveListener: LocationListener? = null
     private var reportedPhase: DailyRecordingPolicy.Phase? = null
     private var lastFix = 0L
     private var latestStartId = 0
@@ -70,6 +62,36 @@ class RecordingService : Service() {
     private var usableFixes = 0
     private var storedFixes = 0
     private var lastEnvironmentLog = 0L
+    private val strategyEvents = RecorderEvents({ events.trySend(it) }) { event, fields -> diagnostic(event, *fields) }
+    private val fallback by lazy {
+        FallbackFix(manager, mainExecutor, strategyEvents, { daily }) { source ->
+            wakeSource = source
+            applyDailyPolicy()
+        }
+    }
+    private val departure by lazy {
+        DepartureFix(manager, mainExecutor, strategyEvents, { daily }, { usablePoint(it, 30_000_000_000L, "departure") }) { point ->
+            // Once GPS has delivered, the line already starts there.
+            point.takeIf { lastDeliveredNanos == 0L }?.let {
+                withContext(Dispatchers.IO) { store.appendBatch(listOf(it), expectedSegment = segmentId) }.single()
+            }
+        }
+    }
+    private val motion by lazy {
+        MotionWake(sensors, strategyEvents) {
+            wakeSource = "significant_motion"
+            daily?.motion(SystemClock.elapsedRealtime())
+            applyDailyPolicy()
+        }
+    }
+    private val passive by lazy {
+        PassiveFixes(manager, strategyEvents, { daily }, { usablePoint(it, 30_000_000_000L, "passive") }, { source ->
+            wakeSource = source
+            applyDailyPolicy()
+        }) { point ->
+            withContext(Dispatchers.IO) { store.appendBatch(listOf(point), expectedSegment = segmentId) }.single()
+        }
+    }
     private val providers = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             events.trySend { configure("providers_changed") }
@@ -152,10 +174,10 @@ class RecordingService : Service() {
         diagnostic("configure", "source" to source, "daily" to state.daily, "trip" to (state.session != null),
             "paused" to state.paused, *environment())
         stopUpdates()
-        stopFallback()
-        stopDeparture()
-        stopMotion()
-        stopPassive()
+        fallback.stop()
+        departure.stop()
+        motion.stop()
+        passive.stop()
         policyTimer?.cancel()
         tripWatchdog?.cancel()
         daily = null
@@ -176,7 +198,7 @@ class RecordingService : Service() {
                 if (motionWake != null) policy.activity(true, SystemClock.elapsedRealtime())
             }
             applyDailyPolicy()
-            daily?.let(::startDeparture)
+            daily?.let(departure::start)
         } else {
             startUpdates(trip = true)
             tripWatchdog = scope.launch {
@@ -390,14 +412,14 @@ class RecordingService : Service() {
         }
         if (policy.phase == DailyRecordingPolicy.Phase.REST) {
             stopUpdates()
-            armMotion()
-            startPassive()
+            motion.arm()
+            passive.start()
             updateStatus(Res.string.footprints_resting)
-            if (policy.restReason == DailyRecordingPolicy.RestReason.NO_FIX) startFallback(policy)
+            if (policy.restReason == DailyRecordingPolicy.RestReason.NO_FIX) fallback.start(policy)
         } else {
-            stopFallback()
-            stopMotion()
-            stopPassive()
+            fallback.stop()
+            motion.stop()
+            passive.stop()
             if (!subscribed) startUpdates(trip = false)
         }
         // Handler-backed delay does not wake the CPU from deep sleep. The significant-motion
@@ -416,121 +438,6 @@ class RecordingService : Service() {
                 }
             }
         }
-    }
-
-    private fun startFallback(policy: DailyRecordingPolicy) {
-        if (fallbackPolicy === policy || fallback != null) return
-        fallbackPolicy = policy
-        val available = manager.getProviders(true)
-        val provider = listOf(LocationManager.NETWORK_PROVIDER, "fused").firstOrNull { it in available } ?: return
-        val cancellation = CancellationSignal()
-        fallback = cancellation
-        diagnostic("fallback_start", "provider" to provider)
-        val accept: (Location?) -> Unit = { location ->
-            val copy = location?.let(::Location)
-            events.trySend {
-                if (fallback !== cancellation || daily !== policy) return@trySend
-                fallback = null
-                val age = copy?.let { SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos }
-                val point = copy?.takeIf { it.hasAccuracy() && age != null && age in 0..30_000_000_000L }
-                    ?.let { TrackPoint(it.time, it.latitude, it.longitude, it.accuracy.toDouble()) }
-                    ?.takeIf { it.latitude.isFinite() && it.latitude in -90.0..90.0 && it.longitude.isFinite() && it.longitude in -180.0..180.0 }
-                val woke = point != null && policy.fallbackFix(point, SystemClock.elapsedRealtime())
-                diagnostic("fallback_result", "available" to (point != null), "woke" to woke,
-                    "accuracy_m" to point?.accuracy)
-                if (woke) {
-                    wakeSource = "network"
-                    applyDailyPolicy()
-                }
-            }
-        }
-        try {
-            manager.getCurrentLocation(provider, LocationRequest.Builder(0)
-                .setQuality(LocationRequest.QUALITY_LOW_POWER)
-                .setDurationMillis(LocationDeliveryPolicy.FALLBACK_DURATION_MS).build(),
-                cancellation, mainExecutor, accept)
-        } catch (e: SecurityException) {
-            fallback = null
-            diagnostic("fallback_failed", "exception" to e.javaClass.simpleName, "reason" to "permission_denied")
-        } catch (e: Exception) {
-            fallback = null
-            diagnostic("fallback_failed", "exception" to e.javaClass.simpleName)
-        }
-    }
-
-    /** After a long pause GPS takes most of a minute to its first fix, a walk of a street or more
-     *  (leaving a chosen Wi-Fi, say). A network position in that time, accurate enough for the
-     *  line, starts it nearer to where recording began. It is stored only, never given to the
-     *  policy, whose anchor should be a satellite fix. */
-    private fun startDeparture(policy: DailyRecordingPolicy) {
-        if (departure != null) return
-        if (LocationManager.NETWORK_PROVIDER !in manager.getProviders(true)) return
-        val cancellation = CancellationSignal()
-        departure = cancellation
-        val accept: (Location?) -> Unit = { location ->
-            val copy = location?.let(::Location)
-            events.trySend {
-                if (departure !== cancellation || daily !== policy) return@trySend
-                departure = null
-                val point = copy?.let { usablePoint(it, 30_000_000_000L, "departure") }
-                // Once GPS has delivered, the line already starts there.
-                val stored = point?.takeIf { lastDeliveredNanos == 0L }?.let {
-                    withContext(Dispatchers.IO) { store.appendBatch(listOf(it), expectedSegment = segmentId) }.single()
-                }
-                diagnostic("departure_fix", "available" to (point != null), "decision" to stored?.name,
-                    "accuracy_m" to point?.accuracy)
-            }
-        }
-        try {
-            manager.getCurrentLocation(LocationManager.NETWORK_PROVIDER, LocationRequest.Builder(0)
-                .setQuality(LocationRequest.QUALITY_BALANCED_POWER_ACCURACY)
-                .setDurationMillis(LocationDeliveryPolicy.FALLBACK_DURATION_MS).build(),
-                cancellation, mainExecutor, accept)
-        } catch (e: Exception) {
-            departure = null
-            diagnostic("departure_fix_failed", "exception" to e.javaClass.simpleName)
-        }
-    }
-
-    private fun stopDeparture() {
-        departure?.cancel()
-        departure = null
-    }
-
-    private fun stopFallback() {
-        fallback?.cancel()
-        fallback = null
-        fallbackPolicy = null
-    }
-
-    private fun armMotion() {
-        if (motionListener != null) return
-        val sensor = sensors?.getDefaultSensor(Sensor.TYPE_SIGNIFICANT_MOTION)
-        if (sensor == null) {
-            diagnostic("motion_sensor", "available" to false)
-            return
-        }
-        val trigger = object : TriggerEventListener() {
-            override fun onTrigger(event: TriggerEvent?) {
-                val source = this
-                events.trySend {
-                    if (motionListener !== source) return@trySend
-                    diagnostic("wake", "source" to "significant_motion")
-                    wakeSource = "significant_motion"
-                    motionListener = null // One-shot sensor is automatically disarmed by Android.
-                    daily?.motion(SystemClock.elapsedRealtime())
-                    applyDailyPolicy()
-                }
-            }
-        }
-        val armed = runCatching { sensors.requestTriggerSensor(trigger, sensor) }.getOrDefault(false)
-        if (armed) motionListener = trigger
-        diagnostic("motion_sensor", "available" to true, "armed" to armed, "wake_up" to sensor.isWakeUpSensor)
-    }
-
-    private fun stopMotion() {
-        motionListener?.let { sensors?.cancelTriggerSensor(it, null) }
-        motionListener = null
     }
 
     private fun rawPoint(location: Location): TrackPoint {
@@ -567,67 +474,10 @@ class RecordingService : Service() {
         return point.takeIf { decision == FixDecision.ACCEPT }
     }
 
-    private fun startPassive() {
-        if (passiveListener != null) return
-        val updates = object : LocationListener {
-            override fun onLocationChanged(location: Location) {
-                val source = this
-                val copy = Location(location)
-                events.trySend {
-                    if (passiveListener !== source) return@trySend
-                    val point = usablePoint(copy, 30_000_000_000L, "passive") ?: return@trySend
-                    val woke = daily?.passiveFix(point, SystemClock.elapsedRealtime()) == true
-                    diagnostic("passive_fix", "woke" to woke, *sampleFields(copy))
-                    if (woke) {
-                        diagnostic("wake", "source" to "passive_displacement")
-                        wakeSource = "passive_displacement"
-                        Log.i("Footprints", "Passive displacement woke daily recording")
-                        applyDailyPolicy()
-                        // The fix that showed the move is a real one: keep it as the new segment's
-                        // first sample, so the route starts nearer to where it left the stay.
-                        val stored = withContext(Dispatchers.IO) {
-                            store.appendBatch(listOf(point), expectedSegment = segmentId)
-                        }.single()
-                        diagnostic("passive_wake_stored", "decision" to stored.name)
-                    }
-                }
-            }
-            override fun onProviderEnabled(provider: String) = Unit
-            override fun onProviderDisabled(provider: String) = Unit
-            @Deprecated("Legacy LocationListener callback")
-            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
-        }
-        try {
-            // Opportunistic observations only: this provider does not turn on GPS or scan Wi-Fi.
-            manager.requestLocationUpdates(LocationManager.PASSIVE_PROVIDER, 30_000L, 0f, updates, Looper.getMainLooper())
-            passiveListener = updates
-            diagnostic("passive_listener", "enabled" to true)
-        } catch (e: IllegalArgumentException) { // Some devices do not provide passive locations.
-            diagnostic("passive_listener", "enabled" to false, "exception" to e.javaClass.simpleName)
-        } catch (e: SecurityException) { // Motion sensing and timed probes remain available.
-            diagnostic("passive_listener", "enabled" to false, "exception" to e.javaClass.simpleName)
-        }
-    }
-
-    private fun stopPassive() {
-        if (passiveListener != null) diagnostic("passive_listener", "enabled" to false)
-        passiveListener?.let { manager.removeUpdates(it) }
-        passiveListener = null
-    }
-
     private fun diagnostic(event: String, vararg fields: Pair<String, Any?>) {
         diagnostics.record(event, mapOf("run" to runId, "elapsed_ms" to SystemClock.elapsedRealtime(),
             "generation" to generation) + fields.toMap())
     }
-
-    private fun sampleFields(location: Location): Array<Pair<String, Any?>> = arrayOf(
-        "fix_time_ms" to location.time, "provider" to location.provider,
-        "age_ms" to (SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / 1_000_000,
-        "fix_elapsed_ms" to location.elapsedRealtimeNanos / 1_000_000,
-        "accuracy_m" to location.accuracy.takeIf { location.hasAccuracy() },
-        "speed_mps" to location.speed.takeIf { location.hasSpeed() },
-        "speed_accuracy_mps" to location.speedAccuracyMetersPerSecond.takeIf { location.hasSpeedAccuracy() },
-    )
 
     private fun environment(): Array<Pair<String, Any?>> {
         val power = getSystemService(PowerManager::class.java)
@@ -671,10 +521,10 @@ class RecordingService : Service() {
         if (live === this) live = null
         (application as MomentsApplication).container.scope.launch { yield(); ActivityTransitions.sync(this@RecordingService) }
         stopUpdates()
-        stopFallback()
-        stopDeparture()
-        stopMotion()
-        stopPassive()
+        fallback.stop()
+        departure.stop()
+        motion.stop()
+        passive.stop()
         unregisterReceiver(providers)
         scope.cancel()
         events.close()
