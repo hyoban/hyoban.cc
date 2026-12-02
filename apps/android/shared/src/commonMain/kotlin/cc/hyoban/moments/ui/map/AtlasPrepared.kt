@@ -1,5 +1,11 @@
 package cc.hyoban.moments.ui.map
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.data.spec.MomentMedia
@@ -72,6 +78,19 @@ class AtlasPreparedStore(container: AppContainer, scope: CoroutineScope) {
             }
         }
     }
+}
+
+/**
+ * The atlas for [inputs]: the store's [prepared] once it is for them. While the store is still
+ * working them out the atlas last shown stays, so a change never prepares one on the main thread;
+ * only the first, with nothing shown yet and the store not ready, is prepared in its frame.
+ */
+@Composable
+fun rememberAtlas(prepared: AtlasPrepared?, inputs: AtlasInputs): AtlasPrepared {
+    var shown by remember { mutableStateOf(prepared?.takeIf { it.matches(inputs) } ?: prepareAtlas(inputs)) }
+    val ready = prepared?.takeIf { it.matches(inputs) }
+    if (ready != null && ready !== shown) SideEffect { shown = ready }
+    return ready ?: shown
 }
 
 fun prepareAtlas(inputs: AtlasInputs): AtlasPrepared {

@@ -253,9 +253,7 @@ private fun MapContent(
     val stops by mapStops(container).collectAsStateWithLifecycle()
     val prepared by container.atlasPrepared.value.collectAsStateWithLifecycle()
     val inputs = remember(moments, places, stops, trips, routes) { AtlasInputs(moments, places, stops, trips, routes) }
-    val atlas = remember(prepared, inputs) {
-        prepared?.takeIf { it.matches(inputs) } ?: prepareAtlas(inputs)
-    }
+    val atlas = rememberAtlas(prepared, inputs)
     val settings = LocalSettings.current
     // The check-ins' places among the places while 签到 is on and the layers menu keeps them.
     val stopsOn = Plugins.hasLayer(settings, TimedLayer.STOPS, shown = true)
@@ -322,8 +320,9 @@ private fun MapContent(
                 trips.none { it.start <= suggestion.end && it.end >= suggestion.start }
         }
     }
-    // Each toggle, swept on the map rather than set; a toggle while one sweeps turns it around.
-    var fogSweep by remember { mutableIntStateOf(0) }
+    // What the map is asked: to locate, to turn to north, and each fog toggle swept rather than
+    // set; a toggle while one sweeps turns it around.
+    val commands = remember { AtlasMapCommands() }
     LaunchedEffect(settings.mapFog) {
         if (settings.mapFog) readRegions()
     }
@@ -375,14 +374,12 @@ private fun MapContent(
     // Locating: each request asks for the place once more; a ring turns while it waits.
     val show = rememberShowMessage()
     val scope = rememberCoroutineScope()
-    var locate by remember { mutableIntStateOf(0) }
-    // Which way the map is turned, and each ask to turn it back to north.
+    // Which way the map is turned.
     var bearing by remember { mutableDoubleStateOf(0.0) }
-    var north by remember { mutableIntStateOf(0) }
     var locating by remember { mutableStateOf(false) }
     val startLocating: () -> Unit = {
         locating = true
-        locate++
+        commands.locate()
     }
     // The phone asks with the sheet first (PermissionSheet), as it does everywhere it locates.
     val permission = device.rememberLocationAsk { granted ->
@@ -401,7 +398,7 @@ private fun MapContent(
     val rail = LocalRailSpace.current
     val clearance = LocalBottomClearance.current
     val toggleFog: () -> Unit = {
-        fogSweep++
+        commands.sweepFog()
         settings.mapFog = !settings.mapFog
     }
     val openFootprints: () -> Unit = { selected = null; highlighted = null; footprints?.open?.invoke() }
@@ -431,8 +428,7 @@ private fun MapContent(
             prepared = mapData.takeIf { drawnPlaces == null },
             mediaUrls = container.mediaUrls,
             modifier = Modifier.fillMaxSize(),
-            locate = locate,
-            north = north,
+            commands = commands,
             onBearing = { bearing = it },
             footprints = atlasFootprints,
             footprintFrame = footprints?.frame.orEmpty(),
@@ -445,7 +441,6 @@ private fun MapContent(
             focusedTrip = (focus as? MapFocus.Trip)?.id,
             onFocused = onFocused,
             fog = shownFog,
-            fogSweep = fogSweep,
             fogRegions = fogRegions.orEmpty(),
             showRoutes = settings.mapRoutes,
             onlyPlaces = tripPlaces,
@@ -526,7 +521,7 @@ private fun MapContent(
                 },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            CompassButton(turned, bearing, onClick = { north++ })
+            CompassButton(turned, bearing, onClick = commands::turnNorth)
             if (footprintsOn) FootprintsButton(footprints?.recording == true, onClick = openFootprints)
             if (device.hasLocation) LocateButton(locating, onClick = requestLocate)
         }

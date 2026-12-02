@@ -33,7 +33,7 @@ fun PhotoAtlas(container: AppContainer, photos: Places, modifier: Modifier = Mod
     val stops by mapStops(container).collectAsStateWithLifecycle()
     val prepared by container.atlasPrepared.value.collectAsStateWithLifecycle()
     val inputs = remember(moments, places, stops, trips, routes) { AtlasInputs(moments, places, stops, trips, routes) }
-    val atlas = remember(prepared, inputs) { prepared?.takeIf { it.matches(inputs) } ?: prepareAtlas(inputs) }
+    val atlas = rememberAtlas(prepared, inputs)
     val settings = LocalSettings.current
     val stopsOn = Plugins.hasLayer(settings, TimedLayer.STOPS)
     val mapPlaces = if (stopsOn) atlas.placesWithStops else atlas.placesWithoutStops

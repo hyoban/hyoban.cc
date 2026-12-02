@@ -483,8 +483,8 @@ fun SharedAtlasMap(
     onTrip: (String) -> Unit,
     prepared: AtlasMapData? = null,
     modifier: Modifier = Modifier,
-    locate: Int = 0,
-    north: Int = 0,
+    /** What the map is asked to do once each time: locate, turn to north, sweep the fog. */
+    commands: AtlasMapCommands = remember { AtlasMapCommands() },
     onBearing: (Double) -> Unit = {},
     onLocated: (Boolean) -> Unit = {},
     onEmptyTap: () -> Unit = {},
@@ -493,7 +493,6 @@ fun SharedAtlasMap(
     focusedTrip: String? = null,
     onFocused: () -> Unit = {},
     fog: FogOfWar? = null,
-    fogSweep: Int = 0,
     fogRegions: List<FogRegion> = emptyList(),
     footprints: AtlasFootprints = AtlasFootprints(),
     footprintFrame: List<TrackPoint> = emptyList(),
@@ -527,6 +526,9 @@ fun SharedAtlasMap(
     /** Whether it is 地图's own atlas, kept by the device across tabs; another (选照片's) lives and goes with its page. */
     retained: Boolean = true,
 ) {
+    val locate = commands.locateAsks
+    val north = commands.northAsks
+    val fogSweep = commands.fogSweeps
     val reduced = LocalReducedMotion.current
     val dark = LocalDarkTheme.current
     val device = LocalDevice.current
