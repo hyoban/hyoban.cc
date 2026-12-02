@@ -23,16 +23,20 @@ const inputs = await Promise.all(
     return { ...input, bytes }
   }),
 )
+// Git keeps only the sources: the records converted from them live in the API, and data/zeekr
+// holds the copy `vp run data:export` wrote, or this conversion before it is pushed. --check
+// compares that copy with a fresh conversion, so after an export it checks the API's.
 const { files, validation } = convertZeekrCaptures(inputs)
 const failed = validation.checks.filter((check) => !check.passed)
 if (failed.length) throw new Error(`Source validation failed:\n${JSON.stringify(failed, null, 2)}`)
-files.set('model-validation.json', {
-  captures: validation.captures,
-  counts: validation.counts,
-  checksPassed: validation.checks.length,
-  warnings: validation.warnings,
-  omissions: validation.omissions,
-})
+if (!checkOnly)
+  files.set('model-validation.json', {
+    captures: validation.captures,
+    counts: validation.counts,
+    checksPassed: validation.checks.length,
+    warnings: validation.warnings,
+    omissions: validation.omissions,
+  })
 // Preflight before writing anything. Never silently delete an older generated record.
 for (const directory of ['months', 'captures', 'assisted-driving']) {
   const existing = await readdir(join(root, directory), { recursive: true }).catch((error) => {
@@ -48,8 +52,12 @@ for (const [file, value] of files) {
   const path = join(root, file),
     text = canonicalJson(value)
   if (checkOnly) {
-    if ((await readFile(path, 'utf8')) !== text)
-      throw new Error(`Converted data is stale or altered: ${file}`)
+    const saved = await readFile(path, 'utf8').catch((error) => {
+      if (error.code === 'ENOENT')
+        throw new Error(`Missing ${file}: run vp run data:export first`, { cause: error })
+      throw error
+    })
+    if (saved !== text) throw new Error(`Converted data is stale or altered: ${file}`)
   } else {
     await mkdir(dirname(path), { recursive: true })
     await writeFile(path + '.tmp', text)

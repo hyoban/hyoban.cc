@@ -40,7 +40,8 @@ vp run zeekr:check
 vp run zeekr:entries --write
 ```
 
-Push every file this wrote with `vp run data:push`.
+Push every record this wrote (months, assisted-driving, captures, entries) with
+`vp run data:push`; git keeps only the new source and `imports.json`.
 
 - The projection keeps daily statistics and exact charging times, as the owner
   authorized, and drops identities, location, account images, report links and vehicle

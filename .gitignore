@@ -5,15 +5,15 @@ dist/
 outputs/
 
 # The API's records: data/ is a working copy of them that `pnpm data:export` writes, and
-# git keeps only the car's records (zeekr/) and the JSON Schema.
+# git keeps only the car's redacted sources (zeekr/sources/ and their registry) and the JSON
+# Schema.
 /data/*
 !/data/zeekr/
 !/data/schema/
-
-# Unredacted phone captures and report-access links stay local.
-/data/zeekr/zeekr-*.json
-/data/zeekr/current-*.json
-/data/zeekr/share-links.json
+/data/zeekr/*
+!/data/zeekr/README.md
+!/data/zeekr/imports.json
+!/data/zeekr/sources/
 # generated types
 .astro/
 

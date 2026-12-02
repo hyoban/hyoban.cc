@@ -1,9 +1,7 @@
-import { execFile as execFileCallback } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
 
 import { momentRecordSchema, tripRecordSchema } from '@hyoban/data-spec'
 import { collectionSchema, entrySchema } from '@hyoban/data-spec/entry'
@@ -12,23 +10,22 @@ import { DEFAULT_API_URL, fetchSnapshot, writeSnapshot } from '../../apps/web/sr
 import { listJsonFiles, readJson } from '../../apps/web/src/data/store.ts'
 import { executeSql } from './d1.mjs'
 
-// The API holds the records, and data/ is a working copy of them that git leaves out but
-// for the car's: a script that writes data/ itself, like the create-moment skill, first
+// The API holds the records, and data/ is a working copy of them that git leaves out: a
+// script that writes data/ itself, like the create-moment skill, first
 // refreshes data/ from the API and afterwards pushes what it wrote back; so does the Zeekr
 // import, with the car's statistics. Pushing merges: it writes only the records it names,
 // and the places they name, and never removes anything.
 
-const execFile = promisify(execFileCallback)
-
 /** The records the API holds that git leaves out, which a refresh would overwrite. */
 const API_FILES = ['manifest.json', 'places.json', 'routes.json']
-const API_DIRECTORIES = ['trips', 'moments', 'entries', 'collections']
-
-/** The car's statistics, which git keeps and a refresh would overwrite too. */
-const TRACKED_API_PATHS = [
-  'data/zeekr/months',
-  'data/zeekr/assisted-driving',
-  'data/zeekr/captures',
+const API_DIRECTORIES = [
+  'trips',
+  'moments',
+  'entries',
+  'collections',
+  'zeekr/months',
+  'zeekr/assisted-driving',
+  'zeekr/captures',
 ]
 
 /**
@@ -40,19 +37,15 @@ const SYNCED_FILE = '.synced.json'
 
 /**
  * Writes the API's records into data/, unless data/ has records written since the last
- * export or push, or changes to the car's git hasn't committed: those may not be in the
- * API yet, and a refresh would lose them.
+ * export or push: those may not be in the API yet, and a refresh would lose them.
  */
 export async function refreshData(root) {
   const dataRoot = join(root, 'data')
-  const { stdout } = await execFile('git', ['status', '--porcelain', '--', ...TRACKED_API_PATHS], {
-    cwd: root,
-  })
   const synced = readSynced(dataRoot)
   const unsynced = Object.entries(readRecordDigests(dataRoot))
     .filter(([record, value]) => synced[record] !== value)
     .map(([record]) => ` ? data/${record}`)
-  const changes = [...stdout.trim().split('\n').filter(Boolean), ...unsynced]
+  const changes = unsynced
 
   if (changes.length > 0) {
     throw new Error(
@@ -178,6 +171,7 @@ export async function pushData(
       ...trips,
       ...entries,
       ...collections,
+      ...vehicle,
       ...[...placeIds].map((id) => `places.json#${id}`),
     ]
 
