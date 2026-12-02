@@ -1,16 +1,14 @@
 package cc.hyoban.moments.data.store
 
 import cc.hyoban.moments.core.rethrowIfCancellation
-import cc.hyoban.moments.data.HttpException
+import cc.hyoban.moments.data.api.RowsPage
 import cc.hyoban.moments.data.things.checkinOf
 import cc.hyoban.moments.data.api.ChangeSet
 import cc.hyoban.moments.data.api.MomentsSource
 import cc.hyoban.moments.data.api.MomentsWriter
-import cc.hyoban.moments.data.api.NoTokenException
 import cc.hyoban.moments.data.api.UploadPart
 import cc.hyoban.moments.data.copy.CopyStore
 import cc.hyoban.moments.data.copy.CopyTables
-import cc.hyoban.moments.data.media.Location
 import cc.hyoban.moments.data.spec.MediaType
 import cc.hyoban.moments.data.spec.MomentMedia
 import cc.hyoban.moments.data.spec.MomentRecord
@@ -22,23 +20,15 @@ import cc.hyoban.moments.data.spec.TripRecord
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.jsonObject
 import java.io.File
-import java.io.IOException
 import java.net.URI
-import java.security.MessageDigest
 import cc.hyoban.moments.data.copy.CopyRow
 import cc.hyoban.moments.data.local.Ulid
 import cc.hyoban.moments.data.local.recordTime
@@ -71,6 +61,9 @@ class MomentsRepository(
     private val outside: OutsideChanges? = null,
 ) {
     private val lock = Mutex()
+    /** One sync at a time, apart from [lock], which it holds only to read the copy and apply what came. */
+    private val refreshing = Mutex()
+    private val uploads = Uploads(io)
     private var all: Map<String, MomentRecord> = emptyMap()
     private var apiPlaces: Map<String, Place> = emptyMap()
     /** The Moments among [changedEntries], worked out from them each time they change. */
@@ -186,47 +179,19 @@ class MomentsRepository(
      * earlier revision than the copy's, or another than the copy's, is read again from the start.
      * Gives the API's revision.
      */
-    suspend fun refresh(): Result<Long> = lock.withLock {
+    suspend fun refresh(): Result<Long> = refreshing.withLock {
         _syncing.value = true
         try {
             val revision = withContext(io) {
-                val known = copy.revision()
-                var since = known
-                var page = source.rows(since, cursor = null)
-                val database = copy.database()
-                // Another database, one since put back or made again, even at a later revision.
-                val another = database != null && page.database != null && page.database != database
-                if (page.revision < known || another) {
-                    since = 0
-                    page = source.rows(0, cursor = null)
+                // The pages are fetched outside the lock, so writing a record doesn't wait on the
+                // network; they are applied under it, once the copy is still as they were asked of.
+                var fetched: Fetched
+                while (true) {
+                    fetched = fetchRows()
+                    val current = lock.withLock { copy.revision() to copy.database() }
+                    if (current == fetched.known to fetched.database) break
                 }
-                val first = page
-                // The same revision, so everything is as the copy has it.
-                if (first.revision != known || since != known) {
-                    val rows = page.rows.toMutableList()
-                    while (true) {
-                        page = source.rows(since, page.next ?: break)
-                        rows += page.rows
-                    }
-                    // A table the copy doesn't keep, as one the API has come to serve since, is left out.
-                    val copied = rows.filter { it.table in CopyTables.names }.map { it.toCopyRow() }
-                    copy.apply(copied, first.revision, fresh = since == 0L, database = first.database)
-                    // From the start the copy is new, read whole; after a revision only its rows changed.
-                    if (since == 0L) readCopy() else takeRows(copied, first.revision)
-                    // An entry the site now has as the phone changed it is the site's.
-                    val settled = changedEntries.filter { (uid, entry) -> copyEntries[uid] == entry }.keys
-                    if (settled.isNotEmpty()) setChanges(changedEntries - settled)
-                } else if (database == null && first.database != null) {
-                    // A copy from before the API said which database it is, kept as of this one.
-                    copy.apply(emptyList(), known, database = first.database)
-                }
-
-                showTrips()
-                // A deletion of an entry the site no longer has is done already.
-                if (removedEntries.any { it !in copyEntries }) setChanges(removed = removedEntries.filterTo(HashSet()) { it in copyEntries })
-                publishPlaces()
-                publish()
-                first.revision
+                lock.withLock { applyRows(fetched) }
             }
             _error.value = null
             Result.success(revision)
@@ -237,6 +202,55 @@ class MomentsRepository(
         } finally {
             _syncing.value = false
         }
+    }
+
+    /** What a sync read of the API: the copy's revision and database it was asked from, the API's first page, and every row since. */
+    private class Fetched(val known: Long, val database: Long?, val since: Long, val first: RowsPage, val rows: List<CopyRow>?)
+
+    private suspend fun fetchRows(): Fetched {
+        val (known, database) = lock.withLock { copy.revision() to copy.database() }
+        var since = known
+        var page = source.rows(since, cursor = null)
+        // Another database, one since put back or made again, even at a later revision.
+        val another = database != null && page.database != null && page.database != database
+        if (page.revision < known || another) {
+            since = 0
+            page = source.rows(0, cursor = null)
+        }
+        val first = page
+        // The same revision, so everything is as the copy has it.
+        if (first.revision == known && since == known) return Fetched(known, database, since, first, null)
+        val rows = page.rows.toMutableList()
+        while (true) {
+            page = source.rows(since, page.next ?: break)
+            rows += page.rows
+        }
+        // A table the copy doesn't keep, as one the API has come to serve since, is left out.
+        return Fetched(known, database, since, first, rows.filter { it.table in CopyTables.names }.map { it.toCopyRow() })
+    }
+
+    private fun applyRows(fetched: Fetched): Long {
+        val first = fetched.first
+        val since = fetched.since
+        val copied = fetched.rows
+        if (copied != null) {
+            copy.apply(copied, first.revision, fresh = since == 0L, database = first.database)
+            // From the start the copy is new, read whole; after a revision only its rows changed.
+            if (since == 0L) readCopy() else takeRows(copied, first.revision)
+            // An entry the site now has as the phone changed it is the site's.
+            val settled = changedEntries.filter { (uid, entry) -> copyEntries[uid] == entry }.keys
+            if (settled.isNotEmpty()) setChanges(changedEntries - settled)
+        } else if (fetched.database == null && first.database != null) {
+            // A copy from before the API said which database it is, kept as of this one.
+            copy.apply(emptyList(), fetched.known, database = first.database)
+        }
+
+        showTrips()
+        // A deletion of an entry the site no longer has is done already.
+        if (removedEntries.any { it !in copyEntries }) setChanges(removed = removedEntries.filterTo(HashSet()) { it in copyEntries })
+        publishPlaces()
+        publish()
+        return first.revision
     }
 
     /** The bills the site has, as the copy holds them, alone or carried by a Moment or a check-in. */
@@ -729,47 +743,43 @@ class MomentsRepository(
      * the phone's other Moments too. The network is outside the lock, so a sync isn't held
      * up by the photos.
      */
-    /** The copies being sent by a publish under way in this run of the app, which no other clears. */
-    private val sending = mutableSetOf<File>()
-
-    /**
-     * Deletes the copies in [outgoing] no publish is sending, and those older versions left loose in
-     * the temporary folder (`public-…`), once they are a few minutes old.
-     */
-    private fun clearLeftCopies(outgoing: File) {
-        val busy = synchronized(sending) { sending.toSet() }
-        outgoing.listFiles()?.filter { it !in busy }?.forEach { it.delete() }
-        val old = System.currentTimeMillis() - 10 * 60 * 1000L
-        outgoing.parentFile?.listFiles { f -> f.isFile && f.name.startsWith("public-") && f.lastModified() < old }?.forEach { it.delete() }
-    }
-
     suspend fun publishPending(onProgress: (PublishProgress) -> Unit = {}) {
         val writer = checkNotNull(writer) { "No API to write to" }
-        val (changes, known, own, deletions, edits) = lock.withLock {
+        // What is published, read at one moment: what the phone changed, the places, the trips and the Moments a bill may be carried by.
+        val snapshot = lock.withLock {
             // A change being taken back isn't published, whatever becomes of it.
-            Snapshot(changedEntries - holding, apiPlaces, phonePlaces, (removedEntries - holding).toList(), changedPlaces)
+            val changes = changedEntries - holding
+            Snapshot(
+                changes,
+                apiPlaces,
+                phonePlaces,
+                (removedEntries - holding).toList(),
+                changedPlaces,
+                // The Moments go as Moments, for their photos and their bills; the rest as the entries they are.
+                written = changes.values.mapNotNull(::momentOf).sortedWith(oldestFirst),
+                trips = changedTrips,
+                spots = siteSpots(),
+                moments = phone + all.filterKeys { it !in phone },
+                entries = _entries.value,
+            )
         }
-        // The Moments go as Moments, for their photos and their bills; the rest as the entries they are.
-        val written = lock.withLock { changes.values.mapNotNull(::momentOf) }.sortedWith(oldestFirst)
+        val (changes, known, own, deletions, edits) = snapshot
+        val written = snapshot.written
         val things = changes - written.map { it.uid }.toSet()
-        val extra = outside?.pending(siteSpots()) ?: Outside()
-        val trips = lock.withLock { changedTrips }
+        val extra = outside?.pending(snapshot.spots) ?: Outside()
+        val trips = snapshot.trips
         if (changes.isEmpty() && deletions.isEmpty() && edits.isEmpty() && extra.size == 0 && trips.isEmpty()) return
         // Every bill is an entry of its own. One the site still has as a part of a Moment or a
         // check-in, as bills were published before, goes out of it: that record is sent again
         // without it (a Moment is sent without its bill unless given one), and the bill, public, as its own.
         val alone = extra.bills
         val carried = alone.mapNotNull { it.txn.carrier }.toSet()
-        val carriers = lock.withLock {
-            carried.mapNotNull { uid -> (phone[uid] ?: all[uid])?.takeIf { moment -> written.none { it.uid == moment.uid } } }
-        }
-        val checkinCarriers = lock.withLock {
-            carried.filter { uid -> phone[uid] == null && all[uid] == null }.mapNotNull { uid ->
-                val entry = things[uid] ?: _entries.value[uid]?.takeIf { checkinOf(it) != null } ?: return@mapNotNull null
-                val parts = (entry["parts"] as? JsonObject).orEmpty() - "bill"
-                uid to JsonObject(entry + ("parts" to JsonObject(parts)))
-            }.toMap()
-        }
+        val carriers = carried.mapNotNull { uid -> snapshot.moments[uid]?.takeIf { moment -> written.none { it.uid == moment.uid } } }
+        val checkinCarriers = carried.filter { uid -> uid !in snapshot.moments }.mapNotNull { uid ->
+            val entry = things[uid] ?: snapshot.entries[uid]?.takeIf { checkinOf(it) != null } ?: return@mapNotNull null
+            val parts = (entry["parts"] as? JsonObject).orEmpty() - "bill"
+            uid to JsonObject(entry + ("parts" to JsonObject(parts)))
+        }.toMap()
         val sentThings = things + checkinCarriers
         val moments = written + carriers
         // The site's places changed here go under their own ids, which the API takes the name, point and kind of.
@@ -788,76 +798,7 @@ class MomentsRepository(
             }
         }
         val total = originals.size + 1
-        withContext(io) {
-            val sources = originals.map { (uid, media, part) ->
-                val uri = if (part == UploadPart.VIDEO) media.local?.videoUri else media.local?.uri
-                val file = uri?.let { runCatching { File(URI(it)) }.getOrNull() }?.takeIf(File::isFile)
-                    ?: error("The ${part.path} of ${media.uid} isn't on the phone")
-                Triple(uid to part, media, file)
-            }
-            // What goes is a copy without where it was taken (Location), gone once it is sent;
-            // the phone's own keeps it, for the photo's details. The copies are made in a folder of
-            // their own, where any a publish cut short (the app stopped mid-upload) left are cleared first.
-            val outgoing = File(System.getProperty("java.io.tmpdir"), OUTGOING).apply { mkdirs() }
-            clearLeftCopies(outgoing)
-            val files = mutableListOf<Triple<Pair<String, UploadPart>, MomentMedia, File>>()
-            try {
-                for ((key, media, file) in sources) {
-                    val copy = Location.stripped(file, video = key.second == UploadPart.VIDEO, directory = outgoing)
-                    if (copy != file) synchronized(sending) { sending += copy }
-                    files += Triple(key, media, copy)
-                }
-                val size = files.sumOf { (_, _, file) -> file.length() }
-                var done = 0
-                var sent = 0L
-                val progress = Any()
-                // Said as each stretch of bytes goes, so a big photo shows it is on its way.
-                fun report(steps: Int = 0, bytes: Long = 0) = synchronized(progress) {
-                    done += steps
-                    sent = minOf(size, sent + bytes)
-                    onProgress(PublishProgress(done, total, sent, size))
-                }
-                report()
-                val uploading = Semaphore(UPLOADS_AT_ONCE)
-                coroutineScope {
-                    files.map { (key, media, file) ->
-                        val (uid, part) = key
-                        async {
-                            var counted = 0L
-                            uploading.withPermit {
-                                // A link that drops now and then, as a proxy's does, gets a few tries
-                                // before the whole publish gives up; what the API answers doesn't.
-                                for (attempt in 1..UPLOAD_TRIES) {
-                                    try {
-                                        if (writer.uploaded(uid, media.uid, part) != md5(file)) {
-                                            writer.upload(uid, media.uid, part, file, contentTypeOf(file)) { bytes ->
-                                                counted += bytes
-                                                report(bytes = bytes)
-                                            }
-                                        }
-                                        break
-                                    } catch (error: IOException) {
-                                        if (error is HttpException || error is NoTokenException || attempt == UPLOAD_TRIES) throw error
-                                        report(bytes = -counted)
-                                        counted = 0
-                                        delay(RETRY_WAIT_MS shl (attempt - 1))
-                                    }
-                                }
-                            }
-                            // One the API had already, or a retry that sent it again, counts as all of it once.
-                            report(steps = 1, bytes = file.length() - counted)
-                        }
-                    }.awaitAll()
-                }
-            } finally {
-                files.forEachIndexed { index, (_, _, file) ->
-                    if (file != sources[index].third) {
-                        file.delete()
-                        synchronized(sending) { sending -= file }
-                    }
-                }
-            }
-        }
+        uploads.send(writer, originals, total, onProgress)
         // Once the change set is on its way it goes through and the phone notes it: a cancel
         // coming as it is sent can't leave the site with what the phone still calls unpublished.
         withContext(NonCancellable) {
@@ -930,6 +871,12 @@ class MomentsRepository(
         val own: Map<String, Place>,
         val deletions: List<String>,
         val edits: Map<String, Place>,
+        val written: List<MomentRecord>,
+        val trips: Map<String, JsonObject>,
+        val spots: Map<String, SiteSpot>,
+        /** The phone's Moments, and the site's where the phone has none of that uid. */
+        val moments: Map<String, MomentRecord>,
+        val entries: Map<String, JsonObject>,
     )
 
     /**
@@ -1233,48 +1180,9 @@ class MomentsRepository(
         _pending.value = _pending.value.copy(outside = outside?.pending(siteSpots()) ?: Outside())
     }
 
-    /** The type the API takes a photo as, from the extension it was copied in with. */
-    /** The file's MD5, as R2 gives an object put in one piece for its ETag. */
-    private fun md5(file: File): String {
-        val digest = MessageDigest.getInstance("MD5")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(64 * 1024)
-            while (true) {
-                val read = input.read(buffer)
-                if (read < 0) break
-                digest.update(buffer, 0, read)
-            }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
-    }
-
-    private fun contentTypeOf(file: File): String = when (file.extension.lowercase()) {
-        "jpg", "jpeg" -> "image/jpeg"
-        "png" -> "image/png"
-        "webp" -> "image/webp"
-        "heic" -> "image/heic"
-        "heif" -> "image/heif"
-        "avif" -> "image/avif"
-        "gif" -> "image/gif"
-        "mp4" -> "video/mp4"
-        "mov" -> "video/quicktime"
-        "webm" -> "video/webm"
-        else -> error("The API doesn't take .${file.extension} files")
-    }
-
     private val newestFirst = compareByDescending<MomentRecord> { it.occurredAt }.thenByDescending { it.order ?: Int.MAX_VALUE }.thenByDescending { it.uid }
     private val oldestFirst = compareBy<MomentRecord> { it.occurredAt }.thenBy { it.order ?: Int.MAX_VALUE }.thenBy { it.uid }
 }
-
-/** How many photos go up at once: enough to fill the connection, few enough to keep memory and the radio calm. */
-private const val UPLOADS_AT_ONCE = 3
-
-/** The temporary folder's folder for the copies a publish sends, without where they were taken. */
-private const val OUTGOING = "publishing"
-
-private const val UPLOAD_TRIES = 3
-/** The wait before an upload's second try, doubled before each after. */
-private const val RETRY_WAIT_MS = 2_000L
 
 /**
  * How far publishing has got: [done] of its [total] steps, an upload for each original and
