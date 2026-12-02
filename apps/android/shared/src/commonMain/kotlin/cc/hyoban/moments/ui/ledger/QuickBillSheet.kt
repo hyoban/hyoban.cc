@@ -178,7 +178,7 @@ fun QuickBillSheet(container: AppContainer, state: QuickBillState, onMore: (Bill
         val written = draft.toTxn(ledger, at, over, null, null) { state.error = it } ?: run { haptics.reject(); return }
         val txn = if (over == null) written else updated(over, written)
         scope.launch {
-            container.ledger.saveTxn(txn)
+            container.ledger.editor?.saveTxn(txn)
             haptics.confirm()
             onClose()
         }

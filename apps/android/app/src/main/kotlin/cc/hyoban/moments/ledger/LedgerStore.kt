@@ -29,12 +29,13 @@ import kotlinx.serialization.json.Json
  */
 class LedgerStore(private val context: Context) : SQLiteOpenHelper(
     context, File(context.noBackupFilesDir, "ledger.sqlite").absolutePath, null, LEDGER_VERSION,
-), LedgerSource {
+), LedgerSource, LedgerEditor {
     private val _ledger = MutableStateFlow(Ledger())
     override val ledger: StateFlow<Ledger> = _ledger.asStateFlow()
 
     private val _loaded = MutableStateFlow(false)
     override val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
+    override val editor: LedgerEditor get() = this
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")

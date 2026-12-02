@@ -191,11 +191,11 @@ fun EntryScreen(container: AppContainer, args: LedgerEntryArgs, nav: LedgerNav) 
     fun save() {
         val txn = draft.toTxn(ledger, at, original, related, fixedKind) { show(textOf(it)) } ?: run { haptics.reject(); return }
         scope.launch {
-            container.ledger.saveTxn(txn)
+            container.ledger.editor?.saveTxn(txn)
             haptics.confirm()
             // Reimbursed, an expense waiting for it is done.
             if (fixedKind == TxnKind.REIMBURSEMENT && related != null && related.reimburse != Reimburse.DONE) {
-                container.ledger.saveTxn(related.copy(reimburse = Reimburse.DONE, updatedAt = txn.updatedAt))
+                container.ledger.editor?.saveTxn(related.copy(reimburse = Reimburse.DONE, updatedAt = txn.updatedAt))
             }
             nav.back()
         }
@@ -247,7 +247,7 @@ fun EntryScreen(container: AppContainer, args: LedgerEntryArgs, nav: LedgerNav) 
 fun EnsureBook(container: AppContainer, enabled: Boolean = true) {
     val chinese = currentLocale().language == "zh"
     val defaultBook = stringResource(Res.string.ledger_default_book)
-    LaunchedEffect(enabled) { if (enabled) container.ledger.ensureBook(defaultBook, chinese) }
+    LaunchedEffect(enabled) { if (enabled) container.ledger.editor?.ensureBook(defaultBook, chinese) }
 }
 
 /** What a bill's form holds while it is written, kept as the phone turns. */
@@ -610,7 +610,7 @@ fun BillFields(
             val target = bookId ?: return@NameDialog
             val created = Category(Ulid.next(), target, if (kind == TxnKind.INCOME) CategoryType.INCOME else CategoryType.EXPENSE, name, parent.ifEmpty { null }, position = ledger.categories.size)
             scope.launch {
-                container.ledger.saveCategory(created)
+                container.ledger.editor?.saveCategory(created)
                 draft.category = created.id
             }
         }
@@ -620,7 +620,7 @@ fun BillFields(
         Sheet.Account, Sheet.From, Sheet.To, Sheet.Split -> AccountSheet(
             ledger,
             onDismiss = { sheet = null },
-            onCreate = { created -> scope.launch { container.ledger.saveAccount(created) } },
+            onCreate = { created -> scope.launch { container.ledger.editor?.saveAccount(created) } },
             // Only a transfer's one side may be left without.
             allowNone = open == Sheet.From || open == Sheet.To,
         ) { picked ->

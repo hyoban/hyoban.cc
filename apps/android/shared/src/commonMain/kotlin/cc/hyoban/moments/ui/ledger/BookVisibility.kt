@@ -48,7 +48,7 @@ fun BookVisibilityGroup(container: AppContainer) {
                                 supporting = stringResource(Res.string.ledger_book_public),
                             ) {
                                 if (public) {
-                                    scope.launch { container.ledger.saveBook(book.copy(visibility = "private", publicFrom = null)) }
+                                    scope.launch { container.ledger.editor?.saveBook(book.copy(visibility = "private", publicFrom = null)) }
                                 } else {
                                     picking = book.id
                                 }
@@ -76,7 +76,7 @@ fun BookVisibilityGroup(container: AppContainer) {
                 onDismiss = { picking = null },
             ) { day ->
                 picking = null
-                scope.launch { container.ledger.saveBook(book.copy(visibility = "public", publicFrom = day.toString())) }
+                scope.launch { container.ledger.editor?.saveBook(book.copy(visibility = "public", publicFrom = day.toString())) }
             }
         }
 }

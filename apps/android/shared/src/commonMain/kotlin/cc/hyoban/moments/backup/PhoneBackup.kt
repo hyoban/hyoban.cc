@@ -25,7 +25,6 @@ import cc.hyoban.moments.ledger.Ledger
 import cc.hyoban.moments.ledger.LedgerSource
 import cc.hyoban.moments.ledger.Rates
 import cc.hyoban.moments.ledger.TXN_COLUMNS
-import cc.hyoban.moments.ledger.Txn
 import cc.hyoban.moments.ledger.txnOf
 import java.io.File
 import java.time.LocalDate
@@ -139,7 +138,6 @@ class PhoneBackup(prefs: Prefs, secrets: File, private val folder: File, private
     val ledger = BackupLedger()
 
     inner class BackupLedger : LedgerSource {
-        override val writable: Boolean get() = false
         private val _ledger = MutableStateFlow(Ledger())
         override val ledger: StateFlow<Ledger> = _ledger.asStateFlow()
 
@@ -155,12 +153,6 @@ class PhoneBackup(prefs: Prefs, secrets: File, private val folder: File, private
         override suspend fun showAllBooks() {
             _ledger.value = _ledger.value.copy(allBooks = true)
         }
-
-        override suspend fun saveBook(book: Book) {}
-        override suspend fun saveTxn(txn: Txn) {}
-        override suspend fun saveCategory(category: Category) {}
-        override suspend fun saveAccount(account: Account) {}
-        override suspend fun ensureBook(defaultName: String, chinese: Boolean) {}
     }
 
     /** The phone's footprints as its backup holds them, shown here and never recorded. */

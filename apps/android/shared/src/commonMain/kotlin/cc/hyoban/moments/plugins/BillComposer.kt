@@ -91,7 +91,7 @@ internal object BillComposer : ComposerPart {
             }
 
             override suspend fun saved(moment: MomentRecord?) {
-                txn?.let { container.ledger.saveTxn(if (moment != null) it.copy(place = moment.places.firstOrNull()) else it) }
+                txn?.let { container.ledger.editor?.saveTxn(if (moment != null) it.copy(place = moment.places.firstOrNull()) else it) }
             }
         }
     }

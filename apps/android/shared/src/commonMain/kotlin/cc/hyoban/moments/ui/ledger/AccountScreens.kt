@@ -128,7 +128,7 @@ fun AccountScreen(container: AppContainer, id: String, nav: LedgerNav) {
                 TextButton(onClick = {
                     val target = parseSigned(value.text.toString()) ?: return@TextButton
                     calibrating = false
-                    scope.launch { container.ledger.saveAccount(account.copy(opening = account.opening + target - balance)) }
+                    scope.launch { container.ledger.editor?.saveAccount(account.copy(opening = account.opening + target - balance)) }
                 }) { Text(stringResource(Res.string.action_save)) }
             },
             dismissButton = { TextButton(onClick = { calibrating = false }) { Text(stringResource(Res.string.action_cancel)) } },
@@ -171,7 +171,7 @@ fun AccountEditScreen(container: AppContainer, id: String?, nav: LedgerNav) {
             position = original?.position ?: ledger.accounts.size,
         )
         scope.launch {
-            container.ledger.saveAccount(account)
+            container.ledger.editor?.saveAccount(account)
             nav.back()
         }
     }
@@ -250,7 +250,7 @@ fun AccountEditScreen(container: AppContainer, id: String?, nav: LedgerNav) {
                 TextButton(onClick = {
                     deleting = false
                     scope.launch {
-                        container.ledger.deleteAccount(original.id)
+                        container.ledger.editor?.deleteAccount(original.id)
                         nav.back()
                         nav.back()
                     }

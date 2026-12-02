@@ -99,7 +99,7 @@ fun BillScreen(container: AppContainer, id: String, nav: LedgerNav) {
     var keeping by remember { mutableStateOf<Pair<Fix, String>?>(null) }
     keeping?.let { (point, name) ->
         KeepPlace(container, point, name, onDismiss = { keeping = null }) { place ->
-            container.ledger.saveTxn(txn.copy(place = place))
+            container.ledger.editor?.saveTxn(txn.copy(place = place))
         }
     }
 
@@ -178,7 +178,7 @@ fun BillScreen(container: AppContainer, id: String, nav: LedgerNav) {
                                     IconButton(
                                         onClick = {
                                             scope.launch {
-                                                if (known != null) container.ledger.saveTxn(txn.copy(place = known))
+                                                if (known != null) container.ledger.editor?.saveTxn(txn.copy(place = known))
                                                 else spot.point?.let { keeping = it to spot.name }
                                             }
                                         },
@@ -305,7 +305,7 @@ fun BillScreen(container: AppContainer, id: String, nav: LedgerNav) {
                 TextButton(onClick = {
                     deleting = false
                     scope.launch {
-                        container.ledger.deleteTxns(listOf(txn.id))
+                        container.ledger.editor?.deleteTxns(listOf(txn.id))
                         nav.back()
                     }
                 }, modifier = Modifier.testTag("confirm_delete")) { Text(stringResource(Res.string.action_delete)) }
