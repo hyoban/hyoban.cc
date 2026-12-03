@@ -43,7 +43,7 @@ data class Transit(
         /**
          * Which of a run of records in order were recorded on board a ride, by index, as
          * `@hyoban/trip-map`'s `buildTrip` takes them: each with its time to the minute ([times],
-         * null for a day alone) and the ride that reached it ([rides]). What lies between a ride's
+         * null for a day alone) and the ride that reached it ([rides]). What lies strictly between a ride's
          * departure and its arrival (else the record it reached) going back from that record was on
          * board; a ride needs a record before them all, where it left.
          */
@@ -57,7 +57,8 @@ data class Transit(
                 val inside = mutableListOf<Int>()
                 while (from >= 0 && from !in board) {
                     val time = times[from]
-                    if (time == null || time < start || time > end) break
+                    // At the gate when it left or arrived is not on board.
+                    if (time == null || time <= start || time >= end) break
                     inside += from
                     from--
                 }

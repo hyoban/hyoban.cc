@@ -435,7 +435,8 @@ function getRides(
     while (from >= 0 && !points.has(from)) {
       const time = timeOf(reached[from]!.at)
 
-      if (!(time >= start && time <= end)) {
+      // At the gate when it left or arrived is not on board.
+      if (!(time > start && time < end)) {
         break
       }
 
@@ -516,6 +517,67 @@ export function isInTrip(
   }
 
   return !(trip.endAt && day === trip.end && Date.parse(at) > Date.parse(trip.endAt))
+}
+
+/**
+ * The rides no trip draws. A record reached other than by car, from the record before it,
+ * is a ride. When no one trip holds both records, the ride is its own short trip: the
+ * record it left from, what was recorded on board (see `TripRide`), and the record it
+ * reached. `records` are the placed records the map shows that happened, oldest first. Each
+ * ride is ready for `buildTrip` and named after the record it reached.
+ */
+export function getLooseRides<T extends TripMoment & { uid: string }>(
+  records: readonly T[],
+  trips: readonly Pick<TripDefinition, 'start' | 'end' | 'startAt' | 'endAt'>[],
+): { definition: TripDefinition; records: T[] }[] {
+  const placed = records.filter((record) => record.locations.length > 0)
+  const timeOf = (at: string | undefined) =>
+    at === undefined || at.length <= 10 ? Number.NaN : Date.parse(at)
+
+  return placed.flatMap((reached, index) => {
+    if (!reached.reachedBy || reached.reachedBy === 'car') {
+      return []
+    }
+
+    const start = timeOf(reached.ride?.departs)
+    const end = timeOf(reached.ride?.arrives ?? reached.occurredAt)
+    let from = index - 1
+
+    // Back over what was recorded during the ride, to where it left.
+    while (from >= 0 && end > start) {
+      const time = timeOf(placed[from]!.occurredAt)
+
+      if (!(time > start && time < end)) {
+        break
+      }
+
+      from -= 1
+    }
+
+    const left = placed[from]
+
+    if (
+      !left ||
+      trips.some((trip) => isInTrip(trip, left.occurredAt) && isInTrip(trip, reached.occurredAt))
+    ) {
+      return []
+    }
+
+    const ride = placed.slice(from, index + 1)
+
+    return [
+      {
+        definition: {
+          end: reached.dateKey,
+          id: `ride-${reached.uid.toLowerCase()}`,
+          start: left.dateKey,
+          title: '',
+        },
+        // How the record it left from was reached is another ride's.
+        records: [{ ...left, reachedBy: undefined, ride: undefined }, ...ride.slice(1)],
+      },
+    ]
+  })
 }
 
 /** Orders dates and timestamps; a date sorts before any time on that day. */

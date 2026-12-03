@@ -7,7 +7,7 @@ import { parseJson } from '../player/dom.ts'
 import { getReducedMotionQuery } from '../player/motion.ts'
 import { createTripOverview } from '../player/overview.ts'
 import { createTripPlayer } from '../player/player.ts'
-import type { MapStats, PlaceMarker, TripData, TripSummary } from '../player/types.ts'
+import type { MapStats, PlaceMarker, RideSummary, TripData, TripSummary } from '../player/types.ts'
 import { readTheme } from '../dom-theme.ts'
 import { getMapPitch, syncBasemapRoads, setMapPitch } from './basemap.ts'
 import { createFogLayer } from './fog-layer.ts'
@@ -128,6 +128,8 @@ export type TripMapOptions = {
   stats?: MapStats | undefined
   /** The trip the page opens on, with its data. Otherwise read from `[data-trip-map-trip]`. */
   trip?: TripData | undefined
+  /** The rides no trip draws, for the overview, under the trips. */
+  rides?: readonly RideSummary[] | undefined
   /** Every trip, for the overview. Otherwise read from `[data-trip-map-trips]`. */
   trips?: readonly TripSummary[] | undefined
 }
@@ -282,6 +284,7 @@ export function createTripMap(options: TripMapOptions): TripMap {
     },
     onSelect: selectTrip,
     reducedMotion,
+    rides: options.rides ?? [],
     signal,
     trips,
   })

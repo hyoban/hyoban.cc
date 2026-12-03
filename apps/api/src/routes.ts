@@ -14,19 +14,24 @@ import {
   compareMoments,
   getLegKey,
   getLineKm,
+  getLooseRides,
   getTrainLegKey,
   getTripSummary,
+  isInTrip,
   isRoadMode,
   simplifyLine,
   trimTurnBacks,
+  type Trip,
   type TripDefinition,
   type TripLocation,
+  type TripMoment,
   type TripRoute,
 } from '@hyoban/trip-map'
 import {
   collectionSchema,
   collectionToTrip,
   entryToMoment,
+  getPublicEntry,
   getRideTimes,
   isMomentEntry,
 } from '@hyoban/data-spec/entry'
@@ -52,7 +57,8 @@ import { commit, toEntry, upsert, type WriteContext } from './writes.ts'
 // so the app can route its own trips the same way; a ferry or a flight
 // is drawn straight. After a write the site shows, the API works out every leg the
 // published trips have, fetches the ones it doesn't have yet, and marks deleted the ones
-// no trip has any more, so the site's build and the app read the same routes.
+// no trip has any more, so the site's build and the app read the same routes. Rides no trip
+// draws (trip-map's `getLooseRides`) have their legs fetched the same way, for the site's map.
 
 /** A place's point to route from: its station for a train, else the place. */
 type Point = Readonly<{ latitude: number; longitude: number; name: string }>
@@ -126,6 +132,33 @@ export async function readTripInputs(db: Database) {
 
         return { ...entryToMoment(entry), ...(ride ? { ride } : {}) }
       }),
+    // What the map places that happened, as the site takes them: published Moments and
+    // check-ins the public sees at a place, none planned, with how each was reached.
+    records: entries.flatMap((entry) => {
+      const shown = getPublicEntry(entry)
+
+      if (
+        !shown?.published ||
+        !shown.place ||
+        shown.planned ||
+        (!isMomentEntry(shown) && !shown.parts.checkin)
+      ) {
+        return []
+      }
+
+      const ride = getRideTimes(entry)
+
+      return [
+        {
+          at: shown.at,
+          place: shown.place,
+          uid: shown.uid,
+          ...(shown.order === undefined ? {} : { order: shown.order }),
+          ...(shown.reachedBy ? { reachedBy: travelModeOf(shown.reachedBy) } : {}),
+          ...(ride ? { ride } : {}),
+        },
+      ]
+    }),
     routes: toRecordsByKey(routes) as Record<string, TripRoute>,
     noRoute: new Set<string>(noRoute ? (JSON.parse(noRoute.value) as string[]) : []),
     again: new Set<string>(routeAgain ? (JSON.parse(routeAgain.value) as string[]) : []),
@@ -166,11 +199,41 @@ export function buildTrips(
     .filter((trip) => trip.stops.length > 0)
 }
 
+/** The rides no trip draws, each built as a trip of its own, with its legs' routes where `routes` has them. */
+export function buildLooseRides(
+  { places, trips, records }: TripInputs,
+  routes: Readonly<Record<string, TripRoute>> = {},
+) {
+  const resolveLocation = (id: string): TripLocation => ({ id, ...places[id]! })
+  const definitions = trips.map(toDefinition)
+  // Only what happened: none in the time of a trip not yet taken.
+  const lived = records
+    .filter(
+      (record) =>
+        record.place in places &&
+        !definitions.some((trip) => trip.planned && isInTrip(trip, record.at)),
+    )
+    .map((record) => ({
+      dateKey: record.at.slice(0, 10),
+      locations: [resolveLocation(record.place)],
+      occurredAt: record.at,
+      order: record.order,
+      reachedBy: record.reachedBy,
+      ride: record.ride,
+      uid: record.uid,
+    }))
+    .sort(compareMoments)
+
+  return getLooseRides(lived, definitions).map((ride) =>
+    buildTrip(ride.definition, ride.records, { resolveLocation, routes }),
+  )
+}
+
 /**
  * Every leg the trips need fetched, by its key: legs along the roads not taken back the
  * same way (driven, walked, cycled or by bus, one road route for all), and trains.
  */
-export function getNeededLegs(trips: ReturnType<typeof buildTrips>, places: Places) {
+export function getNeededLegs(trips: readonly Pick<Trip<TripMoment>, 'legs'>[], places: Places) {
   const legs = new Map<string, Leg>()
 
   for (const trip of trips) {
@@ -213,7 +276,7 @@ export async function fillRoutes(context: WriteContext, fetchRoute: RouteFetcher
   const { db } = context
   const inputs = await readTripInputs(db)
   const existing = inputs.routes
-  const needed = getNeededLegs(buildTrips(inputs), inputs.places)
+  const needed = getNeededLegs([...buildTrips(inputs), ...buildLooseRides(inputs)], inputs.places)
   // The legs with no route first, then the ones to route again.
   const missing = [...needed]
     .filter(([key]) => inputs.again.has(key) || (!(key in existing) && !inputs.noRoute.has(key)))
@@ -315,7 +378,9 @@ export async function fillRoutes(context: WriteContext, fetchRoute: RouteFetcher
  */
 export async function routeDrivesAgain(db: Database) {
   const inputs = await readTripInputs(db)
-  const drives = [...getNeededLegs(buildTrips(inputs), inputs.places)]
+  const drives = [
+    ...getNeededLegs([...buildTrips(inputs), ...buildLooseRides(inputs)], inputs.places),
+  ]
     .filter(([key, leg]) => leg.by === 'car' && key in inputs.routes)
     .map(([key]) => key)
 
@@ -548,9 +613,12 @@ function simplify(line: readonly (readonly [number, number])[]) {
 function toDefinition(record: TripRecord): TripDefinition {
   return {
     end: record.end,
+    ...(record.endAt === undefined ? {} : { endAt: record.endAt }),
     id: record.id,
+    ...(record.planned ? { planned: true as const } : {}),
     sameWayBack: record.sameWayBack.map(({ from, to }) => [from, to] as const),
     start: record.start,
+    ...(record.startAt === undefined ? {} : { startAt: record.startAt }),
     straightLegs: record.straightLegs.map(({ from, to, by }) => [from, to, by] as const),
     title: record.title,
     waypoints: record.waypoints.map(({ at, place, by, ride }) => ({

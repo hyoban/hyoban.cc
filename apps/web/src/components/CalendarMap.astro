@@ -156,7 +156,7 @@ const pickedSegments = pickedTrip && getTripSummary(pickedTrip).segments
 const canonicalPath = pageTrip && getTripPath(pageTrip.id, activeTrip ? {} : undefined)
 // The totals a screenshot of the map puts in its header.
 const statsJson = toScriptJson(getMapStats(locationGroups, trips))
-// Every trip's route and title for the overview, in a file every map and trip page shares;
+// Every trip's route and title for the overview, and the rides no trip draws, in a file every map and trip page shares;
 // only the opening trip's playback data is inlined, and the player fetches the rest from
 // /trip/<id>/data.json when needed.
 const tripSummariesPath = (await getTripSummaries()).path
@@ -627,11 +627,13 @@ const image = pageTrip ? `/trip/${pageTrip.id}/og.jpg` : await getPageCardPath(A
   type MapClient = typeof import('@hyoban/trip-map/client')
   type TripMap = ReturnType<MapClient['createTripMap']>
   type TripSummary = import('@hyoban/trip-map/client').TripSummary
+  type RideSummary = import('@hyoban/trip-map/client').RideSummary
+  type Overview = { rides: RideSummary[]; trips: TripSummary[] }
 
   let mapClient: Promise<MapClient> | undefined
   let map: TripMap | undefined
-  // The trips' routes by their file's address, which names its content: fetched once.
-  const tripSummaries = new Map<string, Promise<TripSummary[]>>()
+  // The trips' routes and the rides', by their file's address, which names its content: fetched once.
+  const tripSummaries = new Map<string, Promise<Overview>>()
 
   function getTripSummaries(url: string) {
     let request = tripSummaries.get(url)
@@ -643,13 +645,13 @@ const image = pageTrip ? `/trip/${pageTrip.id}/og.jpg` : await getPageCardPath(A
             throw new Error(`${response.status} ${response.statusText}`)
           }
 
-          return response.json() as Promise<TripSummary[]>
+          return response.json() as Promise<Overview>
         })
         .catch((error: unknown) => {
           // The map goes on without its routes, and the next page tries again.
           tripSummaries.delete(url)
           console.warn('[trip-map] trips', error)
-          return []
+          return { rides: [], trips: [] }
         })
       tripSummaries.set(url, request)
     }
@@ -700,14 +702,14 @@ const image = pageTrip ? `/trip/${pageTrip.id}/og.jpg` : await getPageCardPath(A
     }
 
     // The routes come while the map script does.
-    const trips = getTripSummaries(page.dataset.tripMapTripsUrl ?? '')
+    const overview = getTripSummaries(page.dataset.tripMapTripsUrl ?? '')
 
     // The map script is large and runs long: let the page paint first, so its
     // toolbar and a trip's intro card show while the map loads.
     requestAnimationFrame(() => {
       setTimeout(() => {
         mapClient ??= import('@hyoban/trip-map/client')
-        void Promise.all([mapClient, trips]).then(([client, trips]) => {
+        void Promise.all([mapClient, overview]).then(([client, { rides, trips }]) => {
           if (!page.isConnected || map?.page === page) {
             return
           }
@@ -737,6 +739,7 @@ const image = pageTrip ? `/trip/${pageTrip.id}/og.jpg` : await getPageCardPath(A
               link?.setAttribute('href', shown ? `/calendar/${monthKey.replace('-', '/')}/` : '/calendar/')
             },
             page,
+            rides,
             screenshotTitle: `${SITE_TITLE} 的足迹`,
             siteLine: tripMapSiteLine,
             tripListTitle: (period) => getDocumentTitle(getTripListHeading(period)),

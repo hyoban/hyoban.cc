@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.map
 
+import cc.hyoban.moments.data.trips.RideRoute
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -301,6 +302,8 @@ fun keptIn(
     today: LocalDate = LocalDate.now(),
     /** Whether 地点 is drawn: off, the places are kept by the modules' stops there (their check-ins) alone. */
     moments: Boolean = true,
+    /** The rides no trip draws, kept beside the trips by the days they span. */
+    rides: List<RideRoute> = emptyList(),
 ): AtlasKept {
     fun inside(days: List<LocalDate>, range: ClosedRange<LocalDate>?) = days.isNotEmpty() && (range == null || days.any { it in range })
     fun keep(byMoments: Boolean, momentDays: ClosedRange<LocalDate>?, visits: ClosedRange<LocalDate>?) =
@@ -311,7 +314,10 @@ fun keptIn(
     val fogDays = timeOf(TimedLayer.FOG).days(today)
     return AtlasKept(
         places = if ((placeDays == null || !moments) && (stopDays == null || !stops)) null else keep(moments, placeDays, stopDays).mapTo(HashSet()) { it.id },
-        trips = routeDays?.let { range -> trips.filter { dayOf(it.start) <= range.endInclusive && dayOf(it.end) >= range.start }.mapTo(HashSet()) { it.id } },
+        trips = routeDays?.let { range ->
+            val spans = trips.map { Triple(it.id, it.start, it.end) } + rides.map { Triple(it.id, it.start, it.end) }
+            spans.filter { (_, start, end) -> dayOf(start) <= range.endInclusive && dayOf(end) >= range.start }.mapTo(HashSet()) { it.first }
+        },
         routeDays = routeDays,
         photoDays = timeOf(TimedLayer.PHOTOS).days(today),
         fogPlaces = if (fogDays == null) places else keep(true, fogDays, fogDays),

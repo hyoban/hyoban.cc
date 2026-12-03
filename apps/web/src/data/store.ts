@@ -159,6 +159,7 @@ export function readCheckins(root = getDataRoot()): (CheckinPart & {
             ...(entry.order === undefined ? {} : { order: entry.order }),
             ...(entry.locked ? { locked: true as const } : {}),
             ...(entry.planned ? { planned: true as const } : {}),
+            ...(entry.reachedBy ? { reachedBy: entry.reachedBy } : {}),
           },
         ]
       : [],

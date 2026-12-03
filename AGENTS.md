@@ -157,9 +157,15 @@ in `apps/android`, also read [its guide](apps/android/AGENTS.md).
   says nothing): `drive`, `walk`, `bike` and `bus` follow the roads, `plane` flies its great
   circle (worked out on the device, nothing fetched), `metro` and `ferry` go straight, `train`
   follows the rails; all but the road ones are dashed. Each mode has its own playback icon.
-  What was recorded between a ride's `departs` and `arrives` was on board: the ride is drawn
-  whole from where it left, and those records sit along it at their share of its time (their
-  pins stay at their places); without those times nothing is on board.
+  What was recorded strictly between a ride's `departs` and `arrives` was on board (one at
+  either minute is at the gate): the ride is drawn whole from where it left, and those records
+  sit along it at their share of its time (their pins stay at their places); without those
+  times nothing is on board.
+- A ride is drawn whether or not it is in a trip. One whose two ends no single trip holds is
+  a line of its own on every map (`getLooseRides`, `looseRides` on the device), under the
+  trips' routes in its arrival year's colour. It can't be picked or opened and keeps to the
+  routes' time. Driven legs outside trips are never drawn. The API fetches these rides' road
+  and rail legs for the site; the app routes them on the device.
 - Publishing never merges or renames places: two shops in one mall are two places. A place
   keeps its original id (including the app's `p-<ulid>`), never one derived from its name.
   A known id is that place; matching a Swarm venue by `source`, or any known place, is the

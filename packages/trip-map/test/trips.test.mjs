@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'vite-plus/test'
 import { getDistanceKm, getGreatCircle } from '../src/geo.ts'
-import { buildTrip, defineTrips, getLegKey, isInTrip } from '../src/trips.ts'
+import { getRideSummary } from '../src/shape.ts'
+import { buildTrip, defineTrips, getLegKey, getLooseRides, isInTrip } from '../src/trips.ts'
 
 const hefei = { id: 'hefei', latitude: 31.8206, longitude: 117.2272, name: '合肥' }
 const nanjing = { id: 'nanjing', latitude: 32.0603, longitude: 118.7969, name: '南京' }
@@ -407,4 +408,52 @@ test('draws what was recorded on board along the ride, not bending the line to i
     plain.legs.map((leg) => leg.by),
     ['car', 'plane'],
   )
+})
+
+test('draws a ride no trip holds from the record before it, over what was on board', () => {
+  const record = (uid, place, occurredAt, extra = {}) => ({
+    dateKey: occurredAt.slice(0, 10),
+    locations: [place],
+    occurredAt,
+    uid,
+    ...extra,
+  })
+  const records = [
+    record('A', hefei, '2026-05-01T08:00:00Z'),
+    // Driven: not a ride.
+    record('B', nanjing, '2026-05-01T09:00:00Z', { reachedBy: 'car' }),
+    record('C', hefei, '2026-05-01T10:30:00Z'),
+    record('D', rizhao, '2026-05-01T12:30:00Z', {
+      reachedBy: 'plane',
+      ride: { arrives: '2026-05-01T12:00:00Z', departs: '2026-05-01T10:00:00Z' },
+    }),
+    // In a trip with the record before it: the trip draws it.
+    record('E', nanjing, '2026-05-03T09:00:00Z', { reachedBy: 'train' }),
+    record('F', hefei, '2026-05-03T12:00:00Z', { reachedBy: 'train' }),
+  ]
+  const trips = [{ end: '2026-05-03', start: '2026-05-03' }]
+  const rides = getLooseRides(records, trips)
+
+  // D left from B, C posted on board; E's leg from D starts outside the trip, so it's loose too.
+  assert.deepEqual(
+    rides.map(({ definition, records }) => [definition.id, records.map(({ uid }) => uid)]),
+    [
+      ['ride-d', ['B', 'C', 'D']],
+      ['ride-e', ['D', 'E']],
+    ],
+  )
+  assert.equal(rides[1].records[0].reachedBy, undefined)
+
+  const built = buildTrip(rides[0].definition, rides[0].records, { resolveLocation: resolve })
+  const summary = getRideSummary(built)
+
+  assert.deepEqual(
+    built.legs.map((leg) => leg.by),
+    ['plane', 'plane'],
+  )
+  assert.deepEqual(
+    summary.segments.map((segment) => segment.straight),
+    [true, true],
+  )
+  assert.deepEqual([summary.start, summary.end], ['2026-05-01', '2026-05-01'])
 })

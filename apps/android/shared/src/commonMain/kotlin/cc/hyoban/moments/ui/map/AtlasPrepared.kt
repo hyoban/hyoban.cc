@@ -12,6 +12,7 @@ import cc.hyoban.moments.data.spec.MomentMedia
 import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.data.spec.Place
 import cc.hyoban.moments.data.spec.TripRecord
+import cc.hyoban.moments.data.trips.RideRoute
 import cc.hyoban.moments.data.trips.RouteSegment
 import cc.hyoban.moments.ui.trips.haversineKm
 import kotlinx.coroutines.CoroutineScope
@@ -31,6 +32,8 @@ data class AtlasInputs(
     val stops: List<MapStop>,
     val trips: List<TripRecord>,
     val routes: Map<String, List<RouteSegment>>,
+    /** The rides no trip draws, under the trips' routes. */
+    val rides: List<RideRoute> = emptyList(),
 )
 
 /** Everything the atlas can derive before its first composition. */
@@ -52,7 +55,8 @@ data class AtlasPrepared(
             inputs.places === other.places &&
             inputs.stops === other.stops &&
             inputs.trips === other.trips &&
-            inputs.routes === other.routes
+            inputs.routes === other.routes &&
+            inputs.rides === other.rides
 }
 
 /**
@@ -71,9 +75,9 @@ class AtlasPreparedStore(container: AppContainer, scope: CoroutineScope) {
                 container.repository.places,
                 mapStops(container),
                 container.shownTrips,
-                container.tripRoutes,
-                ::AtlasInputs,
-            ).collectLatest { inputs ->
+                combine(container.tripRoutes, container.rideRoutes, ::Pair),
+            ) { moments, places, stops, trips, (routes, rides) -> AtlasInputs(moments, places, stops, trips, routes, rides) }
+                .collectLatest { inputs ->
                 _value.value = withContext(Dispatchers.Default) { prepareAtlas(inputs) }
             }
         }
@@ -102,8 +106,10 @@ fun prepareAtlas(inputs: AtlasInputs): AtlasPrepared {
     val placesWithoutStops = mapPlaces(byPlace, emptyMap(), inputs.places)
     val routes = inputs.trips
         .sortedByDescending { it.start }
-        .mapNotNull { trip -> inputs.routes[trip.id]?.let { MapRoute(trip.id, it, yearOf(trip.start), yearOf(trip.end)) } }
-    val kilometres = routes.associate { route ->
+        .mapNotNull { trip -> inputs.routes[trip.id]?.let { MapRoute(trip.id, it, yearOf(trip.start), yearOf(trip.end)) } } +
+        // In the year each arrived in.
+        inputs.rides.sortedByDescending { it.end }.map { MapRoute(it.id, it.segments, yearOf(it.end), ride = true) }
+    val kilometres = routes.filterNot { it.ride }.associate { route ->
         route.id to route.segments.sumOf { segment ->
             segment.line.zipWithNext { (lng1, lat1), (lng2, lat2) ->
                 haversineKm(lat1, lng1, lat2, lng2)

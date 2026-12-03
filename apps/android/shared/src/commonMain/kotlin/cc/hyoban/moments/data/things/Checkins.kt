@@ -5,6 +5,7 @@ import cc.hyoban.moments.data.spec.entryPart
 import cc.hyoban.moments.data.spec.Entries
 import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.data.spec.entryUid
+import cc.hyoban.moments.data.transit.Transit
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -30,6 +31,8 @@ data class Checkin(
     val reachedBy: String? = null,
     /** Written into a plan rather than lived: shown on the map and in its trip alone. */
     val planned: Boolean = false,
+    /** When the ride that reached it left and arrived, as `Transit.window`. */
+    val ride: Pair<Long, Long?>? = null,
 ) {
     /** The time it covers, in epoch milliseconds: from its start to its end, or [AROUND_MS] either side of a moment without one; null for a day alone. */
     val span: LongRange? by lazy {
@@ -80,7 +83,7 @@ fun checkinOf(entry: JsonObject): Checkin? {
     if (Entries.isMoment(entry)) return null
     val checkin = entry.entryPart("checkin") ?: return null
     val text = { key: String -> (entry[key] as? JsonPrimitive)?.content }
-    return Checkin(entry.entryUid, text("at") ?: return null, Entries.checkinName(checkin) ?: return null, text("place"), text("end"), Entries.isPrivate(entry), locked = text("locked") == "true", reachedBy = text("reachedBy"), planned = text("planned") == "true")
+    return Checkin(entry.entryUid, text("at") ?: return null, Entries.checkinName(checkin) ?: return null, text("place"), text("end"), Entries.isPrivate(entry), locked = text("locked") == "true", reachedBy = text("reachedBy"), planned = text("planned") == "true", ride = Transit.of(entry.entryPart("transit"))?.window)
 }
 
 /**

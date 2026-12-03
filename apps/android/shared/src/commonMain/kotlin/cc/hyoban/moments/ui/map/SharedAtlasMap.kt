@@ -161,7 +161,8 @@ data class MapPlace(
  * One trip and its route stretches on the atlas, drawn in the colour of the year it began, and
  * on it while a year it runs into is picked.
  */
-data class MapRoute(val id: String, val segments: List<RouteSegment>, val year: Int? = null, val endYear: Int? = year)
+/** A trip's route, or a ride no trip draws ([ride]), which can't be lifted or opened. */
+data class MapRoute(val id: String, val segments: List<RouteSegment>, val year: Int? = null, val endYear: Int? = year, val ride: Boolean = false)
 
 /** The costly immutable GeoJSON projection of an atlas snapshot, safe to prepare off main. */
 class AtlasMapData internal constructor(
@@ -368,7 +369,7 @@ private fun routeData(routes: List<MapRoute>) = GeoJsonData.Features(
                 Feature(
                     LineString(segment.line.map { positionOf(it.second, it.first) }),
                     buildJsonObject {
-                        put("trip", route.id)
+                        if (!route.ride) put("trip", route.id)
                         put("straight", segment.straight)
                         route.year?.let { put("year", it) }
                         route.endYear?.let { put("endYear", it) }

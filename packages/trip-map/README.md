@@ -95,8 +95,10 @@ is open.
    its place was reached and wins over `straightLegs`: car, walk, bike and bus follow the
    roads; a plane flies its great circle; ferry and metro go straight; a train follows its
    rail line. All but the road ones are dashed. A `ride` (`departs`, `arrives`) on a waypoint
-   or post puts what was recorded during it along the ride's line, by time, instead of
-   bending the line to its place.
+   or post puts what was recorded strictly between the two along the ride's line, by time,
+   instead of bending the line to its place. `getLooseRides` finds the rides no trip holds
+   both ends of, each as a short trip for `buildTrip`; `getRideSummary` turns one into what
+   `createTripMap`'s `rides` draws under the trips, never picked.
 
    ```ts
    import { defineLocations, defineTrips } from '@hyoban/trip-map'

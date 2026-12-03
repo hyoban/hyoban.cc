@@ -1,12 +1,12 @@
 import mapboxgl, { type Map as MapboxMap } from 'mapbox-gl'
 import { formatDateRange } from '../format.ts'
-import { overlapsPeriod, type Period } from '../map/period.ts'
+import { getPeriodKey, overlapsPeriod, type Period } from '../map/period.ts'
 import { getFramingPitch, getUnderLabels } from '../map/basemap.ts'
 import { bringIntoClearArea, needsFraming, planOnMap } from '../map/clear-area.ts'
 import type { Messages } from '../messages.ts'
 import { TRIP_FRAME_MAX_ZOOM } from '../static-map.ts'
 import { createPopupContent, MAP_POPUP_CLASS } from './dom.ts'
-import type { TripSummary } from './types.ts'
+import type { RideSummary, TripSummary } from './types.ts'
 
 // Every trip's route on the overview map, as the way into its playback: pointing at a
 // route lifts it above the others for a moment; clicking it picks it, keeping it lifted
@@ -17,8 +17,13 @@ import type { TripSummary } from './types.ts'
 // moment longer, so the eye follows it as the camera flies in and the trip's own route
 // takes its place. Closing, the trip's route stays put while the player's layers go
 // and relaxes into the others as they come back.
+//
+// Under the trips' routes, the rides no trip draws (`RideSummary`) are drawn the same way.
+// They have no name and can't be picked, so they step back with the other routes.
 
 const PREFIX = 'trip-map-overview-'
+// One source for every ride no trip draws, under the trips' routes.
+const RIDES = `${PREFIX}rides`
 // The second layer of a trip's route, its ferries and flights.
 const STRAIGHT_SUFFIX = '-straight'
 // How far apart, in degrees, the points added along a ferry or a flight are.
@@ -56,6 +61,7 @@ export function createTripOverview({
   onPick,
   onSelect,
   reducedMotion,
+  rides = [],
   signal,
   trips,
 }: {
@@ -68,6 +74,8 @@ export function createTripOverview({
   onPick?: (id: string | undefined) => void
   onSelect: (id: string) => void
   reducedMotion: MediaQueryList
+  /** The rides no trip draws. */
+  rides?: readonly RideSummary[]
   signal: AbortSignal
   trips: readonly TripSummary[]
 }) {
@@ -135,6 +143,35 @@ export function createTripOverview({
     return id === highlightedId ? LIFTED : DIMMED
   }
 
+  /** The rides' look: as a route not lifted, or gone with the others. */
+  function getRidesLook(): Look {
+    if (activeId || pickedRead || !routesShown) {
+      return { opacity: 0, width: BASE.width }
+    }
+
+    return highlightedId ? DIMMED : BASE
+  }
+
+  /** Leaves only the rides that run into the period picked, if any. */
+  function getRidesFilter(straight: boolean): mapboxgl.FilterSpecification {
+    const kind: mapboxgl.FilterSpecification = straight
+      ? ['get', 'straight']
+      : ['!', ['get', 'straight']]
+
+    if (!period) {
+      return kind
+    }
+
+    const key = getPeriodKey(period)
+
+    return [
+      'all',
+      kind,
+      ['<=', ['slice', ['get', 'start'], 0, key.length], key],
+      ['>=', ['slice', ['get', 'end'], 0, key.length], key],
+    ]
+  }
+
   function paint(id: string, look: Look, transition: { delay?: number; duration: number }) {
     const map = getMap()
     const timing = {
@@ -156,21 +193,100 @@ export function createTripOverview({
   }
 
   function paintAll(duration: number) {
+    paintRides(duration)
+
     for (const trip of trips) {
       paint(trip.id, getLook(trip.id), { duration })
     }
+  }
+
+  function paintRides(duration: number) {
+    if (rides.length > 0) {
+      paint('rides', getRidesLook(), { duration })
+    }
+  }
+
+  /** Adds the rides' lines under the trips' routes, unless they're there already. */
+  function addRides(map: MapboxMap, under: ReturnType<typeof getUnderLabels>) {
+    if (rides.length === 0 || map.getSource(RIDES)) {
+      return
+    }
+
+    const { beforeId, slot } = under
+    const look = getRidesLook()
+    const paint = {
+      'line-color': ['coalesce', ['get', 'color'], getInk()] as mapboxgl.ExpressionSpecification,
+      'line-emissive-strength': 1,
+      'line-opacity': look.opacity,
+      'line-width': look.width,
+    }
+
+    map.addSource(RIDES, {
+      data: {
+        // Oldest first, so the latest is drawn on top where they cross.
+        features: rides.toReversed().flatMap((ride) =>
+          ride.segments.map((segment) => ({
+            geometry: {
+              coordinates: segment.straight ? densify(segment.line) : segment.line,
+              type: 'LineString' as const,
+            },
+            properties: {
+              ...(ride.color ? { color: ride.color } : {}),
+              end: ride.end,
+              start: ride.start,
+              straight: segment.straight,
+            },
+            type: 'Feature' as const,
+          })),
+        ),
+        type: 'FeatureCollection',
+      },
+      type: 'geojson',
+    })
+    map.addLayer(
+      {
+        filter: getRidesFilter(false),
+        id: RIDES,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint,
+        source: RIDES,
+        type: 'line',
+        ...(slot && { slot }),
+      },
+      beforeId,
+    )
+    map.addLayer(
+      {
+        filter: getRidesFilter(true),
+        id: `${RIDES}${STRAIGHT_SUFFIX}`,
+        layout: { 'line-cap': 'round' },
+        paint: { ...paint, 'line-dasharray': [0, 2] },
+        source: RIDES,
+        type: 'line',
+        ...(slot && { slot }),
+      },
+      beforeId,
+    )
   }
 
   /** Adds the routes unless they're there already, also after the style changes. */
   function add() {
     const map = getMap()
 
-    if (!map || trips.length === 0 || map.getSource(`${PREFIX}${trips[0]!.id}`)) {
+    if (!map) {
       return
     }
 
     // Under the map's own place names, so the routes don't strike through them.
-    const { beforeId, slot } = getUnderLabels(map)
+    const under = getUnderLabels(map)
+    const { beforeId, slot } = under
+
+    addRides(map, under)
+
+    if (trips.length === 0 || map.getSource(`${PREFIX}${trips[0]!.id}`)) {
+      watch(map)
+      return
+    }
 
     // Oldest first, so the latest trip's route is drawn on top where routes cross.
     for (const trip of trips.toReversed()) {
@@ -452,6 +568,8 @@ export function createTripOverview({
       map.getCanvas().style.cursor = ''
     }
 
+    paintRides(LEAVE)
+
     for (const trip of trips) {
       if (trip.id === id) {
         paint(trip.id, PLAYING, { duration: HOVER })
@@ -541,6 +659,16 @@ export function createTripOverview({
     /** Leaves only the routes of the trips under way in `next` on the map, or every one. */
     setPeriod(next: Period | undefined) {
       period = next
+
+      const map = getMap()
+
+      for (const straight of [false, true]) {
+        const id = `${RIDES}${straight ? STRAIGHT_SUFFIX : ''}`
+
+        if (map?.getLayer(id)) {
+          map.setFilter(id, getRidesFilter(straight))
+        }
+      }
 
       if (pickedId && !isShown(pickedId)) {
         pick(undefined)

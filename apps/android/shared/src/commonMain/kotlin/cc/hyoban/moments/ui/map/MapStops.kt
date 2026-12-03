@@ -23,6 +23,15 @@ interface MapStop {
     /** Its place's id. */
     val place: String?
 
+    /** How it was reached from the record before it, when it says (`reachedBy`). */
+    val reachedBy: String? get() = null
+
+    /** When the ride that reached it left and arrived, as `Transit.window`. */
+    val ride: Pair<Long, Long?>? get() = null
+
+    /** Written into a plan rather than lived. */
+    val planned: Boolean get() = false
+
     /** As a row in a place's panel, with its date. */
     @Composable fun Row(modifier: Modifier)
 }

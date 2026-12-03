@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import {
   createYearPalette,
+  getRideSummary,
   getTripSummary,
   getWeatherKey,
   shapeTripData,
@@ -13,6 +14,7 @@ import {
   getMapYears,
   getMomentPath,
   getMapMoments,
+  getLooseRideTrips,
   getMomentTripOdometer,
   getTripCheckinPlaces,
   getTrips,
@@ -31,8 +33,9 @@ export { getTripSummary }
 let tripSummaries: Promise<{ json: string; path: string }> | undefined
 
 /**
- * Every trip's route and title, newest first, for the map's overview: one file the map
- * and trip pages share, named by its content so it's cached for good (public/_headers).
+ * Every trip's route and title, newest first, and the rides no trip draws, for the map's
+ * overview: one file the map and trip pages share, named by its content so it's cached for
+ * good (public/_headers).
  */
 export function getTripSummaries() {
   tripSummaries ??= getMapMoments().then((moments) => {
@@ -41,8 +44,15 @@ export function getTripSummaries() {
     )
     // Each route in its year's colour, as the legend and the places have it.
     const yearColor = createYearPalette(getMapYears(moments))
-    const json = JSON.stringify(
-      trips.map((trip) => {
+    const json = JSON.stringify({
+      // Each in the year it arrived in.
+      rides: getLooseRideTrips(moments)
+        .toReversed()
+        .map((ride) => ({
+          ...getRideSummary(ride),
+          color: yearColor(Number.parseInt(ride.end.slice(0, 4), 10)),
+        })),
+      trips: trips.map((trip) => {
         const summary = getTripSummary(trip)
         // The places kept beside its route while it's open: its Moments', and its check-ins'
         // too, as the app keeps them.
@@ -52,7 +62,7 @@ export function getTripSummaries() {
           places: [...new Set([...(summary.places ?? []), ...getTripCheckinPlaces(trip)])],
         }
       }),
-    )
+    })
     const hash = createHash('sha256').update(json).digest('hex').slice(0, 12)
 
     return { json, path: `/trip/summaries/${hash}.json` }

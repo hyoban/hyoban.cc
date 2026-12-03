@@ -4,6 +4,7 @@ import { getRouteLine, simplifyLine } from './player/route.ts'
 import type {
   MapStats,
   PlaceMarker,
+  RideSummary,
   TripData,
   TripDataStop,
   TripDataWaypoint,
@@ -124,6 +125,13 @@ export function shapeTripData<T extends TripMoment>(
     trailingWaypoints,
     weather: getTripWeather(trip, options.weather, messages),
   }
+}
+
+/** What the overview needs of a ride no trip draws, built as a trip of its own (see `getLooseRides`). */
+export function getRideSummary(ride: Trip<TripMoment>): RideSummary {
+  const { end, id, segments, start } = getTripSummary(ride)
+
+  return { end, id, segments, start }
 }
 
 // The overview map draws every trip's whole route at once, so it gets a thinned copy:

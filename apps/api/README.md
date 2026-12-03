@@ -86,14 +86,16 @@ which then calls `POST /v2/build`: the site rebuilds and new Moments post to the
 
 Each leg between consecutive places of a trip (its Moments, marks and public check-ins, as
 `@hyoban/trip-map`'s `buildTrip` and the spec's `collectionToTrip` derive them) has a route in the
-`routes` table:
+`routes` table. So does each road or rail leg of a ride no trip holds (trip-map's
+`getLooseRides`), for the site's map; `GET /v2/routes` serves only the trips:
 
 - **Drives** come from FOSSGIS's public Valhalla. The spur driven out and back at either end
   to reach a place across a divided road is trimmed (trip-map's `trimTurnBacks`), with its
   distance and time.
 - **Trains** (`train:` keys) come from OpenRailRouting's demo, between the places'
   `station`s.
-- **Ferries and flights** are straight.
+- **Ferries and metros** are straight; **flights** follow their great circle, worked out
+  where they are drawn.
 
 Neither router needs a key, so the app can route the same way. After a write the trips see,
 the Worker fetches missing legs (up to 30, 2 at a time, as the public routers ask) and marks

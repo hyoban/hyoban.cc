@@ -5,7 +5,14 @@ import { handle } from '../src/index.ts'
 import { getStableUlid } from '@hyoban/data-spec/entry'
 import { getLegKey } from '@hyoban/trip-map'
 
-import { createRouteFetcher, decodePolyline, fillRoutes, FETCHES_PER_RUN } from '../src/routes.ts'
+import {
+  buildLooseRides,
+  createRouteFetcher,
+  decodePolyline,
+  fillRoutes,
+  FETCHES_PER_RUN,
+  getNeededLegs,
+} from '../src/routes.ts'
 import { call, get, publishMoments, setUp, snapshot, token } from './setup.mjs'
 
 // The trips' routes: worked out from the trips and Moments in the database the way the
@@ -27,7 +34,7 @@ function readKept(sqlite) {
   const value = (key) => sqlite.prepare(`SELECT value FROM meta WHERE key = ?`).get(key)?.value
 
   return {
-    revision: Number(value('trip_routes_revision_3')),
+    revision: Number(value('trip_routes_revision_4')),
     trips: JSON.parse(value('trip_routes')),
   }
 }
@@ -84,6 +91,55 @@ test('a missing leg is fetched once, a train leg between the places’ stations'
     failed: 0,
     left: 0,
   })
+})
+
+test('a ride no trip holds has its leg fetched too, by rail for a train, none for a flight', () => {
+  const places = {
+    a: { latitude: 30, longitude: 120, name: 'A' },
+    b: {
+      latitude: 31,
+      longitude: 121,
+      name: 'B',
+      station: { latitude: 31.1, longitude: 121.1, name: 'B 站' },
+    },
+    c: { latitude: 35, longitude: 125, name: 'C' },
+  }
+  const record = (uid, place, at, extra = {}) => ({ at, place, uid, ...extra })
+  const inputs = {
+    places,
+    records: [
+      record('01A', 'a', '2026-05-01T08:00:00+08:00'),
+      record('01B', 'b', '2026-05-01T10:00:00+08:00', { reachedBy: 'train' }),
+      record('01C', 'c', '2026-05-01T14:00:00+08:00', { reachedBy: 'plane' }),
+      // In the time of a plan: not lived, so not a ride.
+      record('01D', 'a', '2026-06-01T08:00:00+08:00', { reachedBy: 'bus' }),
+    ],
+    trips: [
+      {
+        end: '2026-06-01',
+        id: 'plan',
+        planned: true,
+        sameWayBack: [],
+        start: '2026-06-01',
+        straightLegs: [],
+        title: 'Plan',
+        waypoints: [],
+      },
+    ],
+  }
+  const rides = buildLooseRides(inputs)
+
+  assert.deepEqual(
+    rides.map((ride) => [ride.id, ride.legs.map((leg) => leg.by)]),
+    [
+      ['ride-01b', ['train']],
+      ['ride-01c', ['plane']],
+    ],
+  )
+  assert.deepEqual(
+    [...getNeededLegs(rides, places).values()].map((leg) => [leg.by, leg.from.name, leg.to.name]),
+    [['train', 'A', 'B 站']],
+  )
 })
 
 test('a drive is asked of Valhalla, its shape decoded, and a leg it can never route has none', async () => {

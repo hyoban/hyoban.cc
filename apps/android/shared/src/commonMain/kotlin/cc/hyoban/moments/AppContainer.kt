@@ -64,7 +64,14 @@ import cc.hyoban.moments.data.spec.Module
 import cc.hyoban.moments.data.spec.MomentMedia
 import cc.hyoban.moments.data.spec.TripRecord
 import cc.hyoban.moments.data.trips.FootprintRoutes
+import cc.hyoban.moments.data.trips.LooseRide
 import cc.hyoban.moments.data.trips.PhoneRoutes
+import cc.hyoban.moments.data.trips.RideRecord
+import cc.hyoban.moments.data.trips.RideRoute
+import cc.hyoban.moments.data.trips.isLived
+import cc.hyoban.moments.data.trips.looseRides
+import cc.hyoban.moments.data.transit.ride
+import cc.hyoban.moments.data.spec.TravelMode
 import cc.hyoban.moments.data.trips.RouteSegment
 import cc.hyoban.moments.data.trips.TravelCache
 import cc.hyoban.moments.data.trips.TripLeg
@@ -77,6 +84,7 @@ import cc.hyoban.moments.plugins.Service
 import cc.hyoban.moments.ui.feed.readTimelineTracks
 import cc.hyoban.moments.ui.map.AtlasPreparedStore
 import cc.hyoban.moments.ui.map.FogRegion
+import cc.hyoban.moments.ui.map.mapStops
 import cc.hyoban.moments.ui.map.parseFogRegions
 import cc.hyoban.moments.ui.trips.PlanChats
 import cc.hyoban.moments.ui.viewer.MediaDetails
@@ -219,6 +227,28 @@ abstract class AppContainer(
             roads + own + tracks
         }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
+    /**
+     * The rides no trip draws (`looseRides`), from the Moments shown and the modules' stops at
+     * places that happened, each routed on the device as a trip the API hasn't routed is.
+     */
+    val looseRides: StateFlow<List<LooseRide>> by lazy {
+        combine(livedMoments, mapStops(this), repository.trips, repository.places) { moments, stops, trips, places ->
+            val records = moments.mapNotNull { moment ->
+                moment.places.firstOrNull()?.let { RideRecord(moment.uid, moment.occurredAt, it, TravelMode.of(moment.reachedBy), moment.ride?.window) }
+            } + stops.filter { isLived(it.at, it.planned, trips) }.mapNotNull { stop ->
+                stop.place?.let { RideRecord(stop.key, stop.at, it, TravelMode.of(stop.reachedBy), stop.ride) }
+            }
+            looseRides(records, trips, places)
+        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, emptyList())
+    }
+
+    /** Each of [looseRides]'s lines, as [tripRoutes] has a trip's. */
+    val rideRoutes: StateFlow<List<RideRoute>> by lazy {
+        combine(looseRides, phoneRoutes.lines) { rides, lines ->
+            rides.map { RideRoute(it.id, it.start, it.end, segmentsOf(it.legs, lines)) }.filter { it.segments.isNotEmpty() }
+        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, emptyList())
+    }
+
     /** The atlas's record grouping and GeoJSON, prepared before its page is first visited. */
     val atlasPrepared = AtlasPreparedStore(this, scope)
 
@@ -271,11 +301,17 @@ abstract class AppContainer(
                 .flowOn(Dispatchers.IO)
                 .collect { footprintRoutes.value = it }
         }
-        // The legs of the trips the API hasn't routed are routed here, once they settle.
+        // The legs of the trips the API hasn't routed are routed here, once they settle, and the rides no trip draws.
         scope.launch {
             @OptIn(FlowPreview::class)
             phoneLegs.debounce(ROUTE_SETTLE_MS).collectLatest { legs ->
                 phoneRoutes.fill(legs.values.flatten().mapNotNull { requestOf(it) })
+            }
+        }
+        scope.launch {
+            @OptIn(FlowPreview::class)
+            looseRides.debounce(ROUTE_SETTLE_MS).collectLatest { rides ->
+                phoneRoutes.fill(rides.flatMap { it.legs }.mapNotNull { requestOf(it) })
             }
         }
         scope.launch {

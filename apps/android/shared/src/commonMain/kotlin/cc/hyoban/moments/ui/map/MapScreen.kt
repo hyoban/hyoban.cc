@@ -249,10 +249,11 @@ private fun MapContent(
     val places by container.repository.places.collectAsStateWithLifecycle()
     val trips by container.shownTrips.collectAsStateWithLifecycle()
     val routes by container.tripRoutes.collectAsStateWithLifecycle()
+    val rides by container.rideRoutes.collectAsStateWithLifecycle()
     // The check-ins alone at each place, an import's waiting to be published among them.
     val stops by mapStops(container).collectAsStateWithLifecycle()
     val prepared by container.atlasPrepared.value.collectAsStateWithLifecycle()
-    val inputs = remember(moments, places, stops, trips, routes) { AtlasInputs(moments, places, stops, trips, routes) }
+    val inputs = remember(moments, places, stops, trips, routes, rides) { AtlasInputs(moments, places, stops, trips, routes, rides) }
     val atlas = rememberAtlas(prepared, inputs)
     val settings = LocalSettings.current
     // The check-ins' places among the places while 签到 is on and the layers menu keeps them.
@@ -274,8 +275,8 @@ private fun MapContent(
     // their list, the photos, the cities the fog lights.
     val times = remember(settings) { MapTimes(settings) }
     val sharedTime = times.shared
-    val kept = remember(mapPlaces, trips, stopsOn, sharedTime, TimedLayer.entries.map { times.own(it) }) {
-        keptIn(times::of, mapPlaces, trips, stopsOn, moments = settings.mapPlaces)
+    val kept = remember(mapPlaces, trips, rides, stopsOn, sharedTime, TimedLayer.entries.map { times.own(it) }) {
+        keptIn(times::of, mapPlaces, trips, stopsOn, moments = settings.mapPlaces, rides = rides)
     }
     val recordDays = remember(mapPlaces) { mapPlaces.flatMapTo(HashSet()) { it.momentDays + it.stopDays } }
     val inTime: (String) -> Boolean = { id -> kept.trips == null || id in kept.trips }

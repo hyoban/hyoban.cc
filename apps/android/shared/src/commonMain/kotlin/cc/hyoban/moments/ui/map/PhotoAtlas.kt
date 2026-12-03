@@ -30,9 +30,10 @@ fun PhotoAtlas(container: AppContainer, photos: Places, modifier: Modifier = Mod
     val places by container.repository.places.collectAsStateWithLifecycle()
     val trips by container.shownTrips.collectAsStateWithLifecycle()
     val routes by container.tripRoutes.collectAsStateWithLifecycle()
+    val rides by container.rideRoutes.collectAsStateWithLifecycle()
     val stops by mapStops(container).collectAsStateWithLifecycle()
     val prepared by container.atlasPrepared.value.collectAsStateWithLifecycle()
-    val inputs = remember(moments, places, stops, trips, routes) { AtlasInputs(moments, places, stops, trips, routes) }
+    val inputs = remember(moments, places, stops, trips, routes, rides) { AtlasInputs(moments, places, stops, trips, routes, rides) }
     val atlas = rememberAtlas(prepared, inputs)
     val settings = LocalSettings.current
     val stopsOn = Plugins.hasLayer(settings, TimedLayer.STOPS)
@@ -41,7 +42,7 @@ fun PhotoAtlas(container: AppContainer, photos: Places, modifier: Modifier = Mod
     val mapData = if (stopsOn) atlas.mapDataWithStops else atlas.mapDataWithoutStops
     val times = remember(settings) { MapTimes(settings) }
     val sharedTime = times.shared
-    val kept = remember(mapPlaces, trips, stopsOn, sharedTime, TimedLayer.entries.map { times.own(it) }) { keptIn(times::of, mapPlaces, trips, stopsOn, moments = settings.mapPlaces) }
+    val kept = remember(mapPlaces, trips, rides, stopsOn, sharedTime, TimedLayer.entries.map { times.own(it) }) { keptIn(times::of, mapPlaces, trips, stopsOn, moments = settings.mapPlaces, rides = rides) }
     Box(modifier.fillMaxSize().testTag("picker_map")) {
         SharedAtlasMap(
             layerPlaces(mapPlaces, settings.mapPlaces, stopsOn, null) ?: mapPlaces,

@@ -2,6 +2,7 @@ import {
   buildTrip,
   compareMoments,
   getLocation,
+  getLooseRides,
   groupMomentsByLocation,
   isInTrip,
   type MapLocation,
@@ -20,6 +21,7 @@ import {
   type MomentMedia,
   type PublishedImage,
   type PublishedVideo,
+  type Way,
 } from '@hyoban/data-spec'
 import { trips } from '@/data/trips'
 import { readBills, readCheckins, readRides, readRoutes, type RecordRide } from '@/data/store'
@@ -115,6 +117,8 @@ export type MapCheckin = {
   locked?: true
   /** Written into a plan rather than lived: shown on the map and in its trip alone. */
   planned?: true
+  /** How it was reached from the place before it, when it says. */
+  reachedBy?: TravelMode
   /** How it was reached from the record before it, when not by road or the record says by what. */
   ride?: RecordRide
   uid: string
@@ -215,6 +219,7 @@ export function getCheckins() {
         ...(checkin.order === undefined ? {} : { order: checkin.order }),
         ...(checkin.locked ? { locked: true as const } : {}),
         ...(checkin.planned ? { planned: true as const } : {}),
+        ...(checkin.reachedBy ? { reachedBy: travelModeOf(checkin.reachedBy as Way) } : {}),
         ...rideField(checkin.uid),
         uid: checkin.uid,
         venue: checkin.venue,
@@ -420,6 +425,19 @@ export function getTrips(moments: Moment[]) {
         : built
     })
     .filter((trip) => trip.stops.length > 0)
+}
+
+/**
+ * The rides no trip draws, each built as a trip of its own (see `getLooseRides`): from the
+ * Moments and check-ins that happened, as the map shows them.
+ */
+export function getLooseRideTrips(moments: Moment[]) {
+  return getLooseRides(getMapRecords(moments).filter(isLived), trips).map((ride) =>
+    buildTrip(ride.definition, ride.records, {
+      resolveLocation: (id) => ({ id, ...getLocation(locations, id as LocationId) }),
+      routes: tripRoutes,
+    }),
+  )
 }
 
 /** The trips taken, none planned: what reviews and the calendar count. */

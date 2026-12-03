@@ -160,6 +160,13 @@ export type TripSummary = {
   title: string
 }
 
+/**
+ * A ride no trip draws (see `getLooseRides`): its line on the overview from the record it
+ * left from to the one it reached, in that one's year's colour. It can't be picked, and it
+ * shows only in the period it spans.
+ */
+export type RideSummary = Pick<TripSummary, 'color' | 'end' | 'id' | 'segments' | 'start'>
+
 /** One place the route runs through, a stop's own place or a waypoint before it. */
 export type TripPoint = {
   coordinates: [number, number]

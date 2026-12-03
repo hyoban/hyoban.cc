@@ -92,12 +92,14 @@ export type {
   TripImageInput,
   TripPlace,
   TripPoint,
+  RideSummary,
   TripSummary,
   TripWeather,
 } from './player/types.ts'
 export {
   getMapStats,
   getPlaceMarkers,
+  getRideSummary,
   getTripSummary,
   shapeTripData,
   type DayCharging,
