@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -117,7 +118,9 @@ internal fun rememberGallery(gallery: GallerySource, deletion: Deletion, onFallb
         }.onFailure { Toast.makeText(context, textOf(Res.string.picker_trash_failed), Toast.LENGTH_SHORT).show() }
     }
     DisposableEffect(gallery) {
-        val leave = gallery.attach(GallerySource.Page(reselect = { reselect.launch(LocalMedia.permissions) }, moveToBin = moveToBin))
+        val leave = gallery.attach(GallerySource.Page(
+            reselect = { reselect.launch(LocalMedia.permissions) }, moveToBin = moveToBin, gone = deletion.gone,
+        ))
         onDispose(leave)
     }
     return gallery
@@ -129,14 +132,17 @@ internal fun rememberGallery(gallery: GallerySource, deletion: Deletion, onFallb
  */
 internal class GallerySource(val context: Context, private val settings: Settings) : PhotoSource {
     /** What a page showing the gallery lends it: the system's prompts, opened from that page. */
-    class Page(val reselect: () -> Unit, val moveToBin: (List<LocalItem>) -> Unit)
+    class Page(val reselect: () -> Unit, val moveToBin: (List<LocalItem>) -> Unit, val gone: (Set<String>) -> Unit)
 
     private var accessState: GalleryAccess by mutableStateOf(LocalMedia.access(context))
     val access: GalleryAccess get() = accessState
+    private var selectionVersion by mutableIntStateOf(0)
 
-    /** Reads again what the gallery may be seen of, after the system has been asked. */
+    /** Rechecks access after a permission result or resume, when the allowed set may have changed. */
     fun checkAccess() {
         accessState = LocalMedia.access(context)
+        // Reselection can change the visible rows without changing the permission or the media itself.
+        if (accessState == GalleryAccess.CHOSEN) selectionVersion++
     }
 
     private var read: List<LocalItem> by mutableStateOf(emptyList())
@@ -156,14 +162,24 @@ internal class GallerySource(val context: Context, private val settings: Setting
     fun attach(page: Page): () -> Unit {
         pages += page
         if (following == null) following = scope.launch {
-            snapshotFlow { access }.collectLatest { access ->
-                if (access == GalleryAccess.NONE) read = emptyList() else LocalMedia.items(context).collect { read = it }
+            snapshotFlow { access to selectionVersion }.collectLatest { (access, _) ->
+                if (access == GalleryAccess.NONE) updateItems(emptyList()) else LocalMedia.items(context).collect(::updateItems)
             }
         }
         return {
             pages -= page
             if (pages.isEmpty()) following?.cancel().also { following = null }
         }
+    }
+
+    private fun updateItems(next: List<LocalItem>) {
+        val previous = read
+        if (previous == next) return
+        read = next
+        if (previous.isEmpty()) return
+        val visibleIds = next.mapTo(HashSet()) { it.id }
+        val gone = previous.mapNotNullTo(HashSet()) { if (it.id in visibleIds) null else it.key }
+        if (gone.isNotEmpty()) pages.forEach { it.gone(gone) }
     }
 
     /** Asks the system for its choice of photos again, from the page in front. */

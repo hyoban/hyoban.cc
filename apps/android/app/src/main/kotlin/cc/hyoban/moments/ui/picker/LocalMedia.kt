@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -78,9 +79,23 @@ object LocalMedia {
     }
 
     private val collection: Uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)
+    private val images: Uri = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+    private val videos: Uri = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
 
-    /** Every photo and video the app may see, newest first, again whenever the gallery changes. */
-    fun items(context: Context): Flow<List<LocalItem>> = changes(context).map { query(context) }.flowOn(Dispatchers.IO)
+    /**
+     * Every photo and video the app may see, newest first, again whenever the gallery changes. A
+     * read that fails (the permission withdrawn while it ran, no cursor) sends nothing, so the
+     * photos already read and what was chosen of them stay until a read succeeds.
+     */
+    fun items(context: Context): Flow<List<LocalItem>> = changes(context).mapNotNull {
+        try {
+            val stills = query(context, images, video = false) ?: return@mapNotNull null
+            val clips = query(context, videos, video = true) ?: return@mapNotNull null
+            (stills + clips).sortedByDescending { it.taken }
+        } catch (_: SecurityException) {
+            null
+        }
+    }.flowOn(Dispatchers.IO)
 
     /** Once at first and again whenever the gallery changes, conflated. */
     private fun changes(context: Context): Flow<Unit> = callbackFlow {
@@ -92,10 +107,9 @@ object LocalMedia {
         awaitClose { context.contentResolver.unregisterContentObserver(observer) }
     }.conflate()
 
-    private fun query(context: Context): List<LocalItem> {
+    private fun query(context: Context, uri: Uri, video: Boolean): List<LocalItem>? {
         val columns = arrayOf(
-            MediaStore.Files.FileColumns._ID,
-            MediaStore.Files.FileColumns.MEDIA_TYPE,
+            MediaStore.MediaColumns._ID,
             MediaStore.MediaColumns.DATE_TAKEN,
             MediaStore.MediaColumns.DATE_ADDED,
             MediaStore.MediaColumns.MIME_TYPE,
@@ -108,37 +122,32 @@ object LocalMedia {
             MediaStore.MediaColumns.HEIGHT,
             MediaStore.MediaColumns.ORIENTATION,
         )
-        val selection = "${MediaStore.Files.FileColumns.MEDIA_TYPE} IN (${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE}, ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO})"
-        val order = "COALESCE(${MediaStore.MediaColumns.DATE_TAKEN}, ${MediaStore.MediaColumns.DATE_ADDED} * 1000) DESC"
-        val images = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
-        val videos = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
-        return context.contentResolver.query(collection, columns, selection, null, order)?.use { c ->
+        return context.contentResolver.query(uri, columns, null, null, null)?.use { c ->
             fun long(i: Int) = if (c.isNull(i)) null else c.getLong(i)
             fun int(i: Int) = if (c.isNull(i)) null else c.getInt(i).takeIf { it > 0 }
             buildList(c.count) {
                 while (c.moveToNext()) {
                     val id = c.getLong(0)
-                    val video = c.getInt(1) == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO
-                    val turned = c.getInt(12).let { it == 90 || it == 270 }
-                    val w = int(10)
-                    val h = int(11)
+                    val turned = c.getInt(11).let { it == 90 || it == 270 }
+                    val w = int(9)
+                    val h = int(10)
                     add(LocalItem(
                         id = id,
-                        uri = ContentUris.withAppendedId(if (video) videos else images, id),
-                        taken = long(2)?.takeIf { it > 0 } ?: ((long(3) ?: 0L) * 1000),
-                        mime = c.getString(4),
+                        uri = ContentUris.withAppendedId(uri, id),
+                        taken = long(1)?.takeIf { it > 0 } ?: ((long(2) ?: 0L) * 1000),
+                        mime = c.getString(3),
                         video = video,
-                        duration = long(5),
-                        album = c.getString(6),
-                        albumId = long(7),
-                        name = c.getString(8),
-                        bytes = long(9),
+                        duration = long(4),
+                        album = c.getString(5),
+                        albumId = long(6),
+                        name = c.getString(7),
+                        bytes = long(8),
                         width = if (turned) h else w,
                         height = if (turned) w else h,
                     ))
                 }
             }
-        }.orEmpty()
+        }
     }
 
     /**
@@ -162,8 +171,6 @@ object LocalMedia {
         val selection = "${MediaStore.Files.FileColumns.MEDIA_TYPE} IN (${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE}, ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO})" +
             " AND ${MediaStore.MediaColumns.DATE_ADDED} >= ?"
         val order = "${MediaStore.MediaColumns.DATE_ADDED} ASC, ${MediaStore.Files.FileColumns._ID} ASC"
-        val images = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
-        val videos = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
         return context.contentResolver.query(collection, columns, selection, arrayOf((since / 1000).toString()), order)?.use { c ->
             buildList {
                 while (c.moveToNext()) {
@@ -187,7 +194,6 @@ object LocalMedia {
      * query rather than one for each photo, for 相册's badges and filter.
      */
     fun motionIds(context: Context): Set<Long> = runCatching {
-        val images = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
         val xmp = "CAST(${MediaStore.MediaColumns.XMP} AS TEXT)"
         val where = MOTION_MARKS.joinToString(" OR ") { "$xmp LIKE ?" }
         context.contentResolver.query(images, arrayOf(MediaStore.MediaColumns._ID), where, MOTION_MARKS.map { "%$it%" }.toTypedArray(), null)?.use { c ->

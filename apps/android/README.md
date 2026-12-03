@@ -60,6 +60,8 @@ Pages each have a `moments://` link; see `routeOf` in `ui/MomentsApp.kt`.
   zooms) and those of the photos either side once it is whole. A faint line at the photo's foot
   shows an original still coming. Only the camera's originals are also saved to the gallery
   (Saving the card).
+- **Gallery access.** On Android 14 and later, 相册 and 选照片 refresh the allowed media when
+  the system selection changes or Here resumes.
 - **打码.** Newly picked photos get faces and Chinese license plates covered by default (ML
   Kit, on device). Saving writes an upright JPEG with the patches drawn in and no motion clip
   or gain map; the gallery's original is untouched.
