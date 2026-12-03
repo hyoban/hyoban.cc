@@ -942,6 +942,12 @@
     <string name="label_time">时间</string>
     <string name="action_previous_month">上个月</string>
     <string name="action_next_month">下个月</string>
+    <string name="label_yesterday">昨天</string>
+    <string name="action_choose_month">选择年月</string>
+    <string name="action_previous_year">上一年</string>
+    <string name="action_next_year">下一年</string>
+    <string name="label_hour">时</string>
+    <string name="label_minute">分</string>
     <string name="visibility_public">公开</string>
     <string name="visibility_private">私有</string>
     <string name="section_bills">账单</string>

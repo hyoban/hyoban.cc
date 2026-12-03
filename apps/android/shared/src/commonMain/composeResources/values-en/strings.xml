@@ -983,6 +983,12 @@
     <string name="label_time">Time</string>
     <string name="action_previous_month">Previous month</string>
     <string name="action_next_month">Next month</string>
+    <string name="label_yesterday">Yesterday</string>
+    <string name="action_choose_month">Choose year and month</string>
+    <string name="action_previous_year">Previous year</string>
+    <string name="action_next_year">Next year</string>
+    <string name="label_hour">Hour</string>
+    <string name="label_minute">Minute</string>
     <string name="visibility_public">Public</string>
     <string name="visibility_private">Private</string>
     <string name="section_bills">Bills</string>

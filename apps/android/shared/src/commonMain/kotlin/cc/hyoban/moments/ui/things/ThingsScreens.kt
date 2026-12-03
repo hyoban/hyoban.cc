@@ -61,7 +61,7 @@ import cc.hyoban.moments.ui.components.SubPage
 import cc.hyoban.moments.ui.design.AppIcons
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.Button
-import cc.hyoban.moments.ui.design.DateTimeDialog
+import cc.hyoban.moments.ui.design.DateDialog
 import cc.hyoban.moments.ui.design.FilterChip
 import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.design.IconButton
@@ -376,7 +376,7 @@ private fun DeviceSheet(container: AppContainer, device: Device?, categories: Li
         }
     }
     picking?.let { which ->
-        DateTimeDialog(LocalDate.parse(if (which == "sold") soldOn else bought), 0, 0, onDismiss = { picking = null }) { day, _, _ ->
+        DateDialog(LocalDate.parse(if (which == "sold") soldOn else bought), null, onDismiss = { picking = null }) { day ->
             if (which == "sold") soldOn = day.toString() else bought = day.toString()
             picking = null
         }
@@ -592,7 +592,7 @@ private fun SubscriptionSheet(container: AppContainer, subscription: Subscriptio
             "ended" -> ended
             else -> paid
         }?.let(LocalDate::parse) ?: today
-        DateTimeDialog(day, 0, 0, onDismiss = { picking = null }) { picked, _, _ ->
+        DateDialog(day, null, onDismiss = { picking = null }) { picked ->
             when (which) {
                 "renews" -> renews = picked.toString()
                 "ended" -> ended = picked.toString()

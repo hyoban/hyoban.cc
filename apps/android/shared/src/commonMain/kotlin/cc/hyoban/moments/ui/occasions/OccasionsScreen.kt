@@ -45,7 +45,7 @@ import cc.hyoban.moments.ui.components.SubPage
 import cc.hyoban.moments.ui.design.AppIcons
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.Button
-import cc.hyoban.moments.ui.design.DateTimeDialog
+import cc.hyoban.moments.ui.design.DateDialog
 import cc.hyoban.moments.ui.design.FilterChip
 import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.design.IconButton
@@ -272,7 +272,7 @@ private fun OccasionSheet(container: AppContainer, occasion: Occasion?, lunar: L
         }
     }
     if (picking) {
-        DateTimeDialog(firstDay, 0, 0, onDismiss = { picking = false }) { picked, _, _ ->
+        DateDialog(firstDay, null, onDismiss = { picking = false }) { picked ->
             first = picked.toString()
             picking = false
         }
