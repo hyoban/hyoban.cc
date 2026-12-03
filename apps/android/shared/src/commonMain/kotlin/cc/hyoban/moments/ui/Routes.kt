@@ -125,6 +125,10 @@ data class Things(val kind: String? = null, val open: String? = null)
 @Serializable
 data class Occasions(val open: String? = null)
 
+/** 出行: every ride taken, as boarding passes. */
+@Serializable
+data object Rides
+
 /**
  * A Moment to write, kept on the phone, with its parts or the part [alone] (a plugin's key, a bill) by itself; at a [stay] of the
  * footprints (`StayAt.encoded`), its time and place, kept as that stay's check-in when nothing is written;

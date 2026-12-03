@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.things
 
+import cc.hyoban.moments.ui.LocalBottomClearance
 import cc.hyoban.moments.res.*
 import org.jetbrains.compose.resources.StringResource
 import cc.hyoban.moments.data.spec.Module
@@ -128,6 +129,8 @@ private fun ThingRow(title: String, supporting: String?, figure: String, tag: St
  */
 @Composable
 fun PageColumn(figures: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
+    // Shown as a tab, its end clears the floating tab bar too; pushed, the navigation bar alone.
+    val clearance = LocalBottomClearance.current
     val list: @Composable (Boolean) -> Unit = { withFigures ->
         PageWidth(maxColumns = 1) { columns ->
             Column(
@@ -135,7 +138,7 @@ fun PageColumn(figures: (@Composable () -> Unit)? = null, content: @Composable (
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .padding(top = LocalTopClearance.current)
-                    .navigationBarsPadding()
+                    .then(if (clearance > 0.dp) Modifier.padding(bottom = clearance) else Modifier.navigationBarsPadding())
                     .padding(horizontal = columns.margin)
                     .padding(bottom = Space.xl),
             ) {

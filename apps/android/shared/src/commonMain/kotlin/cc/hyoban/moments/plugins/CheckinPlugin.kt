@@ -128,7 +128,7 @@ class CheckinMapStop(val checkin: Checkin) : MapStop {
     override val at get() = checkin.at
     override val place get() = checkin.place
     override val reachedBy get() = checkin.reachedBy
-    override val ride get() = checkin.ride
+    override val transit get() = checkin.transit
     override val planned get() = checkin.planned
 
     @Composable override fun Row(modifier: Modifier) = CheckinRow(checkin, modifier, withDate = true)

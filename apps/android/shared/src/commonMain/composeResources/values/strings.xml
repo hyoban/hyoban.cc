@@ -1779,4 +1779,14 @@
     <string name="plan_chat_deleted">已删除</string>
     <string name="plan_change_failed">没能修改 %1$s</string>
     <string name="plan_delete_failed">没能删除 %1$s</string>
+    <plurals name="rides_count">
+        <item quantity="other">%1$d 次</item>
+    </plurals>
+    <string name="rides_distance">约 %1$s 公里</string>
+    <string name="rides_year">%1$d 年</string>
+    <string name="rides_all">全部</string>
+    <string name="rides_filter">%1$s %2$d</string>
+    <string name="rides_empty">还没有出行</string>
+    <string name="ride_hours">%1$d 小时 %2$d 分</string>
+    <string name="ride_minutes">%1$d 分钟</string>
 </resources>

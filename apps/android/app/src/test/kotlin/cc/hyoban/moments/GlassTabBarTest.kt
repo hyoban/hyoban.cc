@@ -7,6 +7,7 @@ import cc.hyoban.moments.ui.BarGeometry
 import cc.hyoban.moments.ui.GlassBar
 import cc.hyoban.moments.ui.LedgerHome
 import cc.hyoban.moments.ui.Occasions
+import cc.hyoban.moments.ui.Rides
 import cc.hyoban.moments.ui.Things
 import cc.hyoban.moments.ui.flungTo
 import cc.hyoban.moments.ui.jellyTarget
@@ -84,10 +85,10 @@ class GlassTabBarTest {
         assertEquals(0f, tabsOpacity(1f), 0f)
     }
 
-    @Test fun `the menu lists the ledger, things and occasions in plugin order`() {
+    @Test fun `the menu lists the ledger, things, occasions and rides in plugin order`() {
         Plugins.install(PhonePlugins.all)
         assertEquals(
-            listOf(LedgerHome::class, Things::class, Occasions::class),
+            listOf(LedgerHome::class, Things::class, Occasions::class, Rides::class),
             Plugins.registry.all(PhonePoints.menuTabs).map { it.type },
         )
     }

@@ -69,7 +69,9 @@ import cc.hyoban.moments.data.trips.PhoneRoutes
 import cc.hyoban.moments.data.trips.RideRecord
 import cc.hyoban.moments.data.trips.RideRoute
 import cc.hyoban.moments.data.trips.isLived
+import cc.hyoban.moments.data.trips.Ride
 import cc.hyoban.moments.data.trips.looseRides
+import cc.hyoban.moments.data.trips.rides
 import cc.hyoban.moments.data.transit.ride
 import cc.hyoban.moments.data.spec.TravelMode
 import cc.hyoban.moments.data.trips.RouteSegment
@@ -228,18 +230,27 @@ abstract class AppContainer(
         }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
     /**
-     * The rides no trip draws (`looseRides`), from the Moments shown and the modules' stops at
-     * places that happened, each routed on the device as a trip the API hasn't routed is.
+     * Every ride (`rides`), from the Moments shown and the modules' stops at places that happened,
+     * earliest first: what 出行 lists.
      */
-    val looseRides: StateFlow<List<LooseRide>> by lazy {
+    val rides: StateFlow<List<Ride>> by lazy {
         combine(livedMoments, mapStops(this), repository.trips, repository.places) { moments, stops, trips, places ->
             val records = moments.mapNotNull { moment ->
-                moment.places.firstOrNull()?.let { RideRecord(moment.uid, moment.occurredAt, it, TravelMode.of(moment.reachedBy), moment.ride?.window) }
+                moment.places.firstOrNull()?.let { RideRecord(moment.uid, moment.occurredAt, it, TravelMode.of(moment.reachedBy), moment.ride) }
             } + stops.filter { isLived(it.at, it.planned, trips) }.mapNotNull { stop ->
-                stop.place?.let { RideRecord(stop.key, stop.at, it, TravelMode.of(stop.reachedBy), stop.ride) }
+                stop.place?.let { RideRecord(stop.key, stop.at, it, TravelMode.of(stop.reachedBy), stop.transit) }
             }
-            looseRides(records, trips, places)
+            rides(records, places)
         }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, emptyList())
+    }
+
+    /**
+     * The rides no trip holds both ends of (`looseRides`), each routed on the device as a trip the
+     * API hasn't routed is.
+     */
+    val looseRides: StateFlow<List<LooseRide>> by lazy {
+        combine(rides, repository.trips, repository.places) { rides, trips, places -> looseRides(rides, trips, places) }
+            .flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, emptyList())
     }
 
     /** Each of [looseRides]'s lines, as [tripRoutes] has a trip's. */

@@ -11,6 +11,9 @@ import cc.hyoban.moments.footprints.RecordingService
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.LedgerHome
 import cc.hyoban.moments.ui.Occasions
+import cc.hyoban.moments.ui.Rides
+import cc.hyoban.moments.ui.trips.RidesScreen
+import cc.hyoban.moments.ui.design.AppIcons
 import cc.hyoban.moments.ui.Things
 import cc.hyoban.moments.ui.settings.SettingsRow
 import kotlinx.coroutines.CancellationException
@@ -156,7 +159,7 @@ interface PhonePageSet {
  */
 object PhonePlugins {
     val all: List<Plugin> = listOf(
-        LedgerPhone, AutoBillPlugin, FootprintsPhone, ThingsPhone, OccasionsPhone, NasPhone,
+        LedgerPhone, AutoBillPlugin, FootprintsPhone, ThingsPhone, OccasionsPhone, TransitPhone, NasPhone,
         BackupPlugin, UpdatePlugin, ThanksPlugin, GalleryPlugin, SideKeyPlugin, CameraPlugin, SharePlugin, CachePlugin, XiaohongshuPlugin,
     )
 
@@ -310,6 +313,26 @@ private object ThingsPhone : Plugin, MenuTabItem {
         return settings.isOn(Module.THINGS) || (settings.connected && settings.isOn(Module.CAR))
     }
 
+}
+
+/** 出行's page in the tab bar's menu, after 纪念日. */
+private object TransitPhone : Plugin, PhonePageSet, MenuTabItem {
+    override val module = Module.TRANSIT
+    override val route: Any = Rides
+    override val type = Rides::class
+    override val label = Res.string.module_transit
+    override val icon = AppIcons.Train
+
+    @Composable override fun shown(container: PhoneContainer) = container.settings.isOn(module)
+
+    override fun Contributions.contribute() {
+        add(PhonePoints.pages, this@TransitPhone)
+        add(PhonePoints.menuTabs, this@TransitPhone)
+    }
+
+    override fun PageBuilder.pages(pages: PhonePages) {
+        screen<Rides> { RidesScreen(pages.container, onBack = pages.back, onDay = pages.openDay) }
+    }
 }
 
 private object OccasionsPhone : Plugin, PhonePageSet, MenuTabItem {

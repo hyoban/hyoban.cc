@@ -3,6 +3,7 @@ package cc.hyoban.moments.ui.map
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import cc.hyoban.moments.AppContainer
+import cc.hyoban.moments.data.transit.Transit
 import cc.hyoban.moments.plugins.Plugins
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,8 +27,8 @@ interface MapStop {
     /** How it was reached from the record before it, when it says (`reachedBy`). */
     val reachedBy: String? get() = null
 
-    /** When the ride that reached it left and arrived, as `Transit.window`. */
-    val ride: Pair<Long, Long?>? get() = null
+    /** The ride that reached it: its number, who runs it, when it left and arrived, how far. */
+    val transit: Transit? get() = null
 
     /** Written into a plan rather than lived. */
     val planned: Boolean get() = false
