@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,11 +37,12 @@ import cc.hyoban.moments.ui.design.AppIcons
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.Button
 import cc.hyoban.moments.ui.design.DateDialog
+import cc.hyoban.moments.ui.design.DesktopControl
 import cc.hyoban.moments.ui.design.DropdownMenuItem
 import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.design.IconButton
+import cc.hyoban.moments.ui.design.LocalToolbarButtons
 import cc.hyoban.moments.ui.design.Text
-import cc.hyoban.moments.ui.design.minimumInteractiveComponentSize
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.tokens
 import java.time.LocalDate
@@ -50,6 +52,7 @@ import cc.hyoban.moments.ui.map.MapTimes
 import cc.hyoban.moments.ui.map.PhotoAtlas
 import cc.hyoban.moments.ui.map.dayOf
 import cc.hyoban.moments.ui.map.pickerLayers
+import androidx.compose.ui.unit.dp
 
 /**
  * 选照片 (39), over the Moment being written, in place of the system's picker: 相册 in its
@@ -180,7 +183,7 @@ private fun PhotoBrowser(container: AppContainer, limit: Int, album: AlbumAction
 
     val actions: @Composable RowScope.() -> Unit = {
         if (album == null) {
-            if (sideways && canAdd) addButton("picker_add") {}
+            // Before the toggle, so it keeps its place on the map, which has no delete.
             if (listedChosen.isNotEmpty() && idle && !onMap) IconButton(onClick = { listed.delete(listedChosen, fromViewer = false) }, modifier = Modifier.testTag(listed.deleteTag)) {
                 Icon(AppIcons.Trash, contentDescription = stringResource(Res.string.camera_delete_chosen, listedChosen.size))
             }
@@ -197,12 +200,14 @@ private fun PhotoBrowser(container: AppContainer, limit: Int, album: AlbumAction
                 MapLayersMenu(layersOpen, { layersOpen = false }, pickerLayers(settings), remember(settings) { MapTimes(settings) }, mapDays)
             } else if (shown.isEmpty()) {
                 // Keep the toggle in the same place when the grid has no dates to jump to.
-                Spacer(Modifier.minimumInteractiveComponentSize())
+                Spacer(Modifier.size(if (LocalToolbarButtons.current) DesktopControl else 48.dp))
             }
         }
         if (shown.isNotEmpty() && !onMap) IconButton(onClick = { picking = true }, modifier = Modifier.testTag("picker_jump")) {
             Icon(AppIcons.Calendar, contentDescription = stringResource(Res.string.picker_jump_to_date))
         }
+        // The page's one ink button, last.
+        if (album == null && sideways && canAdd) addButton("picker_add") {}
         if (album != null && choosing) IconButton(onClick = choice::stop, modifier = Modifier.testTag("album_select_done")) {
             Icon(AppIcons.Close, contentDescription = stringResource(Res.string.album_select_done))
         } else if (album != null && shown.any { it.choosable }) IconButton(onClick = choice::start, modifier = Modifier.testTag("album_select")) {

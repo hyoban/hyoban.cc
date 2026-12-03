@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -81,13 +82,18 @@ object LocalMedia {
     private val images: Uri = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
     private val videos: Uri = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
 
-    /** Every photo and video the app may see, newest first, again whenever the gallery changes. */
-    fun items(context: Context): Flow<List<LocalItem>> = changes(context).map {
+    /**
+     * Every photo and video the app may see, newest first, again whenever the gallery changes. A
+     * read that fails (the permission withdrawn while it ran, no cursor) sends nothing, so the
+     * photos already read and what was chosen of them stay until a read succeeds.
+     */
+    fun items(context: Context): Flow<List<LocalItem>> = changes(context).mapNotNull {
         try {
-            (query(context, images, video = false) + query(context, videos, video = true)).sortedByDescending { it.taken }
+            val stills = query(context, images, video = false) ?: return@mapNotNull null
+            val clips = query(context, videos, video = true) ?: return@mapNotNull null
+            (stills + clips).sortedByDescending { it.taken }
         } catch (_: SecurityException) {
-            // The permission may have been withdrawn while the query was running.
-            emptyList()
+            null
         }
     }.flowOn(Dispatchers.IO)
 
@@ -101,7 +107,7 @@ object LocalMedia {
         awaitClose { context.contentResolver.unregisterContentObserver(observer) }
     }.conflate()
 
-    private fun query(context: Context, uri: Uri, video: Boolean): List<LocalItem> {
+    private fun query(context: Context, uri: Uri, video: Boolean): List<LocalItem>? {
         val columns = arrayOf(
             MediaStore.MediaColumns._ID,
             MediaStore.MediaColumns.DATE_TAKEN,
@@ -141,7 +147,7 @@ object LocalMedia {
                     ))
                 }
             }
-        }.orEmpty()
+        }
     }
 
     /**
