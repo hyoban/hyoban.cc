@@ -92,12 +92,13 @@ test("a trip's public check-ins with a place are stops on its way, private ones 
   )
 })
 
-test('a trip takes the ways its stops say they were flown, sailed or gone by train, the rest by road', () => {
+test('a trip takes the way each stop says it was reached, over its own notes', () => {
   const collection = collectionSchema.parse({
     uid: getStableUlid(at, 'ride-trip'),
     kind: 'trip',
     title: '出行',
     span: { start: '2026-10-29', end: '2026-10-30' },
+    route: { straightLegs: [{ from: 'hotel', to: 'museum', by: 'ferry' }] },
     createdAt: at,
     updatedAt: at,
   })
@@ -124,10 +125,19 @@ test('a trip takes the ways its stops say they were flown, sailed or gone by tra
     stop('d', '2026-10-30T09:00:00+08:00', 'station', 'train'),
   ]
 
-  assert.deepEqual(collectionToTrip(collection, entries).straightLegs, [
-    { from: 'home', to: 'hotel', by: 'plane' },
-    { from: 'museum', to: 'station', by: 'train' },
-  ])
+  const trip = collectionToTrip(collection, entries)
+
+  assert.deepEqual(
+    trip.waypoints.map(({ place, by }) => [place, by]),
+    [
+      ['home', undefined],
+      ['hotel', 'plane'],
+      ['museum', 'walk'],
+      ['station', 'train'],
+    ],
+  )
+  // The note stays for a leg whose record says nothing; trip-map takes the record's word first.
+  assert.deepEqual(trip.straightLegs, [{ from: 'hotel', to: 'museum', by: 'ferry' }])
 })
 
 test('a migration names things the same each time', () => {

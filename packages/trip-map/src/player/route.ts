@@ -106,9 +106,9 @@ export function walkLine({ lengths, line, total }: MeasuredLine, fraction: numbe
 }
 
 /**
- * How the segment from `start` to `end` is travelled: the mode of the ferry, plane or
- * train leg it lies on, whether that leg is one straight segment between its two
- * places or runs along a rail line; everything else is by car.
+ * How the segment from `start` to `end` is travelled: the mode of the leg not driven
+ * it lies on, whether that leg is one straight segment between its two places or runs
+ * along a road or rail line; everything else is by car.
  */
 export function getTravelMode(
   points: readonly RoutePoint[],

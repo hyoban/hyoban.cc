@@ -3,6 +3,7 @@ package cc.hyoban.moments.data.trips
 import cc.hyoban.moments.data.spec.MomentMedia
 import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.data.spec.Place
+import cc.hyoban.moments.data.spec.TravelMode
 import cc.hyoban.moments.data.spec.TripRecord
 import cc.hyoban.moments.data.spec.showcase
 import java.time.LocalDate
@@ -63,8 +64,8 @@ fun countOf(trip: TripRecord, moments: List<MomentRecord>, trips: List<TripRecor
 fun daysOf(trip: TripRecord, moments: List<MomentRecord>, trips: List<TripRecord>): List<Pair<String, List<MomentRecord>>> =
     momentsOf(trip, moments, trips).groupBy { it.dateKey }.toList()
 
-/** One stop on a trip's map: a place, and when the trip reached it. */
-data class Stop(val placeId: String, val place: Place, val at: Long)
+/** One stop on a trip's map: a place, when the trip reached it, and how when its record says. */
+data class Stop(val placeId: String, val place: Place, val at: Long, val by: TravelMode? = null)
 
 /**
  * The places a trip passes, in order: each Moment's places and each waypoint, by when
@@ -72,23 +73,25 @@ data class Stop(val placeId: String, val place: Place, val at: Long)
  * twice in a row is one stop.
  */
 fun stopsOf(trip: TripRecord, moments: List<MomentRecord>, trips: List<TripRecord>, places: Map<String, Place>): List<Stop> {
-    val events = mutableListOf<Triple<Long, Int, String>>()
+    data class Event(val at: Long, val order: Int, val place: String, val by: TravelMode?)
+    val events = mutableListOf<Event>()
     var order = 0
 
     for (moment in momentsOf(trip, moments, trips)) {
         val at = epochOf(moment.occurredAt)
-        moment.places.forEach { events += Triple(at, order++, it) }
+        val by = TravelMode.of(moment.reachedBy)
+        moment.places.forEachIndexed { index, place -> events += Event(at, order++, place, by.takeIf { index == 0 }) }
     }
 
     var previous = epochOf(trip.start)
     for (waypoint in trip.waypoints) {
         val at = waypoint.at?.let(::epochOf) ?: previous
         previous = at
-        events += Triple(at, order++, waypoint.place)
+        events += Event(at, order++, waypoint.place, waypoint.by)
     }
 
-    return events.sortedWith(compareBy({ it.first }, { it.second }))
-        .mapNotNull { (at, _, id) -> places[id]?.let { Stop(id, it, at) } }
+    return events.sortedWith(compareBy({ it.at }, { it.order }))
+        .mapNotNull { event -> places[event.place]?.let { Stop(event.place, it, event.at, event.by) } }
         .fold(emptyList()) { stops, stop -> if (stops.lastOrNull()?.placeId == stop.placeId) stops else stops + stop }
 }
 

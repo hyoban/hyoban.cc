@@ -12,6 +12,7 @@ import {
   timestamp,
   ulid,
   unique,
+  way,
 } from './primitives.ts'
 
 // The first shape of the data (schema version 2): Moments, trips with their waypoints, and
@@ -79,9 +80,7 @@ export const momentRecordSchema = z
     /** A planned one settled by its owner: planning by AI leaves it as it is. */
     locked: z.literal(true).optional(),
     /** How it is reached from the place before it, as its owner says: driving unless it says. */
-    reachedBy: z
-      .enum(['drive', 'walk', 'bike', 'bus', 'metro', 'train', 'plane', 'ferry'])
-      .optional(),
+    reachedBy: way.optional(),
     /**
      * Set when the Moment is published: when it was. Nothing about it names the Moment,
      * which is its uid, so its day, places and words can all change afterwards.
@@ -142,9 +141,14 @@ export const tripRecordSchema = z
     /** A track from apps/web/src/data/music.ts. */
     music: id.optional(),
     note: z.string().optional(),
-    /** Places passed without a Moment; `at` can be left out to follow the one before. */
-    waypoints: z.array(z.looseObject({ at: occurredAt.optional(), place: id })).default([]),
-    /** Legs taken by ferry, plane or train rather than driven. */
+    /**
+     * Places passed without a Moment; `at` can be left out to follow the one before. `by` is
+     * how it was reached from the place before it, when its record says: over `straightLegs`.
+     */
+    waypoints: z
+      .array(z.looseObject({ at: occurredAt.optional(), place: id, by: way.optional() }))
+      .default([]),
+    /** Legs noted as taken by ferry, plane or train rather than driven. */
     straightLegs: z.array(z.looseObject({ from: id, to: id, by: travelMode })).default([]),
     /** Places driven back the way they came. */
     sameWayBack: z.array(z.looseObject({ from: id, to: id })).default([]),

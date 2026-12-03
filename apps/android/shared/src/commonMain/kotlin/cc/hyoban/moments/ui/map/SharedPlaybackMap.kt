@@ -229,6 +229,10 @@ fun SharedPlaybackMap(
 
     val headPainters = mapOf(
         Travel.CAR to rememberPlaybackHead(AppIcons.Car, ink, paper),
+        Travel.WALK to rememberPlaybackHead(AppIcons.Walk, ink, paper),
+        Travel.BIKE to rememberPlaybackHead(AppIcons.Bike, ink, paper),
+        Travel.BUS to rememberPlaybackHead(AppIcons.Bus, ink, paper),
+        Travel.METRO to rememberPlaybackHead(AppIcons.Metro, ink, paper),
         Travel.FERRY to rememberPlaybackHead(AppIcons.Boat, ink, paper),
         Travel.PLANE to rememberPlaybackHead(AppIcons.Plane, ink, paper),
         Travel.TRAIN to rememberPlaybackHead(AppIcons.Train, ink, paper),

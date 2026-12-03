@@ -107,11 +107,25 @@ data class Division(
     object Serializer : PassthroughSerializer<Division>(generatedSerializer(), { v, e -> v.copy(extra = e) }, { it.extra })
 }
 
+/** How a place was reached from the one before it, as the spec's `way` names it. */
 @Serializable
-enum class TravelMode {
-    @SerialName("ferry") FERRY,
-    @SerialName("plane") PLANE,
-    @SerialName("train") TRAIN,
+enum class TravelMode(val value: String) {
+    @SerialName("drive") DRIVE("drive"),
+    @SerialName("walk") WALK("walk"),
+    @SerialName("bike") BIKE("bike"),
+    @SerialName("bus") BUS("bus"),
+    @SerialName("metro") METRO("metro"),
+    @SerialName("train") TRAIN("train"),
+    @SerialName("plane") PLANE("plane"),
+    @SerialName("ferry") FERRY("ferry"),
+    ;
+
+    /** Along the roads, as `@hyoban/trip-map`'s `isRoadMode`: driven, walked, cycled or by bus. */
+    val road: Boolean get() = this == DRIVE || this == WALK || this == BIKE || this == BUS
+
+    companion object {
+        fun of(value: String?): TravelMode? = entries.firstOrNull { it.value == value }
+    }
 }
 
 @OptIn(ExperimentalSerializationApi::class)
@@ -121,6 +135,8 @@ data class Waypoint(
     /** A timestamp or a day; left out to follow the waypoint before. */
     val at: String? = null,
     val place: String,
+    /** How it was reached from the place before it, when its record says: over the trip's `straightLegs`. */
+    val by: TravelMode? = null,
     @Transient val extra: JsonObject = NoExtra,
 ) {
     object Serializer : PassthroughSerializer<Waypoint>(generatedSerializer(), { v, e -> v.copy(extra = e) }, { it.extra })

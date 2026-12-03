@@ -5,7 +5,14 @@ import { id, timestamp } from './primitives.ts'
 export * from './vehicle.ts'
 export * from './media.ts'
 export * from './legacy.ts'
-export { ID_PATTERN, foodVerdictSchema, getRecordTime, type FoodVerdict } from './primitives.ts'
+export {
+  ID_PATTERN,
+  foodVerdictSchema,
+  getRecordTime,
+  travelModeOf,
+  type FoodVerdict,
+  type Way,
+} from './primitives.ts'
 
 // The data spec: the format the recording app stores, the repository commits under
 // `data/` and the site reads. Every object is loose, so a field one side doesn't know

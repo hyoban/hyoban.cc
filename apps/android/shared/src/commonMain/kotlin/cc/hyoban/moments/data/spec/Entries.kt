@@ -315,9 +315,11 @@ object Entries {
             val at = mark.string("at")
             val follows = at.length == 10 && previous != null && previous!!.take(10) == at
             if (!follows) previous = at
+            // Each says how it was reached, over the trip's own notes for its leg.
             buildJsonObject {
                 if (!follows) put("at", at)
                 put("place", mark.string("place"))
+                mark["reachedBy"]?.let { put("by", it) }
             }
         }
         val span = collection.getValue("span").jsonObject
@@ -333,7 +335,7 @@ object Entries {
             collection["music"]?.let { put("music", it) }
             collection["note"]?.let { put("note", it) }
             put("waypoints", JsonArray(waypoints))
-            put("straightLegs", JsonArray(withReachedLegs((route?.get("straightLegs") as? JsonArray).orEmpty(), stops)))
+            put("straightLegs", route?.get("straightLegs") ?: JsonArray(emptyList()))
             put("sameWayBack", route?.get("sameWayBack") ?: JsonArray(emptyList()))
             put("covers", JsonArray(coversOf(collection).map { (entry, media) -> buildJsonObject { put("moment", entry); put("media", media) } }))
             put("createdAt", collection.getValue("createdAt"))
@@ -341,33 +343,6 @@ object Entries {
         }
         return Spec.json.decodeFromJsonElement(TripRecord.serializer(), record)
     }
-
-    /**
-     * A trip's legs not driven, as the spec's `collectionToTrip` has them: those its route notes,
-     * then each of [stops] its owner said was flown, sailed or reached by train (`reachedBy`), from
-     * the stop before; a leg noted already, either way, keeps its note.
-     */
-    private fun withReachedLegs(noted: List<JsonElement>, stops: List<JsonObject>): List<JsonElement> {
-        val text = { json: JsonObject, key: String -> (json[key] as? JsonPrimitive)?.contentOrNull }
-        val reached = stops.zipWithNext().mapNotNull { (from, to) ->
-            val by = text(to, "reachedBy")?.takeIf { it in NOT_DRIVEN }
-            val fromPlace = text(from, "place")
-            val toPlace = text(to, "place")
-            if (by != null && fromPlace != null && toPlace != null && fromPlace != toPlace) {
-                buildJsonObject { put("from", fromPlace); put("to", toPlace); put("by", by) }
-            } else {
-                null
-            }
-        }
-        val seen = mutableSetOf<Set<String?>>()
-        return (noted + reached).filter { leg ->
-            val ends = (leg as? JsonObject)?.let { setOf(text(it, "from"), text(it, "to")) }
-            ends == null || seen.add(ends)
-        }
-    }
-
-    /** The ways a record says it was reached by that a trip's route takes as they go: by air or water straight, by rail on the rails. */
-    private val NOT_DRIVEN = setOf("plane", "ferry", "train")
 
     /** Whether a collection holds an entry, as the spec's `isInCollection`: in its span, or included, and not excluded. */
     fun isInCollection(collection: JsonObject, entry: JsonObject): Boolean {

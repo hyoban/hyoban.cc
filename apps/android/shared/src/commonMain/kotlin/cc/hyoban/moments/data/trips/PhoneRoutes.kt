@@ -56,17 +56,20 @@ fun legKey(from: Place, to: Place): String =
 /** A train's key, as `getTrainLegKey`. */
 fun trainLegKey(from: Place, to: Place): String = "train:${legKey(from, to)}"
 
-/** A trip's legs between its stops, as the site's `buildTrip` takes them: driven unless its route says otherwise. */
+/**
+ * A trip's legs between its stops, as the site's `buildTrip` takes them: as the stop reached says,
+ * else as the trip's route notes, else driven.
+ */
 fun legsOf(trip: TripRecord, stops: List<Stop>): List<TripLeg> = stops.zipWithNext { from, to ->
-    val by = trip.straightLegs.firstOrNull {
+    val by = to.by ?: trip.straightLegs.firstOrNull {
         (it.from == from.placeId && it.to == to.placeId) || (it.from == to.placeId && it.to == from.placeId)
     }?.by
-    TripLeg(from, to, by)
+    TripLeg(from, to, by.takeUnless { it == TravelMode.DRIVE })
 }
 
-/** What a leg is asked for as, or null for a ferry or a flight, which go straight. */
+/** What a leg is asked for as: along the roads, on the rails, or null for one that goes straight. */
 fun requestOf(leg: TripLeg): LegRequest? = when (leg.by) {
-    null -> LegRequest(legKey(leg.from.place, leg.to.place), false, leg.from.place.lngLat(), leg.to.place.lngLat())
+    null, TravelMode.WALK, TravelMode.BIKE, TravelMode.BUS -> LegRequest(legKey(leg.from.place, leg.to.place), false, leg.from.place.lngLat(), leg.to.place.lngLat())
     TravelMode.TRAIN -> LegRequest(
         trainLegKey(leg.from.place, leg.to.place),
         true,
@@ -87,16 +90,16 @@ private fun Place.station(): LngLat? {
 }
 
 /**
- * A trip's route as the site's `getTripSummary` draws it: drives one after another as one
- * stretch, each train, ferry or flight a dashed stretch of its own, and one taken both ways
- * drawn once. A leg with no line in [lines] is drawn straight between its stops.
+ * A trip's route as the site's `getTripSummary` draws it: legs along the roads one after
+ * another as one stretch, each train, metro, ferry or flight a dashed stretch of its own, and
+ * one taken both ways drawn once. A leg with no line in [lines] is drawn straight between its stops.
  */
 fun segmentsOf(legs: List<TripLeg>, lines: Map<String, List<LngLat>>): List<RouteSegment> {
     val segments = mutableListOf<RouteSegment>()
     val straightEnds = mutableSetOf<String>()
     var gap = false
     for (leg in legs) {
-        val straight = leg.by != null
+        val straight = leg.by?.road == false
         val line = requestOf(leg)?.let { lines[it.key] }?.takeIf { it.size >= 2 }
             ?: listOf(leg.from.place.lngLat(), leg.to.place.lngLat())
         if (straight) {

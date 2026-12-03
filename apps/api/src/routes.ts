@@ -2,6 +2,7 @@ import { SITE_HOST } from './site.ts'
 import {
   placesSchema,
   routeSchema,
+  travelModeOf,
   tripRecordSchema,
   type Place,
   type Places,
@@ -15,6 +16,7 @@ import {
   getLineKm,
   getTrainLegKey,
   getTripSummary,
+  isRoadMode,
   simplifyLine,
   trimTurnBacks,
   type TripDefinition,
@@ -148,6 +150,7 @@ export function buildTrips(
       locations: moment.places.filter((id) => id in places).map(resolveLocation),
       occurredAt: moment.occurredAt,
       order: moment.order,
+      ...(moment.reachedBy ? { reachedBy: travelModeOf(moment.reachedBy) } : {}),
       uid: moment.uid,
     }))
     .sort(compareMoments)
@@ -157,7 +160,10 @@ export function buildTrips(
     .filter((trip) => trip.stops.length > 0)
 }
 
-/** Every leg the trips need fetched, by its key: drives not driven back the same way, and trains. */
+/**
+ * Every leg the trips need fetched, by its key: legs along the roads not taken back the
+ * same way (driven, walked, cycled or by bus, one road route for all), and trains.
+ */
 export function getNeededLegs(trips: ReturnType<typeof buildTrips>, places: Places) {
   const legs = new Map<string, Leg>()
 
@@ -177,8 +183,8 @@ export function getNeededLegs(trips: ReturnType<typeof buildTrips>, places: Plac
       const key = getLegKey(leg.from, leg.to)
       const [from, to] = key.split(';')
 
-      // A drive back the same way reuses the route there, reversed.
-      if (leg.by === 'car' && !leg.retraced && from !== to) {
+      // A way back the same way reuses the route there, reversed.
+      if (isRoadMode(leg.by) && !leg.retraced && from !== to) {
         legs.set(key, { by: 'car', from: leg.from, to: leg.to })
       }
     }
@@ -538,8 +544,9 @@ function toDefinition(record: TripRecord): TripDefinition {
     start: record.start,
     straightLegs: record.straightLegs.map(({ from, to, by }) => [from, to, by] as const),
     title: record.title,
-    waypoints: record.waypoints.map(({ at, place }) => ({
+    waypoints: record.waypoints.map(({ at, place, by }) => ({
       ...(at === undefined ? {} : { at }),
+      ...(by ? { by: travelModeOf(by) } : {}),
       location: place,
     })),
   }

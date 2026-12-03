@@ -1,5 +1,5 @@
 import sharp, { type OverlayOptions } from 'sharp'
-import type { TravelMode } from './trips.ts'
+import { isRoadMode, type TravelMode } from './trips.ts'
 
 // A trip's preview, rendered with sharp at build time: its route on the left and a
 // cover photo on the right. No text, so the build needs no CJK fonts. Serves as the
@@ -143,7 +143,7 @@ function getRouteSvg(
     const from = trip.path[index]!
     const to = trip.path[index + 1]!
 
-    if (leg.by !== 'car') {
+    if (!isRoadMode(leg.by)) {
       const ends = [from, to]
         .map((place) => `${place.longitude},${place.latitude}`)
         .sort()
@@ -161,7 +161,7 @@ function getRouteSvg(
       [to.longitude, to.latitude] as const,
     ]
 
-    paths[leg.by === 'car' ? 'car' : 'straight'] += points
+    paths[isRoadMode(leg.by) ? 'car' : 'straight'] += points
       .map((coordinates, pointIndex) => {
         const [x, y] = toPoint(coordinates)
         return `${pointIndex === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`

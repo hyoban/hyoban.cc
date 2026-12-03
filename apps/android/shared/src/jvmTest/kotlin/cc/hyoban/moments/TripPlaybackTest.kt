@@ -71,6 +71,13 @@ class TripPlaybackTest {
     }
 
     @Test
+    fun `a place reached by a way its record says goes so, over the trip's note`() {
+        val said = moments.map { if (it.uid == "4") it.copy(reachedBy = "plane") else if (it.uid == "2") it.copy(reachedBy = "bus") else it }
+        val ways = tripPlayback(trip.copy(waypoints = listOf(Waypoint("2026-10-02T08:00:00+08:00", "w", TravelMode.WALK))), said, places, listOf(out, back))
+        assertEquals(listOf(Travel.WALK, Travel.BUS, Travel.CAR, Travel.PLANE), (0..3).map(ways::travel))
+    }
+
+    @Test
     fun `each day opens with a card of its places ahead, and the look back ends it`() {
         val slides = playback.slides
         assertEquals(PlaybackSlide.Intro, slides.first())

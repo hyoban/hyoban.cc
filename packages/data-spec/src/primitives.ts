@@ -39,3 +39,13 @@ export type FoodVerdict = z.output<typeof foodVerdictSchema>
 export function getRecordTime(date = new Date()) {
   return date.toISOString().replace(/\.\d{3}Z$/, 'Z')
 }
+
+/** How a record was reached from the place before it: driving when it doesn't say. */
+export const way = z.enum(['drive', 'walk', 'bike', 'bus', 'metro', 'train', 'plane', 'ferry'])
+
+export type Way = z.output<typeof way>
+
+/** A way as `@hyoban/trip-map` names it: driving is its car. */
+export function travelModeOf(by: Way): Exclude<Way, 'drive'> | 'car' {
+  return by === 'drive' ? 'car' : by
+}

@@ -17,6 +17,7 @@ import type {
 import {
   getDayOffset,
   getDayPlaces,
+  isRoadMode,
   type Trip,
   type TripMoment,
   type TripStop,
@@ -134,7 +135,7 @@ export function getTripSummary(trip: Trip<TripMoment>): TripSummary {
   let gap = false
 
   for (const [index, leg] of trip.legs.entries()) {
-    const straight = leg.by !== 'car'
+    const straight = !isRoadMode(leg.by)
     const line = getRouteLine(points, legs, index, index + 2)
     const last = segments.at(-1)
 

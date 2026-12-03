@@ -117,14 +117,17 @@ fun rememberLegLines(
 }
 
 /**
- * One way's line: its trip's note, else its record's, else what the footprints say, else by road;
+ * One way's line: its record's, else its trip's note, else what the footprints say, else by road;
  * as [track] measured it where it is one, else, planned, as the routers work it out, else as the
  * footprints between its stops measure it.
  */
 @Composable
 private fun LegRow(container: AppContainer, footprints: Footprints?, leg: TripLeg, track: RecordLine.Track?, openDay: (() -> Unit)?, trips: List<TripRecord>, kept: Long, scope: CoroutineScope) {
     val trip = trips.firstOrNull { leg.fromAt.isNotEmpty() && isInTrip(it, leg.fromAt) && isInTrip(it, leg.stop.at) }
-    val noted = trip?.straightLegs?.firstOrNull { it.from == leg.fromPlace && it.to == leg.stop.place }?.let { Way.of(it.by.name.lowercase()) }
+    // The trip's own note for the leg, either way round, as the maps read it.
+    val noted = trip?.straightLegs?.firstOrNull {
+        (it.from == leg.fromPlace && it.to == leg.stop.place) || (it.from == leg.stop.place && it.to == leg.fromPlace)
+    }?.let { Way.of(it.by.value) }
     val said = Way.of(leg.stop.reachedBy)
     val span = leg.span
     // A planned way, or one still to come, is worked out by the routers; one gone, by the footprints alone.
@@ -140,7 +143,7 @@ private fun LegRow(container: AppContainer, footprints: Footprints?, leg: TripLe
     }
     val read = GoneWays.known[asked].takeIf { reading }
     val guess = read?.first.takeIf { noted == null && said == null && !planned }
-    val way = noted ?: said ?: guess ?: Way.DRIVE
+    val way = said ?: noted ?: guess ?: Way.DRIVE
     // How long and far: the footprints' line's own, else the routers' for a planned one, else the footprints' between the stops.
     val by = way.by
     if (planned && track == null && by != null) LaunchedEffect(leg.from, leg.to, by) { Legs.work(Triple(leg.from, leg.to, by), container.placeSearch) }
@@ -190,7 +193,7 @@ private fun LegRow(container: AppContainer, footprints: Footprints?, leg: TripLe
                     },
                     onClick = {
                         dismiss()
-                        scope.launch { chooseWay(container, trip, leg, choice, noted) }
+                        scope.launch { chooseWay(container, leg, choice, noted) }
                     },
                 )
             }
@@ -234,24 +237,17 @@ internal fun wayIcon(way: Way): ImageVector = when (way) {
 }
 
 /**
- * Notes how [leg] was gone, as the owner chose: on the stop it leads to (`reachedBy`, by road unless
- * it says), and, in [trip], a train, flight or crossing as its leg not driven, its route drawn so; a
- * way by road again takes that note away ([noted] being the trip's).
+ * Notes how [leg] was gone, as the owner chose, on the stop it leads to (`reachedBy`, by road unless
+ * it says), which every map and playback takes over [trip]'s own note for the leg ([noted]): driving
+ * is said outright where that note says otherwise.
  */
-private suspend fun chooseWay(container: AppContainer, trip: TripRecord?, leg: TripLeg, way: Way, noted: Way?) {
-    val reachedBy = way.value.takeUnless { way == Way.DRIVE }
-    if (reachedBy != leg.stop.reachedBy) {
-        if (leg.stop.stop) {
-            val opened = Plugins.stopAsMoment(container, leg.stop.uid)
-            if (opened != null) container.saveEntry(keptEntry(opened.copy(reachedBy = reachedBy), null, placeChanged = false), null)
-        } else {
-            container.repository.moments.value.firstOrNull { it.uid == leg.stop.uid }?.let { container.updateLocal(it.copy(reachedBy = reachedBy), null) }
-        }
-    }
-    val from = leg.fromPlace
-    val to = leg.stop.place
-    if (trip != null && from != null && to != null) {
-        val straight = way.value.takeIf { way == Way.TRAIN || way == Way.PLANE || way == Way.FERRY }
-        if (straight != noted?.value) container.repository.setStraightLeg(trip.id, from, to, straight)
+private suspend fun chooseWay(container: AppContainer, leg: TripLeg, way: Way, noted: Way?) {
+    val reachedBy = way.value.takeUnless { way == Way.DRIVE && (noted == null || noted == Way.DRIVE) }
+    if (reachedBy == leg.stop.reachedBy) return
+    if (leg.stop.stop) {
+        val opened = Plugins.stopAsMoment(container, leg.stop.uid)
+        if (opened != null) container.saveEntry(keptEntry(opened.copy(reachedBy = reachedBy), null, placeChanged = false), null)
+    } else {
+        container.repository.moments.value.firstOrNull { it.uid == leg.stop.uid }?.let { container.updateLocal(it.copy(reachedBy = reachedBy), null) }
     }
 }

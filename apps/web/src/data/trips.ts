@@ -1,5 +1,5 @@
 import { defineTrips, type TripDefinition } from '@hyoban/trip-map'
-import type { TripRecord } from '@hyoban/data-spec'
+import { travelModeOf, type TripRecord } from '@hyoban/data-spec'
 import { readTripIds, readTripRecords } from './store.ts'
 
 // Each trip (a collection in data/collections, or data/trips in the first layout) plays back every located Moment between `start` and `end`
@@ -32,8 +32,9 @@ function toDefinition(record: TripRecord): TripDefinition {
     ...(record.endAt === undefined ? {} : { endAt: record.endAt }),
     straightLegs: record.straightLegs.map(({ from, to, by }) => [from, to, by] as const),
     title: record.title,
-    waypoints: record.waypoints.map(({ at, place }) => ({
+    waypoints: record.waypoints.map(({ at, place, by }) => ({
       ...(at === undefined ? {} : { at }),
+      ...(by ? { by: travelModeOf(by) } : {}),
       location: place,
     })),
   }

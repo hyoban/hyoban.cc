@@ -5,6 +5,7 @@ import {
   groupMomentsByLocation,
   isInTrip,
   type MapLocation,
+  type TravelMode,
   type TripRoute,
 } from '@hyoban/trip-map'
 import type { CollectionEntry } from 'astro:content'
@@ -13,6 +14,7 @@ import { getAssetUrl, getFrameSources, getResizedSources } from '@/asset-url'
 import { locations, type LocationId } from '@/data/locations'
 import {
   isMomentShown,
+  travelModeOf,
   type MomentCost,
   type MomentFood,
   type MomentMedia,
@@ -86,6 +88,8 @@ export type Moment = {
   planned?: true
   /** A planned one its owner settled: its dashed line drawn whole, a lock before 计划. */
   locked?: true
+  /** How it was reached from the place before it, when it says: its leg on the trip's map. */
+  reachedBy?: TravelMode
   /** How it was reached from the record before it, when not by road or the record says by what. */
   ride?: RecordRide
   text: string
@@ -585,6 +589,7 @@ function resolveMoment(entry: MomentEntry): Moment | undefined {
     ...(record.order === undefined ? {} : { order: record.order }),
     ...(record.planned ? { planned: true as const } : {}),
     ...(record.planned && record.locked ? { locked: true as const } : {}),
+    ...(record.reachedBy ? { reachedBy: travelModeOf(record.reachedBy) } : {}),
     ...rideField(record.uid),
     text: record.text,
     uid: record.uid,

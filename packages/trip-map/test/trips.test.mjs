@@ -205,12 +205,50 @@ test('counts no driving for a trip taken only by train', () => {
           end: '2026-05-01',
           id: 'bus',
           start: '2026-05-01',
-          straightLegs: [['hefei', 'nanjing', 'bus']],
+          straightLegs: [['hefei', 'nanjing', 'car']],
           title: 'x',
         },
       ]),
     /Invalid straight leg/,
   )
+})
+
+test("takes the way a record says it was reached over the trip's note", () => {
+  const moments = [
+    { dateKey: '2026-05-01', id: 'hefei', locations: [hefei], occurredAt: '2026-05-01T09:00' },
+    {
+      dateKey: '2026-05-01',
+      id: 'nanjing',
+      locations: [nanjing],
+      occurredAt: '2026-05-01T12:00',
+      reachedBy: 'bus',
+    },
+    { dateKey: '2026-05-02', id: 'rizhao', locations: [rizhao], occurredAt: '2026-05-02T12:00' },
+  ]
+  const route = { coordinates: [[118, 32]], distance: 180_000, duration: 7200 }
+  const trip = buildTrip(
+    {
+      end: '2026-05-02',
+      id: 'trip',
+      start: '2026-05-01',
+      straightLegs: [['hefei', 'nanjing', 'train']],
+      title: 'Trip',
+      waypoints: [{ at: '2026-05-02T08:00', by: 'metro', location: 'hefei' }],
+    },
+    moments,
+    { resolveLocation: resolve, routes: { [getLegKey(hefei, nanjing)]: route } },
+  )
+
+  assert.deepEqual(
+    trip.legs.map((leg) => [leg.from.id, leg.to.id, leg.by, leg.route === route]),
+    [
+      ['hefei', 'nanjing', 'bus', true],
+      ['nanjing', 'hefei', 'metro', false],
+      ['hefei', 'rizhao', 'car', false],
+    ],
+  )
+  // A bus follows the roads but isn't driving.
+  assert.equal(trip.drivingKm, Math.round(getDistanceKm(hefei, rizhao)))
 })
 
 test('drives back the same way along the outbound route, reversed', () => {

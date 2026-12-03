@@ -38,7 +38,6 @@ import cc.hyoban.moments.data.spec.Cover
 import cc.hyoban.moments.data.spec.Visibility
 import cc.hyoban.moments.data.things.Checkins
 import cc.hyoban.moments.core.logWarning
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -1123,43 +1122,6 @@ class MomentsRepository(
                 planned = planned ?: Entries.isPlanned(base),
             ).let { edited -> withBounds(edited, from, to) }
             val same = made == null && JsonObjectsEqualApartFrom(base, edited, "updatedAt")
-            changedTrips = if (same) changedTrips - id else changedTrips + (id to edited)
-            local.writeChangedTrips(changedTrips)
-            showTrips()
-            publish()
-        }
-    }
-
-    /**
-     * Notes how the trip [id] goes from the place [from] to the place [to]: by train, air or water
-     * ([by] `train`, `plane`, `ferry`), a leg not driven that its route draws so, or by road again
-     * (null), the leg's note gone; kept on the phone until published, as any change to a trip.
-     */
-    suspend fun setStraightLeg(id: String, from: String, to: String, by: String?) = lock.withLock {
-        val local = checkNotNull(local) { "No store for the phone's changes" }
-        withContext(io) {
-            val made = changedTrips[id]?.takeIf { apiTrips.none { it.id == id } }
-            val base = changedTrips[id] ?: Entries.collectionOf(
-                apiTrips.firstOrNull { it.id == id } ?: error("Unknown trip $id"),
-                _records.value.collections[id],
-            )
-            val route = base["route"] as? JsonObject
-            val legs = (route?.get("straightLegs") as? JsonArray).orEmpty().filterNot { leg ->
-                val o = leg as? JsonObject
-                (o?.get("from") as? JsonPrimitive)?.content == from && (o.get("to") as? JsonPrimitive)?.content == to
-            } + listOfNotNull(by?.let { way ->
-                JsonObject(mapOf("from" to JsonPrimitive(from), "to" to JsonPrimitive(to), "by" to JsonPrimitive(way)))
-            })
-            val sameWayBack = route?.get("sameWayBack") ?: JsonArray(emptyList())
-            val now = recordTime()
-            val edited = JsonObject(
-                base + mapOf(
-                    "route" to JsonObject(mapOf("straightLegs" to JsonArray(legs), "sameWayBack" to sameWayBack)),
-                    "updatedAt" to JsonPrimitive(now),
-                ),
-            )
-            val site = apiTrips.firstOrNull { it.id == id }?.let { Entries.collectionOf(it, _records.value.collections[id]) }
-            val same = made == null && site != null && JsonObjectsEqualApartFrom(site, edited, "updatedAt")
             changedTrips = if (same) changedTrips - id else changedTrips + (id to edited)
             local.writeChangedTrips(changedTrips)
             showTrips()

@@ -72,9 +72,10 @@ A **trip** is a collection. It takes the entries in its span (adjusted by `inclu
 `exclude`), its waypoints (entries with a place and no parts) and its public check-ins with
 a place, ordered by time.
 
-- A stop reached by `train`, `plane` or `ferry` makes the leg from the stop before it a
-  straight leg of that kind, beside the trip's own `straightLegs`. Bus and metro legs follow the
-  roads, as driving does.
+- Each leg takes the way of the record it reaches (a waypoint's `by` in the trip's first shape),
+  else the trip's own `straightLegs` note for that pair of places either way round, else
+  driving. Driving, walking, cycling and bus legs follow the road route; metro, plane and ferry
+  legs are straight; train legs follow the rails.
 
 - Its bills are the public bill entries in its span, by time alone. A bill names no trip.
   The trip's page lists them among its Moments with what they spent.

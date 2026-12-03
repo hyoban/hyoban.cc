@@ -25,10 +25,14 @@ const CLEAR_SIZE = 20
 const LAYER_IDS = [STOPS_CLEAR_ID, STOPS_ID, ACTIVE_ROUTE_ID, ROUTE_ID, PLANNED_ID]
 
 const TRAVEL_ICONS: Record<TravelMode, IconName> = {
+  bike: 'bike',
+  bus: 'bus',
   car: 'car-front',
   ferry: 'ship',
+  metro: 'tram-front',
   plane: 'plane',
   train: 'train-front',
+  walk: 'footprints',
 }
 
 export type StopState = 'current' | 'upcoming' | 'visited'

@@ -57,7 +57,7 @@ class TransitTest {
     }
 
     @Test
-    fun `a trip takes the ways its stops say they were flown or gone by train, the rest by road`() {
+    fun `a trip's waypoints say how each was reached, the trip keeping only its own notes`() {
         fun stop(uid: String, at: String, place: String, by: String? = null) = buildJsonObject {
             put("uid", uid)
             put("at", at)
@@ -76,10 +76,8 @@ class TransitTest {
                 stop("01HZ4V2M00AAAAAAAAAAAAAAS4", "2030-01-03T09:00:00+08:00", "p-d", "train"),
             ),
         )
-        assertEquals(
-            listOf(Triple("p-a", "p-b", TravelMode.PLANE), Triple("p-c", "p-d", TravelMode.TRAIN)),
-            trip.straightLegs.map { Triple(it.from, it.to, it.by) },
-        )
+        assertEquals(listOf(null, TravelMode.PLANE, TravelMode.WALK, TravelMode.TRAIN), trip.waypoints.map { it.by })
+        assertEquals(emptyList(), trip.straightLegs)
     }
 
     @Test

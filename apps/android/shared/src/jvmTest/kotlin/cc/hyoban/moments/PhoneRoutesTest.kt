@@ -61,6 +61,18 @@ class PhoneRoutesTest {
     }
 
     @Test
+    fun `a stop's own way wins over the trip's note, a bus asked for by road and the metro not`() {
+        val legs = legsOf(
+            trip(StraightLeg("a", "b", TravelMode.TRAIN), StraightLeg("b", "c", TravelMode.FERRY)),
+            listOf(a, b.copy(by = TravelMode.BUS), c.copy(by = TravelMode.METRO), d.copy(by = TravelMode.DRIVE)),
+        )
+        assertEquals(listOf(TravelMode.BUS, TravelMode.METRO, null), legs.map { it.by })
+        assertEquals(legKey(a.place, b.place), requestOf(legs[0])?.key)
+        assertEquals(null, requestOf(legs[1]))
+        assertEquals(listOf(false, true, false), segmentsOf(legs, emptyMap()).map { it.straight })
+    }
+
+    @Test
     fun `each leg is asked for once, a line kept, no way kept as none, and a failure asked again`() = runTest {
         val file = File(Files.createTempDirectory("routes").toFile(), "phone-routes.json")
         val asked = mutableListOf<String>()

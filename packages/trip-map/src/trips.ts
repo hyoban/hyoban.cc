@@ -7,6 +7,8 @@ import type { MapLocation } from './locations.ts'
  */
 export type TripWaypointDefinition = Readonly<{
   at?: string
+  /** How it was reached from the place before it, when its record says: over `straightLegs`. */
+  by?: TravelMode
   location: string
 }>
 
@@ -29,8 +31,8 @@ export type TripDefinition = Readonly<{
   startAt?: string
   endAt?: string
   /**
-   * Legs between two location ids taken by ferry, plane or train; drawn dashed instead
-   * of along roads. A train leg follows its rail line once one is cached, otherwise straight.
+   * Legs between two location ids noted as not driven, for those whose arriving record
+   * doesn't say how it was reached (a waypoint's or Moment's `by` wins). See `TravelMode`.
    */
   straightLegs?: readonly (readonly [string, string, Exclude<TravelMode, 'car'>])[]
   title: string
@@ -51,7 +53,28 @@ export type TripRoute = Readonly<{
   duration?: number
 }>
 
-export type TravelMode = 'car' | 'ferry' | 'plane' | 'train'
+/**
+ * How a leg was travelled. Car, walking, bike and bus follow the road route; ferry, plane
+ * and metro are drawn straight and dashed; a train follows its rail line once one is
+ * cached, otherwise straight.
+ */
+export type TravelMode = 'bike' | 'bus' | 'car' | 'ferry' | 'metro' | 'plane' | 'train' | 'walk'
+
+const TRAVEL_MODES: readonly TravelMode[] = [
+  'bike',
+  'bus',
+  'car',
+  'ferry',
+  'metro',
+  'plane',
+  'train',
+  'walk',
+]
+
+/** Whether a leg taken this way follows the road route between its places. */
+export function isRoadMode(mode: TravelMode) {
+  return mode === 'car' || mode === 'walk' || mode === 'bike' || mode === 'bus'
+}
 
 export type TripLeg = Readonly<{
   by: TravelMode
@@ -67,9 +90,12 @@ export type TripMoment = Readonly<{
   dateKey: string
   locations: readonly TripLocation[]
   occurredAt: string
+  /** How its first place was reached from the place before it, when it says. */
+  reachedBy?: TravelMode | undefined
 }>
 
 export type TripWaypoint = Readonly<{
+  by?: TravelMode
   dateKey: string
   location: TripLocation
   /** `HH:mm` when the waypoint has its own timestamp. */
@@ -130,8 +156,14 @@ export function defineTrips<const T extends readonly TripDefinition[]>(trips: T)
     }
 
     for (const leg of trip.straightLegs ?? []) {
-      if (leg[0] === leg[1] || !['ferry', 'plane', 'train'].includes(leg[2])) {
+      if (leg[0] === leg[1] || (leg[2] as TravelMode) === 'car' || !TRAVEL_MODES.includes(leg[2])) {
         throw new Error(`Invalid straight leg in trip "${trip.id}".`)
+      }
+    }
+
+    for (const waypoint of trip.waypoints ?? []) {
+      if (waypoint.by !== undefined && !TRAVEL_MODES.includes(waypoint.by)) {
+        throw new Error(`Invalid way to waypoint "${waypoint.location}" in trip "${trip.id}".`)
       }
     }
 
@@ -197,6 +229,7 @@ export function buildTrip<T extends TripMoment>(
       at,
       dateKey: at.slice(0, 10),
       location: resolveLocation(waypoint.location),
+      ...(waypoint.by ? { by: waypoint.by } : {}),
       ...(waypoint.at && waypoint.at.length > 10 ? { time: waypoint.at.slice(11, 16) } : {}),
     })
   }
@@ -224,28 +257,36 @@ export function buildTrip<T extends TripMoment>(
   const trailingWaypoints = waypoints
     .slice(waypointIndex)
     .map(({ at: _at, ...waypoint }) => waypoint)
-  const path = [
+  // Each place in order with how it was reached, when its record says.
+  const reached: { by?: TravelMode | undefined; location: TripLocation }[] = [
     ...stops.flatMap((stop) => [
-      ...stop.waypoints.map((waypoint) => waypoint.location),
-      ...stop.locations,
+      ...stop.waypoints.map((waypoint) => ({ by: waypoint.by, location: waypoint.location })),
+      ...stop.locations.map((location, index) => ({
+        by: index === 0 ? stop.reachedBy : undefined,
+        location,
+      })),
     ]),
-    ...trailingWaypoints.map((waypoint) => waypoint.location),
+    ...trailingWaypoints.map((waypoint) => ({ by: waypoint.by, location: waypoint.location })),
   ]
+  const path = reached.map(({ location }) => location)
   const legs = path.slice(1).map((to, index): TripLeg => {
     const from = path[index]!
+    // What the record reached says, else the trip's note for the pair, else driven.
     const by =
+      reached[index + 1]!.by ??
       (trip.straightLegs ?? []).find(
         ([first, second]) =>
           (first === from.id && second === to.id) || (first === to.id && second === from.id),
-      )?.[2] ?? 'car'
+      )?.[2] ??
+      'car'
     const retraced =
-      by === 'car' &&
+      isRoadMode(by) &&
       (trip.sameWayBack ?? []).some(([first, second]) => first === to.id && second === from.id)
     const outbound = retraced ? routes[getLegKey(to, from)] : undefined
     const route =
       by === 'train'
         ? routes[getTrainLegKey(from, to)]
-        : by !== 'car'
+        : !isRoadMode(by)
           ? undefined
           : outbound
             ? { ...outbound, coordinates: [...outbound.coordinates].reverse() }

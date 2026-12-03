@@ -120,7 +120,7 @@ class PlaybackRoute(segments: List<RouteSegment>) {
 }
 
 /** How a leg is travelled, which the route's head shows: a car, or the leg's train, plane or ferry. */
-enum class Travel { CAR, FERRY, PLANE, TRAIN }
+enum class Travel { CAR, WALK, BIKE, BUS, METRO, FERRY, PLANE, TRAIN }
 
 /** A day of the trip and, when known, its time, `HH:mm`: where the route's clock stands. */
 data class PlaybackClock(val dateKey: String, val day: Int, val time: String?)
@@ -307,6 +307,8 @@ fun tripPlayback(trip: TripRecord, moments: List<MomentRecord>, places: Map<Stri
         previous = at
         places[waypoint.place]?.let { Triple(waypoint.place, it, at) }
     }
+    // How each place was reached when its record says, by its order among the trip's waypoints.
+    val waypointWays = trip.waypoints.filter { it.place in places }.map { it.by }
     var next = 0
     val stopPlaces = mutableListOf<Pair<List<Pair<String, Place>>, List<Pair<String, Place>>>>()
     val stops = moments
@@ -325,13 +327,17 @@ fun tripPlayback(trip: TripRecord, moments: List<MomentRecord>, places: Map<Stri
         }
     val trailing = waypoints.drop(next)
 
-    // Every point in visiting order: each stop's waypoints, then its places; the waypoints after the last.
-    data class Visit(val id: String, val place: Place, val clock: PlaybackClock, val stopIndex: Int, val waypoint: Boolean)
+    // Every point in visiting order: each stop's waypoints, then its places; the waypoints after the
+    // last. Each with how it was reached when its record says: a Moment's first place by its way.
+    data class Visit(val id: String, val place: Place, val clock: PlaybackClock, val stopIndex: Int, val waypoint: Boolean, val by: TravelMode?)
+    var passed = 0
     val visits = stops.flatMapIndexed { index, stop ->
         val (before, own) = stopPlaces[index]
-        before.mapIndexed { n, (id, place) -> Visit(id, place, stop.waypoints[n].clock, index, true) } +
-            own.map { (id, place) -> Visit(id, place, PlaybackClock(stop.moment.dateKey, stop.day, timeOf(stop.moment.occurredAt)), index, false) }
-    } + trailing.map { (id, place, at) -> Visit(id, place, clockOf(trip.start, at), stops.size, true) }
+        before.mapIndexed { n, (id, place) -> Visit(id, place, stop.waypoints[n].clock, index, true, waypointWays[passed++]) } +
+            own.mapIndexed { n, (id, place) ->
+                Visit(id, place, PlaybackClock(stop.moment.dateKey, stop.day, timeOf(stop.moment.occurredAt)), index, false, TravelMode.of(stop.moment.reachedBy).takeIf { n == 0 })
+            }
+    } + trailing.map { (id, place, at) -> Visit(id, place, clockOf(trip.start, at), stops.size, true, waypointWays[passed++]) }
 
     val line = segments.ifEmpty {
         if (visits.size > 1) listOf(RouteSegment(visits.map { it.place.longitude to it.place.latitude }, straight = false)) else emptyList()
@@ -342,13 +348,17 @@ fun tripPlayback(trip: TripRecord, moments: List<MomentRecord>, places: Map<Stri
         at = route.reach(visit.place.longitude to visit.place.latitude, at)
         PlaybackPoint(visit.id, visit.place, visit.clock, visit.stopIndex, visit.waypoint, at)
     }
-    // A leg by train, plane or ferry where the trip says so, either way round; else driven.
-    val modes = points.zipWithNext { from, to ->
-        when (trip.straightLegs.firstOrNull { (it.from == from.id && it.to == to.id) || (it.from == to.id && it.to == from.id) }?.by) {
+    // As the place reached says, else as the trip's route notes either way round, else driven.
+    val modes = visits.zipWithNext { from, to ->
+        when (to.by ?: trip.straightLegs.firstOrNull { (it.from == from.id && it.to == to.id) || (it.from == to.id && it.to == from.id) }?.by) {
+            TravelMode.WALK -> Travel.WALK
+            TravelMode.BIKE -> Travel.BIKE
+            TravelMode.BUS -> Travel.BUS
+            TravelMode.METRO -> Travel.METRO
             TravelMode.FERRY -> Travel.FERRY
             TravelMode.PLANE -> Travel.PLANE
             TravelMode.TRAIN -> Travel.TRAIN
-            null -> Travel.CAR
+            TravelMode.DRIVE, null -> Travel.CAR
         }
     }
     return TripPlayback(route, points, stops, slidesOf(stops), modes)

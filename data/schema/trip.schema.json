@@ -59,6 +59,19 @@
           "place": {
             "type": "string",
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "by": {
+            "type": "string",
+            "enum": [
+              "drive",
+              "walk",
+              "bike",
+              "bus",
+              "metro",
+              "train",
+              "plane",
+              "ferry"
+            ]
           }
         },
         "required": [
