@@ -19,6 +19,7 @@ import {
   getDayPlaces,
   isRoadMode,
   type Trip,
+  type TripLocation,
   type TripMoment,
   type TripStop,
   type TripWaypoint,
@@ -77,20 +78,32 @@ export function shapeTripData<T extends TripMoment>(
   options: ShapeTripOptions<T>,
 ): TripData {
   const messages = options.messages ?? zhCN
+  // Each place where the route passes it, in `path` order: one recorded on board a ride
+  // sits along the ride's line rather than where it names.
+  let passed = 0
+  const onRoute = (location: TripLocation) =>
+    toTripPlace({ ...location, ...pick(trip.path[passed++]) })
+  const onRouteWaypoint = (waypoint: TripWaypoint) =>
+    toTripWaypoint(trip.start, {
+      ...waypoint,
+      location: { ...waypoint.location, ...pick(trip.path[passed++]) },
+    })
   const stops = trip.stops.map((stop): TripDataStop => {
     const { images, time, video, ...details } = options.describeStop(stop)
+    const waypoints = stop.waypoints.map(onRouteWaypoint)
 
     return {
       ...details,
       images: images.map(toTripImage),
       dateKey: stop.dateKey,
       day: getDayOffset(trip.start, stop.dateKey) + 1,
-      places: stop.locations.map(toTripPlace),
+      places: stop.locations.map(onRoute),
       ...(time === undefined ? {} : { time }),
       ...(video === undefined ? {} : { video }),
-      waypoints: stop.waypoints.map((waypoint) => toTripWaypoint(trip.start, waypoint)),
+      waypoints,
     }
   })
+  const trailingWaypoints = trip.trailingWaypoints.map(onRouteWaypoint)
 
   return {
     covers: options.covers.map(toTripImage),
@@ -108,9 +121,7 @@ export function shapeTripData<T extends TripMoment>(
     start: trip.start,
     stops,
     title: trip.title,
-    trailingWaypoints: trip.trailingWaypoints.map((waypoint) =>
-      toTripWaypoint(trip.start, waypoint),
-    ),
+    trailingWaypoints,
     weather: getTripWeather(trip, options.weather, messages),
   }
 }
@@ -320,6 +331,11 @@ export function getMapStats(
 
 function getYear(dateKey: string) {
   return Number(dateKey.slice(0, 4))
+}
+
+/** A place's coordinates alone, if it has one. */
+function pick(location: MapLocation | undefined) {
+  return location ? { latitude: location.latitude, longitude: location.longitude } : {}
 }
 
 function toTripPlace(location: MapLocation) {

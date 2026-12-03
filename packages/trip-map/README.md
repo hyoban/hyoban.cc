@@ -94,7 +94,9 @@ is open.
    not driven) and `sameWayBack` legs. A waypoint's `by`, or a post's `reachedBy`, says how
    its place was reached and wins over `straightLegs`: car, walk, bike and bus follow the
    roads; a plane flies its great circle; ferry and metro go straight; a train follows its
-   rail line. All but the road ones are dashed.
+   rail line. All but the road ones are dashed. A `ride` (`departs`, `arrives`) on a waypoint
+   or post puts what was recorded during it along the ride's line, by time, instead of
+   bending the line to its place.
 
    ```ts
    import { defineLocations, defineTrips } from '@hyoban/trip-map'

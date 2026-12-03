@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.trips
 
+import cc.hyoban.moments.data.transit.Transit
 import cc.hyoban.moments.ui.components.TooltipIconButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyListState
@@ -1476,11 +1477,14 @@ data class TripLeg(
  */
 fun tripLegs(stops: List<PlanStop>, nextDayOnly: Boolean = false): Map<String, TripLeg> {
     val millis = { at: String -> runCatching { OffsetDateTime.parse(at).toInstant().toEpochMilli() }.getOrNull() }
-    val ordered = stops.sortedWith(compareBy({ it.at.take(10) }, { millis(it.at) }))
+    val ordered = stops.sortedWith(compareBy({ it.at.take(10) }, { millis(it.at) })).filter { it.fix != null }
+    // What was recorded on board a ride has no way of its own: the ride's goes from where it left.
+    val board = Transit.onBoard(ordered.map { Transit.millisOf(it.at) }, ordered.map { Transit.of(it.parts?.get("transit") as? JsonObject)?.window })
     val legs = mutableMapOf<String, TripLeg>()
     var before: PlanStop? = null
-    ordered.forEach { stop ->
-        val at = stop.fix ?: return@forEach
+    ordered.forEachIndexed { index, stop ->
+        if (index in board) return@forEachIndexed
+        val at = stop.fix ?: return@forEachIndexed
         // Where the stop before is further back than the night before, on a timeline that asks, no way is drawn.
         val near = { last: PlanStop ->
             !nextDayOnly || runCatching { !LocalDate.parse(last.at.take(10)).plusDays(1).isBefore(LocalDate.parse(stop.at.take(10))) }.getOrDefault(false)

@@ -936,10 +936,13 @@ export function collectionToTrip(collection: Collection, entries: readonly Entry
       mark.at.length === 10 && previous !== undefined && previous.slice(0, 10) === mark.at
     previous = follows ? previous : mark.at
 
+    const ride = getRideTimes(mark)
+
     return {
       ...(follows ? {} : { at: mark.at }),
       place: mark.place!,
       ...(mark.reachedBy ? { by: mark.reachedBy } : {}),
+      ...(ride ? { ride } : {}),
     }
   })
 
@@ -960,6 +963,18 @@ export function collectionToTrip(collection: Collection, entries: readonly Entry
     createdAt: collection.createdAt,
     updatedAt: collection.updatedAt,
   }
+}
+
+/**
+ * When the ride that reached [entry] left and arrived, as its public `transit` part says:
+ * what was recorded between the two was on board. Undefined without a departure.
+ */
+export function getRideTimes(entry: Entry) {
+  const transit = getPublicEntry(entry)?.parts.transit
+
+  return transit?.departs
+    ? { departs: transit.departs, ...(transit.arrives ? { arrives: transit.arrives } : {}) }
+    : undefined
 }
 
 function compareAt(a: string, b: string) {

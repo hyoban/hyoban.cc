@@ -320,6 +320,7 @@ object Entries {
                 if (!follows) put("at", at)
                 put("place", mark.string("place"))
                 mark["reachedBy"]?.let { put("by", it) }
+                rideTimes(mark)?.let { put("ride", it) }
             }
         }
         val span = collection.getValue("span").jsonObject
@@ -370,6 +371,19 @@ object Entries {
      * Whether an entry is a check-in the public sees, as the spec's `isPublicCheckin`: the entry
      * not private, nor its check-in by its own say.
      */
+    /**
+     * When the ride that reached [entry] left and arrived, as the spec's `getRideTimes`: its public
+     * `transit` part's `departs` and `arrives`; null without a departure.
+     */
+    fun rideTimes(entry: JsonObject): JsonObject? {
+        val transit = entry.entryPart("transit")?.takeIf { entry.visibility() != Visibility.PRIVATE && it.visibility() != Visibility.PRIVATE } ?: return null
+        val departs = transit["departs"] ?: return null
+        return buildJsonObject {
+            put("departs", departs)
+            transit["arrives"]?.let { put("arrives", it) }
+        }
+    }
+
     fun isPublicCheckin(entry: JsonObject): Boolean {
         val checkin = entry.entryPart("checkin") ?: return false
         return entry.visibility() != Visibility.PRIVATE && checkin.visibility() != Visibility.PRIVATE

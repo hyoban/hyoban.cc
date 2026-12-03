@@ -353,3 +353,58 @@ test('flies a plane leg along its great circle', () => {
   assert.deepEqual(trip.legs[0].route.coordinates, getGreatCircle(hefei, rizhao))
   assert.equal(trip.drivingKm, 0)
 })
+
+test('draws what was recorded on board along the ride, not bending the line to it', () => {
+  const moments = [
+    { dateKey: '2026-05-01', id: 'a', locations: [hefei], occurredAt: '2026-05-01T09:00:00Z' },
+    // Posted in the air, naming a place off the way.
+    { dateKey: '2026-05-01', id: 'm', locations: [nanjing], occurredAt: '2026-05-01T10:30:00Z' },
+    {
+      dateKey: '2026-05-01',
+      id: 'b',
+      locations: [rizhao],
+      occurredAt: '2026-05-01T12:30:00Z',
+      reachedBy: 'plane',
+      ride: { departs: '2026-05-01T10:00:00Z', arrives: '2026-05-01T12:00:00Z' },
+    },
+  ]
+  const trip = buildTrip(
+    { end: '2026-05-01', id: 'trip', start: '2026-05-01', title: 'Trip' },
+    moments,
+    {
+      resolveLocation: resolve,
+    },
+  )
+  const arc = getGreatCircle(hefei, rizhao)
+  const [longitude, latitude] = [trip.path[1].longitude, trip.path[1].latitude]
+
+  assert.equal(trip.path[1].id, 'nanjing')
+  assert.ok(Math.abs(latitude - nanjing.latitude) > 0.3, 'not where it names')
+  // A quarter of the way, along the arc.
+  const after = arc.findIndex(([x]) => x > longitude)
+  const [[x0, y0], [x1, y1]] = [arc[after - 1], arc[after]]
+  assert.ok(Math.abs(y0 + ((y1 - y0) * (longitude - x0)) / (x1 - x0) - latitude) < 1e-6)
+  assert.ok(after > 1 && after < 5)
+  assert.deepEqual(
+    trip.legs.map((leg) => [leg.by, leg.ride?.from.id, leg.ride?.to.id]),
+    [
+      ['plane', 'hefei', 'rizhao'],
+      ['plane', 'hefei', 'rizhao'],
+    ],
+  )
+  assert.deepEqual(trip.legs[0].route.coordinates.at(-1), trip.legs[1].route.coordinates[0])
+
+  // Without the ride's times nothing can say it was on board.
+  const { ride: _ride, ...untimed } = moments[2]
+  const plain = buildTrip(
+    { end: '2026-05-01', id: 'trip', start: '2026-05-01', title: 'Trip' },
+    [moments[0], moments[1], untimed],
+    { resolveLocation: resolve },
+  )
+
+  assert.deepEqual(plain.path[1], nanjing)
+  assert.deepEqual(
+    plain.legs.map((leg) => leg.by),
+    ['car', 'plane'],
+  )
+})

@@ -18,6 +18,7 @@ import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.data.spec.Place
 import cc.hyoban.moments.data.spec.entryPart
 import cc.hyoban.moments.data.transit.Transit
+import cc.hyoban.moments.data.transit.ride
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.LocalSettings
 import cc.hyoban.moments.ui.compose.AddChip
@@ -73,9 +74,7 @@ private fun rideTimes(ride: Transit): String? {
     }
 }
 
-/** The ride a Moment carries among its other parts. */
-private fun rideOf(moment: MomentRecord): Transit? =
-    Transit.of((moment.extra[Entries.OTHER_PARTS] as? JsonObject)?.get("transit") as? JsonObject)
+private fun rideOf(moment: MomentRecord): Transit? = moment.ride
 
 /**
  * What changed of the ride a record was reached by, field by field, each drawn as the way it was

@@ -6,6 +6,8 @@ import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.data.spec.Place
 import cc.hyoban.moments.data.spec.TravelMode
 import cc.hyoban.moments.data.spec.TripRecord
+import cc.hyoban.moments.data.transit.Transit
+import cc.hyoban.moments.data.transit.ride
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.PI
@@ -307,8 +309,12 @@ fun tripPlayback(trip: TripRecord, moments: List<MomentRecord>, places: Map<Stri
         previous = at
         places[waypoint.place]?.let { Triple(waypoint.place, it, at) }
     }
-    // How each place was reached when its record says, by its order among the trip's waypoints.
-    val waypointWays = trip.waypoints.filter { it.place in places }.map { it.by }
+    // How each place was reached and the ride that did when its record says, and when it was to
+    // the minute, by its order among the trip's waypoints.
+    val known = trip.waypoints.filter { it.place in places }
+    val waypointWays = known.map { it.by }
+    val waypointTimes = known.map { Transit.millisOf(it.at) }
+    val waypointRides = known.map { Transit.of(it.ride)?.window }
     var next = 0
     val stopPlaces = mutableListOf<Pair<List<Pair<String, Place>>, List<Pair<String, Place>>>>()
     val stops = moments
@@ -329,28 +335,68 @@ fun tripPlayback(trip: TripRecord, moments: List<MomentRecord>, places: Map<Stri
 
     // Every point in visiting order: each stop's waypoints, then its places; the waypoints after the
     // last. Each with how it was reached when its record says: a Moment's first place by its way.
-    data class Visit(val id: String, val place: Place, val clock: PlaybackClock, val stopIndex: Int, val waypoint: Boolean, val by: TravelMode?)
+    data class Visit(
+        val id: String,
+        val place: Place,
+        val clock: PlaybackClock,
+        val stopIndex: Int,
+        val waypoint: Boolean,
+        val by: TravelMode?,
+        val time: Long?,
+        val ride: Pair<Long, Long?>?,
+    )
     var passed = 0
     val visits = stops.flatMapIndexed { index, stop ->
         val (before, own) = stopPlaces[index]
-        before.mapIndexed { n, (id, place) -> Visit(id, place, stop.waypoints[n].clock, index, true, waypointWays[passed++]) } +
-            own.mapIndexed { n, (id, place) ->
-                Visit(id, place, PlaybackClock(stop.moment.dateKey, stop.day, timeOf(stop.moment.occurredAt)), index, false, TravelMode.of(stop.moment.reachedBy).takeIf { n == 0 })
-            }
-    } + trailing.map { (id, place, at) -> Visit(id, place, clockOf(trip.start, at), stops.size, true, waypointWays[passed++]) }
+        before.mapIndexed { n, (id, place) ->
+            Visit(id, place, stop.waypoints[n].clock, index, true, waypointWays[passed], waypointTimes[passed], waypointRides[passed++])
+        } + own.mapIndexed { n, (id, place) ->
+            val first = n == 0
+            Visit(
+                id, place, PlaybackClock(stop.moment.dateKey, stop.day, timeOf(stop.moment.occurredAt)), index, false,
+                TravelMode.of(stop.moment.reachedBy).takeIf { first }, Transit.millisOf(stop.moment.occurredAt), stop.moment.ride?.window.takeIf { first },
+            )
+        }
+    } + trailing.map { (id, place, at) ->
+        Visit(id, place, clockOf(trip.start, at), stops.size, true, waypointWays[passed], waypointTimes[passed], waypointRides[passed++])
+    }
+    // What was recorded on board a ride is passed by the line, along the ride at its share of the ride's time.
+    val board = Transit.onBoard(visits.map { it.time }, visits.map { it.ride })
+    val ends = visits.indices.filterNot { it in board }
 
     val line = segments.ifEmpty {
-        if (visits.size > 1) listOf(RouteSegment(visits.map { it.place.longitude to it.place.latitude }, straight = false)) else emptyList()
+        if (ends.size > 1) listOf(RouteSegment(ends.map { visits[it].place.let { place -> place.longitude to place.latitude } }, straight = false)) else emptyList()
     }
     val route = PlaybackRoute(line)
+    val reached = DoubleArray(visits.size)
     var at = 0.0
-    val points = visits.map { visit ->
-        at = route.reach(visit.place.longitude to visit.place.latitude, at)
-        PlaybackPoint(visit.id, visit.place, visit.clock, visit.stopIndex, visit.waypoint, at)
+    ends.forEach { index ->
+        at = route.reach(visits[index].place.longitude to visits[index].place.latitude, at)
+        reached[index] = at
     }
-    // As the place reached says, else as the trip's route notes either way round, else driven.
-    val modes = visits.zipWithNext { from, to ->
-        when (to.by ?: trip.straightLegs.firstOrNull { (it.from == from.id && it.to == to.id) || (it.from == to.id && it.to == from.id) }?.by) {
+    // The ride each one on board was on, by where it left and arrived.
+    val rideOf = board.associateWith { index -> (ends.lastOrNull { it < index } ?: 0) to (ends.firstOrNull { it > index } ?: index) }
+    board.forEach { index ->
+        val (from, to) = rideOf.getValue(index)
+        val (start, arrives) = visits[to].ride ?: (0L to null)
+        val end = arrives ?: visits[to].time ?: start
+        val share = if (end > start) ((visits[index].time ?: start) - start).toDouble() / (end - start) else 0.0
+        reached[index] = reached[from] + (reached[to] - reached[from]) * share.coerceIn(0.0, 1.0)
+    }
+    val points = visits.mapIndexed { index, visit ->
+        val place = if (index in board) {
+            route.line(reached[index], reached[index]).first().let { (longitude, latitude) -> visit.place.copy(latitude = latitude, longitude = longitude) }
+        } else {
+            visit.place
+        }
+        PlaybackPoint(visit.id, place, visit.clock, visit.stopIndex, visit.waypoint, reached[index])
+    }
+    // As the place reached says, else as the trip's route notes either way round, else driven; a
+    // ride's legs past what was on board as the whole ride.
+    val modes = visits.indices.toList().zipWithNext { fromIndex, toIndex ->
+        val (from, to) = rideOf[toIndex] ?: rideOf[fromIndex] ?: (fromIndex to toIndex)
+        val (left, came) = visits[from] to visits[to]
+        when (came.by ?: trip.straightLegs.firstOrNull { (it.from == left.id && it.to == came.id) || (it.from == came.id && it.to == left.id) }?.by) {
             TravelMode.WALK -> Travel.WALK
             TravelMode.BIKE -> Travel.BIKE
             TravelMode.BUS -> Travel.BUS

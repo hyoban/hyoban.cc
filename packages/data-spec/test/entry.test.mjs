@@ -136,6 +136,10 @@ test('a trip takes the way each stop says it was reached, over its own notes', (
       ['station', 'train'],
     ],
   )
+  assert.deepEqual(trip.waypoints[1].ride, {
+    departs: '2026-10-29T08:00:00+08:00',
+    arrives: '2026-10-29T10:00:00+08:00',
+  })
   // The note stays for a leg whose record says nothing; trip-map takes the record's word first.
   assert.deepEqual(trip.straightLegs, [{ from: 'hotel', to: 'museum', by: 'ferry' }])
 })

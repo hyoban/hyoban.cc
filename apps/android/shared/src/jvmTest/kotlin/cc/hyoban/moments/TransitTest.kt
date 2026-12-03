@@ -81,6 +81,18 @@ class TransitTest {
     }
 
     @Test
+    fun `what was recorded between a ride's departure and arrival was on board, given where it left`() {
+        val minute = 60_000L
+        // Left at 10, arrived at 12: the records at 10:30 and 11:00 were on board, not the one at 9.
+        assertEquals(setOf(1, 2), Transit.onBoard(listOf(0L, 90 * minute, 120 * minute, 210 * minute), listOf(null, null, null, 60 * minute to 180 * minute)))
+        // Without an arrival the ride lasts until the record it reached; a day alone is never on board.
+        assertEquals(setOf(1), Transit.onBoard(listOf(0L, 90 * minute, 150 * minute), listOf(null, null, 60 * minute to null)))
+        assertEquals(emptySet(), Transit.onBoard(listOf(0L, null, 150 * minute), listOf(null, null, 60 * minute to null)))
+        // Nothing before it to leave from.
+        assertEquals(emptySet(), Transit.onBoard(listOf(90 * minute, 150 * minute), listOf(null, 60 * minute to null)))
+    }
+
+    @Test
     fun `a bus goes by road and the metro by no router`() {
         assertEquals(Routers.By.DRIVE, Way.of("bus")?.by)
         assertEquals(Way.METRO, Way.of("metro"))

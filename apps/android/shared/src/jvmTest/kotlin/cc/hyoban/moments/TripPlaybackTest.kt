@@ -1,5 +1,6 @@
 package cc.hyoban.moments
 
+import cc.hyoban.moments.data.spec.Entries
 import cc.hyoban.moments.data.spec.MomentMedia
 import cc.hyoban.moments.data.spec.MediaType
 import cc.hyoban.moments.data.spec.MomentRecord
@@ -8,6 +9,7 @@ import cc.hyoban.moments.data.spec.StraightLeg
 import cc.hyoban.moments.data.spec.TravelMode
 import cc.hyoban.moments.data.spec.TripRecord
 import cc.hyoban.moments.data.spec.Waypoint
+import cc.hyoban.moments.data.transit.Transit
 import cc.hyoban.moments.data.trips.PlaybackClock
 import cc.hyoban.moments.data.trips.PlaybackRoute
 import cc.hyoban.moments.data.trips.PlaybackSlide
@@ -21,6 +23,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.JsonObject
 
 /** A trip is played back as the site plays it: its cards, its pacing, and a route that never stops. */
 class TripPlaybackTest {
@@ -75,6 +78,25 @@ class TripPlaybackTest {
         val said = moments.map { if (it.uid == "4") it.copy(reachedBy = "plane") else if (it.uid == "2") it.copy(reachedBy = "bus") else it }
         val ways = tripPlayback(trip.copy(waypoints = listOf(Waypoint("2026-10-02T08:00:00+08:00", "w", TravelMode.WALK))), said, places, listOf(out, back))
         assertEquals(listOf(Travel.WALK, Travel.BUS, Travel.CAR, Travel.PLANE), (0..3).map(ways::travel))
+    }
+
+    @Test
+    fun `what was recorded on board a flight is passed along it, not bent to`() {
+        val ride = Transit(departs = "2026-10-02T11:30:00+08:00", arrives = "2026-10-02T17:30:00+08:00").part()!!
+        val flown = moments.map {
+            if (it.uid == "3") it.copy(reachedBy = "plane", extra = JsonObject(mapOf(Entries.OTHER_PARTS to JsonObject(mapOf("transit" to ride))))) else it
+        }
+        val untouched = tripPlayback(trip, moments, places, listOf(out, back))
+        val ways = tripPlayback(trip, flown, places, listOf(out, back))
+        // Moment 2 (b, 10:00) is before the departure; moment n has no place. Nothing between, so nothing moves.
+        assertEquals(untouched.points.map { it.at }, ways.points.map { it.at })
+
+        val onBoard = flown.map { if (it.uid == "2") it.copy(occurredAt = "2026-10-02T13:00:00+08:00") else it }
+        val passed = tripPlayback(trip, onBoard, places, listOf(out, back))
+        val (w, b, c) = passed.points.drop(1).take(3)
+        // A quarter of the way from the waypoint to c, on the line, and the legs either side flown.
+        assertEquals(w.at + (c.at - w.at) * 0.25, b.at, 1e-9)
+        assertEquals(listOf(Travel.PLANE, Travel.PLANE), (1..2).map(passed::travel))
     }
 
     @Test

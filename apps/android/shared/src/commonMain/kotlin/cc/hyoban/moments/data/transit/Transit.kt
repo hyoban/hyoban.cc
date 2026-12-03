@@ -1,5 +1,7 @@
 package cc.hyoban.moments.data.transit
 
+import cc.hyoban.moments.data.spec.Entries
+import cc.hyoban.moments.data.spec.MomentRecord
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -24,6 +26,9 @@ data class Transit(
 ) {
     val isEmpty: Boolean get() = this == Transit()
 
+    /** When it left and arrived, in epoch milliseconds; null without a departure. */
+    val window: Pair<Long, Long?>? get() = millisOf(departs)?.let { it to millisOf(arrives) }
+
     /** As the spec keeps it, null when it says nothing. */
     fun part(): JsonObject? = if (isEmpty) null else buildJsonObject {
         put("v", 1)
@@ -35,6 +40,35 @@ data class Transit(
     }
 
     companion object {
+        /**
+         * Which of a run of records in order were recorded on board a ride, by index, as
+         * `@hyoban/trip-map`'s `buildTrip` takes them: each with its time to the minute ([times],
+         * null for a day alone) and the ride that reached it ([rides]). What lies between a ride's
+         * departure and its arrival (else the record it reached) going back from that record was on
+         * board; a ride needs a record before them all, where it left.
+         */
+        fun onBoard(times: List<Long?>, rides: List<Pair<Long, Long?>?>): Set<Int> {
+            val board = mutableSetOf<Int>()
+            rides.forEachIndexed { to, ride ->
+                val start = ride?.first ?: return@forEachIndexed
+                val end = ride.second ?: times[to] ?: return@forEachIndexed
+                if (end <= start) return@forEachIndexed
+                var from = to - 1
+                val inside = mutableListOf<Int>()
+                while (from >= 0 && from !in board) {
+                    val time = times[from]
+                    if (time == null || time < start || time > end) break
+                    inside += from
+                    from--
+                }
+                if (from >= 0) board += inside
+            }
+            return board
+        }
+
+        /** A stamp's epoch milliseconds, or null for none or a day alone. */
+        fun millisOf(stamp: String?): Long? = stamp?.takeIf { it.length > 10 }?.let { runCatching { OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() }
+
         /** The part as this app reads it, or null for none. */
         fun of(part: JsonObject?): Transit? {
             if (part == null) return null
@@ -69,3 +103,6 @@ data class Transit(
         private val STAMP = DateTimeFormatter.ISO_OFFSET_DATE_TIME
     }
 }
+
+/** The ride a Moment carries among its other parts. */
+val MomentRecord.ride: Transit? get() = Transit.of((extra[Entries.OTHER_PARTS] as? JsonObject)?.get("transit") as? JsonObject)

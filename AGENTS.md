@@ -157,6 +157,9 @@ in `apps/android`, also read [its guide](apps/android/AGENTS.md).
   says nothing): `drive`, `walk`, `bike` and `bus` follow the roads, `plane` flies its great
   circle (worked out on the device, nothing fetched), `metro` and `ferry` go straight, `train`
   follows the rails; all but the road ones are dashed. Each mode has its own playback icon.
+  What was recorded between a ride's `departs` and `arrives` was on board: the ride is drawn
+  whole from where it left, and those records sit along it at their share of its time (their
+  pins stay at their places); without those times nothing is on board.
 - Publishing never merges or renames places: two shops in one mall are two places. A place
   keeps its original id (including the app's `p-<ulid>`), never one derived from its name.
   A known id is that place; matching a Swarm venue by `source`, or any known place, is the

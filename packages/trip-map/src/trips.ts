@@ -1,4 +1,4 @@
-import { getDistanceKm, getGreatCircle } from './geo.ts'
+import { cutLine, getDistanceKm, getGreatCircle, type Coordinates } from './geo.ts'
 import type { MapLocation } from './locations.ts'
 
 /**
@@ -10,7 +10,17 @@ export type TripWaypointDefinition = Readonly<{
   /** How it was reached from the place before it, when its record says: over `straightLegs`. */
   by?: TravelMode
   location: string
+  /** The ride that reached it, when its times are known: see `TripRide`. */
+  ride?: TripRide
 }>
+
+/**
+ * When the ride that reached a place left and arrived, as timestamps: what was recorded
+ * between the two was on board, so its place is drawn along the ride's line at that share
+ * of the ride's time instead of bending the line to it. Without `arrives`, the ride lasts
+ * until the place reached.
+ */
+export type TripRide = Readonly<{ arrives?: string | undefined; departs?: string | undefined }>
 
 export type TripDefinition = Readonly<{
   /** Photos for the intro and summary, as `<moment id>/<file>`, best first. */
@@ -81,6 +91,11 @@ export type TripLeg = Readonly<{
   from: TripLocation
   /** Driven back along the route the other way (see `sameWayBack`), so not fetched. */
   retraced?: true
+  /**
+   * The whole ride this leg is a piece of, between places with records on board in between
+   * (see `TripRide`): its route is fetched for these ends, and cut where they were.
+   */
+  ride?: Readonly<{ from: TripLocation; to: TripLocation }>
   route?: TripRoute
   to: TripLocation
 }>
@@ -92,10 +107,13 @@ export type TripMoment = Readonly<{
   occurredAt: string
   /** How its first place was reached from the place before it, when it says. */
   reachedBy?: TravelMode | undefined
+  /** The ride that reached its first place, when its times are known: see `TripRide`. */
+  ride?: TripRide | undefined
 }>
 
 export type TripWaypoint = Readonly<{
   by?: TravelMode
+  ride?: TripRide
   dateKey: string
   location: TripLocation
   /** `HH:mm` when the waypoint has its own timestamp. */
@@ -220,16 +238,18 @@ export function buildTrip<T extends TripMoment>(
   moments: readonly T[],
   { resolveLocation, routes = {} }: BuildTripOptions,
 ): Trip<T> {
-  const waypoints: (TripWaypoint & { at: string })[] = []
+  const waypoints: (TripWaypoint & { at: string; exactAt?: string })[] = []
 
   for (const waypoint of trip.waypoints ?? []) {
     const at = waypoint.at ?? waypoints.at(-1)!.at
 
     waypoints.push({
       at,
+      ...(waypoint.at && waypoint.at.length > 10 ? { exactAt: waypoint.at } : {}),
       dateKey: at.slice(0, 10),
       location: resolveLocation(waypoint.location),
       ...(waypoint.by ? { by: waypoint.by } : {}),
+      ...(waypoint.ride ? { ride: waypoint.ride } : {}),
       ...(waypoint.at && waypoint.at.length > 10 ? { time: waypoint.at.slice(11, 16) } : {}),
     })
   }
@@ -247,7 +267,7 @@ export function buildTrip<T extends TripMoment>(
           ? waypoints[waypointIndex]!.at.slice(0, 10) <= moment.dateKey
           : compareTimes(waypoints[waypointIndex]!.at, moment.occurredAt) <= 0)
       ) {
-        const { at: _at, ...waypoint } = waypoints[waypointIndex]!
+        const { at: _at, exactAt: _exactAt, ...waypoint } = waypoints[waypointIndex]!
         before.push(waypoint)
         waypointIndex += 1
       }
@@ -256,29 +276,77 @@ export function buildTrip<T extends TripMoment>(
     })
   const trailingWaypoints = waypoints
     .slice(waypointIndex)
-    .map(({ at: _at, ...waypoint }) => waypoint)
-  // Each place in order with how it was reached, when its record says.
-  const reached: { by?: TravelMode | undefined; location: TripLocation }[] = [
+    .map(({ at: _at, exactAt: _exactAt, ...waypoint }) => waypoint)
+  // Each place in order with how it was reached and the ride that did, when its record
+  // says, and when it was to the minute.
+  // The stops' waypoints are `waypoints` in order, with the times their records had.
+  let passed = 0
+  const fromWaypoint = (waypoint: TripWaypoint): Reached => ({
+    at: waypoints[passed++]!.exactAt,
+    by: waypoint.by,
+    location: waypoint.location,
+    ride: waypoint.ride,
+  })
+  const reached: Reached[] = [
     ...stops.flatMap((stop) => [
-      ...stop.waypoints.map((waypoint) => ({ by: waypoint.by, location: waypoint.location })),
+      ...stop.waypoints.map(fromWaypoint),
       ...stop.locations.map((location, index) => ({
+        at: stop.occurredAt.length > 10 ? stop.occurredAt : undefined,
         by: index === 0 ? stop.reachedBy : undefined,
         location,
+        ride: index === 0 ? stop.ride : undefined,
       })),
     ]),
-    ...trailingWaypoints.map((waypoint) => ({ by: waypoint.by, location: waypoint.location })),
+    ...trailingWaypoints.map(fromWaypoint),
   ]
-  const path = reached.map(({ location }) => location)
+  // What the record reached says, else the trip's note for the pair, else driven.
+  const wayOf = (from: TripLocation, to: TripLocation, said: TravelMode | undefined) =>
+    said ??
+    (trip.straightLegs ?? []).find(
+      ([first, second]) =>
+        (first === from.id && second === to.id) || (first === to.id && second === from.id),
+    )?.[2] ??
+    'car'
+  const lineOf = (from: TripLocation, to: TripLocation, by: TravelMode) =>
+    by === 'plane'
+      ? getGreatCircle(from, to)
+      : [
+          [from.longitude, from.latitude] as const,
+          ...((by === 'train'
+            ? routes[getTrainLegKey(from, to)]
+            : isRoadMode(by)
+              ? routes[getLegKey(from, to)]
+              : undefined
+          )?.coordinates ?? []),
+          [to.longitude, to.latitude] as const,
+        ]
+  const rides = getRides(reached, (from, to) =>
+    lineOf(
+      reached[from]!.location,
+      reached[to]!.location,
+      wayOf(reached[from]!.location, reached[to]!.location, reached[to]!.by),
+    ),
+  )
+  const path = reached.map(({ location }, index) => {
+    const point = rides.points.get(index)
+
+    return point ? { ...location, latitude: point[1], longitude: point[0] } : location
+  })
   const legs = path.slice(1).map((to, index): TripLeg => {
     const from = path[index]!
-    // What the record reached says, else the trip's note for the pair, else driven.
-    const by =
-      reached[index + 1]!.by ??
-      (trip.straightLegs ?? []).find(
-        ([first, second]) =>
-          (first === from.id && second === to.id) || (first === to.id && second === from.id),
-      )?.[2] ??
-      'car'
+    const piece = rides.pieces.get(index)
+
+    if (piece) {
+      const ride = { from: reached[piece.from]!.location, to: reached[piece.to]!.location }
+      const by = wayOf(ride.from, ride.to, reached[piece.to]!.by)
+      const distance = piece.line
+        .slice(1)
+        .reduce((total, point, at) => total + getDistanceKm(piece.line[at]!, point), 0)
+
+      return { by, from, ride, route: { coordinates: piece.line, distance: distance * 1000 }, to }
+    }
+
+    const by = wayOf(from, to, reached[index + 1]!.by)
     const retraced =
       isRoadMode(by) &&
       (trip.sameWayBack ?? []).some(([first, second]) => first === to.id && second === from.id)
@@ -329,6 +397,63 @@ export function buildTrip<T extends TripMoment>(
     stops,
     trailingWaypoints,
   }
+}
+
+type Reached = {
+  /** When it was, to the minute; a day alone can't be told to be on board. */
+  at?: string | undefined
+  by?: TravelMode | undefined
+  location: TripLocation
+  ride?: TripRide | undefined
+}
+
+/**
+ * The rides with records on board between their two places (see `TripRide`): where each of
+ * those is drawn along the ride's line, by its index in `reached`, and the piece of the line
+ * each leg of a ride takes, by the index of the place it leaves.
+ */
+function getRides(
+  reached: readonly Reached[],
+  lineOf: (from: number, to: number) => readonly Coordinates[],
+) {
+  const points = new Map<number, Coordinates>()
+  const pieces = new Map<number, { from: number; line: Coordinates[]; to: number }>()
+  const timeOf = (at: string | undefined) => (at === undefined ? Number.NaN : Date.parse(at))
+
+  for (const [to, { at, ride }] of reached.entries()) {
+    const start = timeOf(ride?.departs)
+    const end = timeOf(ride?.arrives ?? at)
+
+    if (!(end > start)) {
+      continue
+    }
+
+    let from = to - 1
+    const shares: number[] = []
+
+    // Back from the place reached over what was recorded during the ride, to where it left.
+    while (from >= 0 && !points.has(from)) {
+      const time = timeOf(reached[from]!.at)
+
+      if (!(time >= start && time <= end)) {
+        break
+      }
+
+      shares.unshift((time - start) / (end - start))
+      from -= 1
+    }
+
+    if (from < 0 || shares.length === 0) {
+      continue
+    }
+
+    const cut = cutLine(lineOf(from, to), shares)
+
+    cut.points.forEach((point, index) => points.set(from + 1 + index, point))
+    cut.pieces.forEach((line, index) => pieces.set(from + index, { from, line, to }))
+  }
+
+  return { pieces, points }
 }
 
 /** Identifies a leg by its end coordinates, so moving a place invalidates its route. */

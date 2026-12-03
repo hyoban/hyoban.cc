@@ -32,9 +32,10 @@ function toDefinition(record: TripRecord): TripDefinition {
     ...(record.endAt === undefined ? {} : { endAt: record.endAt }),
     straightLegs: record.straightLegs.map(({ from, to, by }) => [from, to, by] as const),
     title: record.title,
-    waypoints: record.waypoints.map(({ at, place, by }) => ({
+    waypoints: record.waypoints.map(({ at, place, by, ride }) => ({
       ...(at === undefined ? {} : { at }),
       ...(by ? { by: travelModeOf(by) } : {}),
+      ...(ride ? { ride } : {}),
       location: place,
     })),
   }

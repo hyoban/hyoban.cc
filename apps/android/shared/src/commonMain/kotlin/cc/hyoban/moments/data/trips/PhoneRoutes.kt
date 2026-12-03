@@ -63,9 +63,9 @@ fun trainLegKey(from: Place, to: Place): String = "train:${legKey(from, to)}"
 
 /**
  * A trip's legs between its stops, as the site's `buildTrip` takes them: as the stop reached says,
- * else as the trip's route notes, else driven.
+ * else as the trip's route notes, else driven; a ride whole, past what was recorded on board.
  */
-fun legsOf(trip: TripRecord, stops: List<Stop>): List<TripLeg> = stops.zipWithNext { from, to ->
+fun legsOf(trip: TripRecord, stops: List<Stop>): List<TripLeg> = stops.filterNot { it.onBoard }.zipWithNext { from, to ->
     val by = to.by ?: trip.straightLegs.firstOrNull {
         (it.from == from.placeId && it.to == to.placeId) || (it.from == to.placeId && it.to == from.placeId)
     }?.by

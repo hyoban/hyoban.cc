@@ -90,6 +90,13 @@ class PhoneRoutesTest {
     }
 
     @Test
+    fun `a ride is drawn whole past what was recorded on board`() {
+        val legs = legsOf(trip(), listOf(a, b.copy(onBoard = true), c.copy(by = TravelMode.PLANE)))
+        assertEquals(listOf("a" to "c"), legs.map { it.from.placeId to it.to.placeId })
+        assertEquals(TravelMode.PLANE, legs.single().by)
+    }
+
+    @Test
     fun `each leg is asked for once, a line kept, no way kept as none, and a failure asked again`() = runTest {
         val file = File(Files.createTempDirectory("routes").toFile(), "phone-routes.json")
         val asked = mutableListOf<String>()

@@ -76,6 +76,8 @@ a place, ordered by time.
   else the trip's own `straightLegs` note for that pair of places either way round, else
   driving. Driving, walking, cycling and bus legs follow the road route; plane legs their
   great circle; metro and ferry legs are straight; train legs follow the rails.
+  Records between a ride's `departs` and `arrives` (its `transit` part; without `arrives`, until
+  the record it reached) were on board: the ride runs whole from the record before them.
 
 - Its bills are the public bill entries in its span, by time alone. A bill names no trip.
   The trip's page lists them among its Moments with what they spent.

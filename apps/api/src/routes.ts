@@ -27,6 +27,7 @@ import {
   collectionSchema,
   collectionToTrip,
   entryToMoment,
+  getRideTimes,
   isMomentEntry,
 } from '@hyoban/data-spec/entry'
 import pLimit from 'p-limit'
@@ -120,7 +121,11 @@ export async function readTripInputs(db: Database) {
     // As the site takes them: Moments published and not private.
     moments: entries
       .filter((entry) => isMomentEntry(entry) && entry.published && entry.visibility !== 'private')
-      .map((entry) => entryToMoment(entry)),
+      .map((entry) => {
+        const ride = getRideTimes(entry)
+
+        return { ...entryToMoment(entry), ...(ride ? { ride } : {}) }
+      }),
     routes: toRecordsByKey(routes) as Record<string, TripRoute>,
     noRoute: new Set<string>(noRoute ? (JSON.parse(noRoute.value) as string[]) : []),
     again: new Set<string>(routeAgain ? (JSON.parse(routeAgain.value) as string[]) : []),
@@ -151,6 +156,7 @@ export function buildTrips(
       occurredAt: moment.occurredAt,
       order: moment.order,
       ...(moment.reachedBy ? { reachedBy: travelModeOf(moment.reachedBy) } : {}),
+      ...(moment.ride ? { ride: moment.ride } : {}),
       uid: moment.uid,
     }))
     .sort(compareMoments)
@@ -169,23 +175,26 @@ export function getNeededLegs(trips: ReturnType<typeof buildTrips>, places: Plac
 
   for (const trip of trips) {
     for (const leg of trip.legs) {
+      // A ride with records on board is fetched whole, between its own ends.
+      const ends = leg.ride ?? leg
+
       if (leg.by === 'train') {
         const station = (id: string, point: Point): Point => places[id]?.station ?? point
 
-        legs.set(getTrainLegKey(leg.from, leg.to), {
+        legs.set(getTrainLegKey(ends.from, ends.to), {
           by: 'train',
-          from: station(leg.from.id, leg.from),
-          to: station(leg.to.id, leg.to),
+          from: station(ends.from.id, ends.from),
+          to: station(ends.to.id, ends.to),
         })
         continue
       }
 
-      const key = getLegKey(leg.from, leg.to)
+      const key = getLegKey(ends.from, ends.to)
       const [from, to] = key.split(';')
 
       // A way back the same way reuses the route there, reversed.
       if (isRoadMode(leg.by) && !leg.retraced && from !== to) {
-        legs.set(key, { by: 'car', from: leg.from, to: leg.to })
+        legs.set(key, { by: 'car', from: ends.from, to: ends.to })
       }
     }
   }
@@ -544,9 +553,10 @@ function toDefinition(record: TripRecord): TripDefinition {
     start: record.start,
     straightLegs: record.straightLegs.map(({ from, to, by }) => [from, to, by] as const),
     title: record.title,
-    waypoints: record.waypoints.map(({ at, place, by }) => ({
+    waypoints: record.waypoints.map(({ at, place, by, ride }) => ({
       ...(at === undefined ? {} : { at }),
       ...(by ? { by: travelModeOf(by) } : {}),
+      ...(ride ? { ride } : {}),
       location: place,
     })),
   }

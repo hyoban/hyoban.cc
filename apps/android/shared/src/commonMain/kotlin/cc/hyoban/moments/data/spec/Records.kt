@@ -137,6 +137,8 @@ data class Waypoint(
     val place: String,
     /** How it was reached from the place before it, when its record says: over the trip's `straightLegs`. */
     val by: TravelMode? = null,
+    /** When the ride that reached it left and arrived (`departs`, `arrives`), as its public `transit` part says. */
+    val ride: JsonObject? = null,
     @Transient val extra: JsonObject = NoExtra,
 ) {
     object Serializer : PassthroughSerializer<Waypoint>(generatedSerializer(), { v, e -> v.copy(extra = e) }, { it.extra })

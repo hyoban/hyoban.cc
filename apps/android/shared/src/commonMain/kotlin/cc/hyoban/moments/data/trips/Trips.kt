@@ -4,6 +4,8 @@ import cc.hyoban.moments.data.spec.MomentMedia
 import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.data.spec.Place
 import cc.hyoban.moments.data.spec.TravelMode
+import cc.hyoban.moments.data.transit.Transit
+import cc.hyoban.moments.data.transit.ride
 import cc.hyoban.moments.data.spec.TripRecord
 import cc.hyoban.moments.data.spec.showcase
 import java.time.LocalDate
@@ -64,8 +66,11 @@ fun countOf(trip: TripRecord, moments: List<MomentRecord>, trips: List<TripRecor
 fun daysOf(trip: TripRecord, moments: List<MomentRecord>, trips: List<TripRecord>): List<Pair<String, List<MomentRecord>>> =
     momentsOf(trip, moments, trips).groupBy { it.dateKey }.toList()
 
-/** One stop on a trip's map: a place, when the trip reached it, and how when its record says. */
-data class Stop(val placeId: String, val place: Place, val at: Long, val by: TravelMode? = null)
+/**
+ * One stop on a trip's map: a place, when the trip reached it, how when its record says, and
+ * whether it was recorded on board a ride ([onBoard], `Transit.onBoard`), which the line passes by.
+ */
+data class Stop(val placeId: String, val place: Place, val at: Long, val by: TravelMode? = null, val onBoard: Boolean = false)
 
 /**
  * The places a trip passes, in order: each Moment's places and each waypoint, by when
@@ -73,25 +78,29 @@ data class Stop(val placeId: String, val place: Place, val at: Long, val by: Tra
  * twice in a row is one stop.
  */
 fun stopsOf(trip: TripRecord, moments: List<MomentRecord>, trips: List<TripRecord>, places: Map<String, Place>): List<Stop> {
-    data class Event(val at: Long, val order: Int, val place: String, val by: TravelMode?)
+    data class Event(val at: Long, val order: Int, val place: String, val by: TravelMode?, val exact: Long?, val ride: Pair<Long, Long?>?)
     val events = mutableListOf<Event>()
     var order = 0
 
     for (moment in momentsOf(trip, moments, trips)) {
         val at = epochOf(moment.occurredAt)
         val by = TravelMode.of(moment.reachedBy)
-        moment.places.forEachIndexed { index, place -> events += Event(at, order++, place, by.takeIf { index == 0 }) }
+        val ride = moment.ride?.window
+        moment.places.forEachIndexed { index, place ->
+            events += Event(at, order++, place, by.takeIf { index == 0 }, Transit.millisOf(moment.occurredAt), ride.takeIf { index == 0 })
+        }
     }
 
     var previous = epochOf(trip.start)
     for (waypoint in trip.waypoints) {
         val at = waypoint.at?.let(::epochOf) ?: previous
         previous = at
-        events += Event(at, order++, waypoint.place, waypoint.by)
+        events += Event(at, order++, waypoint.place, waypoint.by, Transit.millisOf(waypoint.at), Transit.of(waypoint.ride)?.window)
     }
 
-    return events.sortedWith(compareBy({ it.at }, { it.order }))
-        .mapNotNull { event -> places[event.place]?.let { Stop(event.place, it, event.at, event.by) } }
+    val known = events.sortedWith(compareBy({ it.at }, { it.order })).filter { it.place in places }
+    val board = Transit.onBoard(known.map { it.exact }, known.map { it.ride })
+    return known.mapIndexed { index, event -> Stop(event.place, places.getValue(event.place), event.at, event.by, index in board) }
         .fold(emptyList()) { stops, stop -> if (stops.lastOrNull()?.placeId == stop.placeId) stops else stops + stop }
 }
 

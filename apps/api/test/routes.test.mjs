@@ -27,7 +27,7 @@ function readKept(sqlite) {
   const value = (key) => sqlite.prepare(`SELECT value FROM meta WHERE key = ?`).get(key)?.value
 
   return {
-    revision: Number(value('trip_routes_revision_2')),
+    revision: Number(value('trip_routes_revision_3')),
     trips: JSON.parse(value('trip_routes')),
   }
 }

@@ -81,6 +81,46 @@ export function getGreatCircle(from: LngLatLike, to: LngLatLike): Coordinates[] 
   return line
 }
 
+/**
+ * Cuts `line` at each of `shares` (rising, between 0 and 1) of its length: the point at
+ * each cut, and the pieces between, ends included, one more than there are cuts.
+ */
+export function cutLine(line: readonly Coordinates[], shares: readonly number[]) {
+  const lengths = line.slice(1).map((point, index) => getDistanceKm(line[index]!, point))
+  const total = lengths.reduce((sum, length) => sum + length, 0)
+  const points: Coordinates[] = []
+  const pieces: Coordinates[][] = []
+  let piece: Coordinates[] = [line[0]!]
+  let segment = 0
+  let passed = 0
+
+  for (const share of shares) {
+    const goal = Math.min(Math.max(share, 0), 1) * total
+
+    while (segment < lengths.length - 1 && passed + lengths[segment]! < goal) {
+      passed += lengths[segment]!
+      segment += 1
+      piece.push(line[segment]!)
+    }
+
+    const [fromLongitude, fromLatitude] = line[segment]!
+    const [toLongitude, toLatitude] = line[segment + 1] ?? line[segment]!
+    const ratio = lengths[segment] ? Math.min((goal - passed) / lengths[segment]!, 1) : 0
+    const point: Coordinates = [
+      fromLongitude + (toLongitude - fromLongitude) * ratio,
+      fromLatitude + (toLatitude - fromLatitude) * ratio,
+    ]
+
+    points.push(point)
+    pieces.push([...piece, point])
+    piece = [point]
+  }
+
+  pieces.push([...piece, ...line.slice(segment + 1)])
+
+  return { pieces, points }
+}
+
 /** Which way `to` lies from `from` as a flat map lays them out, in degrees from north. */
 export function getHeading(from: Coordinates, to: Coordinates) {
   const mercatorY = ([, latitude]: Coordinates) =>
