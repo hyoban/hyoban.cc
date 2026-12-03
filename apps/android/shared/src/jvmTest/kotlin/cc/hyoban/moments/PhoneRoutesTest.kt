@@ -9,6 +9,7 @@ import cc.hyoban.moments.data.trips.PhoneRoutes
 import cc.hyoban.moments.data.trips.RouteSegment
 import cc.hyoban.moments.data.trips.Routers
 import cc.hyoban.moments.data.trips.Stop
+import cc.hyoban.moments.data.trips.greatCircle
 import cc.hyoban.moments.data.trips.legKey
 import cc.hyoban.moments.data.trips.legsOf
 import cc.hyoban.moments.data.trips.requestOf
@@ -20,6 +21,7 @@ import java.io.IOException
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** The phone routes a trip the API hasn't as the API would, and draws it as the site does. */
 class PhoneRoutesTest {
@@ -70,6 +72,21 @@ class PhoneRoutesTest {
         assertEquals(legKey(a.place, b.place), requestOf(legs[0])?.key)
         assertEquals(null, requestOf(legs[1]))
         assertEquals(listOf(false, true, false), segmentsOf(legs, emptyMap()).map { it.straight })
+    }
+
+    @Test
+    fun `a flight is drawn along its great circle, across the antimeridian without a jump`() {
+        val tokyo = 139.78 to 35.55
+        val seattle = -122.31 to 47.45
+        val arc = greatCircle(tokyo, seattle)
+        assertEquals(tokyo, arc.first())
+        assertEquals(237.69, arc.last().first, 1e-9)
+        assertTrue(arc.zipWithNext().all { (a, b) -> b.first > a.first })
+        assertTrue(arc.maxOf { it.second } > 50)
+        assertEquals(listOf(117.0 to 31.0, 117.5 to 31.2), greatCircle(117.0 to 31.0, 117.5 to 31.2))
+
+        val legs = legsOf(trip(), listOf(a, c.copy(by = TravelMode.PLANE)))
+        assertEquals(greatCircle(a.place.longitude to a.place.latitude, c.place.longitude to c.place.latitude), segmentsOf(legs, emptyMap()).single().line)
     }
 
     @Test

@@ -1,4 +1,9 @@
-import { createYearPalette, getStaticMapUrl, TRIP_FRAME_MAX_ZOOM } from '@hyoban/trip-map'
+import {
+  createYearPalette,
+  getStaticMapUrl,
+  isRoadMode,
+  TRIP_FRAME_MAX_ZOOM,
+} from '@hyoban/trip-map'
 import { renderTripPreview } from '@hyoban/trip-map/preview'
 import sharp from 'sharp'
 import { getMapYears, getMapMoments, type MomentTrip } from '@/moments'
@@ -79,17 +84,16 @@ async function renderRouteCard(trip: MomentTrip, date: string, detail: string) {
   })
 }
 
-/** The trip's legs as lines of [longitude, latitude], each a drive along its road or straight. */
+/** The trip's legs as lines of [longitude, latitude], each along its route (a flight's arc) or straight. */
 function getLegLines(trip: MomentTrip) {
   return trip.legs.map((leg, index) => {
     const from = trip.path[index]!
     const to = trip.path[index + 1]!
-    const road = leg.by !== 'plane' && leg.by !== 'ferry' ? leg.route?.coordinates : undefined
     return {
-      dashed: !road && leg.by !== 'car' && leg.by !== 'train',
+      dashed: !isRoadMode(leg.by) && leg.by !== 'train',
       line: [
         [from.longitude, from.latitude],
-        ...(road ?? []),
+        ...(leg.route?.coordinates ?? []),
         [to.longitude, to.latitude],
       ] as (readonly [number, number])[],
     }

@@ -1,4 +1,4 @@
-import { getDistanceKm } from './geo.ts'
+import { getDistanceKm, getGreatCircle } from './geo.ts'
 import type { MapLocation } from './locations.ts'
 
 /**
@@ -54,9 +54,9 @@ export type TripRoute = Readonly<{
 }>
 
 /**
- * How a leg was travelled. Car, walking, bike and bus follow the road route; ferry, plane
- * and metro are drawn straight and dashed; a train follows its rail line once one is
- * cached, otherwise straight.
+ * How a leg was travelled. Car, walking, bike and bus follow the road route; a plane its
+ * great circle; ferry and metro go straight; a train follows its rail line once one is
+ * cached, otherwise straight. All but the road ones are drawn dashed.
  */
 export type TravelMode = 'bike' | 'bus' | 'car' | 'ferry' | 'metro' | 'plane' | 'train' | 'walk'
 
@@ -283,16 +283,19 @@ export function buildTrip<T extends TripMoment>(
       isRoadMode(by) &&
       (trip.sameWayBack ?? []).some(([first, second]) => first === to.id && second === from.id)
     const outbound = retraced ? routes[getLegKey(to, from)] : undefined
+    // A flight follows the great circle, worked out here: there's nothing to fetch.
     const route =
-      by === 'train'
-        ? routes[getTrainLegKey(from, to)]
-        : !isRoadMode(by)
-          ? undefined
-          : outbound
-            ? { ...outbound, coordinates: [...outbound.coordinates].reverse() }
-            : retraced
-              ? undefined
-              : routes[getLegKey(from, to)]
+      by === 'plane'
+        ? { coordinates: getGreatCircle(from, to), distance: getDistanceKm(from, to) * 1000 }
+        : by === 'train'
+          ? routes[getTrainLegKey(from, to)]
+          : !isRoadMode(by)
+            ? undefined
+            : outbound
+              ? { ...outbound, coordinates: [...outbound.coordinates].reverse() }
+              : retraced
+                ? undefined
+                : routes[getLegKey(from, to)]
 
     return {
       by,

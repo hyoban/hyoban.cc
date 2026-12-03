@@ -154,8 +154,9 @@ in `apps/android`, also read [its guide](apps/android/AGENTS.md).
   reached (`reachedBy`), with its number, operator, times and distance in that record's
   `transit` part (the 出行 module). A record's `reachedBy` decides its leg on every map, route
   and playback, over the trip's older `straightLegs` notes (which still apply where a record
-  says nothing): `drive`, `walk`, `bike` and `bus` follow the roads, `metro`, `plane` and
-  `ferry` are straight and dashed, `train` follows the rails. Each mode has its own playback icon.
+  says nothing): `drive`, `walk`, `bike` and `bus` follow the roads, `plane` flies its great
+  circle (worked out on the device, nothing fetched), `metro` and `ferry` go straight, `train`
+  follows the rails; all but the road ones are dashed. Each mode has its own playback icon.
 - Publishing never merges or renames places: two shops in one mall are two places. A place
   keeps its original id (including the app's `p-<ulid>`), never one derived from its name.
   A known id is that place; matching a Swarm venue by `source`, or any known place, is the

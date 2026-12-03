@@ -19,7 +19,13 @@ export {
   parseDateKey,
   setTextLang,
 } from './format.ts'
-export { getDistanceKm, toCoordinates, type Coordinates, type LngLatLike } from './geo.ts'
+export {
+  getDistanceKm,
+  getGreatCircle,
+  toCoordinates,
+  type Coordinates,
+  type LngLatLike,
+} from './geo.ts'
 export { renderIcon, type IconName, type WeatherIcon } from './icons.ts'
 export * from './locations.ts'
 export {

@@ -2,6 +2,8 @@ package cc.hyoban.moments.data.trips
 
 import cc.hyoban.moments.data.Http
 import cc.hyoban.moments.data.await
+import cc.hyoban.moments.data.local.EARTH_RADIUS_METRES
+import cc.hyoban.moments.data.local.greatCircleMetres
 import cc.hyoban.moments.data.spec.Place
 import cc.hyoban.moments.data.spec.TravelMode
 import cc.hyoban.moments.data.spec.TripRecord
@@ -31,13 +33,16 @@ import java.io.File
 import java.io.IOException
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sin
 
 // The routes of the trips the API hasn't routed, worked out on the phone as the API works
 // out the rest (apps/api/src/routes.ts): a drive along the road FOSSGIS's public Valhalla
 // finds, a train along the rail line OpenRailRouting's demo finds between the places'
-// stations, a ferry or a flight straight. Neither needs a key. Each leg is kept by the key
+// stations, a flight along its great circle, a ferry straight. Neither needs a key. Each leg is kept by the key
 // the API keeps it by, so a trip once published draws as it did.
 
 /** A point as (longitude, latitude). */
@@ -81,6 +86,40 @@ fun requestOf(leg: TripLeg): LegRequest? = when (leg.by) {
 
 private fun Place.lngLat(): LngLat = longitude to latitude
 
+/**
+ * The great circle from [from] to [to], ends included, as `@hyoban/trip-map`'s `getGreatCircle`:
+ * the way a plane flies, a point every 50 km up to 128, none under 100 km. Longitudes run on past
+ * ±180 so the line never jumps across the map.
+ */
+fun greatCircle(from: LngLat, to: LngLat): List<LngLat> {
+    val distance = greatCircleMetres(from.second, from.first, to.second, to.first) / 1000
+    if (distance < 100) return listOf(from, to)
+    fun vector(point: LngLat): DoubleArray {
+        val lambda = Math.toRadians(point.first)
+        val phi = Math.toRadians(point.second)
+        return doubleArrayOf(cos(phi) * cos(lambda), cos(phi) * sin(lambda), sin(phi))
+    }
+    val a = vector(from)
+    val b = vector(to)
+    val angle = distance * 1000 / EARTH_RADIUS_METRES
+    val steps = minOf(ceil(distance / 50).toInt(), 128)
+    var previous = from.first
+    val line = mutableListOf(from)
+    for (step in 1 until steps) {
+        val t = step.toDouble() / steps
+        val p = sin((1 - t) * angle) / sin(angle)
+        val q = sin(t * angle) / sin(angle)
+        val v = DoubleArray(3) { p * a[it] + q * b[it] }
+        val latitude = Math.toDegrees(atan2(v[2], hypot(v[0], v[1])))
+        var longitude = Math.toDegrees(atan2(v[1], v[0]))
+        longitude += Math.round((previous - longitude) / 360) * 360.0
+        previous = longitude
+        line += longitude to latitude
+    }
+    line += (to.first + Math.round((previous - to.first) / 360) * 360.0) to to.second
+    return line
+}
+
 /** A place's station, which a train leaves from rather than its centre. */
 private fun Place.station(): LngLat? {
     val station = extra["station"] as? JsonObject ?: return null
@@ -100,8 +139,11 @@ fun segmentsOf(legs: List<TripLeg>, lines: Map<String, List<LngLat>>): List<Rout
     var gap = false
     for (leg in legs) {
         val straight = leg.by?.road == false
-        val line = requestOf(leg)?.let { lines[it.key] }?.takeIf { it.size >= 2 }
-            ?: listOf(leg.from.place.lngLat(), leg.to.place.lngLat())
+        val line = if (leg.by == TravelMode.PLANE) {
+            greatCircle(leg.from.place.lngLat(), leg.to.place.lngLat())
+        } else {
+            requestOf(leg)?.let { lines[it.key] }?.takeIf { it.size >= 2 } ?: listOf(leg.from.place.lngLat(), leg.to.place.lngLat())
+        }
         if (straight) {
             val ends = listOf(leg.from.placeId, leg.to.placeId).sorted().joinToString(" ")
             if (!straightEnds.add(ends)) {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'vite-plus/test'
-import { getDistanceKm } from '../src/geo.ts'
+import { getDistanceKm, getGreatCircle } from '../src/geo.ts'
 import { buildTrip, defineTrips, getLegKey, isInTrip } from '../src/trips.ts'
 
 const hefei = { id: 'hefei', latitude: 31.8206, longitude: 117.2272, name: '合肥' }
@@ -317,4 +317,39 @@ test('a trip known to the minute leaves out what came before it began and after 
     isInTrip({ start: '2026-04-02', end: '2026-04-07' }, '2026-04-02T00:10:00+08:00'),
     true,
   )
+})
+
+test('flies a plane leg along its great circle', () => {
+  const tokyo = { id: 'tokyo', latitude: 35.55, longitude: 139.78, name: '东京' }
+  const seattle = { id: 'seattle', latitude: 47.45, longitude: -122.31, name: '西雅图' }
+  const arc = getGreatCircle(tokyo, seattle)
+
+  assert.deepEqual(arc[0], [139.78, 35.55])
+  // Over the Pacific without wrapping, and north of both ends.
+  assert.deepEqual(arc.at(-1), [237.69, 47.45])
+  assert.ok(arc.every(([longitude], index) => index === 0 || longitude > arc[index - 1][0]))
+  assert.ok(Math.max(...arc.map(([, latitude]) => latitude)) > 50)
+  // A short hop can't be told from a straight line.
+  assert.deepEqual(getGreatCircle([117, 31], [117.5, 31.2]), [
+    [117, 31],
+    [117.5, 31.2],
+  ])
+
+  const trip = buildTrip(
+    { end: '2026-05-01', id: 'trip', start: '2026-05-01', title: 'Trip' },
+    [
+      { dateKey: '2026-05-01', id: 'a', locations: [hefei], occurredAt: '2026-05-01T09:00' },
+      {
+        dateKey: '2026-05-01',
+        id: 'b',
+        locations: [rizhao],
+        occurredAt: '2026-05-01T12:00',
+        reachedBy: 'plane',
+      },
+    ],
+    { resolveLocation: resolve },
+  )
+
+  assert.deepEqual(trip.legs[0].route.coordinates, getGreatCircle(hefei, rizhao))
+  assert.equal(trip.drivingKm, 0)
 })

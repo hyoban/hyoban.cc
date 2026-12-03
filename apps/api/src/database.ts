@@ -69,7 +69,8 @@ export async function readRevision(db: Database) {
 
 export const TRIP_ROUTES = 'trip_routes'
 export const TRIP_ROUTES_ETAG = 'trip_routes_etag'
-export const TRIP_ROUTES_REVISION = 'trip_routes_revision'
+// Versioned: bumped when routes are drawn differently, so what was kept is worked out again.
+export const TRIP_ROUTES_REVISION = 'trip_routes_revision_2'
 
 /**
  * In a write the trips don't see, after the revision is bumped: the routes kept for the

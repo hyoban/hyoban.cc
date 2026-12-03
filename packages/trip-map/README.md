@@ -93,7 +93,8 @@ is open.
    date range, with optional waypoints (places passed without a post), `straightLegs` (legs
    not driven) and `sameWayBack` legs. A waypoint's `by`, or a post's `reachedBy`, says how
    its place was reached and wins over `straightLegs`: car, walk, bike and bus follow the
-   roads; ferry, plane and metro are dashed; a train follows its rail line.
+   roads; a plane flies its great circle; ferry and metro go straight; a train follows its
+   rail line. All but the road ones are dashed.
 
    ```ts
    import { defineLocations, defineTrips } from '@hyoban/trip-map'
