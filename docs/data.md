@@ -61,12 +61,20 @@ per plugin.
   of the day it started. With `repeat` it recurs yearly, by the Gregorian or lunar
   calendar, counted in 岁, 周年 or not at all. Without it, it is that one day. The calendar
   marks them.
+- **Way and ride**: an entry's `reachedBy` says how it was reached from the record before it
+  (`drive` unless it says, `walk`, `bike`, `bus`, `metro`, `train`, `plane` or `ferry`). A `transit` part (the
+  出行 module) adds the ride's number, operator, scheduled `departs` and `arrives`, and
+  `distanceKm`. A ride is never an entry of its own.
 
 ### Trips
 
 A **trip** is a collection. It takes the entries in its span (adjusted by `include` and
 `exclude`), its waypoints (entries with a place and no parts) and its public check-ins with
 a place, ordered by time.
+
+- A stop reached by `train`, `plane` or `ferry` makes the leg from the stop before it a
+  straight leg of that kind, beside the trip's own `straightLegs`. Bus and metro legs follow the
+  roads, as driving does.
 
 - Its bills are the public bill entries in its span, by time alone. A bill names no trip.
   The trip's page lists them among its Moments with what they spent.

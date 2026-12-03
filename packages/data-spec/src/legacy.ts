@@ -79,7 +79,9 @@ export const momentRecordSchema = z
     /** A planned one settled by its owner: planning by AI leaves it as it is. */
     locked: z.literal(true).optional(),
     /** How it is reached from the place before it, as its owner says: driving unless it says. */
-    reachedBy: z.enum(['drive', 'walk', 'bike', 'train']).optional(),
+    reachedBy: z
+      .enum(['drive', 'walk', 'bike', 'bus', 'metro', 'train', 'plane', 'ferry'])
+      .optional(),
     /**
      * Set when the Moment is published: when it was. Nothing about it names the Moment,
      * which is its uid, so its day, places and words can all change afterwards.

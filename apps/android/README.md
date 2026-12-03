@@ -51,6 +51,9 @@ Pages each have a `moments://` link; see `routeOf` in `ui/MomentsApp.kt`.
   with only a place, a check-in. Time and place come from the first photo's EXIF. Place names
   come from AMap or Tencent (owner's keys) in China, else Photon, else the system geocoder;
   GCJ-02 points are converted back to WGS 84 inside the areas in `gcj-area.json`.
+  A record with a place (or planned) says how it was reached from the one before, which its
+  trip's legs follow; with 出行 on, 加一项's 班次 adds the ride's number, operator, scheduled
+  times and distance, shown on the way line before it.
 - **对齐时间** (我, `ui/settings/AlignTimesScreen.kt`) lists records to reset in one go: Moments to
   their photos' earliest to latest time (a photo without one takes the NAS's, by its link or as
   关联已发布的照片 would match it), check-ins to the footprint stay they fall in within 300 m.

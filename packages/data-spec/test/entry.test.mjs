@@ -92,6 +92,44 @@ test("a trip's public check-ins with a place are stops on its way, private ones 
   )
 })
 
+test('a trip takes the ways its stops say they were flown, sailed or gone by train, the rest by road', () => {
+  const collection = collectionSchema.parse({
+    uid: getStableUlid(at, 'ride-trip'),
+    kind: 'trip',
+    title: '出行',
+    span: { start: '2026-10-29', end: '2026-10-30' },
+    createdAt: at,
+    updatedAt: at,
+  })
+  const stop = (seed, time, place, reachedBy, transit) =>
+    entrySchema.parse({
+      ...base,
+      uid: getStableUlid(time, seed),
+      at: time,
+      place,
+      ...(reachedBy ? { reachedBy } : {}),
+      parts: {
+        checkin: { v: 1, venue: place, source: { app: 'phone' } },
+        ...(transit ? { transit: { v: 1, ...transit } } : {}),
+      },
+    })
+  const entries = [
+    stop('a', '2026-10-29T07:00:00+08:00', 'home'),
+    stop('b', '2026-10-29T10:30:00+08:00', 'hotel', 'plane', {
+      number: 'XX1',
+      departs: '2026-10-29T08:00:00+08:00',
+      arrives: '2026-10-29T10:00:00+08:00',
+    }),
+    stop('c', '2026-10-29T12:00:00+08:00', 'museum', 'walk'),
+    stop('d', '2026-10-30T09:00:00+08:00', 'station', 'train'),
+  ]
+
+  assert.deepEqual(collectionToTrip(collection, entries).straightLegs, [
+    { from: 'home', to: 'hotel', by: 'plane' },
+    { from: 'museum', to: 'station', by: 'train' },
+  ])
+})
+
 test('a migration names things the same each time', () => {
   for (const trip of trips) {
     assert.deepEqual(tripToCollection(trip, moments), tripToCollection(trip, moments))
@@ -356,6 +394,7 @@ test('a module owns plugins the spec has, each in one module, and tables it keep
   assert.equal(getPluginModule('bill'), 'ledger')
   assert.equal(getPluginModule('subscription'), 'things')
   assert.equal(getPluginModule('occasion'), 'occasions')
+  assert.equal(getPluginModule('transit'), 'transit')
   assert.equal(getPluginModule('text'), undefined)
   assert.equal(getPluginModule('unknown'), undefined)
 })

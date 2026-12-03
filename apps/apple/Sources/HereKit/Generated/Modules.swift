@@ -14,6 +14,7 @@ public enum Module: String, CaseIterable, Sendable {
     case cost = "cost"
     case checkin = "checkin"
     case occasions = "occasions"
+    case transit = "transit"
 
     /// The plugins whose parts are this module's.
     public var plugins: [String] {
@@ -26,6 +27,7 @@ public enum Module: String, CaseIterable, Sendable {
         case .cost: ["cost"]
         case .checkin: ["checkin"]
         case .occasions: ["occasion"]
+        case .transit: ["transit"]
         }
     }
 
@@ -40,6 +42,7 @@ public enum Module: String, CaseIterable, Sendable {
         case .cost: []
         case .checkin: []
         case .occasions: []
+        case .transit: []
         }
     }
 }

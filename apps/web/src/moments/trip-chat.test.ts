@@ -24,7 +24,9 @@ const lineName = (line: ChatLine) =>
     ? line.bill.id
     : line.kind === 'charge'
       ? `charge${line.charge.bill ? `+${line.charge.bill.id}` : ''}`
-      : `drive ${line.day.distanceMeters / 1000}`
+      : line.kind === 'ride'
+        ? `ride ${line.ride.by}${line.ride.number ? ` ${line.ride.number}` : ''}`
+        : `drive ${line.day.distanceMeters / 1000}`
 
 /** Each day's bubbles in a line each: a bubble from the right by its record and what is at its foot. */
 const read = (days: ChatDay[]) =>
@@ -135,4 +137,14 @@ test('records are told apart to the minute, as a bill written by hand is', () =>
   )
 
   expect(read(days)).toEqual([['records before', 'noodles dinner']])
+})
+
+test('a record reached by plane or saying its ride has the ride a line just before it, parting it from the bubble above', () => {
+  const landed = {
+    ...checkin('airport', '2026-03-07T11:00:00+08:00'),
+    ride: { by: 'plane', number: 'XX1' },
+  } as MapCheckin
+  const days = getTripChat(trip, [moment('departure', '2026-03-07T08:00:00+08:00')], [landed], [])
+
+  expect(read(days)).toEqual([['departure', 'records ride plane XX1', 'airport']])
 })

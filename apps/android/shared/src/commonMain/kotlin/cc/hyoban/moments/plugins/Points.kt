@@ -27,6 +27,7 @@ import cc.hyoban.moments.ui.trips.KeptStop
 import cc.hyoban.moments.ui.trips.LegStop
 import cc.hyoban.moments.ui.trips.TripFacet
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.json.JsonObject
 import org.jetbrains.compose.resources.StringResource
 import cc.hyoban.moments.data.ai.NoteSearch
 import cc.hyoban.moments.data.ai.PlanTool
@@ -85,6 +86,9 @@ object Points {
 
     /** Stops the ways between stops lead to, on the timeline or in a trip. */
     val legStops = Point<LegStops>("leg-stops")
+
+    /** What a way's line says of the ride it was, from the parts of the record it leads to (a flight's number and times). */
+    val wayDetails = Point<WayDetails>("way-details")
 
     /** Stops kept by their place alone (check-ins), as a trip's plan reads them, and each as the Moment the editor opens. */
     val keptStops = Point<KeptStops>("kept-stops")
@@ -206,6 +210,14 @@ fun interface MapStops {
 interface LegStops {
     @Composable fun stops(container: AppContainer, trip: TripRecord?): List<LegStop>
 }
+
+/** What a way's line says beside its way's name, from the parts of the record it leads to. */
+interface WayDetails {
+    @Composable fun details(parts: JsonObject): WayDetail?
+}
+
+/** After the way's name [title], then [note] faint, and [end] at the edge where nothing else is there. */
+class WayDetail(val title: String?, val note: String?, val end: String?)
 
 /** Stops kept by their place alone. */
 interface KeptStops {

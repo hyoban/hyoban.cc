@@ -180,6 +180,7 @@ import cc.hyoban.moments.plugins.Points
 import cc.hyoban.moments.ui.LocalDevice
 import cc.hyoban.moments.ui.StayAt
 import cc.hyoban.moments.ui.publish.reachedByName
+import cc.hyoban.moments.data.trips.Way
 import cc.hyoban.moments.ui.viewer.MotionSource
 import cc.hyoban.moments.ui.viewer.PhotoDetails
 import java.time.LocalDate
@@ -479,6 +480,9 @@ fun NewMomentScreen(
             part.draft(ComposerScope(container, original, withMoment, alone, time, spent)).also { draft -> draft.spent?.let { spent = it } }
         }
     }
+    // How it is reached from the record before it, said wherever it is somewhere (or planned).
+    val wayShown = planned || place != PlaceChoice.None
+    val keptReachedBy = reachedBy.takeIf { wayShown }
     val keptAlone = withMoment && aloneOn && !written && drafts.none { it.holds } && place != PlaceChoice.None
     // What may be locked: a planned one, or any check-in; no longer either, it is unlocked.
     val lockable = planned || keptAlone
@@ -489,7 +493,7 @@ fun NewMomentScreen(
         text != original.text || photos != originalMedia.keys.toList() || utility.intersect(photos.toSet()) != originalUtility ||
         masks.filter { (ref, laid) -> ref in photos && laid.isNotEmpty() } != originalMasks.filterKeys { it in photos } ||
         chosenTime != originalTime || end != originalEnd || ((chosenPlace as? PlaceChoice.Known)?.copy(kind = null) ?: chosenPlace) != originalPlace || drafts.any { it.changed } ||
-        private != original.hidden || planned != (original.planned == true) || keptLocked != (original.locked == true) || reachedBy.takeIf { planned } != original.reachedBy
+        private != original.hidden || planned != (original.planned == true) || keptLocked != (original.locked == true) || keptReachedBy != original.reachedBy
     // What leaving would lose: anything written, or, for a Moment being changed, any change.
     val changed = losesOnLeave(
         editing = original != null, withMoment = withMoment, written = written,
@@ -524,7 +528,7 @@ fun NewMomentScreen(
                     val moment = if (withMoment) {
                         val (built, newPlace) = buildMoment(container, text, photos, utility, stills, masks, infos, time, end, place, private, original, originalMedia, stayUid, replaced)
                         // Planned or lived, as the bar's menu says; with what its parts hold.
-                        val moment = drafts.fold(built) { into, draft -> draft.into(into) }.copy(planned = true.takeIf { planned }, locked = true.takeIf { keptLocked }, reachedBy = reachedBy.takeIf { planned })
+                        val moment = drafts.fold(built) { into, draft -> draft.into(into) }.copy(planned = true.takeIf { planned }, locked = true.takeIf { keptLocked }, reachedBy = keptReachedBy)
                         // Kept as what it now is, a Moment or a check-in, named after its place when that moved.
                         if (original == null || momentChanged) {
                             val venue = when (place) {
@@ -718,8 +722,8 @@ fun NewMomentScreen(
                             },
                         )
                     }
-                    // A planned one's way from the place before it, for its trip's legs to be worked out by.
-                    if (planned) {
+                    // Its way from the place before it: its trip's legs are drawn and worked out by it.
+                    if (wayShown) {
                         SegmentedListItem(
                             onClick = { choosingWay = true },
                             shapes = shapes,
@@ -730,7 +734,7 @@ fun NewMomentScreen(
                                 Box {
                                     Icon(AppIcons.CaretDown, contentDescription = null)
                                     DropdownMenu(choosingWay, onDismissRequest = { choosingWay = false }) {
-                                        listOf("drive", "walk", "bike", "train").forEach { way ->
+                                        Way.entries.map { it.value }.forEach { way ->
                                             val chosen = (reachedBy ?: "drive") == way
                                             DropdownMenuItem(
                                                 text = { Text(reachedByName(way)) },

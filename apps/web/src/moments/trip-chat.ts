@@ -1,12 +1,14 @@
 import { isInTrip } from '@hyoban/trip-map'
 import type { VehicleCharge } from '@hyoban/data-spec'
 import type { CarDay, MapCheckin, Moment, MomentTrip, PublicBill } from '@/moments'
+import type { RecordRide } from '@/data/store'
 
 // A trip's sidebar as the app's trip is: a conversation, each day opening with its date in a
 // capsule, its Moments and check-ins bubbles from the right with the bills whose time overlaps
 // theirs and what was charged at their very time at their foot, and every run of the other bills
 // and charges between them one bubble from the left, the day ending with what the car drove. A
-// charge and the bill paid for it at its very time are one line, wherever that bill would go.
+// charge and the bill paid for it at its very time are one line, wherever that bill would go. A
+// record reached by plane, train or ferry, or saying its ride, has that ride's line just before it.
 
 /** A charge with the bill paid for it, when the ledger has one at its very time. */
 export type ChatCharge = { charge: VehicleCharge; bill?: PublicBill }
@@ -16,6 +18,7 @@ export type ChatLine =
   | { kind: 'bill'; bill: PublicBill }
   | { kind: 'charge'; charge: ChatCharge }
   | { kind: 'drive'; day: CarDay }
+  | { kind: 'ride'; ride: RecordRide }
 
 export type ChatBubble =
   | {
@@ -48,7 +51,7 @@ type Sent = Exclude<ChatBubble, { kind: 'records' }>
 /** What goes in the day's order: a bubble from the right, or a line from the left by its time. */
 type Timed = { at: string; dateKey: string; order?: number } & (
   | { owner: Owner }
-  | { line: Exclude<ChatLine, { kind: 'drive' }> }
+  | { line: Exclude<ChatLine, { kind: 'drive' | 'ride' }> }
 )
 
 const weekdayFormatter = new Intl.DateTimeFormat('zh-CN', { timeZone: 'UTC', weekday: 'short' })
@@ -200,6 +203,8 @@ export function getTripChat(
       }
 
       const owner = item.owner
+      // The ride it was reached by, a line from the left just before it, as the app's way line is.
+      if (owner.ride) addLine({ kind: 'ride', ride: owner.ride })
       const last = day.bubbles.at(-1)
       const bubble: Sent =
         'venue' in owner

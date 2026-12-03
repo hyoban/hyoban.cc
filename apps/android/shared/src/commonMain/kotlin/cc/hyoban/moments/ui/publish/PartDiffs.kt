@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.publish
 
+import cc.hyoban.moments.res.*
 import cc.hyoban.moments.data.spec.entryParts
 import androidx.compose.runtime.Composable
 import cc.hyoban.moments.data.spec.Entries
@@ -8,6 +9,8 @@ import cc.hyoban.moments.data.spec.Place
 import cc.hyoban.moments.plugins.Plugins
 import cc.hyoban.moments.plugins.Points
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * What 发布更改 lists of a record's part that changed, field by field, old beside new: the plugin
@@ -24,6 +27,12 @@ interface PartDiff {
 
     /** What a change to a Moment changed of the part, beside the Moment's own fields. */
     @Composable fun momentDiffs(before: MomentRecord, after: MomentRecord): List<EntryDiff> = emptyList()
+
+    /** What of the part a new entry's card lists beside its name and time (a ride's number); nothing by default. */
+    @Composable fun addedEntryDiffs(after: JsonObject): List<EntryDiff> = emptyList()
+
+    /** What of the part a new Moment's card lists beside its words, photos and place; nothing by default. */
+    @Composable fun addedMomentDiffs(after: MomentRecord): List<EntryDiff> = emptyList()
 }
 
 /** Every part's diff, in the plugins' order, whatever is on, as publishing sends every module's. */
@@ -58,3 +67,23 @@ internal fun momentOtherPartDiffs(before: MomentRecord, after: MomentRecord): Li
     val parts = otherPartsOf(before) + otherPartsOf(after)
     return partDiffs.filter { it.part in parts }.flatMap { it.momentDiffs(before, after) }
 }
+
+/** What a new entry's card lists: how it is reached, when not by road, and what its parts add. */
+@Composable
+internal fun addedEntryDiffs(after: JsonObject): List<EntryDiff> {
+    val parts = partsOf(after)
+    return listOfNotNull(addedWay((after["reachedBy"] as? JsonPrimitive)?.contentOrNull)) +
+        partDiffs.filter { it.part in parts }.flatMap { it.addedEntryDiffs(after) }
+}
+
+/** What a new Moment's card lists beside its words, photos and place: how it is reached and what its other parts add. */
+@Composable
+internal fun addedMomentDiffs(after: MomentRecord): List<EntryDiff> {
+    val parts = otherPartsOf(after)
+    return listOfNotNull(addedWay(after.reachedBy)) + partDiffs.filter { it.part in parts }.flatMap { it.addedMomentDiffs(after) }
+}
+
+/** How a new record is reached, as a line of its own; none when by road, as unsaid. */
+@Composable
+private fun addedWay(by: String?): EntryDiff? =
+    by?.takeIf { it != "drive" }?.let { EntryDiff(Res.string.change_reached_by, null, reachedByName(it), reachedByIcon(it)) }

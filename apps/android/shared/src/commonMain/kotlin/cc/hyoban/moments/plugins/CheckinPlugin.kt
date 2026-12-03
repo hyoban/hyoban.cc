@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.data.spec.Module
+import cc.hyoban.moments.data.spec.entryParts
 import cc.hyoban.moments.res.import_source_swarm
 import cc.hyoban.moments.res.Res
 import cc.hyoban.moments.res.module_checkin
@@ -101,7 +102,7 @@ private object CheckinLegStops : LegStops {
         val all by container.repository.checkins.collectAsStateWithLifecycle()
         return androidx.compose.runtime.remember(shown, all, trip) {
             val checkins = if (trip == null) shown.all else all.byDay.filterKeys { it in trip.start..trip.end }.values.flatten()
-            checkins.map { LegStop("checkin-${it.uid}", it.uid, it.at, it.place, it.reachedBy) }
+            checkins.map { LegStop("checkin-${it.uid}", it.uid, it.at, it.place, it.reachedBy, container.repository.entries.value[it.uid]?.entryParts) }
         }
     }
 }

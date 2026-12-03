@@ -31,6 +31,7 @@ object Plugins {
         ThingsPlugin,
         FootprintsPlugin,
         OccasionsPlugin,
+        TransitPlugin,
         NasPlugin,
         MapKeysPlugin,
         AiPlanPlugin,

@@ -165,6 +165,44 @@ export function readCheckins(root = getDataRoot()): (CheckinPart & {
   )
 }
 
+export type TransitPart = NonNullable<EntryParts['transit']>
+
+/** How a record the public sees was reached from the one before it, when ridden or it says by what. */
+export type RecordRide = {
+  by: NonNullable<Entry['reachedBy']>
+  number?: string
+  operator?: string
+  departs?: string
+  arrives?: string
+  distanceKm?: number
+}
+
+/**
+ * The rides the public sees, by their record's uid: those reached by bus, metro, train, plane or
+ * ferry, and any with a public `transit` part whatever its way.
+ */
+export function readRides(root = getDataRoot()): Map<string, RecordRide> {
+  const rides = new Map<string, RecordRide>()
+  for (const { record } of readEntries(root)) {
+    const shown = getPublicEntry(record)
+    if (!shown?.published) continue
+    const by = shown.reachedBy ?? 'drive'
+    const transit = shown.parts.transit
+    if (!transit && !RIDDEN.has(by)) continue
+    rides.set(shown.uid, {
+      by,
+      ...(transit?.number ? { number: transit.number } : {}),
+      ...(transit?.operator ? { operator: transit.operator } : {}),
+      ...(transit?.departs ? { departs: transit.departs } : {}),
+      ...(transit?.arrives ? { arrives: transit.arrives } : {}),
+      ...(transit?.distanceKm === undefined ? {} : { distanceKm: transit.distanceKm }),
+    })
+  }
+  return rides
+}
+
+const RIDDEN = new Set<string>(['bus', 'metro', 'train', 'plane', 'ferry'])
+
 export type BillPart = NonNullable<EntryParts['bill']>
 
 /**

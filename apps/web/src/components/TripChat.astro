@@ -6,6 +6,7 @@ import ChatTail from '@/components/ChatTail.astro'
 import MomentBubble from '@/components/MomentBubble.astro'
 import type { CarDay } from '@/moments'
 import type { ChatDay } from '@/moments/trip-chat'
+import { rideLine } from '@/moments/ride'
 
 interface Props {
   days: ChatDay[]
@@ -79,7 +80,9 @@ const formatKm = (meters: number) => `${(meters / 1000).toLocaleString('zh-CN', 
                           ? <ChatBillRow bill={line.bill} />
                           : line.kind === 'charge'
                             ? <ChatChargeRow charge={line.charge} />
-                            : <ChatRecordRow icon="i-lucide-car-front" title="用车" detailBelow detail={driveDetail(line.day)} value={formatKm(line.day.distanceMeters)} />)}
+                            : line.kind === 'ride'
+                              ? <ChatRecordRow {...rideLine(line.ride)} />
+                              : <ChatRecordRow icon="i-lucide-car-front" title="用车" detailBelow detail={driveDetail(line.day)} value={formatKm(line.day.distanceMeters)} />)}
                       </div>
                     </div>
                     <ChatTail sent={false} />

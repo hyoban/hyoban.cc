@@ -46,10 +46,15 @@ internal val changeSections: List<ChangeSection> by lazy {
     Plugins.registry.all(Points.changes).sortedBy { it.order }
 }
 
-/** What a change to an entry changed of each part it has, as the part's plugin says, then what any entry's change does: who sees it, how it is reached, planned or locked. */
+/**
+ * What a change to an entry changed: how it is reached, leading the ride a part may carry; what of
+ * each part it has, as the part's plugin says; then who sees it, planned or locked.
+ */
 @Composable
-fun entryDiffs(before: JsonObject, after: JsonObject, places: Map<String, Place>): List<EntryDiff> =
-    entryPartDiffs(before, after, places) + commonEntryDiffs(before, after)
+fun entryDiffs(before: JsonObject, after: JsonObject, places: Map<String, Place>): List<EntryDiff> {
+    val (way, rest) = commonEntryDiffs(before, after).partition { it.label == Res.string.change_reached_by }
+    return way + entryPartDiffs(before, after, places) + rest
+}
 
 /**
  * The changed entries of a module's under [title], each a card saying what it is ([title] of it),
@@ -78,7 +83,11 @@ fun LazyListScope.entrySection(
                     },
                 ),
                 revert,
-                diffs = change.before?.let { before -> change.after?.let { after -> entryDiffs(before, after, scope.places) } },
+                diffs = when (val before = change.before) {
+                    // A new one lists only what it says of how it was reached, when it says.
+                    null -> change.after?.let { addedEntryDiffs(it) }?.takeIf { it.isNotEmpty() }
+                    else -> change.after?.let { entryDiffs(before, it, scope.places) }
+                },
             )
         }
     }

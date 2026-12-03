@@ -1302,6 +1302,15 @@
     <string name="swarm_import_private">The Moments are private and the check-ins public; review them in the changes before publishing.</string>
     <string name="swarm_import_private_alone">The Moments are private and the check-ins public.</string>
     <string name="swarm_import_failed">Can't read this file. Choose the .zip Swarm exports.</string>
+    <string name="module_transit">Transit</string>
+    <string name="transit_distance">%1$s km</string>
+    <string name="ride_number">Number</string>
+    <string name="ride_operator">Operator</string>
+    <string name="ride_distance">Distance (km)</string>
+    <string name="ride_departs">Departs 08:00</string>
+    <string name="ride_arrives">Arrives 10:30</string>
+    <string name="ride_times">Scheduled</string>
+    <string name="ride_distance_change">Distance</string>
     <string name="setting_webdav">WebDAV</string>
     <string name="webdav_directory">Directory address</string>
     <string name="webdav_directory_note">Backups go in this directory, made if it isn’t there</string>
@@ -1721,6 +1730,8 @@
     <string name="plan_leg_failed">couldn’t work out</string>
     <string name="plan_by_plane">Flight</string>
     <string name="plan_by_ferry">Ferry</string>
+    <string name="plan_by_bus">Bus</string>
+    <string name="plan_by_metro">Metro</string>
     <string name="leg_straight">%1$s as the crow flies</string>
     <string name="leg_inferred">(inferred)</string>
     <string name="leg_open_day">Open this day</string>

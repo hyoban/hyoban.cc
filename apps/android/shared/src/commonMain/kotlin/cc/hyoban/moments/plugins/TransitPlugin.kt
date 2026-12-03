@@ -1,0 +1,206 @@
+package cc.hyoban.moments.plugins
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import cc.hyoban.moments.data.spec.Entries
+import cc.hyoban.moments.data.spec.Module
+import cc.hyoban.moments.data.spec.MomentRecord
+import cc.hyoban.moments.data.spec.Place
+import cc.hyoban.moments.data.spec.entryPart
+import cc.hyoban.moments.data.transit.Transit
+import cc.hyoban.moments.res.*
+import cc.hyoban.moments.ui.LocalSettings
+import cc.hyoban.moments.ui.compose.AddChip
+import cc.hyoban.moments.ui.compose.ComposerPart
+import cc.hyoban.moments.ui.compose.ComposerScope
+import cc.hyoban.moments.ui.compose.PartDraft
+import cc.hyoban.moments.ui.design.AppIcons
+import cc.hyoban.moments.ui.design.AppTheme
+import cc.hyoban.moments.ui.design.Icon
+import cc.hyoban.moments.ui.design.ListItem
+import cc.hyoban.moments.ui.publish.EntryDiff
+import cc.hyoban.moments.ui.publish.PartDiff
+import cc.hyoban.moments.ui.publish.entryDiffsOf
+import cc.hyoban.moments.ui.publish.reachedByIcon
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import cc.hyoban.moments.ui.settings.PageCaption
+import cc.hyoban.moments.ui.settings.PageRows
+import kotlinx.serialization.json.JsonObject
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+import java.time.OffsetDateTime
+
+/** 出行: the ride a record was reached by from the one before it, its number, operator, times and distance. */
+object TransitPlugin : Plugin {
+    override val module = Module.TRANSIT
+
+    override fun Contributions.contribute() {
+        add(Points.modules, ModuleCard(Module.TRANSIT, Res.string.module_transit, AppIcons.Train))
+        add(Points.partDiffs, TransitDiff)
+        add(Points.composerParts, TransitComposer)
+        add(Points.wayDetails, object : WayDetails {
+            @Composable override fun details(parts: JsonObject): WayDetail? {
+                if (!LocalSettings.current.isOn(Module.TRANSIT)) return null
+                val ride = Transit.of(parts["transit"] as? JsonObject) ?: return null
+                return WayDetail(
+                    title = ride.number,
+                    note = listOfNotNull(ride.operator, rideTimes(ride)).joinToString(" ").ifEmpty { null },
+                    end = ride.distanceKm?.let { stringResource(Res.string.transit_distance, "%,d".format(it)) },
+                )
+            }
+        })
+    }
+}
+
+/** When it was due to leave and arrive: `08:00–10:30`, or either alone. */
+private fun rideTimes(ride: Transit): String? {
+    val departs = Transit.clockOf(ride.departs).ifEmpty { null }
+    val arrives = Transit.clockOf(ride.arrives).ifEmpty { null }
+    return when {
+        departs != null && arrives != null -> "$departs–$arrives"
+        else -> departs ?: arrives
+    }
+}
+
+/** The ride a Moment carries among its other parts. */
+private fun rideOf(moment: MomentRecord): Transit? =
+    Transit.of((moment.extra[Entries.OTHER_PARTS] as? JsonObject)?.get("transit") as? JsonObject)
+
+/**
+ * What changed of the ride a record was reached by, field by field, each drawn as the way it was
+ * reached by now: its number, who runs it, when it was due, how far.
+ */
+internal object TransitDiff : PartDiff {
+    override val part = "transit"
+
+    @Composable
+    override fun entryDiffs(before: JsonObject, after: JsonObject, places: Map<String, Place>): List<EntryDiff> =
+        diffs(Transit.of(before.entryPart("transit")), Transit.of(after.entryPart("transit")), (after["reachedBy"] as? JsonPrimitive)?.contentOrNull)
+
+    @Composable
+    override fun momentDiffs(before: MomentRecord, after: MomentRecord): List<EntryDiff> = diffs(rideOf(before), rideOf(after), after.reachedBy)
+
+    @Composable
+    override fun addedEntryDiffs(after: JsonObject): List<EntryDiff> =
+        diffs(null, Transit.of(after.entryPart("transit")), (after["reachedBy"] as? JsonPrimitive)?.contentOrNull)
+
+    @Composable
+    override fun addedMomentDiffs(after: MomentRecord): List<EntryDiff> = diffs(null, rideOf(after), after.reachedBy)
+
+    @Composable
+    private fun diffs(was: Transit?, now: Transit?, by: String?): List<EntryDiff> {
+        val way = reachedByIcon(by)
+        val distance = @Composable { ride: Transit? -> ride?.distanceKm?.let { stringResource(Res.string.transit_distance, "%,d".format(it)) } }
+        val wasDistance = distance(was)
+        val nowDistance = distance(now)
+        return entryDiffsOf {
+            add(Res.string.ride_number, was?.number, now?.number, way)
+            add(Res.string.ride_operator, was?.operator, now?.operator, way)
+            add(Res.string.ride_times, was?.let(::rideTimes), now?.let(::rideTimes), AppIcons.Clock)
+            add(Res.string.ride_distance_change, wasDistance, nowDistance, AppIcons.Route)
+        }
+    }
+}
+
+/**
+ * The ride in the record's editor, from 加一项 while 出行 is on: its number, operator, the times it
+ * was due to leave and arrive on the record's day, and its distance; kept beside its `reachedBy`.
+ */
+internal object TransitComposer : ComposerPart {
+    override val key = "transit"
+
+    @Composable override fun draft(scope: ComposerScope): PartDraft {
+        val original = scope.original?.let(::rideOf)
+        var number by rememberSaveable { mutableStateOf(original?.number.orEmpty()) }
+        var operator by rememberSaveable { mutableStateOf(original?.operator.orEmpty()) }
+        var departs by rememberSaveable { mutableStateOf(Transit.clockOf(original?.departs)) }
+        var arrives by rememberSaveable { mutableStateOf(Transit.clockOf(original?.arrives)) }
+        var distance by rememberSaveable { mutableStateOf(original?.distanceKm?.toString().orEmpty()) }
+        var added by rememberSaveable { mutableStateOf(original != null) }
+        val on = LocalSettings.current.isOn(Module.TRANSIT)
+        val ride = if (!added) null else rideFrom(scope.time, number, operator, departs, arrives, distance, original)
+        return object : PartDraft {
+            override val offered = on && scope.withMoment
+            override val changed = ride != original
+            override val written = ride != null && scope.original == null
+
+            @Composable override fun Chips() {
+                if (!offered) return
+                AddChip(added, AppIcons.Train, stringResource(Res.string.ride_number), "add_transit") {
+                    added = !added
+                    if (!added) {
+                        number = ""; operator = ""; departs = ""; arrives = ""; distance = ""
+                    }
+                }
+            }
+
+            @Composable override fun Fields(keypad: Boolean) {
+                if (!scope.withMoment || !added || !on) return
+                PageCaption(stringResource(Res.string.module_transit))
+                PageRows { _ ->
+                    RideRow(AppIcons.Train, number, { number = it }, Res.string.ride_number, "transit_number")
+                    RideRow(AppIcons.Tag, operator, { operator = it }, Res.string.ride_operator, "transit_operator")
+                    RideRow(AppIcons.Clock, departs, { departs = clockTyped(it) }, Res.string.ride_departs, "transit_departs", KeyboardType.Number)
+                    RideRow(AppIcons.Clock, arrives, { arrives = clockTyped(it) }, Res.string.ride_arrives, "transit_arrives", KeyboardType.Number)
+                    RideRow(AppIcons.Route, distance, { typed -> distance = typed.filter { it.isDigit() }.take(5) }, Res.string.ride_distance, "transit_distance", KeyboardType.Number)
+                }
+            }
+
+            override fun into(moment: MomentRecord): MomentRecord {
+                val others = ((moment.extra[Entries.OTHER_PARTS] as? JsonObject) ?: emptyMap()) - "transit"
+                val part = ride?.part()
+                val kept = if (part != null) others + ("transit" to part) else others
+                val extra = if (kept.isEmpty()) moment.extra - Entries.OTHER_PARTS else moment.extra + (Entries.OTHER_PARTS to JsonObject(kept))
+                return moment.copy(extra = JsonObject(extra))
+            }
+        }
+    }
+}
+
+/** The ride as typed, times on the record's day; null when nothing is typed. */
+private fun rideFrom(at: OffsetDateTime, number: String, operator: String, departs: String, arrives: String, distance: String, original: Transit?): Transit? {
+    val (leaves, comes) = Transit.times(at, departs, arrives)
+    // A time not changed keeps its stamp, as the record's own time may have moved since.
+    val keep = { typed: String, stamp: String?, worked: String? -> if (stamp != null && typed == Transit.clockOf(stamp)) stamp else worked }
+    return Transit(
+        number = number.trim().ifEmpty { null },
+        operator = operator.trim().ifEmpty { null },
+        departs = keep(departs, original?.departs, leaves),
+        arrives = keep(arrives, original?.arrives, comes),
+        distanceKm = distance.toIntOrNull(),
+    ).takeUnless { it.isEmpty }
+}
+
+/** A time as it is typed, digits and one colon, `0830` read as `08:30`. */
+private fun clockTyped(typed: String): String {
+    val kept = typed.filter { it.isDigit() || it == ':' }.take(5)
+    return if (':' !in kept && kept.length == 4) "${kept.take(2)}:${kept.drop(2)}" else kept
+}
+
+@Composable
+private fun RideRow(icon: ImageVector, value: String, onValue: (String) -> Unit, hint: StringResource, tag: String, keyboard: KeyboardType = KeyboardType.Text) {
+    ListItem(
+        leadingContent = { Icon(icon, contentDescription = null) },
+        headlineContent = {
+            RowField(
+                value,
+                onValue,
+                stringResource(hint),
+                AppTheme.typography.body,
+                KeyboardOptions(keyboardType = keyboard, imeAction = ImeAction.Next),
+                Modifier.fillMaxWidth().testTag(tag),
+            )
+        },
+    )
+}

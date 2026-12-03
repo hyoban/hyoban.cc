@@ -1454,6 +1454,8 @@ data class PlanStop(
     val stop: Boolean = false,
     /** Written into a plan rather than lived: its way is worked out by the routers, not the footprints. */
     val planned: Boolean = false,
+    /** Its record's other parts, for what its way's line says of the ride (`Points.wayDetails`). */
+    val parts: JsonObject? = null,
 )
 
 /** A way between two stops of a timeline: where from and to, when it set out ([fromAt]), and the stop it leads to. */

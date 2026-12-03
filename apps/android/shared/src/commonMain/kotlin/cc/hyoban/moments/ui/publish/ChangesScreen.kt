@@ -666,6 +666,8 @@ private fun MomentWhole(moment: MomentRecord, places: Map<String, Place>, urls: 
                 color = tokens.tx2,
             )
         }
+        // How it was reached and its ride, when it says.
+        if (!removed) addedMomentDiffs(moment).forEach { DiffField(it) }
     }
 }
 
@@ -792,15 +794,15 @@ private fun ChangedFields(change: Change, places: Map<String, Place>, urls: Medi
         any = true
         Field(Res.string.change_order) { FromTo(null, stringResource(Res.string.change_order_moved), AppIcons.Refresh) }
     }
+    // How it is reached from the place before it, the ride it carries (a part) following.
+    if ((before.reachedBy ?: "drive") != (after.reachedBy ?: "drive")) {
+        any = true
+        Field(Res.string.change_reached_by) { FromTo(reachedByName(before.reachedBy), reachedByName(after.reachedBy), reachedByIcon(after.reachedBy)) }
+    }
     // What of the parts it carries beside its own fields changed (the check-in), as each part's plugin says.
     momentOtherPartDiffs(before, after).forEach { diff ->
         any = true
         DiffField(diff)
-    }
-    // How a planned one is reached from the place before it.
-    if ((before.reachedBy ?: "drive") != (after.reachedBy ?: "drive")) {
-        any = true
-        Field(Res.string.change_reached_by) { FromTo(reachedByName(before.reachedBy), reachedByName(after.reachedBy), AppIcons.Route) }
     }
     // Planned or lived, and locked or not: each a change of its own, as on the record's page.
     val yes = stringResource(Res.string.change_yes)

@@ -84,6 +84,9 @@ uses view transitions.
     bill's category. A bill shows what it cost after refunds, with the amount paid struck
     through before it.
   - A day the car moved ends with 用车: driving time, energy and distance.
+  - A record reached by bus, metro, train, plane or ferry, or carrying a ride, has that ride as a line
+    from the left just before it: the way and number, operator and scheduled times faint,
+    the distance at the end.
   - A planned trip says 计划 before its days in the list. A planned record has a dashed
     outline instead of its fill and tail, fainter words and 计划 first in its foot. A locked
     one has a solid outline and a lock before 计划; a locked check-in has a lock before its

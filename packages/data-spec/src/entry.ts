@@ -228,6 +228,23 @@ export const checkinPartSchema = z.looseObject({
 })
 
 /**
+ * The ride a record was reached by from the record before it, beside its `reachedBy`: the
+ * flight's, train's or line's number, who ran it, when it was scheduled to leave and arrive,
+ * each with its offset, and the distance ridden. Only what is known is written.
+ */
+export const transitPartSchema = z.looseObject({
+  ...partBase,
+  /** Like `MU5101`, `G7` or `2号线`. */
+  number: z.string().min(1).optional(),
+  /** Like 东方航空. */
+  operator: z.string().min(1).optional(),
+  departs: timestamp.optional(),
+  arrives: timestamp.optional(),
+  /** In kilometres, as the operator counts it. */
+  distanceKm: z.number().nonnegative().optional(),
+})
+
+/**
  * A day that matters, on the entry of the day it started: a birthday on the day of birth, an
  * anniversary on the day the thing happened, a deadline on its own day. One with `repeat`
  * comes round each year on that day of the calendar it follows, a lunar one on the lunar day
@@ -260,6 +277,7 @@ export const entryPartsSchema = z.looseObject({
   subscription: subscriptionPartSchema.optional(),
   checkin: checkinPartSchema.optional(),
   occasion: occasionPartSchema.optional(),
+  transit: transitPartSchema.optional(),
 })
 
 export const entryLinkSchema = z.looseObject({ rel: z.string().min(1), to: ulid })
@@ -286,7 +304,9 @@ export const entrySchema = z.looseObject({
   /** A planned one settled by its owner: planning by AI leaves it as it is. */
   locked: z.literal(true).optional(),
   /** How it is reached from the place before it, as its owner says: driving unless it says. */
-  reachedBy: z.enum(['drive', 'walk', 'bike', 'train']).optional(),
+  reachedBy: z
+    .enum(['drive', 'walk', 'bike', 'bus', 'metro', 'train', 'plane', 'ferry'])
+    .optional(),
   published: z.looseObject({ at: timestamp }).optional(),
   createdAt: timestamp,
   updatedAt: timestamp,
@@ -441,6 +461,11 @@ export const plugins = {
     version: 1,
     defaultVisibility: 'inherit',
   }),
+  transit: definePlugin({
+    id: 'transit',
+    version: 1,
+    defaultVisibility: 'inherit',
+  }),
 } satisfies Record<string, Plugin>
 
 export type PluginId = keyof typeof plugins
@@ -473,6 +498,7 @@ export const modules = [
   { id: 'cost', plugins: ['cost'], tables: [] },
   { id: 'checkin', plugins: ['checkin'], tables: [] },
   { id: 'occasions', plugins: ['occasion'], tables: [] },
+  { id: 'transit', plugins: ['transit'], tables: [] },
 ] as const satisfies readonly Module[]
 
 export type ModuleId = (typeof modules)[number]['id']
@@ -911,6 +937,14 @@ export function collectionToTrip(collection: Collection, entries: readonly Entry
 
     return follows ? { place: mark.place! } : { at: mark.at, place: mark.place! }
   })
+  const straightLegs = [...(collection.route?.straightLegs ?? []), ...reachedLegs(stops)].filter(
+    (leg, index, legs) =>
+      legs.findIndex(
+        (other) =>
+          (other.from === leg.from && other.to === leg.to) ||
+          (other.from === leg.to && other.to === leg.from),
+      ) === index,
+  )
 
   return {
     ...rest,
@@ -923,12 +957,30 @@ export function collectionToTrip(collection: Collection, entries: readonly Entry
     ...(collection.music ? { music: collection.music } : {}),
     ...(collection.note === undefined ? {} : { note: collection.note }),
     waypoints,
-    straightLegs: collection.route?.straightLegs ?? [],
+    straightLegs,
     sameWayBack: collection.route?.sameWayBack ?? [],
     covers: collection.covers.map((cover) => ({ moment: cover.entry, media: cover.media })),
     createdAt: collection.createdAt,
     updatedAt: collection.updatedAt,
   }
+}
+
+/** The ways a record says it was reached by that a trip's route takes as they go: by air or water straight, by rail on the rails. */
+const NOT_DRIVEN = new Set(['plane', 'ferry', 'train'] as const)
+
+/**
+ * The legs between [stops] their owner said were flown, sailed or gone by train (`reachedBy`),
+ * from the stop before to the one reached. One the route notes already keeps that note.
+ */
+function reachedLegs(stops: readonly Entry[]) {
+  return stops.flatMap((to, index) => {
+    const from = stops[index - 1]
+    const by = to.reachedBy
+
+    return from && by && NOT_DRIVEN.has(by as 'plane') && from.place !== to.place
+      ? [{ from: from.place!, to: to.place!, by: by as 'plane' | 'ferry' | 'train' }]
+      : []
+  })
 }
 
 function compareAt(a: string, b: string) {

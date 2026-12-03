@@ -26,7 +26,7 @@ data class Checkin(
     val private: Boolean = false,
     /** One still to come its owner settled: 和 AI 规划 leaves it as it is. */
     val locked: Boolean = false,
-    /** How it is reached from the place before it, as a planned one says; driving unless it says. */
+    /** How it is reached from the place before it, as its owner says; driving unless it says. */
     val reachedBy: String? = null,
     /** Written into a plan rather than lived: shown on the map and in its trip alone. */
     val planned: Boolean = false,

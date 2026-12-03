@@ -167,7 +167,7 @@ private fun VerdictRow(verdict: String?, onVerdict: (String?) -> Unit, tag: Stri
  * is as wide as what it holds, with room for the cursor, so words can follow it on its line.
  */
 @Composable
-private fun RowField(value: String, onValueChange: (String) -> Unit, hint: String, style: TextStyle, keyboardOptions: KeyboardOptions, modifier: Modifier, fit: Boolean = false) {
+internal fun RowField(value: String, onValueChange: (String) -> Unit, hint: String, style: TextStyle, keyboardOptions: KeyboardOptions, modifier: Modifier, fit: Boolean = false) {
     val color = LocalContentColor.current
     val measurer = rememberTextMeasurer()
     val width = if (fit) with(LocalDensity.current) { measurer.measure(value.ifEmpty { hint }, style).size.width.toDp() + CURSOR_ROOM } else null

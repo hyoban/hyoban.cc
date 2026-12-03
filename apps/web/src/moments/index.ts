@@ -20,7 +20,7 @@ import {
   type PublishedVideo,
 } from '@hyoban/data-spec'
 import { trips } from '@/data/trips'
-import { readBills, readCheckins, readRoutes } from '@/data/store'
+import { readBills, readCheckins, readRides, readRoutes, type RecordRide } from '@/data/store'
 import {
   getTripOdometer,
   getVehicleCharges,
@@ -86,6 +86,8 @@ export type Moment = {
   planned?: true
   /** A planned one its owner settled: its dashed line drawn whole, a lock before 计划. */
   locked?: true
+  /** How it was reached from the record before it, when not by road or the record says by what. */
+  ride?: RecordRide
   text: string
   /** The record's ULID, as trips' covers name it. */
   uid: string
@@ -109,6 +111,8 @@ export type MapCheckin = {
   locked?: true
   /** Written into a plan rather than lived: shown on the map and in its trip alone. */
   planned?: true
+  /** How it was reached from the record before it, when not by road or the record says by what. */
+  ride?: RecordRide
   uid: string
   venue: string
 }
@@ -181,6 +185,14 @@ export function getArchiveMonthKeys(moments: Moment[]) {
 }
 
 let checkins: MapCheckin[] | undefined
+let rides: Map<string, RecordRide> | undefined
+
+/** The ride [uid] was reached by, as a field to spread into its record. */
+function rideField(uid: string) {
+  rides ??= readRides()
+  const ride = rides.get(uid)
+  return ride ? { ride } : {}
+}
 
 /** The check-ins the public sees, oldest first. */
 export function getCheckins() {
@@ -199,6 +211,7 @@ export function getCheckins() {
         ...(checkin.order === undefined ? {} : { order: checkin.order }),
         ...(checkin.locked ? { locked: true as const } : {}),
         ...(checkin.planned ? { planned: true as const } : {}),
+        ...rideField(checkin.uid),
         uid: checkin.uid,
         venue: checkin.venue,
       }
@@ -572,6 +585,7 @@ function resolveMoment(entry: MomentEntry): Moment | undefined {
     ...(record.order === undefined ? {} : { order: record.order }),
     ...(record.planned ? { planned: true as const } : {}),
     ...(record.planned && record.locked ? { locked: true as const } : {}),
+    ...rideField(record.uid),
     text: record.text,
     uid: record.uid,
   }

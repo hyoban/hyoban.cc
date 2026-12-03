@@ -17,7 +17,8 @@ enum class Module(val key: String, val plugins: List<String>, val tables: List<S
     FOOD("food", listOf("food"), emptyList()),
     COST("cost", listOf("cost"), emptyList()),
     CHECKIN("checkin", listOf("checkin"), emptyList()),
-    OCCASIONS("occasions", listOf("occasion"), emptyList());
+    OCCASIONS("occasions", listOf("occasion"), emptyList()),
+    TRANSIT("transit", listOf("transit"), emptyList());
 
     companion object {
         fun of(key: String): Module? = entries.firstOrNull { it.key == key }

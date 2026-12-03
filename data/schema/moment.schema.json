@@ -888,7 +888,11 @@
         "drive",
         "walk",
         "bike",
-        "train"
+        "bus",
+        "metro",
+        "train",
+        "plane",
+        "ferry"
       ]
     },
     "published": {

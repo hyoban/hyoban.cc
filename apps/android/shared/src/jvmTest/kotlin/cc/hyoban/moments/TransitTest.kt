@@ -1,0 +1,100 @@
+package cc.hyoban.moments
+
+import cc.hyoban.moments.data.spec.Entries
+import cc.hyoban.moments.data.spec.MomentRecord
+import cc.hyoban.moments.data.spec.TravelMode
+import cc.hyoban.moments.data.spec.entryPart
+import cc.hyoban.moments.data.things.editedEntry
+import cc.hyoban.moments.data.transit.Transit
+import cc.hyoban.moments.data.trips.Routers
+import cc.hyoban.moments.data.trips.Way
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.time.OffsetDateTime
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+/** The ride a record was reached by: its `transit` part beside its `reachedBy`, and the legs a trip takes from them. */
+class TransitTest {
+    private val now = "2030-03-01T00:00:00Z"
+
+    @Test
+    fun `a ride keeps what it says and nothing for nothing`() {
+        val ride = Transit(number = "XX1", operator = "Example Rail", departs = "2030-01-02T08:00:00+08:00", arrives = "2030-01-02T09:30:00+08:00", distanceKm = 150)
+        assertEquals(ride, Transit.of(ride.part()))
+        assertNull(Transit().part())
+        assertNull(Transit.of(buildJsonObject { put("v", 1) }))
+    }
+
+    @Test
+    fun `times are typed on the record's day, a departure after the arrival the day before`() {
+        val at = OffsetDateTime.parse("2030-01-06T01:30:00+08:00")
+        assertEquals("2030-01-05T23:10:00+08:00" to "2030-01-06T01:20:00+08:00", Transit.times(at, "23:10", "1:20"))
+        assertEquals("2030-01-06T00:10:00+08:00" to null, Transit.times(at, "0:10", ""))
+        assertEquals("23:10", Transit.clockOf("2030-01-05T23:10:00+08:00"))
+    }
+
+    @Test
+    fun `a check-in edited keeps its ride and its way`() {
+        val ride = Transit(number = "XX1").part()!!
+        val moment = MomentRecord(
+            uid = "01HZ4V2M00AAAAAAAAAAAAAAC1",
+            occurredAt = "2030-01-02T09:40:00+08:00",
+            places = listOf("p-b"),
+            text = "",
+            reachedBy = "plane",
+            createdAt = now,
+            updatedAt = now,
+            extra = JsonObject(mapOf(Entries.OTHER_PARTS to JsonObject(mapOf("transit" to ride)))),
+        )
+        val entry = editedEntry(moment, "Example Airport", placeChanged = false)
+        assertEquals(ride, entry.entryPart("transit"))
+        assertEquals(JsonPrimitive("Example Airport"), entry.entryPart("checkin")!!["venue"])
+        assertEquals(JsonPrimitive("plane"), entry["reachedBy"])
+    }
+
+    @Test
+    fun `a trip takes the ways its stops say they were flown or gone by train, the rest by road`() {
+        fun stop(uid: String, at: String, place: String, by: String? = null) = buildJsonObject {
+            put("uid", uid)
+            put("at", at)
+            put("place", place)
+            by?.let { put("reachedBy", it) }
+            put("parts", buildJsonObject { put("checkin", buildJsonObject { put("v", 1); put("venue", place) }) })
+            put("createdAt", now)
+            put("updatedAt", now)
+        }
+        val trip = Entries.toTrip(
+            collection(),
+            listOf(
+                stop("01HZ4V2M00AAAAAAAAAAAAAAS1", "2030-01-02T08:00:00+08:00", "p-a"),
+                stop("01HZ4V2M00AAAAAAAAAAAAAAS2", "2030-01-02T11:00:00+08:00", "p-b", "plane"),
+                stop("01HZ4V2M00AAAAAAAAAAAAAAS3", "2030-01-02T15:00:00+08:00", "p-c", "walk"),
+                stop("01HZ4V2M00AAAAAAAAAAAAAAS4", "2030-01-03T09:00:00+08:00", "p-d", "train"),
+            ),
+        )
+        assertEquals(
+            listOf(Triple("p-a", "p-b", TravelMode.PLANE), Triple("p-c", "p-d", TravelMode.TRAIN)),
+            trip.straightLegs.map { Triple(it.from, it.to, it.by) },
+        )
+    }
+
+    @Test
+    fun `a bus goes by road and the metro by no router`() {
+        assertEquals(Routers.By.DRIVE, Way.of("bus")?.by)
+        assertEquals(Way.METRO, Way.of("metro"))
+        assertNull(Way.METRO.by)
+    }
+
+    private fun collection() = buildJsonObject {
+        put("uid", "01HZ4V2M00AAAAAAAAAAAAAAT1")
+        put("kind", "trip")
+        put("title", "Test")
+        put("span", buildJsonObject { put("start", "2030-01-01"); put("end", "2030-01-04") })
+        put("createdAt", now)
+        put("updatedAt", now)
+    }
+}

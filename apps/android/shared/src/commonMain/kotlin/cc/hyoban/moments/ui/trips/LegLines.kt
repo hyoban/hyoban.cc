@@ -38,6 +38,9 @@ import cc.hyoban.moments.data.trips.Routers
 import cc.hyoban.moments.data.trips.measureWay
 import cc.hyoban.moments.footprints.Footprints
 import cc.hyoban.moments.plugins.Plugins
+import cc.hyoban.moments.plugins.Points
+import cc.hyoban.moments.data.spec.Entries
+import kotlinx.serialization.json.JsonObject
 import cc.hyoban.moments.ui.LocalSettings
 import cc.hyoban.moments.ui.compose.formatDistance
 import cc.hyoban.moments.ui.compose.keptEntry
@@ -72,7 +75,7 @@ class LegLines internal constructor(private val legs: Map<String, TripLeg>, priv
 }
 
 /** A stop of a module's own a way can lead to (a check-in), as `Points.legStops` gives it: its key among the day's items, its own uid. */
-class LegStop(val key: String, val uid: String, val at: String, val place: String?, val reachedBy: String?)
+class LegStop(val key: String, val uid: String, val at: String, val place: String?, val reachedBy: String?, val parts: JsonObject? = null)
 
 /**
  * A stop of a module's own kept by its place alone (a check-in), as a trip's plan reads it: when,
@@ -98,8 +101,8 @@ fun rememberLegLines(
     val legs = remember(moments, stops, places, nextDayOnly) {
         val placeOf = { id: String? -> id?.let(places::get)?.fix() }
         tripLegs(
-            moments.map { PlanStop(it.uid, it.occurredAt, placeOf(it.places.firstOrNull()), it.reachedBy, place = it.places.firstOrNull(), planned = it.planned == true) } +
-                stops.map { PlanStop(it.key, it.at, placeOf(it.place), it.reachedBy, uid = it.uid, place = it.place, stop = true) },
+            moments.map { PlanStop(it.uid, it.occurredAt, placeOf(it.places.firstOrNull()), it.reachedBy, place = it.places.firstOrNull(), planned = it.planned == true, parts = it.extra[Entries.OTHER_PARTS] as? JsonObject) } +
+                stops.map { PlanStop(it.key, it.at, placeOf(it.place), it.reachedBy, uid = it.uid, place = it.place, stop = true, parts = it.parts) },
             nextDayOnly,
         )
     }
@@ -162,12 +165,14 @@ private fun LegRow(container: AppContainer, footprints: Footprints?, leg: TripLe
     val note = listOfNotNull(stringResource(Res.string.leg_inferred).takeIf { guess != null }, travel?.let { duration(it.seconds) }).joinToString(" ").ifEmpty { null }
     val busy = (planned && track == null && by != null && (routed == null || routed == Legs.Leg.Working)) || (reading && read == null && track == null)
     val editable = container.canPublish || container.repository.isLocal(leg.stop.uid)
+    // What the record says of the ride, while its module is on: a flight's number, operator and times.
+    val ride = leg.stop.parts?.let { parts -> Plugins.registry.all(Points.wayDetails).firstNotNullOfOrNull { it.details(parts) } }
     WayRow(
         icon = wayIcon(way),
-        title = wayName(way),
-        note = note,
+        title = listOfNotNull(wayName(way), ride?.title).joinToString(" "),
+        note = listOfNotNull(ride?.note, note).joinToString(" ").ifEmpty { null },
         time = track?.let { trackTime(it.piece) },
-        end = end,
+        end = end.ifEmpty { ride?.end.orEmpty() },
         timed = track != null,
         tag = "leg_${leg.stop.key}",
         busy = busy,
@@ -211,6 +216,8 @@ internal fun wayName(way: Way): String = stringResource(
         Way.DRIVE -> Res.string.plan_by_drive
         Way.WALK -> Res.string.plan_by_walk
         Way.BIKE -> Res.string.plan_by_bike
+        Way.BUS -> Res.string.plan_by_bus
+        Way.METRO -> Res.string.plan_by_metro
         Way.TRAIN -> Res.string.plan_by_train
         Way.PLANE -> Res.string.plan_by_plane
         Way.FERRY -> Res.string.plan_by_ferry
@@ -218,16 +225,21 @@ internal fun wayName(way: Way): String = stringResource(
 )
 
 /** A way's icon. */
-internal fun wayIcon(way: Way): ImageVector =
-    way.by?.let { modeOf(it).first } ?: if (way == Way.PLANE) AppIcons.Plane else AppIcons.Boat
+internal fun wayIcon(way: Way): ImageVector = when (way) {
+    Way.BUS -> AppIcons.Bus
+    Way.METRO -> AppIcons.Metro
+    Way.PLANE -> AppIcons.Plane
+    Way.FERRY -> AppIcons.Boat
+    else -> modeOf(way.by ?: Routers.By.DRIVE).first
+}
 
 /**
  * Notes how [leg] was gone, as the owner chose: on the stop it leads to (`reachedBy`, by road unless
- * walked, cycled or by train), and, in [trip], a train, flight or crossing as its leg not driven, its
- * route drawn so; a way by road again takes that note away ([noted] being the trip's).
+ * it says), and, in [trip], a train, flight or crossing as its leg not driven, its route drawn so; a
+ * way by road again takes that note away ([noted] being the trip's).
  */
 private suspend fun chooseWay(container: AppContainer, trip: TripRecord?, leg: TripLeg, way: Way, noted: Way?) {
-    val reachedBy = way.value.takeIf { way == Way.WALK || way == Way.BIKE || way == Way.TRAIN }
+    val reachedBy = way.value.takeUnless { way == Way.DRIVE }
     if (reachedBy != leg.stop.reachedBy) {
         if (leg.stop.stop) {
             val opened = Plugins.stopAsMoment(container, leg.stop.uid)

@@ -150,6 +150,10 @@ in `apps/android`, also read [its guide](apps/android/AGENTS.md).
 
 ### Places and routes
 
+- A ride on public transport is never a record of its own: it is how the arriving record was
+  reached (`reachedBy`), with its number, operator, times and distance in that record's
+  `transit` part (the 出行 module). `train`, `plane` and `ferry` make the trip's leg from the stop
+  before a straight leg; `bus` and `metro` follow the roads.
 - Publishing never merges or renames places: two shops in one mall are two places. A place
   keeps its original id (including the app's `p-<ulid>`), never one derived from its name.
   A known id is that place; matching a Swarm venue by `source`, or any known place, is the

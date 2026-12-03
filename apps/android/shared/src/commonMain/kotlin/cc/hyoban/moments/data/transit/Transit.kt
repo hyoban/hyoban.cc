@@ -1,0 +1,71 @@
+package cc.hyoban.moments.data.transit
+
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.put
+import java.time.LocalTime
+import java.time.OffsetDateTime
+import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
+
+/**
+ * The ride a record was reached by from the record before it (the spec's `transit` part), beside
+ * its `reachedBy`: its number, who runs it, when it was due to leave and arrive, and how far.
+ */
+data class Transit(
+    val number: String? = null,
+    val operator: String? = null,
+    val departs: String? = null,
+    val arrives: String? = null,
+    val distanceKm: Int? = null,
+) {
+    val isEmpty: Boolean get() = this == Transit()
+
+    /** As the spec keeps it, null when it says nothing. */
+    fun part(): JsonObject? = if (isEmpty) null else buildJsonObject {
+        put("v", 1)
+        number?.let { put("number", it) }
+        operator?.let { put("operator", it) }
+        departs?.let { put("departs", it) }
+        arrives?.let { put("arrives", it) }
+        distanceKm?.let { put("distanceKm", it) }
+    }
+
+    companion object {
+        /** The part as this app reads it, or null for none. */
+        fun of(part: JsonObject?): Transit? {
+            if (part == null) return null
+            val text = { key: String -> (part[key] as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank) }
+            return Transit(
+                number = text("number"),
+                operator = text("operator"),
+                departs = text("departs"),
+                arrives = text("arrives"),
+                distanceKm = (part["distanceKm"] as? JsonPrimitive)?.doubleOrNull?.roundToInt(),
+            ).takeUnless { it.isEmpty }
+        }
+
+        /**
+         * The times typed as `HH:mm` on the day of [at] (a record's time with its offset): arriving that
+         * day, leaving it too or, later than the arrival, the day before. Null for one not typed or not a time.
+         */
+        fun times(at: OffsetDateTime, departs: String, arrives: String): Pair<String?, String?> {
+            val leave = clock(departs)
+            val come = clock(arrives)
+            val arrival = come?.let { at.with(it).withSecond(0).withNano(0) }
+            val departure = leave?.let { at.with(it).withSecond(0).withNano(0) }?.let { if (arrival != null && it.isAfter(arrival)) it.minusDays(1) else it }
+            return departure?.format(STAMP) to arrival?.format(STAMP)
+        }
+
+        /** A stamp's time of day as typed, `HH:mm`, or empty. */
+        fun clockOf(stamp: String?): String = stamp?.let { runCatching { OffsetDateTime.parse(it).toLocalTime().format(CLOCK) }.getOrNull() }.orEmpty()
+
+        private fun clock(typed: String): LocalTime? = runCatching { LocalTime.parse(typed.trim(), CLOCK) }.getOrNull()
+
+        private val CLOCK = DateTimeFormatter.ofPattern("H:mm")
+        private val STAMP = DateTimeFormatter.ISO_OFFSET_DATE_TIME
+    }
+}

@@ -1,5 +1,8 @@
 package cc.hyoban.moments.ui.publish
 
+import cc.hyoban.moments.data.trips.Way
+import cc.hyoban.moments.ui.trips.wayName
+import cc.hyoban.moments.ui.trips.wayIcon
 import cc.hyoban.moments.res.*
 import org.jetbrains.compose.resources.StringResource
 import androidx.compose.runtime.Composable
@@ -11,8 +14,6 @@ import cc.hyoban.moments.ui.format.formatDate
 import cc.hyoban.moments.ui.format.formatTime
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
-import cc.hyoban.moments.data.ai.PlanAssistant
-import cc.hyoban.moments.data.trips.Routers
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -68,7 +69,7 @@ internal fun commonEntryDiffs(before: JsonObject, after: JsonObject): List<Entry
     }
     // How it is reached from the place before it, as a Moment's.
     val reached = { entry: JsonObject -> (entry["reachedBy"] as? JsonPrimitive)?.content }
-    if ((reached(before) ?: "drive") != (reached(after) ?: "drive")) diffs += EntryDiff(Res.string.change_reached_by, reachedByName(reached(before)), reachedByName(reached(after)), AppIcons.Route)
+    if ((reached(before) ?: "drive") != (reached(after) ?: "drive")) diffs += EntryDiff(Res.string.change_reached_by, reachedByName(reached(before)), reachedByName(reached(after)), reachedByIcon(reached(after)))
     // Planned or lived, and locked or not, as a Moment's are.
     val flagOf = { entry: JsonObject, key: String -> (entry[key] as? JsonPrimitive)?.content == "true" }
     if (flagOf(before, "planned") != flagOf(after, "planned")) {
@@ -81,16 +82,12 @@ internal fun commonEntryDiffs(before: JsonObject, after: JsonObject): List<Entry
 }
 
 
-/** How a planned record is reached, by name: driving when it doesn't say. */
+/** How a record is reached, by name: driving when it doesn't say. */
 @Composable
-fun reachedByName(by: String?): String = stringResource(
-    when (PlanAssistant.byOf(by)) {
-        Routers.By.WALK -> Res.string.plan_by_walk
-        Routers.By.BIKE -> Res.string.plan_by_bike
-        Routers.By.TRAIN -> Res.string.plan_by_train
-        else -> Res.string.plan_by_drive
-    },
-)
+fun reachedByName(by: String?): String = wayName(Way.of(by) ?: Way.DRIVE)
+
+/** How a record is reached, drawn: a car when it doesn't say. */
+fun reachedByIcon(by: String?): ImageVector = wayIcon(Way.of(by) ?: Way.DRIVE)
 
 /**
  * What a change to a trip changed, against the site's [before] collection, field by field: its

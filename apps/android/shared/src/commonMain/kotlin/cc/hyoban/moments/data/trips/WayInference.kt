@@ -8,18 +8,19 @@ import cc.hyoban.moments.footprints.TrackPoint
 // How a way between two stops of a trip was gone, worked out on the device from the footprints
 // kept between them: never written anywhere, and so never published, until the owner says it.
 
-/** How a way between two stops is gone: by road, on foot, by bike, by train, by air or by water. */
+/** How a way between two stops is gone: by road, on foot, by bike, by bus, on the metro, by train, by air or by water. */
 enum class Way {
-    DRIVE, WALK, BIKE, TRAIN, PLANE, FERRY;
+    DRIVE, WALK, BIKE, BUS, METRO, TRAIN, PLANE, FERRY;
 
-    /** The router that works out its time and length; none for a flight or a crossing. */
+    /** The router that works out its time and length: a bus's the roads'; none for the metro, a flight or a crossing. */
     val by: Routers.By?
         get() = when (this) {
             DRIVE -> Routers.By.DRIVE
             WALK -> Routers.By.WALK
             BIKE -> Routers.By.BIKE
+            BUS -> Routers.By.DRIVE
             TRAIN -> Routers.By.TRAIN
-            PLANE, FERRY -> null
+            METRO, PLANE, FERRY -> null
         }
 
     /** As a record says how it is reached (`reachedBy`), or a trip a leg not driven (`straightLegs`). */
