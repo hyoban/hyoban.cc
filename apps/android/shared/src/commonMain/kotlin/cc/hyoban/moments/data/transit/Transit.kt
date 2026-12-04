@@ -11,6 +11,7 @@ import kotlinx.serialization.json.put
 import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
 /**
@@ -28,6 +29,13 @@ data class Transit(
 
     /** When it left and arrived, in epoch milliseconds; null without a departure. */
     val window: Pair<Long, Long?>? get() = millisOf(departs)?.let { it to millisOf(arrives) }
+
+    /** How many days after the day it left it arrived, each time on its own calendar; null without both. */
+    val daysLater: Int? get() {
+        val left = dateOf(departs) ?: return null
+        val came = dateOf(arrives) ?: return null
+        return ChronoUnit.DAYS.between(left, came).toInt()
+    }
 
     /** As the spec keeps it, null when it says nothing. */
     fun part(): JsonObject? = if (isEmpty) null else buildJsonObject {
@@ -85,18 +93,21 @@ data class Transit(
 
         /**
          * The times typed as `HH:mm` on the day of [at] (a record's time with its offset): arriving that
-         * day, leaving it too or, later than the arrival, the day before. Null for one not typed or not a time.
+         * day, leaving [days] days before it, or a day earlier still when that would be after the
+         * arrival. Null for one not typed or not a time.
          */
-        fun times(at: OffsetDateTime, departs: String, arrives: String): Pair<String?, String?> {
+        fun times(at: OffsetDateTime, departs: String, arrives: String, days: Int = 0): Pair<String?, String?> {
             val leave = clock(departs)
             val come = clock(arrives)
             val arrival = come?.let { at.with(it).withSecond(0).withNano(0) }
-            val departure = leave?.let { at.with(it).withSecond(0).withNano(0) }?.let { if (arrival != null && it.isAfter(arrival)) it.minusDays(1) else it }
+            val departure = leave?.let { at.with(it).withSecond(0).withNano(0).minusDays(days.toLong()) }?.let { if (arrival != null && it.isAfter(arrival)) it.minusDays(1) else it }
             return departure?.format(STAMP) to arrival?.format(STAMP)
         }
 
         /** A stamp's time of day as typed, `HH:mm`, or empty. */
         fun clockOf(stamp: String?): String = stamp?.let { runCatching { OffsetDateTime.parse(it).toLocalTime().format(CLOCK) }.getOrNull() }.orEmpty()
+
+        private fun dateOf(stamp: String?) = stamp?.takeIf { it.length > 10 }?.let { runCatching { OffsetDateTime.parse(it).toLocalDate() }.getOrNull() }
 
         private fun clock(typed: String): LocalTime? = runCatching { LocalTime.parse(typed.trim(), CLOCK) }.getOrNull()
 

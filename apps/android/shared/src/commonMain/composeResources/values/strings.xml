@@ -1317,6 +1317,10 @@
     <string name="ride_arrives">计划到达 10:30</string>
     <string name="ride_times">计划时间</string>
     <string name="ride_distance_change">里程</string>
+    <string name="ride_same_day">当天</string>
+    <plurals name="ride_days_later">
+        <item quantity="other">%1$d 天后到达</item>
+    </plurals>
     <string name="setting_webdav">WebDAV</string>
     <string name="webdav_directory">目录地址</string>
     <string name="webdav_directory_note">备份放进这个目录，没有就新建</string>

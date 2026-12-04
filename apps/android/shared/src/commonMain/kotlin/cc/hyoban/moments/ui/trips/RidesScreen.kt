@@ -26,6 +26,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.layout.layout
@@ -160,15 +162,18 @@ private fun RidePass(card: RideCard, onClick: () -> Unit) {
                     Way(card.ride.by)
                     Text(distance, style = AppTheme.typography.caption, color = tokens.tx3, maxLines = 1)
                 }
-                End(arrives, card.to.name, Alignment.End, Modifier.weight(1f).testTag("ride_to_${card.ride.to.uid}"), edit(card.ride.to.uid))
+                End(arrives, card.to.name, Alignment.End, Modifier.weight(1f).testTag("ride_to_${card.ride.to.uid}"), edit(card.ride.to.uid), transit?.daysLater)
             }
         }
     }
 }
 
-/** One end of a ride: its time above its place when it has one, else its place alone; [onEdit] opens its record. */
+/**
+ * One end of a ride: its time above its place when it has one, else its place alone; [onEdit] opens
+ * its record, and [daysLater] marks an arrival days after the day it left (+1).
+ */
 @Composable
-private fun End(time: String?, place: String, alignment: Alignment.Horizontal, modifier: Modifier, onEdit: (() -> Unit)?) {
+private fun End(time: String?, place: String, alignment: Alignment.Horizontal, modifier: Modifier, onEdit: (() -> Unit)?, daysLater: Int? = null) {
     val align = if (alignment == Alignment.End) TextAlign.End else TextAlign.Start
     val label = stringResource(Res.string.action_edit)
     // The press reaches past the text by [Space.s] all round, so its rounded corners clip none of
@@ -180,7 +185,15 @@ private fun End(time: String?, place: String, alignment: Alignment.Horizontal, m
     }
     Column(modifier.then(tap), horizontalAlignment = alignment) {
         if (time != null) {
-            Text(time, style = AppTheme.typography.title.strong)
+            val later = daysLater?.takeIf { it > 0 }
+            if (later == null) Text(time, style = AppTheme.typography.title.strong)
+            else {
+                val said = pluralStringResource(Res.plurals.ride_days_later, later, later)
+                Row(Modifier.semantics(mergeDescendants = true) { stateDescription = said }) {
+                    Text(time, style = AppTheme.typography.title.strong)
+                    Text("+$later", style = AppTheme.typography.caption.strong, color = tokens.tx2, modifier = Modifier.padding(start = 2.dp))
+                }
+            }
             Text(place, style = AppTheme.typography.caption, color = tokens.tx2, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = align)
         } else {
             Text(place, style = AppTheme.typography.body, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = align)

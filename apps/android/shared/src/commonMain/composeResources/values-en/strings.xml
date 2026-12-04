@@ -1317,6 +1317,11 @@
     <string name="ride_arrives">Arrives 10:30</string>
     <string name="ride_times">Scheduled</string>
     <string name="ride_distance_change">Distance</string>
+    <string name="ride_same_day">Same day</string>
+    <plurals name="ride_days_later">
+        <item quantity="one">Arrives %1$d day later</item>
+        <item quantity="other">Arrives %1$d days later</item>
+    </plurals>
     <string name="setting_webdav">WebDAV</string>
     <string name="webdav_directory">Directory address</string>
     <string name="webdav_directory_note">Backups go in this directory, made if it isn’t there</string>

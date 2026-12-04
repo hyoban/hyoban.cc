@@ -10,6 +10,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import cc.hyoban.moments.data.spec.Entries
@@ -27,9 +29,11 @@ import cc.hyoban.moments.ui.compose.ComposerPart
 import cc.hyoban.moments.ui.compose.ComposerScope
 import cc.hyoban.moments.ui.compose.PartDraft
 import cc.hyoban.moments.ui.design.AppIcons
+import cc.hyoban.moments.ui.design.AssistChip
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.design.ListItem
+import cc.hyoban.moments.ui.design.Text
 import cc.hyoban.moments.ui.publish.EntryDiff
 import cc.hyoban.moments.ui.publish.PartDiff
 import cc.hyoban.moments.ui.publish.entryDiffsOf
@@ -40,6 +44,7 @@ import cc.hyoban.moments.ui.settings.PageCaption
 import cc.hyoban.moments.ui.settings.PageRows
 import kotlinx.serialization.json.JsonObject
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import java.time.OffsetDateTime
 
@@ -72,8 +77,9 @@ object TransitPlugin : Plugin {
 private fun rideTimes(ride: Transit): String? {
     val departs = Transit.clockOf(ride.departs).ifEmpty { null }
     val arrives = Transit.clockOf(ride.arrives).ifEmpty { null }
+    val later = ride.daysLater?.takeIf { it > 0 }?.let { "+$it" }.orEmpty()
     return when {
-        departs != null && arrives != null -> "$departs–$arrives"
+        departs != null && arrives != null -> "$departs–$arrives$later"
         else -> departs ?: arrives
     }
 }
@@ -118,7 +124,8 @@ internal object TransitDiff : PartDiff {
 
 /**
  * The ride in the record's editor, from 加一项 while 出行 is on: its number, operator, the times it
- * was due to leave and arrive on the record's day, and its distance; kept beside its `reachedBy`.
+ * was due to leave and arrive (on the record's day, leaving that day or as many days before as
+ * chosen), and its distance; kept beside its `reachedBy`.
  */
 internal object TransitComposer : ComposerPart {
     override val key = "transit"
@@ -129,10 +136,11 @@ internal object TransitComposer : ComposerPart {
         var operator by rememberSaveable { mutableStateOf(original?.operator.orEmpty()) }
         var departs by rememberSaveable { mutableStateOf(Transit.clockOf(original?.departs)) }
         var arrives by rememberSaveable { mutableStateOf(Transit.clockOf(original?.arrives)) }
+        var days by rememberSaveable { mutableStateOf(original?.daysLater ?: 0) }
         var distance by rememberSaveable { mutableStateOf(original?.distanceKm?.toString().orEmpty()) }
         var added by rememberSaveable { mutableStateOf(original != null) }
         val on = LocalSettings.current.isOn(Module.TRANSIT)
-        val ride = if (!added) null else rideFrom(scope.time, number, operator, departs, arrives, distance, original)
+        val ride = if (!added) null else rideFrom(scope.time, number, operator, departs, arrives, days, distance, original)
         return object : PartDraft {
             override val offered = on && scope.withMoment
             override val changed = ride != original
@@ -143,7 +151,7 @@ internal object TransitComposer : ComposerPart {
                 AddChip(added, AppIcons.Train, stringResource(Res.string.ride_number), "add_transit") {
                     added = !added
                     if (!added) {
-                        number = ""; operator = ""; departs = ""; arrives = ""; distance = ""
+                        number = ""; operator = ""; departs = ""; arrives = ""; distance = ""; days = 0
                     }
                 }
             }
@@ -155,7 +163,12 @@ internal object TransitComposer : ComposerPart {
                     RideRow(AppIcons.Train, number, { number = it }, Res.string.ride_number, "transit_number")
                     RideRow(AppIcons.Tag, operator, { operator = it }, Res.string.ride_operator, "transit_operator")
                     RideRow(AppIcons.Clock, departs, { departs = clockTyped(it) }, Res.string.ride_departs, "transit_departs", KeyboardType.Number)
-                    RideRow(AppIcons.Clock, arrives, { arrives = clockTyped(it) }, Res.string.ride_arrives, "transit_arrives", KeyboardType.Number)
+                    // Arriving the day it left or days later, as the times can't tell; days the times
+                    // need on their own (leaving after the arrival's time) are shown as chosen.
+                    val shown = ride?.daysLater ?: days
+                    RideRow(AppIcons.Clock, arrives, { arrives = clockTyped(it) }, Res.string.ride_arrives, "transit_arrives", KeyboardType.Number) {
+                        if (ride?.daysLater != null) DaysLater(shown) { days = if (shown >= 2) 0 else shown + 1 }
+                    }
                     RideRow(AppIcons.Route, distance, { typed -> distance = typed.filter { it.isDigit() }.take(5) }, Res.string.ride_distance, "transit_distance", KeyboardType.Number)
                 }
             }
@@ -171,15 +184,16 @@ internal object TransitComposer : ComposerPart {
     }
 }
 
-/** The ride as typed, times on the record's day; null when nothing is typed. */
-private fun rideFrom(at: OffsetDateTime, number: String, operator: String, departs: String, arrives: String, distance: String, original: Transit?): Transit? {
-    val (leaves, comes) = Transit.times(at, departs, arrives)
+/** The ride as typed, arriving on the record's day and leaving [days] before; null when nothing is typed. */
+private fun rideFrom(at: OffsetDateTime, number: String, operator: String, departs: String, arrives: String, days: Int, distance: String, original: Transit?): Transit? {
+    val (leaves, comes) = Transit.times(at, departs, arrives, days)
     // A time not changed keeps its stamp, as the record's own time may have moved since.
     val keep = { typed: String, stamp: String?, worked: String? -> if (stamp != null && typed == Transit.clockOf(stamp)) stamp else worked }
+    val sameDays = original?.daysLater == null || original.daysLater == days
     return Transit(
         number = number.trim().ifEmpty { null },
         operator = operator.trim().ifEmpty { null },
-        departs = keep(departs, original?.departs, leaves),
+        departs = if (sameDays) keep(departs, original?.departs, leaves) else leaves,
         arrives = keep(arrives, original?.arrives, comes),
         distanceKm = distance.toIntOrNull(),
     ).takeUnless { it.isEmpty }
@@ -191,10 +205,30 @@ private fun clockTyped(typed: String): String {
     return if (':' !in kept && kept.length == 4) "${kept.take(2)}:${kept.drop(2)}" else kept
 }
 
+/** Which day the ride arrived, after the day it left: 当天, +1 or +2, the next on each tap. */
 @Composable
-private fun RideRow(icon: ImageVector, value: String, onValue: (String) -> Unit, hint: StringResource, tag: String, keyboard: KeyboardType = KeyboardType.Text) {
+private fun DaysLater(days: Int, onNext: () -> Unit) {
+    val said = if (days == 0) stringResource(Res.string.ride_same_day) else pluralStringResource(Res.plurals.ride_days_later, days, days)
+    AssistChip(
+        onNext,
+        label = { Text(if (days == 0) stringResource(Res.string.ride_same_day) else "+$days") },
+        modifier = Modifier.testTag("transit_days").semantics { stateDescription = said },
+    )
+}
+
+@Composable
+private fun RideRow(
+    icon: ImageVector,
+    value: String,
+    onValue: (String) -> Unit,
+    hint: StringResource,
+    tag: String,
+    keyboard: KeyboardType = KeyboardType.Text,
+    trailing: (@Composable () -> Unit)? = null,
+) {
     ListItem(
         leadingContent = { Icon(icon, contentDescription = null) },
+        trailingContent = trailing,
         headlineContent = {
             RowField(
                 value,

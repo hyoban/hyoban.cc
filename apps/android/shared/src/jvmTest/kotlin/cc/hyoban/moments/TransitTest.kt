@@ -38,6 +38,20 @@ class TransitTest {
     }
 
     @Test
+    fun `a ride chosen to arrive days after it left leaves that many days before, and says so`() {
+        val at = OffsetDateTime.parse("2030-01-06T09:00:00+08:00")
+        val (departs, arrives) = Transit.times(at, "8:00", "9:00", days = 1)
+        assertEquals("2030-01-05T08:00:00+08:00" to "2030-01-06T09:00:00+08:00", departs to arrives)
+        assertEquals(1, Transit(departs = departs, arrives = arrives).daysLater)
+        // Leaving after the arrival's time is the day before even when chosen the same day, and +1 says no more.
+        assertEquals("2030-01-05T22:00:00+08:00", Transit.times(at, "22:00", "6:00", days = 0).first)
+        assertEquals("2030-01-05T22:00:00+08:00", Transit.times(at, "22:00", "6:00", days = 1).first)
+        assertEquals("2030-01-04T22:00:00+08:00", Transit.times(at, "22:00", "6:00", days = 2).first)
+        assertEquals(0, Transit(departs = "2030-01-06T08:00:00+08:00", arrives = "2030-01-06T09:00:00+08:00").daysLater)
+        assertEquals(null, Transit(departs = "2030-01-06T08:00:00+08:00").daysLater)
+    }
+
+    @Test
     fun `a check-in edited keeps its ride and its way`() {
         val ride = Transit(number = "XX1").part()!!
         val moment = MomentRecord(

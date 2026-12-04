@@ -53,7 +53,8 @@ Pages each have a `moments://` link; see `routeOf` in `ui/MomentsApp.kt`.
   GCJ-02 points are converted back to WGS 84 inside the areas in `gcj-area.json`.
   A record with a place (or planned) says how it was reached from the one before, which its
   trip's legs follow; with 出行 on, 加一项's 班次 adds the ride's number, operator, scheduled
-  times and distance, shown on the way line before it.
+  times (arriving on the record's day, the same day it left or one or two days later) and
+  distance, shown on the way line before it.
 - **对齐时间** (我, `ui/settings/AlignTimesScreen.kt`) lists records to reset in one go: Moments to
   their photos' earliest to latest time (a photo without one takes the NAS's, by its link or as
   关联已发布的照片 would match it), check-ins to the footprint stay they fall in within 300 m.
@@ -80,7 +81,8 @@ Pages each have a `moments://` link; see `routeOf` in `ui/MomentsApp.kt`.
   occasions recurring by Gregorian or lunar date.
 - **出行.** Every ride (a record reached other than by car, from the record before it, as the
   maps draw it) as a boarding pass, by year and mode, with its distance as typed or else as the
-  crow flies; each end opens its record in the editor, the rest of the pass its day.
+  crow flies, an arrival days after leaving marked +1; each end opens its record in the editor,
+  the rest of the pass its day.
 - **Sharing.** A Moment's share sheet hands text and photos (location stripped) to another
   app's composer and never posts. 准备图文 is the fallback for any app. The opt-in
   分享与记账助手 accessibility service fills Telegram, Threads and Instagram composers and
