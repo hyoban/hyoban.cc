@@ -84,8 +84,10 @@ Pages each have a `moments://` link; see `routeOf` in `ui/MomentsApp.kt`.
   crow flies, an arrival days after leaving marked +1, a lock on one whose arrival is private. A pass opens the ride's editor (its way,
   where it left and arrived, each end's own time and the ride's scheduled times apart from them,
   number, operator, distance, 私有), else its day when one of its records can't be edited; + writes
-  a new ride as two check-ins, the arrival carrying the ride, each following its scheduled time
-  until set. 私有 sets the check-ins and leaves a Moment end's visibility as it is.
+  a new ride as two check-ins, the arrival carrying the ride. An end's two times follow each other
+  while the other isn't set by hand and is empty or the same (a new check-in's always); an empty
+  scheduled time fills from its record's by a button. 私有 sets the check-ins and leaves a Moment
+  end's visibility as it is.
 - **Sharing.** A Moment's share sheet hands text and photos (location stripped) to another
   app's composer and never posts. 准备图文 is the fallback for any app. The opt-in
   分享与记账助手 accessibility service fills Telegram, Threads and Instagram composers and

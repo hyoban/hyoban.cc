@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -49,6 +50,7 @@ import cc.hyoban.moments.ui.compose.keptEntry
 import cc.hyoban.moments.ui.compose.toPlace
 import cc.hyoban.moments.ui.design.AppIcons
 import cc.hyoban.moments.ui.design.AppTheme
+import cc.hyoban.moments.ui.design.AssistChip
 import cc.hyoban.moments.ui.design.Button
 import cc.hyoban.moments.ui.design.DateTimeDialog
 import cc.hyoban.moments.ui.design.FilterChip
@@ -76,7 +78,9 @@ import java.time.temporal.ChronoUnit
 // operator and distance. A new ride is two check-ins, where it left and where it arrived (reached
 // by the ride); a ride listed is the two records it runs between. Each end has its record's own
 // time (the check-in's or the Moment's) and, apart from it, the ride's scheduled time, which may be
-// left out; a new check-in follows its scheduled time until its own is set. 私有 keeps both
+// left out. Either set follows the other while that one isn't set by hand and was empty or the same
+// (a new record's time always, until set); an empty scheduled time can be filled from the record's
+// own by its button. 私有 keeps both
 // check-ins off the site (a Moment end keeps its own setting). Kept as unpublished changes.
 
 /** The ways a ride is offered as, the one it is first. */
@@ -84,8 +88,7 @@ private val RIDE_WAYS = listOf(Way.PLANE, Way.TRAIN, Way.METRO, Way.BUS, Way.FER
 
 /**
  * One end of the ride as the form holds it: the record it was, if any, whether that is a check-in,
- * where, the record's time, the ride's scheduled time there, and whether the record's time still
- * follows the scheduled one (a new record's, until set by hand).
+ * where, the record's time, the ride's scheduled time there, and which of the two were set by hand.
  */
 private data class RideEnd(
     val record: MomentRecord?,
@@ -93,8 +96,16 @@ private data class RideEnd(
     val place: PlaceChoice,
     val at: OffsetDateTime,
     val planned: OffsetDateTime?,
-    val follows: Boolean,
-)
+    val atSet: Boolean = false,
+    val plannedSet: Boolean = false,
+) {
+    /** With its own time set to [time], the scheduled time following while not set by hand and empty or the same. */
+    fun withAt(time: OffsetDateTime) = copy(at = time, atSet = true, planned = if (!plannedSet && (planned == null || planned == at)) time else planned)
+
+    /** With the scheduled time set to [time], or left out, its own following while not set by hand and new or the same. */
+    fun withPlanned(time: OffsetDateTime?) =
+        copy(planned = time, plannedSet = true, at = if (time != null && !atSet && (record == null || at == planned)) time else at)
+}
 
 /** A ride written or changed: [from] and [to] the uids of the records it runs between, none for a new one. */
 @Composable
@@ -115,7 +126,6 @@ fun RideEditScreen(container: AppContainer, from: String?, to: String?, onBack: 
                 record?.places?.firstOrNull()?.let { PlaceChoice.Known(it) } ?: PlaceChoice.None,
                 record?.occurredAt?.let(::parseStamp) ?: otherwise,
                 planned?.let(::parseStamp),
-                follows = record == null,
             )
         }
         end(left, from, ride?.departs, start) to end(reached, to, ride?.arrives, start.plusHours(1))
@@ -161,14 +171,14 @@ fun RideEditScreen(container: AppContainer, from: String?, to: String?, onBack: 
             PageRows { shapes ->
                 PlaceRow(leave.place, places, shapes, "ride_from_place") { picking = "from" }
                 TimeRow(leave.at, recordLabel(leave), null, shapes, "ride_from_time") { timing = "from" }
-                TimeRow(leave.planned, stringResource(Res.string.ride_planned_departs), null, shapes, "ride_from_planned") { timing = "fromPlan" }
+                TimeRow(leave.planned, stringResource(Res.string.ride_planned_departs), null, shapes, "ride_from_planned", fill(leave) { leave = leave.withPlanned(leave.at) }) { timing = "fromPlan" }
             }
             PageCaption(stringResource(Res.string.ride_to))
             PageRows { shapes ->
                 PlaceRow(come.place, places, shapes, "ride_to_place") { picking = "to" }
                 TimeRow(come.at, recordLabel(come), null, shapes, "ride_to_time") { timing = "to" }
                 val later = if (scheduled) ChronoUnit.DAYS.between(leave.planned!!.toLocalDate(), come.planned!!.toLocalDate()).toInt() else null
-                TimeRow(come.planned, stringResource(Res.string.ride_planned_arrives), later, shapes, "ride_to_planned") { timing = "toPlan" }
+                TimeRow(come.planned, stringResource(Res.string.ride_planned_arrives), later, shapes, "ride_to_planned", fill(come) { come = come.withPlanned(come.at) }) { timing = "toPlan" }
             }
             PageCaption(stringResource(Res.string.ride_number))
             PageRows { _ ->
@@ -224,17 +234,14 @@ fun RideEditScreen(container: AppContainer, from: String?, to: String?, onBack: 
         // A scheduled time may be left out; the record's time may not.
         val clear = if (plan && end.planned != null) {
             stringResource(Res.string.ride_unset) to {
-                val cleared = end.copy(planned = null)
+                val cleared = end.withPlanned(null)
                 if (leaving) leave = cleared else come = cleared
                 timing = null
             }
         } else null
         DateTimeDialog(time.toLocalDate(), time.hour, time.minute, onDismiss = { timing = null }, reset = clear) { day, hour, minute ->
             val picked = day.atTime(hour, minute).atZone(ZoneId.systemDefault()).toOffsetDateTime()
-            val changed = when {
-                plan -> end.copy(planned = picked, at = if (end.follows) picked else end.at)
-                else -> end.copy(at = picked, follows = false)
-            }
+            val changed = if (plan) end.withPlanned(picked) else end.withAt(picked)
             if (leaving) leave = changed else come = changed
             timing = null
         }
@@ -285,15 +292,30 @@ private fun PlaceRow(place: PlaceChoice, places: Map<String, Place>, shapes: Lis
     }
 }
 
-/** A time of an end, under what it is the time of, and for the scheduled arrival how many days after leaving (+1); none shows as 不填. */
+/** The button that fills an end's empty scheduled time from its record's own: its words and what it does. */
 @Composable
-private fun TimeRow(time: OffsetDateTime?, label: String, later: Int?, shapes: ListItemShapes, tag: String, onClick: () -> Unit) {
+private fun fill(end: RideEnd, onFill: () -> Unit): Pair<String, () -> Unit>? =
+    if (end.planned != null) null
+    else stringResource(if (end.stop) Res.string.ride_fill_checkin else Res.string.ride_fill_moment) to onFill
+
+/**
+ * A time of an end, under what it is the time of, and for the scheduled arrival how many days after
+ * leaving (+1), with [fill]'s button when given; none shows as 不填.
+ */
+@Composable
+private fun TimeRow(time: OffsetDateTime?, label: String, later: Int?, shapes: ListItemShapes, tag: String, fill: Pair<String, () -> Unit>? = null, onClick: () -> Unit) {
+    val days = later?.takeIf { it > 0 }
     SegmentedListItem(
         onClick,
         shapes,
         Modifier.testTag(tag),
         leadingContent = { Icon(AppIcons.Clock, null) },
-        trailingContent = later?.takeIf { it > 0 }?.let { days -> { Text(pluralStringResource(Res.plurals.ride_days_later, days, days), style = AppTheme.typography.caption) } },
+        trailingContent = if (days == null && fill == null) null else { {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                days?.let { Text(pluralStringResource(Res.plurals.ride_days_later, it, it), style = AppTheme.typography.caption) }
+                fill?.let { (words, onFill) -> AssistChip(onFill, label = { Text(words) }, modifier = Modifier.testTag("${tag}_fill")) }
+            }
+        } },
         supportingContent = { Text(label) },
     ) {
         if (time == null) Text(stringResource(Res.string.ride_unset), color = tokens.tx3)
