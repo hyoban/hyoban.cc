@@ -80,8 +80,9 @@ Pages each have a `moments://` link; see `routeOf` in `ui/MomentsApp.kt`.
 - **东西 and 纪念日.** Devices, subscriptions and the read-only car data (Zeekr import only);
   occasions recurring by Gregorian or lunar date.
 - **出行.** Every ride (a record reached other than by car, from the record before it, as the
-  maps draw it) as a boarding pass, by year and mode, with its distance as typed or else as the
-  crow flies, an arrival days after leaving marked +1, a lock on one whose arrival is private. A pass opens the ride's editor (its way,
+  maps draw it) as a boarding pass dated the day it left, by year and mode, with its distance as
+  typed or else as the crow flies, an arrival days after leaving marked +1, a lock on one whose
+  arrival is private. A pass opens the ride's editor (its way,
   where it left and arrived, each end's own time and the ride's scheduled times apart from them,
   number, operator, distance, 私有), else its day when one of its records can't be edited; + writes
   a new ride as two check-ins, the arrival carrying the ride. An end's two times follow each other

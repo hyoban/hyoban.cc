@@ -68,7 +68,9 @@ private class RideCard(val ride: Ride, val from: Place, val to: Place) {
     val transit: Transit? get() = ride.to.transit
     val typedKm: Int? get() = transit?.distanceKm
     val km: Int = typedKm ?: haversineKm(from.latitude, from.longitude, to.latitude, to.longitude).roundToInt()
-    val year: Int = ride.to.at.take(4).toInt()
+    /** The day it left: its scheduled departure's, else the record it left from's. */
+    val day: String = (ride.to.transit?.departs ?: ride.from.at).take(10)
+    val year: Int = day.take(4).toInt()
 
     /** How long it took by its times, in minutes. */
     val minutes: Long? get() {
@@ -135,14 +137,14 @@ fun RidesScreen(container: AppContainer, onBack: () -> Unit, onDay: (String) -> 
     }
 }
 
-/** A ride as a boarding pass: how and which, a lock when it is private, the day; from and to with their times; how long between them and how far. */
+/** A ride as a boarding pass: how and which, a lock when it is private, the day it left; from and to with their times; how long between them and how far. */
 @Composable
 private fun RidePass(card: RideCard, onClick: () -> Unit) {
     val way = Way.of(card.ride.by.value) ?: Way.WALK
     val transit = card.transit
     val name = wayName(way)
     val title = listOfNotNull(transit?.number, transit?.operator).joinToString(" · ").ifEmpty { name }
-    val day = card.ride.to.at.take(10)
+    val day = card.day
     val departs = Transit.clockOf(transit?.departs).ifEmpty { null }
     val arrives = Transit.clockOf(transit?.arrives).ifEmpty { null }
     val minutes = card.minutes
