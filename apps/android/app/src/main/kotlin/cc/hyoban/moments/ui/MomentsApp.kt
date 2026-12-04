@@ -215,9 +215,17 @@ private val ViewerSaver = listSaver<Viewer?, Any>(
 private val RAIL_WIDTH = 80.dp
 
 /** The tabs; everything else opens over them. Moments, map and album have a slot of their own, 我 a row of the bar's menu. */
-private enum class Tab(val route: Any, val type: KClass<*>, val label: StringResource, val icon: ImageVector, val selectedIcon: ImageVector) {
+private enum class Tab(
+    val route: Any,
+    val type: KClass<*>,
+    val label: StringResource,
+    val icon: ImageVector,
+    val selectedIcon: ImageVector,
+    /** What 记录, floating over its page, adds there, as a menu tab's plugin names it. */
+    val create: TabCreate? = null,
+) {
     MOMENTS(Feed, Feed::class, Res.string.tab_moments, AppIcons.Timeline, AppIcons.TimelineFill),
-    MAP(Atlas, Atlas::class, Res.string.tab_map, AppIcons.Map, AppIcons.MapFill),
+    MAP(Atlas, Atlas::class, Res.string.tab_map, AppIcons.Map, AppIcons.MapFill, TabCreate(TripEdit(), Res.string.trip_new_title)),
     ALBUM(Album, Album::class, Res.string.tab_album, AppIcons.Photos, AppIcons.PhotosFill),
     ME(Preferences, Preferences::class, Res.string.tab_me, AppIcons.Me, AppIcons.MeFill),
 }
@@ -405,10 +413,10 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     val keptTabs = remember { KeptTabs() }
     // The kept page shown as the tab, whose tabs and snackbar lift are the app's while it is.
     val activeKept = current?.let { keptTabs.byRoute[it] }
-    // 记录, the one button over the tabs: on the timeline, and on a menu tab whose plugin adds
-    // something there, opening that (记一笔, 新出行, 添加设备…): on its own above the floating bar
-    // at the page's end, or under the bar down the rail.
-    val tabCreate = menuTabs.firstOrNull { it.route == current }?.create(container)
+    // 记录, the one button over the tabs: on the timeline, and on a tab that adds something there,
+    // opening that (新建旅程 on the map, a menu tab's as its plugin names it: 记一笔, 新出行…): on its
+    // own above the floating bar at the page's end, or under the bar down the rail.
+    val tabCreate = Tab.entries.firstOrNull { it.route == current }?.create ?: menuTabs.firstOrNull { it.route == current }?.create(container)
     val recordShown = current == Feed || tabCreate != null
     // Kept while it goes, so it doesn't change its name as it shrinks away.
     var lastCreate by remember { mutableStateOf<TabCreate?>(null) }
@@ -678,7 +686,6 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                             openStop = checkinNav,
                                         ),
                                         onWrite = { nav.navigate(opened(NewMoment())) },
-                                        onNewTrip = { nav.navigate(TripEdit()) },
                                         onSuggestedTrip = { nav.navigate(TripEdit(start = it.startAt, end = it.endAt, title = it.name, from = it.from, to = it.to)) },
                                         active = { atlasActive },
                                     )

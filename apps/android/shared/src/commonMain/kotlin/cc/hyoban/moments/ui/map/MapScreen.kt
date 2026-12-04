@@ -217,7 +217,8 @@ fun MapScreen(
     focus: MapFocus? = null,
     onFocused: () -> Unit = {},
     overlay: MapOverlayActions = MapOverlayActions(),
-    onNewTrip: () -> Unit = {},
+    /** 新建旅程 in the trips' heading; null where it floats over the tab instead, as on the phone. */
+    onNewTrip: (() -> Unit)? = null,
     onSuggestedTrip: (TripSuggestion) -> Unit = {},
     /** A new Moment with the photos chosen on the map, which the container offers it. */
     onWrite: () -> Unit = {},
@@ -244,7 +245,7 @@ private fun MapContent(
     focus: MapFocus?,
     onFocused: () -> Unit,
     footprints: AtlasFootprintsOnMap?,
-    onNewTrip: () -> Unit,
+    onNewTrip: (() -> Unit)?,
     onSuggestedTrip: (TripSuggestion) -> Unit,
     onWrite: () -> Unit,
     modifier: Modifier,
@@ -837,7 +838,7 @@ private fun TripsSheet(
     bottom: Dp,
     shown: () -> Float,
     onTrip: (String) -> Unit,
-    onNew: () -> Unit,
+    onNew: (() -> Unit)?,
     suggestions: List<TripSuggestion> = emptyList(),
     onSuggestion: (TripSuggestion) -> Unit = {},
     onDismiss: (TripSuggestion) -> Unit = {},
@@ -871,8 +872,8 @@ private fun TripsSheet(
                 color = tokens.tx2,
                 modifier = Modifier.padding(bottom = 3.dp).weight(1f),
             )
-            // Making a trip, there whether or not any are.
-            IconButton(onClick = onNew, modifier = Modifier.align(Alignment.CenterVertically).testTag("trip_new")) {
+            // Making a trip, there whether or not any are, where it doesn't float over the tab.
+            if (onNew != null) IconButton(onClick = onNew, modifier = Modifier.align(Alignment.CenterVertically).testTag("trip_new")) {
                 Icon(AppIcons.Plus, contentDescription = stringResource(Res.string.trip_new_title))
             }
             // Shrinking the card to a button toward its corner.

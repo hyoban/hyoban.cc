@@ -333,8 +333,9 @@ passed on a copy.
   `rememberNavigationEventDispatcherOwner`.
 - `MainActivity` sets the window's attributes again once attached: without it ColorOS sends no
   back-gesture progress and predictive back can't follow the finger. Keep it.
-- 记录 is the app's one button over the tabs: on 时间线, and on every menu tab that adds something,
-  opening the route its plugin names in `MenuTabItem.create` (记一笔, 新出行, 添加设备…). An add form
+- 记录 is the app's one button over the tabs: on 时间线, and on every tab that adds something,
+  opening the route it names: 地图's 新建旅程 (`Tab.create`), a menu tab's as its plugin names it in
+  `MenuTabItem.create` (记一笔, 新出行, 添加设备…). An add form
   is a route of its own: a page, or a sheet (`PageBuilder.sheet`, an `OverPage` route drawn over the
   page under it). Such a page keeps an add button in its bar only where nothing floats (not its
   tab's root, or on the Mac). On its own above the
