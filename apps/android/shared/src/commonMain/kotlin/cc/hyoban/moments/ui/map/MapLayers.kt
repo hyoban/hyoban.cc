@@ -42,13 +42,16 @@ import org.jetbrains.compose.resources.stringResource
 import cc.hyoban.moments.plugins.Plugins
 import cc.hyoban.moments.plugins.Points
 
-/** One thing a map can draw, switched in its layers menu, its time [timed] chosen in its own sheet. */
+/**
+ * One thing a map can draw, switched in its layers menu, its time [timed] chosen in its own sheet;
+ * a switch of how another layer is drawn has none.
+ */
 data class MapLayer(
     val name: StringResource,
     val icon: ImageVector,
     val on: Boolean,
     val tag: String,
-    val timed: TimedLayer,
+    val timed: TimedLayer?,
     val toggle: () -> Unit,
 )
 
@@ -56,7 +59,7 @@ data class MapLayer(
 enum class LayerSlot { AFTER_PLACES, AFTER_ROUTES, AFTER_PHOTOS }
 
 /**
- * Every layer 地图 draws, in the menu's order: the places, then what the plugins that are on
+ * Every layer 地图 draws, in the menu's order: the places and whether they are their photos, then what the plugins that are on
  * bring after them (签到's check-ins), the trips' routes, then what they bring after those (the
  * photo sources' photos, `MapPhotosPlugin`'s), then after the photos (足迹's footprints, while the
  * device records [footprints]), and the fog, which [toggleFog] sweeps on and off.
@@ -66,6 +69,7 @@ fun atlasLayers(settings: Settings, footprints: Boolean, toggleFog: () -> Unit):
     fun at(slot: LayerSlot) = own.filter { it.first == slot }.map { it.second }
     return listOf(
         MapLayer(Res.string.map_layer_places, AppIcons.Map, settings.mapPlaces, "layer_places", TimedLayer.PLACES) { settings.mapPlaces = !settings.mapPlaces },
+        MapLayer(Res.string.map_layer_place_photos, AppIcons.Image, settings.mapPlacePhotos, "layer_place_photos", timed = null) { settings.mapPlacePhotos = !settings.mapPlacePhotos },
     ) + at(LayerSlot.AFTER_PLACES) + listOf(
         MapLayer(Res.string.legend_trips, AppIcons.Route, settings.mapRoutes, "layer_routes", TimedLayer.ROUTES) { settings.mapRoutes = !settings.mapRoutes },
     ) + at(LayerSlot.AFTER_ROUTES) + at(LayerSlot.AFTER_PHOTOS) + listOf(
@@ -76,6 +80,7 @@ fun atlasLayers(settings: Settings, footprints: Boolean, toggleFog: () -> Unit):
 /** The layers 选照片's map draws besides its photos: the places and the routes, the same switches and times as 地图's. */
 fun pickerLayers(settings: Settings): List<MapLayer> = listOf(
     MapLayer(Res.string.map_layer_places, AppIcons.Map, settings.mapPlaces, "layer_places", TimedLayer.PLACES) { settings.mapPlaces = !settings.mapPlaces },
+        MapLayer(Res.string.map_layer_place_photos, AppIcons.Image, settings.mapPlacePhotos, "layer_place_photos", timed = null) { settings.mapPlacePhotos = !settings.mapPlacePhotos },
     MapLayer(Res.string.legend_trips, AppIcons.Route, settings.mapRoutes, "layer_routes", TimedLayer.ROUTES) { settings.mapRoutes = !settings.mapRoutes },
 )
 
@@ -109,7 +114,7 @@ fun MapLayersMenu(
         TimeHeader(timeWords(times.shared)) { onDismiss(); choosing = TimeTarget.Shared }
         Box(Modifier.width(MENU_WIDTH).padding(vertical = 4.dp).height(1.dp).background(dividerColor()))
         layers.forEach { layer ->
-            LayerRow(layer, times.own(layer.timed)) {
+            LayerRow(layer, layer.timed?.let(times::own)) {
                 onDismiss()
                 choosing = TimeTarget.Own(layer)
             }
@@ -119,8 +124,7 @@ fun MapLayersMenu(
         null -> Unit
         // Every layer's: a day of any record, the footprints' among them, so one with footprints can be seen with every layer.
         TimeTarget.Shared -> MapTimeSheet(stringResource(Res.string.map_time), times.shared, follow = false, remember(days, footprintDays) { days + footprintDays }, onDismiss = { choosing = null }) { times.setShared(it ?: MapTime.All) }
-        is TimeTarget.Own -> {
-            val layer = target.layer.timed
+        is TimeTarget.Own -> target.layer.timed?.let { layer ->
             val footprints = layer == TimedLayer.TRACK
             MapTimeSheet(
                 stringResource(Res.string.map_time_of, stringResource(target.layer.name)), times.own(layer), follow = true,
@@ -164,9 +168,11 @@ private fun LayerRow(layer: MapLayer, own: MapTime?, onTime: () -> Unit) {
             Text(stringResource(layer.name), style = AppTheme.typography.body, color = tokens.tx, maxLines = 1)
             if (own != null) Text(timeWords(own), style = AppTheme.typography.caption, color = tokens.accent, maxLines = 1)
         }
-        val label = stringResource(Res.string.map_time_of, stringResource(layer.name))
-        IconButton(onClick = onTime, modifier = Modifier.testTag("${layer.tag}_time")) {
-            Icon(AppIcons.Calendar, contentDescription = label, tint = if (own != null) tokens.accent else tokens.tx3, modifier = Modifier.size(20.dp))
+        if (layer.timed != null) {
+            val label = stringResource(Res.string.map_time_of, stringResource(layer.name))
+            IconButton(onClick = onTime, modifier = Modifier.testTag("${layer.tag}_time")) {
+                Icon(AppIcons.Calendar, contentDescription = label, tint = if (own != null) tokens.accent else tokens.tx3, modifier = Modifier.size(20.dp))
+            }
         }
         AppSwitch(layer.on)
     }

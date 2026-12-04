@@ -337,8 +337,15 @@ fun footprintSelection(time: MapTime, today: LocalDate = LocalDate.now(), zone: 
 
 /**
  * The places of the layers drawn: every place while 地点 is ([moments]), else those with a
- * stop of a module's own (a check-in) while its layer is ([stops]), and the [open] one whatever is drawn. Null while it is
- * every place given, so the prepared data still serves.
+ * stop of a module's own (a check-in) while its layer is ([stops]), and the [open] one whatever is drawn;
+ * without 地点照片 ([photos]) each a balloon, its photo left out. Null while it is every place given
+ * as it is, so the prepared data still serves.
  */
-fun layerPlaces(places: List<MapPlace>, moments: Boolean, stops: Boolean, open: String?): List<MapPlace>? =
-    if (moments) null else places.filter { (stops && it.stopDays.isNotEmpty()) || it.id == open }
+fun layerPlaces(places: List<MapPlace>, moments: Boolean, stops: Boolean, open: String?, photos: Boolean = true): List<MapPlace>? {
+    val drawn = if (moments) places else places.filter { (stops && it.stopDays.isNotEmpty()) || it.id == open }
+    return when {
+        !photos -> drawn.map { if (it.photo == null) it else it.copy(photo = null) }
+        moments -> null
+        else -> drawn
+    }
+}

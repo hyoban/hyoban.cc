@@ -408,8 +408,10 @@ private fun MapContent(
     val atlasFootprints = footprints?.drawing?.takeIf { footprintsShown } ?: NoFootprints
     val layers = atlasLayers(settings, footprints = footprintsOn, toggleFog = toggleFog)
 
-    // With 地点 off, only the check-ins' places, and the one open.
-    val drawnPlaces = remember(mapPlaces, settings.mapPlaces, stopsOn, selected) { layerPlaces(mapPlaces, settings.mapPlaces, stopsOn, selected) }
+    // With 地点 off, only the check-ins' places, and the one open; with 地点照片 off, balloons.
+    val drawnPlaces = remember(mapPlaces, settings.mapPlaces, settings.mapPlacePhotos, stopsOn, selected) {
+        layerPlaces(mapPlaces, settings.mapPlaces, stopsOn, selected, settings.mapPlacePhotos)
+    }
     val sheetState = rememberStandardBottomSheetState(initialValue = SheetValue.PartiallyExpanded, skipHiddenState = false)
     var screenHeight by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
@@ -1125,7 +1127,7 @@ private fun FloatingPill(content: @Composable () -> Unit) {
 @Composable
 internal fun TimePills(times: MapTimes, layers: List<MapLayer>) {
     val shared = times.shared
-    val own = layers.mapNotNull { layer -> times.own(layer.timed)?.let { Triple(layer, layer.timed, it) } }
+    val own = layers.mapNotNull { layer -> layer.timed?.let { timed -> times.own(timed)?.let { Triple(layer, timed, it) } } }
     val motion = AppTheme.motionScheme
     AnimatedVisibility(
         shared != MapTime.All || own.isNotEmpty(),

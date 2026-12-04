@@ -128,6 +128,7 @@
     <string name="legend_trips">旅程</string>
     <string name="map_layers">图层</string>
     <string name="map_layer_places">地点</string>
+    <string name="map_layer_place_photos">地点照片</string>
     <string name="map_layer_fog">迷雾</string>
     <string name="map_time">时间</string>
     <string name="map_time_this_year">今年</string>

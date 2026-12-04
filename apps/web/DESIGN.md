@@ -66,7 +66,8 @@ uses view transitions.
   - Each trip is a route in its year's colour, dotted where it flies or sails.
   - Each place is its newest photo framed in white with its year's dot, or else a balloon in
     its year's colour with its kind's icon and name. Pins stay on their spot; crowded places
-    pile up with the busiest on top, and a thick crowd becomes a counted stack. The open
+    pile up with the busiest on top, and a thick crowd becomes a counted stack (of prints, or
+    of balloons' heads when none has a photo). The open
     place's pin lifts off, leaving a dot, with its name in bold below.
   - 旅程 opens the map with trips listed in the drawer (`/trip/`, `/trip/<year>/`). A trip's
     own address is its year and pinyin title, such as `/trip/2026/xuzhou-zhoumo-xing/` for

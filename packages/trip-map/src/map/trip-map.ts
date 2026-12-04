@@ -297,6 +297,7 @@ export function createTripMap(options: TripMapOptions): TripMap {
     messages,
     onPrefetch: (id) => void drawer.load(id),
     onSelect: selectPlace,
+    photos: style.getSettings().photos,
     places,
     signal,
   })
@@ -480,6 +481,7 @@ export function createTripMap(options: TripMapOptions): TripMap {
     style.setSettings(next)
     camera.pitchedByHand = false
     tripOverview.setRoutesShown(next.routes)
+    markers.setPhotos(next.photos)
 
     if (!map || !mapLoaded) {
       return

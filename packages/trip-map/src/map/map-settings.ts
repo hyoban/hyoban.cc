@@ -23,6 +23,8 @@ export type MapSettings = {
    * clock (the page dark with it at dusk and by night), or one time of day.
    */
   light: MapLight
+  /** A place with a Moment's photo drawn as that photo; off, every place is a balloon. */
+  photos: boolean
   /** Standard's shops, restaurants and the rest. */
   pois: boolean
   projection: MapProjection
@@ -43,6 +45,7 @@ export const DEFAULT_MAP_SETTINGS: MapSettings = {
   buildings: true,
   landmarks: false,
   light: 'auto',
+  photos: true,
   pois: false,
   projection: 'globe',
   roads: true,
@@ -70,7 +73,16 @@ export function getLightAtHour(hour: number): MapLightPreset {
   return LIGHT_HOURS.findLast(([start]) => hour >= start)?.[1] ?? LIGHT_HOURS.at(-1)![1]
 }
 
-const SWITCHES = ['buildings', 'landmarks', 'pois', 'roads', 'routes', 'tilt', 'transit'] as const
+const SWITCHES = [
+  'buildings',
+  'landmarks',
+  'photos',
+  'pois',
+  'roads',
+  'routes',
+  'tilt',
+  'transit',
+] as const
 
 const isOneOf = <T extends string>(values: readonly T[], value: unknown): value is T =>
   values.includes(value as T)

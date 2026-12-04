@@ -151,7 +151,8 @@ is open.
      name below where there's room.
    - An open place's pin lifts off, larger, over a dot left on the spot with its name in bold.
    - Pins stay on their spot; crowded pins pile up there, busiest on top, as MapKit's do. Only
-     a thick crowd gathers into a stack, counting its Moments, that opens as the map zooms in.
+     a thick crowd gathers into a stack, counting its Moments, that opens as the map zooms in:
+     its busiest places' photos, or with none among them a pile of balloons' heads.
    - A trip summary's `color` colours its route; without one it uses the text colour. The
      settings' `routes` switch leaves only the route picked or pointed at.
 
@@ -235,8 +236,9 @@ The form's fields, by name:
   the page `data-trip-map-scheme` `dark` at dusk and night and `light` otherwise, for its styles
   to follow, and leaves the mark on when the map is destroyed so the next map takes over.
 - Radios `projection`: `globe`, `mercator`.
-- Checkboxes `buildings`, `roads`, `pois`, `transit`, `landmarks`, `routes` and `tilt`
-  (leaning more the closer it is).
+- Checkboxes `buildings`, `roads`, `pois`, `transit`, `landmarks`, `routes`, `photos` (off,
+  every place is a balloon, its photo left out, stacks too) and `tilt` (leaning more the closer
+  it is).
 
 Fieldsets marked `data-trip-map-standard` are disabled in `classic`.
 `data-trip-map-settings-close` closes the dialog; `data-trip-map-settings-reset` restores the

@@ -398,6 +398,16 @@ const image = pageTrip ? `/trip/${pageTrip.id}/og.jpg` : await getPageCardPath(A
           </div>
         </fieldset>
         <fieldset>
+          <legend>地点</legend>
+          <label class="trip-map-settings__switch">
+            <span>
+              地点照片
+              <small>关闭后地点都显示为气球，和签到一样</small>
+            </span>
+            <input type="checkbox" role="switch" name="photos" />
+          </label>
+        </fieldset>
+        <fieldset>
           <legend>旅程</legend>
           <label class="trip-map-settings__switch">
             <span>

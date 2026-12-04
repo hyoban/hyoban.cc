@@ -104,7 +104,8 @@ export function createPlaceMarkers({
   messages,
   onPrefetch,
   onSelect,
-  places,
+  photos: photosShown = true,
+  places: givenPlaces,
   signal,
 }: {
   getAnimationDuration: () => number
@@ -117,10 +118,15 @@ export function createPlaceMarkers({
   /** Pointing at a place is a good hint it'll be opened. */
   onPrefetch: (id: string) => void
   onSelect: (id: string, button: HTMLButtonElement) => void
+  /** Whether a place with a photo is drawn as it; off, every place is a balloon. */
+  photos?: boolean
   places: readonly PlaceMarker[]
   signal: AbortSignal
 }) {
-  const placesById = new Map(places.map((place) => [place.id, place]))
+  const withoutPhotos = (all: readonly PlaceMarker[]) =>
+    all.map(({ photo: _photo, ...place }): PlaceMarker => place)
+  let places = photosShown ? givenPlaces : withoutPhotos(givenPlaces)
+  let placesById = new Map(places.map((place) => [place.id, place]))
   // A cluster takes the colour of its latest year, like a place does.
   const yearColors = new Map(places.map((place) => [place.firstYear, place.color]))
   const markers = new Map<string, MarkerEntry>()
@@ -133,6 +139,8 @@ export function createPlaceMarkers({
   let tripPlaces: ReadonlySet<string> | undefined
   // Focus put back on a marker as the drawer closes shouldn't pop its name up.
   let quietFocus = false
+  // The open place, pressed again when the pins are built anew.
+  let pressedId: string | undefined
   // The shown places, gathered at each zoom.
   let index = createIndex()
 
@@ -393,6 +401,27 @@ export function createPlaceMarkers({
       stack.append(frame)
     }
 
+    return stack
+  }
+
+  /**
+   * A stack of places without photos: three discs in the year's colour, piled as the prints
+   * are, the busiest place's on top with its kind's icon.
+   */
+  function createBalloonStack(kind: string | undefined) {
+    const stack = document.createElement('span')
+
+    stack.className = 'trip-map-pin-stack trip-map-pin-stack--balloons'
+    stack.setAttribute('aria-hidden', 'true')
+
+    for (let index = 0; index < 3; index++) {
+      const disc = document.createElement('span')
+
+      disc.className = 'trip-map-pin-disc'
+      stack.append(disc)
+    }
+
+    stack.lastElementChild!.innerHTML = `<svg viewBox="0 0 24 24">${getIconBody(getPlaceKindIcon(kind))}</svg>`
     return stack
   }
 
@@ -885,7 +914,12 @@ export function createPlaceMarkers({
     // rest of three.
     const photos = members.flatMap((member) => (member.photo ? [member.photo] : [])).slice(0, 3)
 
-    button.append(createStack([...photos, ...Array<undefined>(3 - photos.length).fill(undefined)]))
+    // Without a photo among them, a pile of balloons' heads, as its places are drawn.
+    button.append(
+      photos.length === 0
+        ? createBalloonStack(members[0]?.kind)
+        : createStack([...photos, ...Array<undefined>(3 - photos.length).fill(undefined)]),
+    )
 
     count.className = 'trip-map-pin-count'
     count.setAttribute('aria-hidden', 'true')
@@ -1028,6 +1062,8 @@ export function createPlaceMarkers({
     setPressed(id: string | undefined) {
       const map = getMap()
 
+      pressedId = id
+
       for (const [markerId, marker] of markers) {
         marker.button.setAttribute('aria-pressed', String(markerId === id))
       }
@@ -1036,6 +1072,31 @@ export function createPlaceMarkers({
       if (map && !isPaused()) {
         layoutPins(map)
       }
+    },
+    /** Draws a place with a photo as it, or every place as a balloon, its pins built anew. */
+    setPhotos(shown: boolean) {
+      if (shown === photosShown) {
+        return
+      }
+
+      photosShown = shown
+      places = shown ? givenPlaces : withoutPhotos(givenPlaces)
+      placesById = new Map(places.map((place) => [place.id, place]))
+
+      for (const marker of markers.values()) {
+        marker.popup.remove()
+        marker.marker.remove()
+      }
+
+      markers.clear()
+      clearClusterMarkers()
+      createMarkers()
+
+      for (const [id, marker] of markers) {
+        marker.button.setAttribute('aria-pressed', String(id === pressedId))
+      }
+
+      refilter()
     },
     sync,
     get period() {

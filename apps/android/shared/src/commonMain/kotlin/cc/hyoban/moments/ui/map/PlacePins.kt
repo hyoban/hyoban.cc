@@ -42,8 +42,8 @@ import kotlin.math.exp
 // and styles.css) and the Mac's MapKit draw them: the newest photo taken at a place, framed in
 // white with its year's dot at the corner, or for a place without one a balloon in its year's
 // colour with its kind's icon. Only a thick crowd gathers into a stack of its busiest places'
-// prints, counted. The pins are a symbol layer's icons, each image drawn here the first time
-// the map asks for it.
+// prints, or without a photo among them their balloons' heads, counted. The pins are a symbol
+// layer's icons, each image drawn here the first time the map asks for it.
 
 /** The pins' sizes in dp, as the site's styles.css draws them. */
 internal object PinSize {
@@ -146,8 +146,11 @@ internal class PlacePinImages(
                     .sortedWith(compareByDescending<MapPlace> { it.count }.thenBy { it.place.name.length })
                 if (members.isEmpty()) return null
                 val color = data.colors[members.minOf { it.firstYear }] ?: data.unknown
-                val prints = members.mapNotNull { it.photo }.take(3).map { load(it) }
-                stack(prints + List(3 - prints.size) { null }, color, members.sumOf { it.count })
+                val photos = members.mapNotNull { it.photo }.take(3)
+                // Without a photo among them, a pile of balloons' heads, as its places are drawn.
+                val icon = if (photos.isEmpty()) icons[members.first().place.kind.orEmpty()] ?: fallbackIcon else null
+                val prints = photos.map { load(it) }
+                stack(prints + List(3 - prints.size) { null }, color, members.sumOf { it.count }, icon)
             }
             else -> null
         }
@@ -248,9 +251,11 @@ internal class PlacePinImages(
     /**
      * A stack of prints: its busiest places' photos, the busiest one's on top and the next two
      * tilted out behind it, a card in the year's colour for a place without one, and how many
-     * Moments it holds at its top right. Centred on the image.
+     * Moments it holds at its top right. Centred on the image. Given its busiest place's [icon]
+     * instead, a stack without photos: three discs in the year's colour piled the same way,
+     * untilted, that icon on the top one.
      */
-    private suspend fun stack(prints: List<Painter?>, color: Color, count: Int): ResolvedStyleImage {
+    private suspend fun stack(prints: List<Painter?>, color: Color, count: Int, icon: Painter? = null): ResolvedStyleImage {
         val reach = PinSize.Stack / 2 + 16f + PinSize.Pad
         val side = reach * 2
         return render(side, side) {
@@ -264,7 +269,24 @@ internal class PlacePinImages(
                 Triple(Offset(-8f, -2f), -9f, 0.9f),
                 Triple(Offset.Zero, 0f, 1f),
             )
-            prints.asReversed().forEachIndexed { index, print ->
+            if (icon != null) {
+                val disc = half - 4.dp.toPx()
+                val border = 2.dp.toPx()
+                placings.forEachIndexed { index, (shift, _, size) ->
+                    val center = middle + Offset(shift.x.dp.toPx(), shift.y.dp.toPx())
+                    val radius = disc * size
+                    shadow(RoundRect(Rect(center, radius), CornerRadius(radius)), 6.dp.toPx(), 0.3f, dy = 1.dp.toPx())
+                    drawCircle(Color.Black.copy(alpha = 0.12f), radius + 0.5f, center)
+                    drawCircle(Color.White, radius, center)
+                    drawCircle(color, radius - border, center)
+                    if (index == placings.lastIndex) {
+                        val glyph = 18.dp.toPx()
+                        translate(center.x - glyph / 2, center.y - glyph / 2) {
+                            with(icon) { draw(Size(glyph, glyph), colorFilter = ColorFilter.tint(Color.White)) }
+                        }
+                    }
+                }
+            } else prints.asReversed().forEachIndexed { index, print ->
                 val (shift, turn, size) = placings[index]
                 translate(shift.x.dp.toPx(), shift.y.dp.toPx()) {
                     rotate(turn, middle) {

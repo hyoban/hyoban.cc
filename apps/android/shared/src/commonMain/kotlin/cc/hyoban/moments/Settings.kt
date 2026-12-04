@@ -80,6 +80,9 @@ class Settings(private val prefs: Prefs, secrets: File) {
     /** Whether the maps draw the places' pins; off, only an open place's stays. */
     var mapPlaces: Boolean by prefs.boolean("map_places", true)
 
+    /** Whether the maps draw a place with a Moment's photo as that photo; off, every place is a balloon, as a check-in's. */
+    var mapPlacePhotos: Boolean by prefs.boolean("map_place_photos", true)
+
     /** Whether 地图 counts the check-ins' places among its places, while 签到 is on. */
     var mapCheckins: Boolean by prefs.boolean("map_checkins", true)
 

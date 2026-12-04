@@ -1,6 +1,8 @@
 package cc.hyoban.moments
 
 import cc.hyoban.moments.data.spec.Place
+import cc.hyoban.moments.data.spec.MediaType
+import cc.hyoban.moments.data.spec.MomentMedia
 import cc.hyoban.moments.data.spec.TripRecord
 import cc.hyoban.moments.ui.map.MapPlace
 import cc.hyoban.moments.ui.map.MapTime
@@ -14,6 +16,7 @@ import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** Each map layer keeps what falls in its own time, or every layer's, of made-up records. */
 class MapTimeTest {
@@ -81,6 +84,15 @@ class MapTimeTest {
         // In 2024 by check-ins alone, the hill's; a Moment then keeps nothing while 地点 is off.
         val kept = keptIn({ MapTime.Year(2024) }, places, trips, stops = true, today, moments = false)
         assertEquals(setOf("hill"), kept.places)
+    }
+
+    @Test
+    fun placePhotosOffDrawsBalloons() {
+        val photographed = places.map { it.copy(photo = MomentMedia("photo-${it.id}", MediaType.IMAGE)) }
+        val drawn = layerPlaces(photographed, moments = true, stops = true, open = null, photos = false)!!
+        assertEquals(photographed.map { it.id }, drawn.map { it.id })
+        assertTrue(drawn.all { it.photo == null })
+        assertEquals(listOf("cafe", "hill"), layerPlaces(photographed, moments = false, stops = true, open = null, photos = false)!!.map { it.id })
     }
 
     @Test

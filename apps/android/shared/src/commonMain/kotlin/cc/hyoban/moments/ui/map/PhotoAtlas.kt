@@ -43,9 +43,12 @@ fun PhotoAtlas(container: AppContainer, photos: Places, modifier: Modifier = Mod
     val times = remember(settings) { MapTimes(settings) }
     val sharedTime = times.shared
     val kept = remember(mapPlaces, trips, rides, stopsOn, sharedTime, TimedLayer.entries.map { times.own(it) }) { keptIn(times::of, mapPlaces, trips, stopsOn, moments = settings.mapPlaces, rides = rides) }
+    val drawn = remember(mapPlaces, settings.mapPlaces, settings.mapPlacePhotos, stopsOn) {
+        layerPlaces(mapPlaces, settings.mapPlaces, stopsOn, null, settings.mapPlacePhotos)
+    }
     Box(modifier.fillMaxSize().testTag("picker_map")) {
         SharedAtlasMap(
-            layerPlaces(mapPlaces, settings.mapPlaces, stopsOn, null) ?: mapPlaces,
+            drawn ?: mapPlaces,
             colors,
             atlas.routes,
             selected = null,
@@ -53,7 +56,7 @@ fun PhotoAtlas(container: AppContainer, photos: Places, modifier: Modifier = Mod
             onPlace = {},
             onRoute = {},
             onTrip = {},
-            prepared = mapData.takeIf { settings.mapPlaces },
+            prepared = mapData.takeIf { drawn == null },
             mediaUrls = container.mediaUrls,
             modifier = Modifier.fillMaxSize(),
             onEmptyTap = { photos.open(null) },
