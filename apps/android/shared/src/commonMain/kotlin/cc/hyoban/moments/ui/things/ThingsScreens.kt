@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -136,6 +137,8 @@ fun PageColumn(figures: (@Composable () -> Unit)? = null, content: @Composable (
             Column(
                 Modifier
                     .fillMaxSize()
+                    // Above the keyboard, so a field typed in scrolls into view and nothing below it is hidden.
+                    .imePadding()
                     .verticalScroll(rememberScrollState())
                     .padding(top = LocalTopClearance.current)
                     .then(if (clearance > 0.dp) Modifier.padding(bottom = clearance) else Modifier.navigationBarsPadding())
