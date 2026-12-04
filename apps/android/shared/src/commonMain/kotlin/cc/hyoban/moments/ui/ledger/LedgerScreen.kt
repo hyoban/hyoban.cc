@@ -104,7 +104,7 @@ private enum class LedgerTab(val label: StringResource, val tag: String) {
 /**
  * The ledger, opened from 我: the book shown, its bills by month and day, its sums by category,
  * and the accounts with what they hold, as tabs under the page's bar, [startTab] chosen first.
- * Bills are written from the timeline's 记录, where they show too.
+ * Bills are written from the timeline's 记录, where they show too, or from 记一笔, the button the timeline's 记录 is, floating over the ledger's tab.
  */
 @Composable
 fun LedgerScreen(

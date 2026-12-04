@@ -178,6 +178,7 @@ import cc.hyoban.moments.ledger.Txn
 import cc.hyoban.moments.plugins.LedgerPlugin
 import cc.hyoban.moments.plugins.MeNav
 import cc.hyoban.moments.plugins.MenuTabItem
+import cc.hyoban.moments.plugins.TabRecord
 import cc.hyoban.moments.plugins.PhoneLedgerDevice
 import cc.hyoban.moments.plugins.PhonePages
 import cc.hyoban.moments.plugins.PhonePoints
@@ -398,12 +399,25 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     }
     // A tab tapped twice, told to its page: back to its top, or the map to every place.
     val tabReselects = remember { MutableSharedFlow<Any>(extraBufferCapacity = 1) }
-    // 记录, the one button over the tabs, on the timeline alone: on its own above the floating
-    // bar at the page's end, or under the bar down the rail.
+    // 记录, the one button over the tabs, on the timeline and on a menu tab that has one of its own
+    // (the ledger's 记一笔): on its own above the floating bar at the page's end, or under the bar
+    // down the rail.
+    val tabRecord = menuTabs.firstOrNull { it.route == current }?.record(container)
+    val recordShown = current == Feed || tabRecord != null
+    // Kept while it goes, so it doesn't change its name as it shrinks away.
+    var lastRecord by remember { mutableStateOf<TabRecord?>(null) }
+    if (recordShown) lastRecord = tabRecord
     val currentOpenEditor by rememberUpdatedState(openEditor)
     val railedNow by rememberUpdatedState(railed)
     val tabAccessory: @Composable () -> Unit = remember {
-        { NewMomentButton(onClick = { currentOpenEditor(null, null) }, inRail = railedNow) }
+        {
+            val record = lastRecord
+            if (record == null) {
+                NewMomentButton(onClick = { currentOpenEditor(null, null) }, inRail = railedNow)
+            } else {
+                NewMomentButton(onClick = { currentOpenEditor(null, record.part) }, inRail = railedNow, name = record.name)
+            }
+        }
     }
     // The tabs' pages, kept composed behind navigation once opened, as the map is.
     val keptTabs = remember { KeptTabs() }
@@ -544,10 +558,8 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
         }
     }
     val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    // 记录 shows on the timeline alone, floating over its page, which keeps no room for it; only
-    // the snackbar rises above it.
-    val onTimeline = current == Feed
-    val shownFab = if (onTimeline && !railed) fabHeight else 0.dp
+    // 记录 floats over its page, which keeps no room for it; only the snackbar rises above it.
+    val shownFab = if (recordShown && !railed) fabHeight else 0.dp
     val tabsHidden = remember { mutableStateOf(false) }
     val tabsHiddenNow = if (activeKept != null) activeKept.tabsHidden.value else tabsHidden.value
 
@@ -990,7 +1002,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                     verticalArrangement = Arrangement.spacedBy(Space.m - GlassBar.HIT_SLOP.dp, Alignment.CenterVertically),
                 ) {
                     GlassTabBar(glassBar, barSlots, selectedSlot, menuRows, vertical = true, pageHaze, onSlot, onReselect)
-                    AnimatedVisibility(onTimeline, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
+                    AnimatedVisibility(recordShown, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
                         Box(Modifier.elasticPress()) { tabAccessory() }
                     }
                 }
@@ -1005,10 +1017,10 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                 // page together, over the scroll edge softening the page that passes under, which
                 // comes and goes with them.
                 Column(Modifier.fillMaxWidth()) {
-                    // On the timeline alone, floating over the page rather than keeping a row of
+                    // On the timeline and a menu tab with one of its own, floating over the page rather than keeping a row of
                     // its own, growing in and shrinking away as it is left. Its height lifts only
                     // the snackbar.
-                    AnimatedVisibility(onTimeline, Modifier.align(Alignment.End), enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
+                    AnimatedVisibility(recordShown, Modifier.align(Alignment.End), enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
                         Box(
                             Modifier.onSizeChanged { fabHeight = with(density) { it.height.toDp() } }
                                 .padding(end = Space.gutter)

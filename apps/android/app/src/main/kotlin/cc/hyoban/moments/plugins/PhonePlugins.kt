@@ -113,7 +113,13 @@ interface MenuTabItem {
 
     /** Whether its row is in the menu: its module on, or whatever else its page needs. The bar is outside the pages, so this reads [PhoneContainer.settings], not `LocalSettings`. */
     @Composable fun shown(container: PhoneContainer): Boolean
+
+    /** The timeline's 记录 over its page too, opening the composer with this part, and its name; null for none. */
+    fun record(container: PhoneContainer): TabRecord? = null
 }
+
+/** A menu tab's 记录: the composer's part it opens with ([NewMoment.alone]) and the button's name. */
+data class TabRecord(val part: String, val name: StringResource)
 
 /**
  * The groups of 我, top to bottom: what is kept here, under the changes and without a caption;
@@ -198,6 +204,10 @@ private object LedgerPhone : Plugin, PhonePageSet, MenuTabItem {
     override val icon = LedgerPlugin.icon
 
     @Composable override fun shown(container: PhoneContainer) = container.settings.isOn(module)
+
+    // 记一笔, a bill of its own, where the ledger is kept to write.
+    override fun record(container: PhoneContainer) =
+        TabRecord(LedgerPlugin.BILL_PART, Res.string.ledger_new_bill).takeIf { container.ledger.writable }
 
     override fun Contributions.contribute() {
         // The ledger stays on this phone, outside API sync and Android's backup; only its public bills publish.

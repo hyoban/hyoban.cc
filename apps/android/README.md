@@ -35,7 +35,7 @@ field) stays waiting. 清除全部更改 reverts everything to what the site has
 Pages each have a `moments://` link; see `routeOf` in `ui/MomentsApp.kt`.
 
 - **时间线, 地图, 相册** have slots of their own on the glass tab bar (`ui/GlassTabBar.kt`), with
-  记录 beside it on every tab. Its last slot shows the menu page last chosen (账本, 东西, 纪念日, 出行 while their
+  记录 above it on 时间线, and 记一笔 on 账本. Its last slot shows the menu page last chosen (账本, 东西, 纪念日, 出行 while their
   modules are on, and **我**) and goes to it; tapped again there, held, or slid up, it opens
   the menu of those pages. A tab's page slides in from its side; back on another tab returns to
   时间线. Wide windows and landscape phones move the tabs to the side, away from the camera cutout.

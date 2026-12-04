@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.feed
 
+import org.jetbrains.compose.resources.StringResource
 import cc.hyoban.moments.ui.components.TooltipIconButton
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.key
@@ -500,11 +501,12 @@ private const val VIEW_FADE_IN_MS = 210
 
 /**
  * Records a Moment or a bill: a round ink button, named by a tooltip and for a screen reader;
- * beside the floating tabs it has their soft shadow, [inRail] none, level with the rail.
+ * beside the floating tabs it has their soft shadow, [inRail] none, level with the rail. A menu
+ * tab's page that has one of its own names it by [name].
  */
 @Composable
-fun NewMomentButton(onClick: () -> Unit, inRail: Boolean = false) {
-    val label = stringResource(Res.string.action_new_moment)
+fun NewMomentButton(onClick: () -> Unit, inRail: Boolean = false, name: StringResource = Res.string.action_new_moment) {
+    val label = stringResource(name)
     Tooltip(label) {
         FloatingActionButton(
             onClick = onClick,

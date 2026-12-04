@@ -333,7 +333,8 @@ passed on a copy.
   `rememberNavigationEventDispatcherOwner`.
 - `MainActivity` sets the window's attributes again once attached: without it ColorOS sends no
   back-gesture progress and predictive back can't follow the finger. Keep it.
-- 记录 is the app's one button over the tabs, shown on 时间线 alone: on its own above the
+- 记录 is the app's one button over the tabs, shown on 时间线 and on a menu tab that names one
+  (`MenuTabItem.record`: the ledger's 记一笔, opening the composer with a bill): on its own above the
   floating bar at the page's end (under the bar down the rail), so the bar takes the width and
   keeps its length and place whichever tab is shown. It floats over the page, which keeps no
   room for it; pages don't add buttons beside the bar.
