@@ -242,7 +242,14 @@ fun RideEditScreen(container: AppContainer, from: String?, to: String?, onBack: 
         DateTimeDialog(time.toLocalDate(), time.hour, time.minute, onDismiss = { timing = null }, reset = clear) { day, hour, minute ->
             val picked = day.atTime(hour, minute).atZone(ZoneId.systemDefault()).toOffsetDateTime()
             val changed = if (plan) end.withPlanned(picked) else end.withAt(picked)
-            if (leaving) leave = changed else come = changed
+            if (leaving) {
+                leave = changed
+                // A new arrival not yet set moves to the day it now leaves, at its own hour.
+                if (come.record == null && !come.atSet && !come.plannedSet) {
+                    val day = (changed.planned ?: changed.at).toLocalDate()
+                    come = come.copy(at = come.at.with(day), planned = come.planned?.with(day))
+                }
+            } else come = changed
             timing = null
         }
     }
