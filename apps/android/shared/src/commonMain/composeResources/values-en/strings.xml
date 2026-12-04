@@ -136,6 +136,8 @@
     <string name="map_layers">Layers</string>
     <string name="map_layer_places">Places</string>
     <string name="map_layer_place_photos">Place photos</string>
+    <string name="trips_fold">Collapse trips</string>
+    <string name="trips_unfold">Expand trips</string>
     <string name="map_layer_fog">Fog</string>
     <string name="map_time">Time</string>
     <string name="map_time_this_year">This year</string>

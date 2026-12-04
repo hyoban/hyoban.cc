@@ -39,6 +39,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -395,6 +400,11 @@ private fun MapContent(
     val floatingPanel = !expanded
     // A desktop's trips column is the design's 300 (D09).
     val panelWidth = if (floatingPanel) FLOATING_PANEL else if (LocalDesktop.current) DESKTOP_PANEL else WIDE_PANEL
+    // On a phone on its side the card can shrink to a round button at its corner, the map round
+    // it; a place opened brings the card back while it's open.
+    val collapsed = floatingPanel && settings.mapTripsFolded && selected == null
+    // How much of the map's start the panel takes.
+    val panelSpace = if (collapsed) PANEL_BUTTON else panelWidth
     val railed = wide
     val rail = LocalRailSpace.current
     val clearance = LocalBottomClearance.current
@@ -452,7 +462,7 @@ private fun MapContent(
                 locating = false
                 if (!found) show(textOf(Res.string.error_location))
             },
-            panel = if (wide) panelWidth + Space.m else 0.dp,
+            panel = if (wide) panelSpace + Space.m else 0.dp,
             time = sharedTime.takeUnless { it == MapTime.All }?.encode(),
             keptPlaces = kept.places,
             keptTrips = kept.trips,
@@ -471,7 +481,7 @@ private fun MapContent(
                     },
                 )
                 .statusBarsPadding().sideInsetsPadding()
-                .padding(top = Space.s, start = if (wide) rail.left + panelWidth + MAP_EDGE else MAP_EDGE, end = rail.right + MAP_EDGE),
+                .padding(top = Space.s, start = if (wide) rail.left + panelSpace + MAP_EDGE else MAP_EDGE, end = rail.right + MAP_EDGE),
             verticalArrangement = Arrangement.spacedBy(Space.s),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
@@ -538,7 +548,7 @@ private fun MapContent(
             exit = fadeOut(motion.defaultEffectsSpec()) + slideOutVertically(motion.defaultSpatialSpec()) { it / 2 },
             // 12 above the panel's top, as the buttons are.
             modifier = Modifier.align(Alignment.BottomCenter).then(if (wide) Modifier.navigationBarsPadding() else Modifier).sideInsetsPadding()
-                .padding(start = if (wide) rail.left + panelWidth + MAP_EDGE else MAP_EDGE, end = rail.right + MAP_EDGE, bottom = if (wide) foot else Space.m)
+                .padding(start = if (wide) rail.left + panelSpace + MAP_EDGE else MAP_EDGE, end = rail.right + MAP_EDGE, bottom = if (wide) foot else Space.m)
                 .offset { IntOffset(0, sheetTop()?.let { (it - screenHeight).roundToInt() } ?: restingLift()) }
                 .widthIn(max = READABLE_WIDTH)
                 .onSizeChanged { card = with(density) { it.height.toDp() } },
@@ -576,6 +586,7 @@ private fun MapContent(
             TripsSheet(
                 trips.filter { inTime(it.id) }, moments, colors, kilometres, container.mediaUrls, bottom = if (wide) Space.l else clearance,
                 inCard = wide && floatingPanel,
+                onCollapse = if (wide && floatingPanel) ({ settings.mapTripsFolded = true }) else null,
                 // Resting, only its title line shows above the tabs; its rows come in as it's drawn up.
                 shown = { if (wide) 1f else (sheetState.raised * TRIPS_REVEAL).coerceAtMost(1f) },
                 onTrip = onTrip,
@@ -623,16 +634,33 @@ private fun MapContent(
             }
         }
         if (floatingPanel) {
-            Surface(
+            val motion = AppTheme.motionScheme
+            AnimatedContent(
+                collapsed,
                 Modifier.fillMaxHeight().sideInsetsPadding(WindowInsetsSides.Start).navigationBarsPadding()
-                    .padding(start = rail.left, top = Space.m, bottom = Space.m)
-                    .width(panelWidth)
-                    .testTag("map_panel"),
-                shape = AppTheme.shapes.large,
-                color = AppColors.sheet,
-                border = cardBorder(),
-                shadowElevation = ShadowElevation,
-            ) { panel() }
+                    .padding(start = rail.left, top = Space.m, bottom = Space.m),
+                transitionSpec = {
+                    (fadeIn(motion.fastEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.6f, transformOrigin = TransformOrigin(0f, 0f)))
+                        .togetherWith(fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.defaultSpatialSpec(), targetScale = 0.6f, transformOrigin = TransformOrigin(0f, 0f)))
+                },
+                contentAlignment = Alignment.TopStart,
+                label = "trips card",
+            ) { small ->
+                if (small) {
+                    // Where the card's corner was, under the status bar as the card's top is.
+                    MapButton(stringResource(Res.string.trips_unfold), { settings.mapTripsFolded = false }, "trips_unfold", Modifier.statusBarsPadding().offset((-4).dp, (-4).dp)) {
+                        Icon(AppIcons.Route, contentDescription = null)
+                    }
+                } else {
+                    Surface(
+                        Modifier.fillMaxHeight().width(panelWidth).testTag("map_panel"),
+                        shape = AppTheme.shapes.large,
+                        color = AppColors.sheet,
+                        border = cardBorder(),
+                        shadowElevation = ShadowElevation,
+                    ) { panel() }
+                }
+            }
         } else {
             // The column's colour runs to the screen's edge, under the rail and the camera's cutout;
             // its content stands clear of both, as the map's controls beside it do.
@@ -763,6 +791,9 @@ private fun PlaceSheet(
     }
 }
 
+/** How much of the map's start the trips card's round button takes, shrunk. */
+private val PANEL_BUTTON = 44.dp
+
 /** How wide the trips' column is on a wide window. */
 private val WIDE_PANEL = 360.dp
 
@@ -812,13 +843,16 @@ private fun TripsSheet(
     onAdd: (TripSuggestion) -> Unit = {},
     /** In the card floating beside the tabs on a phone on its side (H09): its title 16 in, its rows 12, their covers 56. */
     inCard: Boolean = false,
+    /** Shrinks the card to its round button, where it can. */
+    onCollapse: (() -> Unit)? = null,
 ) {
     val total = remember(kilometres) { kilometres.values.sum() }
     // Hidden while the panel rests, its rows take no taps.
     val open by remember { derivedStateOf { shown() > 0.5f } }
     Column(Modifier.fillMaxHeight()) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = if (inCard) Space.l else Space.gutter).padding(bottom = if (inCard) Space.xs else Space.s),
+            Modifier.fillMaxWidth()
+                .padding(horizontal = if (inCard) Space.l else Space.gutter).padding(bottom = if (inCard) Space.xs else Space.s),
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(Space.s),
         ) {
@@ -839,6 +873,12 @@ private fun TripsSheet(
             // Making a trip, there whether or not any are.
             IconButton(onClick = onNew, modifier = Modifier.align(Alignment.CenterVertically).testTag("trip_new")) {
                 Icon(AppIcons.Plus, contentDescription = stringResource(Res.string.trip_new_title))
+            }
+            // Shrinking the card to a button toward its corner.
+            if (onCollapse != null) {
+                IconButton(onClick = onCollapse, modifier = Modifier.align(Alignment.CenterVertically).testTag("trips_fold")) {
+                    Icon(AppIcons.Minus, contentDescription = stringResource(Res.string.trips_fold))
+                }
             }
         }
         LazyColumn(
