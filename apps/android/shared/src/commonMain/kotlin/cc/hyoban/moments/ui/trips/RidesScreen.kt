@@ -28,7 +28,10 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.data.spec.Place
@@ -168,8 +171,12 @@ private fun RidePass(card: RideCard, onClick: () -> Unit) {
 private fun End(time: String?, place: String, alignment: Alignment.Horizontal, modifier: Modifier, onEdit: (() -> Unit)?) {
     val align = if (alignment == Alignment.End) TextAlign.End else TextAlign.Start
     val label = stringResource(Res.string.action_edit)
+    // The press reaches past the text by [Space.s] all round, so its rounded corners clip none of
+    // it, while the end keeps its place.
     val tap = if (onEdit == null) Modifier else {
-        Modifier.clip(AppTheme.shapes.medium).clickable(interactionSource = null, indication = PressIndication, onClickLabel = label, onClick = onEdit)
+        Modifier.bleed(Space.s).clip(AppTheme.shapes.medium)
+            .clickable(interactionSource = null, indication = PressIndication, onClickLabel = label, onClick = onEdit)
+            .padding(Space.s)
     }
     Column(modifier.then(tap), horizontalAlignment = alignment) {
         if (time != null) {
@@ -179,6 +186,13 @@ private fun End(time: String?, place: String, alignment: Alignment.Horizontal, m
             Text(place, style = AppTheme.typography.body, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = align)
         }
     }
+}
+
+/** Lays out [by] larger on every side than it takes, the space around it left where it was. */
+private fun Modifier.bleed(by: Dp) = layout { measurable, constraints ->
+    val px = by.roundToPx()
+    val placeable = measurable.measure(constraints.offset(2 * px, 2 * px))
+    layout(placeable.width - 2 * px, placeable.height - 2 * px) { placeable.place(-px, -px) }
 }
 
 /** The line between the ends, dashed as the maps draw all but the roads. */
