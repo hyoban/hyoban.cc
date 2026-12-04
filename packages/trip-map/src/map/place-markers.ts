@@ -70,6 +70,7 @@ type Box = { bottom: number; left: number; right: number; top: number }
 // gathered into one stack, and how many it takes: a few places side by side pile up as
 // they are, and only a thick crowd, too many to pick one from, is gathered.
 const CLUSTER_RADIUS = 40
+const BALLOON_CLUSTER_RADIUS = 28
 const CLUSTER_MIN_POINTS = 8
 // The pins' sizes on screen, in pixels, as styles.css draws them: a photo's side, a
 // balloon's circle and its tail, and a stack's top print with the two fanned out behind.
@@ -576,7 +577,8 @@ export function createPlaceMarkers({
       map: (place) => ({ firstYear: place.firstYear, momentCount: place.count }),
       maxZoom: CLUSTER_MAX_ZOOM,
       minPoints: CLUSTER_MIN_POINTS,
-      radius: CLUSTER_RADIUS,
+      // Balloons alone (photos off), narrower than photos, gather only where they overlap more.
+      radius: photosShown ? CLUSTER_RADIUS : BALLOON_CLUSTER_RADIUS,
       reduce: (cluster, place) => {
         cluster.firstYear = Math.min(cluster.firstYear, place.firstYear)
         cluster.momentCount += place.momentCount
@@ -1073,7 +1075,10 @@ export function createPlaceMarkers({
         layoutPins(map)
       }
     },
-    /** Draws a place with a photo as it, or every place as a balloon, its pins built anew. */
+    /**
+     * Draws a place with a photo as it, or every place as a balloon, gathering only where packed
+     * tighter, its pins built anew.
+     */
     setPhotos(shown: boolean) {
       if (shown === photosShown) {
         return

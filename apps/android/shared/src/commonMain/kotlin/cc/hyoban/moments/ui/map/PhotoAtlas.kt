@@ -58,6 +58,7 @@ fun PhotoAtlas(container: AppContainer, photos: Places, modifier: Modifier = Mod
             onTrip = {},
             prepared = mapData.takeIf { drawn == null },
             mediaUrls = container.mediaUrls,
+            balloons = !settings.mapPlacePhotos,
             modifier = Modifier.fillMaxSize(),
             onEmptyTap = { photos.open(null) },
             showRoutes = settings.mapRoutes,

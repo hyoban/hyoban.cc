@@ -180,7 +180,8 @@ in `apps/android`, also read [its guide](apps/android/AGENTS.md).
 
 - Year colors, fog, and place pins (photos, balloons, piling and stacks, the raised open
   place, routes in their year's color) match on Web and App; change both together. Both can
-  turn places' photos off (地点照片), drawing every place as a balloon, as a check-in is.
+  turn places' photos off (地点照片), drawing every place as a balloon, as a check-in is, gathering
+  into stacks only where packed tighter (radius 28 rather than 40).
 - App-only: per-layer time filtering in its layers menu, the 照片 switch (相册 photos at
   their locations), and footprints. The site keeps a year picker in its legend.
 - Lines never get thicker: a route keeps one width when raised, zoomed or played back. A

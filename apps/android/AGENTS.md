@@ -255,9 +255,9 @@ passed on a copy.
   (`MapLayersMenu`, `MapTime`). A new layer gets a row there, following every layer's time
   unless given its own; never a separate button, legend or panel switch. Footprints' time is
   chosen there too. 照片 is `MapPhotosPlugin`'s row at `LayerSlot.AFTER_ROUTES` for sources with
-  `PhotoSources.placesPhotos`; places, 地点照片 (off, every place a balloon; no time of its
-  own), routes and fog are the host's rows. Plugin layers are placed by `LayerSlot`, not
-  registry order. `MapScreen` still draws photo heaps and their sheet.
+  `PhotoSources.placesPhotos`; places, 地点照片 (off, every place a balloon, gathered only
+  where tighter; no time of its own), routes and fog are the host's rows. Plugin layers are
+  placed by `LayerSlot`, not registry order. `MapScreen` still draws photo heaps and their sheet.
 - Year colours are the tokens' `YearColors`, matching `packages/trip-map/src/theme.ts`; the fog
   is `packages/trip-map/src/map/fog-layer.ts`. Ledger charts are a Compose `Canvas`
   (`ui/ledger/Charts.kt`), not a chart library.

@@ -440,6 +440,7 @@ private fun MapContent(
             onTrip = onTrip,
             prepared = mapData.takeIf { drawnPlaces == null },
             mediaUrls = container.mediaUrls,
+            balloons = !settings.mapPlacePhotos,
             modifier = Modifier.fillMaxSize(),
             commands = commands,
             onBearing = { bearing = it },

@@ -237,7 +237,7 @@ The form's fields, by name:
   to follow, and leaves the mark on when the map is destroyed so the next map takes over.
 - Radios `projection`: `globe`, `mercator`.
 - Checkboxes `buildings`, `roads`, `pois`, `transit`, `landmarks`, `routes`, `photos` (off,
-  every place is a balloon, its photo left out, stacks too) and `tilt` (leaning more the closer
+  every place is a balloon, its photo left out, and they gather into stacks only where packed tighter) and `tilt` (leaning more the closer
   it is).
 
 Fieldsets marked `data-trip-map-standard` are disabled in `classic`.

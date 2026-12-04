@@ -233,6 +233,9 @@ class AtlasMapStateStore {
 // pixels of a 512-pixel tile, up to the zoom past which every place stands on its own.
 private const val ClusterMaxZoom = 9
 private const val ClusterRadius = 40
+
+/** Balloons, narrower than photos, gather only where they overlap more. */
+private const val BalloonClusterRadius = 28
 private const val ClusterMinPoints = 8
 private const val ClusterOpenMaxZoom = 11.0
 private const val ClusterOpenPadding = 80
@@ -518,6 +521,8 @@ fun SharedAtlasMap(
     photoDays: ClosedRange<LocalDate>? = null,
     /** Whether every trip's route is drawn; off, only the lifted one is. */
     showRoutes: Boolean = true,
+    /** Whether the places are drawn as balloons alone (地点照片 off), which gather only where packed tighter. */
+    balloons: Boolean = false,
     /** The only places on the map, a lifted trip's own; null for every place. */
     onlyPlaces: Set<String>? = null,
     /** The footprints are being looked at: the routes and the places step back behind them. */
@@ -754,9 +759,10 @@ fun SharedAtlasMap(
     val styleContent: @Composable @MaplibreComposable () -> Unit = {
         val mapState = checkNotNull(LocalMapState.current)
         val routeSource = rememberGeoJsonSource(routeGeoJson)
+        // A new source when it changes, its layers drawn from it anew.
         val placeSource = rememberGeoJsonSource(placeGeoJson) {
             cluster = true
-            clusterRadius = ClusterRadius
+            clusterRadius = if (balloons) BalloonClusterRadius else ClusterRadius
             clusterMinPoints = ClusterMinPoints
             clusterMaxZoom = ClusterMaxZoom
             clusterProperties = mapOf(
