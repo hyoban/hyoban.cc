@@ -74,15 +74,27 @@ import java.time.temporal.ChronoUnit
 
 // 出行's editor for one ride: how it went, where and when it left and arrived, and its number,
 // operator and distance. A new ride is two check-ins, where it left and where it arrived (reached
-// by the ride); a ride listed is the two records it runs between. A check-in end moves to its
-// ride's time; a Moment end keeps its own time, its photos' as it is. 私有 keeps both check-ins off
-// the site (a Moment end keeps its own setting). Kept as unpublished changes.
+// by the ride); a ride listed is the two records it runs between. Each end has its record's own
+// time (the check-in's or the Moment's) and, apart from it, the ride's scheduled time, which may be
+// left out; a new check-in follows its scheduled time until its own is set. 私有 keeps both
+// check-ins off the site (a Moment end keeps its own setting). Kept as unpublished changes.
 
 /** The ways a ride is offered as, the one it is first. */
 private val RIDE_WAYS = listOf(Way.PLANE, Way.TRAIN, Way.METRO, Way.BUS, Way.FERRY)
 
-/** One end of the ride as the form holds it: the record it was, if any, where and when. */
-private data class RideEnd(val record: MomentRecord?, val stop: Boolean, val place: PlaceChoice, val time: OffsetDateTime?)
+/**
+ * One end of the ride as the form holds it: the record it was, if any, whether that is a check-in,
+ * where, the record's time, the ride's scheduled time there, and whether the record's time still
+ * follows the scheduled one (a new record's, until set by hand).
+ */
+private data class RideEnd(
+    val record: MomentRecord?,
+    val stop: Boolean,
+    val place: PlaceChoice,
+    val at: OffsetDateTime,
+    val planned: OffsetDateTime?,
+    val follows: Boolean,
+)
 
 /** A ride written or changed: [from] and [to] the uids of the records it runs between, none for a new one. */
 @Composable
@@ -96,8 +108,17 @@ fun RideEditScreen(container: AppContainer, from: String?, to: String?, onBack: 
         val reached = record(to)
         val ride = reached?.ride
         val start = OffsetDateTime.now().truncatedTo(ChronoUnit.MINUTES)
-        RideEnd(left, stop(from), left?.places?.firstOrNull()?.let { PlaceChoice.Known(it) } ?: PlaceChoice.None, (ride?.departs ?: left?.occurredAt)?.let(::parseStamp) ?: start) to
-            RideEnd(reached, stop(to), reached?.places?.firstOrNull()?.let { PlaceChoice.Known(it) } ?: PlaceChoice.None, (ride?.arrives ?: reached?.occurredAt)?.let(::parseStamp) ?: start.plusHours(1))
+        val end = { record: MomentRecord?, uid: String?, planned: String?, otherwise: OffsetDateTime ->
+            RideEnd(
+                record,
+                stop(uid),
+                record?.places?.firstOrNull()?.let { PlaceChoice.Known(it) } ?: PlaceChoice.None,
+                record?.occurredAt?.let(::parseStamp) ?: otherwise,
+                planned?.let(::parseStamp),
+                follows = record == null,
+            )
+        }
+        end(left, from, ride?.departs, start) to end(reached, to, ride?.arrives, start.plusHours(1))
     }
     val original = opened.second.record
     val ride = original?.ride
@@ -111,9 +132,9 @@ fun RideEditScreen(container: AppContainer, from: String?, to: String?, onBack: 
     var private by remember { mutableStateOf(original?.hidden == true) }
     var picking by remember { mutableStateOf<String?>(null) }
     var timing by remember { mutableStateOf<String?>(null) }
-    val departs = leave.time
-    val arrives = come.time
-    val valid = leave.place != PlaceChoice.None && come.place != PlaceChoice.None && departs != null && arrives != null && arrives.isAfter(departs)
+    val scheduled = leave.planned != null && come.planned != null
+    val valid = leave.place != PlaceChoice.None && come.place != PlaceChoice.None && come.at.isAfter(leave.at) &&
+        (!scheduled || come.planned!!.isAfter(leave.planned))
 
     SubPage(
         stringResource(if (to == null) Res.string.ride_new else Res.string.ride_edit),
@@ -139,13 +160,15 @@ fun RideEditScreen(container: AppContainer, from: String?, to: String?, onBack: 
             PageCaption(stringResource(Res.string.ride_from))
             PageRows { shapes ->
                 PlaceRow(leave.place, places, shapes, "ride_from_place") { picking = "from" }
-                TimeRow(departs, null, shapes, "ride_from_time") { timing = "from" }
+                TimeRow(leave.at, recordLabel(leave), null, shapes, "ride_from_time") { timing = "from" }
+                TimeRow(leave.planned, stringResource(Res.string.ride_planned_departs), null, shapes, "ride_from_planned") { timing = "fromPlan" }
             }
             PageCaption(stringResource(Res.string.ride_to))
             PageRows { shapes ->
                 PlaceRow(come.place, places, shapes, "ride_to_place") { picking = "to" }
-                val later = if (departs != null && arrives != null) ChronoUnit.DAYS.between(departs.toLocalDate(), arrives.toLocalDate()).toInt() else null
-                TimeRow(arrives, later, shapes, "ride_to_time") { timing = "to" }
+                TimeRow(come.at, recordLabel(come), null, shapes, "ride_to_time") { timing = "to" }
+                val later = if (scheduled) ChronoUnit.DAYS.between(leave.planned!!.toLocalDate(), come.planned!!.toLocalDate()).toInt() else null
+                TimeRow(come.planned, stringResource(Res.string.ride_planned_arrives), later, shapes, "ride_to_planned") { timing = "toPlan" }
             }
             PageCaption(stringResource(Res.string.ride_number))
             PageRows { _ ->
@@ -164,15 +187,16 @@ fun RideEditScreen(container: AppContainer, from: String?, to: String?, onBack: 
                         val transit = Transit(
                             number = number.trim().ifEmpty { null },
                             operator = operator.trim().ifEmpty { null },
-                            departs = stamp(departs!!),
-                            arrives = stamp(arrives!!),
+                            departs = leave.planned?.let(::stamp),
+                            arrives = come.planned?.let(::stamp),
                             distanceKm = distance.toIntOrNull(),
-                        )
+                        ).takeUnless { it.isEmpty }
+                        val ends = leave to come
                         // Closed once both are kept: closing first would take this scope, and the keeping, with it.
                         scope.launch {
                             try {
-                                keepEnd(container, leave, departs, places, private, way = null, ride = null)
-                                keepEnd(container, come, arrives, places, private, way, transit)
+                                keepEnd(container, ends.first, places, private, way = null, ride = null)
+                                keepEnd(container, ends.second, places, private, way, transit)
                             } finally { onBack() }
                         }
                     },
@@ -193,21 +217,39 @@ fun RideEditScreen(container: AppContainer, from: String?, to: String?, onBack: 
         }
     }
     timing?.let { which ->
-        val time = (if (which == "from") departs else arrives) ?: OffsetDateTime.now()
-        DateTimeDialog(time.toLocalDate(), time.hour, time.minute, onDismiss = { timing = null }) { day, hour, minute ->
+        val leaving = which.startsWith("from")
+        val plan = which.endsWith("Plan")
+        val end = if (leaving) leave else come
+        val time = (if (plan) end.planned else end.at) ?: end.at
+        // A scheduled time may be left out; the record's time may not.
+        val clear = if (plan && end.planned != null) {
+            stringResource(Res.string.ride_unset) to {
+                val cleared = end.copy(planned = null)
+                if (leaving) leave = cleared else come = cleared
+                timing = null
+            }
+        } else null
+        DateTimeDialog(time.toLocalDate(), time.hour, time.minute, onDismiss = { timing = null }, reset = clear) { day, hour, minute ->
             val picked = day.atTime(hour, minute).atZone(ZoneId.systemDefault()).toOffsetDateTime()
-            if (which == "from") leave = leave.copy(time = picked) else come = come.copy(time = picked)
+            val changed = when {
+                plan -> end.copy(planned = picked, at = if (end.follows) picked else end.at)
+                else -> end.copy(at = picked, follows = false)
+            }
+            if (leaving) leave = changed else come = changed
             timing = null
         }
     }
 }
 
+/** What an end's own time is the time of: its check-in's, or its Moment's. */
+@Composable
+private fun recordLabel(end: RideEnd) = stringResource(if (end.stop) Res.string.ride_checkin_time else Res.string.ride_moment_time)
+
 /**
- * Keeps one end of a ride: its record at its place, a check-in's at the ride's [time] and a Moment
- * at its own, a check-in [private] or not, the arrival reached [way] by [ride]. Left as it was when
- * nothing about it changed.
+ * Keeps one end of a ride: its record at its place and its own time, a check-in [private] or not,
+ * the arrival reached [way] by [ride]. Left as it was when nothing about it changed.
  */
-private suspend fun keepEnd(container: AppContainer, end: RideEnd, time: OffsetDateTime, places: Map<String, Place>, private: Boolean, way: Way?, ride: Transit?) {
+private suspend fun keepEnd(container: AppContainer, end: RideEnd, places: Map<String, Place>, private: Boolean, way: Way?, ride: Transit?) {
     val now = recordTime()
     val newPlace = (end.place as? PlaceChoice.New)?.let { newPlaceId() to it.toPlace(now) }
     val placeId = when (val choice = end.place) {
@@ -217,9 +259,11 @@ private suspend fun keepEnd(container: AppContainer, end: RideEnd, time: OffsetD
     }
     val venue = (end.place as? PlaceChoice.Known)?.let { places[it.id]?.name } ?: newPlace?.second?.name
     val was = end.record
-    val base = was ?: MomentRecord(uid = Ulid.next(), occurredAt = stamp(time), text = "", createdAt = now, updatedAt = now)
+    val base = was ?: MomentRecord(uid = Ulid.next(), occurredAt = stamp(end.at), text = "", createdAt = now, updatedAt = now)
+    // A time not changed keeps its stamp as it was written.
+    val at = if (was != null && parseStamp(was.occurredAt) == end.at) was.occurredAt else stamp(end.at)
     var moment = base.copy(
-        occurredAt = if (end.stop) stamp(time) else base.occurredAt,
+        occurredAt = at,
         places = listOf(placeId) + base.places.drop(1),
         hidden = if (end.stop) private else base.hidden,
     )
@@ -241,17 +285,19 @@ private fun PlaceRow(place: PlaceChoice, places: Map<String, Place>, shapes: Lis
     }
 }
 
-/** When an end was, its day and time, and for the arrival how many days after leaving (+1). */
+/** A time of an end, under what it is the time of, and for the scheduled arrival how many days after leaving (+1); none shows as 不填. */
 @Composable
-private fun TimeRow(time: OffsetDateTime?, later: Int?, shapes: ListItemShapes, tag: String, onClick: () -> Unit) {
+private fun TimeRow(time: OffsetDateTime?, label: String, later: Int?, shapes: ListItemShapes, tag: String, onClick: () -> Unit) {
     SegmentedListItem(
         onClick,
         shapes,
         Modifier.testTag(tag),
         leadingContent = { Icon(AppIcons.Clock, null) },
         trailingContent = later?.takeIf { it > 0 }?.let { days -> { Text(pluralStringResource(Res.plurals.ride_days_later, days, days), style = AppTheme.typography.caption) } },
+        supportingContent = { Text(label) },
     ) {
-        Text(time?.let { formatDay(it.toLocalDate().toString()) + " " + Transit.clockOf(stamp(it)) }.orEmpty())
+        if (time == null) Text(stringResource(Res.string.ride_unset), color = tokens.tx3)
+        else Text(formatDay(time.toLocalDate().toString()) + " " + Transit.clockOf(stamp(time)))
     }
 }
 

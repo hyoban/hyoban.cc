@@ -1322,6 +1322,11 @@
     <string name="ride_from">出发</string>
     <string name="ride_to">到达</string>
     <string name="ride_place_pick">选择地点</string>
+    <string name="ride_checkin_time">签到时间</string>
+    <string name="ride_moment_time">时刻时间</string>
+    <string name="ride_planned_departs">计划出发</string>
+    <string name="ride_planned_arrives">计划到达</string>
+    <string name="ride_unset">不填</string>
     <string name="ride_same_day">当天</string>
     <plurals name="ride_days_later">
         <item quantity="other">%1$d 天后到达</item>

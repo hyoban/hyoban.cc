@@ -1322,6 +1322,11 @@
     <string name="ride_from">Departure</string>
     <string name="ride_to">Arrival</string>
     <string name="ride_place_pick">Choose a place</string>
+    <string name="ride_checkin_time">Check-in time</string>
+    <string name="ride_moment_time">Moment time</string>
+    <string name="ride_planned_departs">Scheduled departure</string>
+    <string name="ride_planned_arrives">Scheduled arrival</string>
+    <string name="ride_unset">None</string>
     <string name="ride_same_day">Same day</string>
     <plurals name="ride_days_later">
         <item quantity="one">Arrives %1$d day later</item>
