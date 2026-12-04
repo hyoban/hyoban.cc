@@ -118,3 +118,12 @@ data class Transit(
 
 /** The ride a Moment carries among its other parts. */
 val MomentRecord.ride: Transit? get() = Transit.of((extra[Entries.OTHER_PARTS] as? JsonObject)?.get("transit") as? JsonObject)
+
+/** The Moment carrying [ride] among its other parts in place of the one it had, or none for null. */
+fun MomentRecord.withRide(ride: Transit?): MomentRecord {
+    val others = ((extra[Entries.OTHER_PARTS] as? JsonObject) ?: emptyMap()) - "transit"
+    val part = ride?.part()
+    val kept = if (part != null) others + ("transit" to part) else others
+    val extra = if (kept.isEmpty()) extra - Entries.OTHER_PARTS else extra + (Entries.OTHER_PARTS to JsonObject(kept))
+    return copy(extra = JsonObject(extra))
+}

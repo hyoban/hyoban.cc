@@ -33,6 +33,9 @@ interface MapStop {
     /** The ride that reached it: its number, who runs it, when it left and arrived, how far. */
     val transit: Transit? get() = null
 
+    /** Kept off the site. */
+    val private: Boolean get() = false
+
     /** Written into a plan rather than lived. */
     val planned: Boolean get() = false
 

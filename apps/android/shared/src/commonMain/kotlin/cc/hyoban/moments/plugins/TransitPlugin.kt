@@ -14,15 +14,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import cc.hyoban.moments.data.spec.Entries
 import cc.hyoban.moments.data.spec.Module
 import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.data.spec.Place
 import cc.hyoban.moments.data.spec.entryPart
 import cc.hyoban.moments.data.transit.Transit
 import cc.hyoban.moments.data.transit.ride
+import cc.hyoban.moments.data.transit.withRide
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.LocalSettings
+import cc.hyoban.moments.ui.RideEdit
 import cc.hyoban.moments.ui.Rides
 import cc.hyoban.moments.ui.compose.AddChip
 import cc.hyoban.moments.ui.compose.ComposerPart
@@ -55,7 +56,7 @@ object TransitPlugin : Plugin {
     override fun Contributions.contribute() {
         add(Points.modules, ModuleCard(Module.TRANSIT, Res.string.module_transit, AppIcons.Train))
         add(Points.pages, object : PageSet {
-            override fun owns(route: Any) = route is Rides
+            override fun owns(route: Any) = route is Rides || route is RideEdit
         })
         add(Points.partDiffs, TransitDiff)
         add(Points.composerParts, TransitComposer)
@@ -173,13 +174,7 @@ internal object TransitComposer : ComposerPart {
                 }
             }
 
-            override fun into(moment: MomentRecord): MomentRecord {
-                val others = ((moment.extra[Entries.OTHER_PARTS] as? JsonObject) ?: emptyMap()) - "transit"
-                val part = ride?.part()
-                val kept = if (part != null) others + ("transit" to part) else others
-                val extra = if (kept.isEmpty()) moment.extra - Entries.OTHER_PARTS else moment.extra + (Entries.OTHER_PARTS to JsonObject(kept))
-                return moment.copy(extra = JsonObject(extra))
-            }
+            override fun into(moment: MomentRecord): MomentRecord = moment.withRide(ride)
         }
     }
 }

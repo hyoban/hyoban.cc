@@ -1,0 +1,266 @@
+package cc.hyoban.moments.ui.trips
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cc.hyoban.moments.AppContainer
+import cc.hyoban.moments.data.local.Ulid
+import cc.hyoban.moments.data.local.fix
+import cc.hyoban.moments.data.local.newPlaceId
+import cc.hyoban.moments.data.local.parseStamp
+import cc.hyoban.moments.data.local.recordTime
+import cc.hyoban.moments.data.local.stamp
+import cc.hyoban.moments.data.spec.MomentRecord
+import cc.hyoban.moments.data.spec.Place
+import cc.hyoban.moments.data.transit.Transit
+import cc.hyoban.moments.data.transit.ride
+import cc.hyoban.moments.data.transit.withRide
+import cc.hyoban.moments.data.trips.Way
+import cc.hyoban.moments.plugins.Plugins
+import cc.hyoban.moments.plugins.RowField
+import cc.hyoban.moments.res.*
+import cc.hyoban.moments.ui.components.AppColors
+import cc.hyoban.moments.ui.components.SubPage
+import cc.hyoban.moments.ui.components.fullWindowDialogProperties
+import cc.hyoban.moments.ui.compose.PlaceChoice
+import cc.hyoban.moments.ui.compose.PlacePicker
+import cc.hyoban.moments.ui.compose.keptEntry
+import cc.hyoban.moments.ui.compose.toPlace
+import cc.hyoban.moments.ui.design.AppIcons
+import cc.hyoban.moments.ui.design.AppTheme
+import cc.hyoban.moments.ui.design.Button
+import cc.hyoban.moments.ui.design.DateTimeDialog
+import cc.hyoban.moments.ui.design.FilterChip
+import cc.hyoban.moments.ui.design.Icon
+import cc.hyoban.moments.ui.design.ListItem
+import cc.hyoban.moments.ui.design.ListItemShapes
+import cc.hyoban.moments.ui.design.SegmentedListItem
+import cc.hyoban.moments.ui.design.Text
+import cc.hyoban.moments.ui.format.formatDay
+import cc.hyoban.moments.ui.settings.PageCaption
+import cc.hyoban.moments.ui.settings.PageRows
+import cc.hyoban.moments.ui.settings.SwitchRow
+import cc.hyoban.moments.ui.things.PageColumn
+import cc.hyoban.moments.ui.theme.Space
+import cc.hyoban.moments.ui.theme.tokens
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+
+// 出行's editor for one ride: how it went, where and when it left and arrived, and its number,
+// operator and distance. A new ride is two check-ins, where it left and where it arrived (reached
+// by the ride); a ride listed is the two records it runs between. A check-in end moves to its
+// ride's time; a Moment end keeps its own time, its photos' as it is. 私有 keeps both check-ins off
+// the site (a Moment end keeps its own setting). Kept as unpublished changes.
+
+/** The ways a ride is offered as, the one it is first. */
+private val RIDE_WAYS = listOf(Way.PLANE, Way.TRAIN, Way.METRO, Way.BUS, Way.FERRY)
+
+/** One end of the ride as the form holds it: the record it was, if any, where and when. */
+private data class RideEnd(val record: MomentRecord?, val stop: Boolean, val place: PlaceChoice, val time: OffsetDateTime?)
+
+/** A ride written or changed: [from] and [to] the uids of the records it runs between, none for a new one. */
+@Composable
+fun RideEditScreen(container: AppContainer, from: String?, to: String?, onBack: () -> Unit) {
+    val places by container.repository.places.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val opened = remember(from, to) {
+        val record = { uid: String? -> uid?.let { container.repository.moment(it) ?: Plugins.stopAsMoment(container, it) } }
+        val stop = { uid: String? -> uid == null || container.repository.moment(uid) == null }
+        val left = record(from)
+        val reached = record(to)
+        val ride = reached?.ride
+        val start = OffsetDateTime.now().truncatedTo(ChronoUnit.MINUTES)
+        RideEnd(left, stop(from), left?.places?.firstOrNull()?.let { PlaceChoice.Known(it) } ?: PlaceChoice.None, (ride?.departs ?: left?.occurredAt)?.let(::parseStamp) ?: start) to
+            RideEnd(reached, stop(to), reached?.places?.firstOrNull()?.let { PlaceChoice.Known(it) } ?: PlaceChoice.None, (ride?.arrives ?: reached?.occurredAt)?.let(::parseStamp) ?: start.plusHours(1))
+    }
+    val original = opened.second.record
+    val ride = original?.ride
+    var way by remember { mutableStateOf(Way.of(original?.reachedBy)?.takeUnless { it == Way.DRIVE } ?: Way.PLANE) }
+    var leave by remember { mutableStateOf(opened.first) }
+    var come by remember { mutableStateOf(opened.second) }
+    var number by remember { mutableStateOf(ride?.number.orEmpty()) }
+    var operator by remember { mutableStateOf(ride?.operator.orEmpty()) }
+    var distance by remember { mutableStateOf(ride?.distanceKm?.toString().orEmpty()) }
+    // Private as the record it reached is, as 出行 marks it; a new one starts public, as check-ins do.
+    var private by remember { mutableStateOf(original?.hidden == true) }
+    var picking by remember { mutableStateOf<String?>(null) }
+    var timing by remember { mutableStateOf<String?>(null) }
+    val departs = leave.time
+    val arrives = come.time
+    val valid = leave.place != PlaceChoice.None && come.place != PlaceChoice.None && departs != null && arrives != null && arrives.isAfter(departs)
+
+    SubPage(
+        stringResource(if (to == null) Res.string.ride_new else Res.string.ride_edit),
+        onBack,
+        Modifier.background(AppColors.page),
+        close = true,
+    ) {
+        PageColumn {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Space.gutter, vertical = Space.xs),
+                horizontalArrangement = Arrangement.spacedBy(Space.s),
+            ) {
+                (RIDE_WAYS + listOfNotNull(way.takeUnless { it in RIDE_WAYS })).forEach { each ->
+                    FilterChip(
+                        way == each,
+                        { way = each },
+                        label = { Text(wayName(each)) },
+                        Modifier.testTag("ride_way_${each.value}"),
+                        leadingIcon = { Icon(wayIcon(each), null, Modifier.size(18.dp)) },
+                    )
+                }
+            }
+            PageCaption(stringResource(Res.string.ride_from))
+            PageRows { shapes ->
+                PlaceRow(leave.place, places, shapes, "ride_from_place") { picking = "from" }
+                TimeRow(departs, null, shapes, "ride_from_time") { timing = "from" }
+            }
+            PageCaption(stringResource(Res.string.ride_to))
+            PageRows { shapes ->
+                PlaceRow(come.place, places, shapes, "ride_to_place") { picking = "to" }
+                val later = if (departs != null && arrives != null) ChronoUnit.DAYS.between(departs.toLocalDate(), arrives.toLocalDate()).toInt() else null
+                TimeRow(arrives, later, shapes, "ride_to_time") { timing = "to" }
+            }
+            PageCaption(stringResource(Res.string.ride_number))
+            PageRows { _ ->
+                FieldRow(AppIcons.Train, number, { number = it }, Res.string.ride_number, "ride_number")
+                FieldRow(AppIcons.Tag, operator, { operator = it }, Res.string.ride_operator, "ride_operator")
+                FieldRow(AppIcons.Route, distance, { typed -> distance = typed.filter { it.isDigit() }.take(5) }, Res.string.ride_distance, "ride_distance", KeyboardType.Number)
+            }
+            PageRows(Modifier.padding(top = Space.l)) { shapes ->
+                SwitchRow(private, AppIcons.Lock, stringResource(Res.string.visibility_private), "ride_private", shapes) { private = !private }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = Space.gutter).padding(top = Space.xl)) {
+                Box(Modifier.weight(1f))
+                Button(
+                    enabled = valid,
+                    onClick = {
+                        val transit = Transit(
+                            number = number.trim().ifEmpty { null },
+                            operator = operator.trim().ifEmpty { null },
+                            departs = stamp(departs!!),
+                            arrives = stamp(arrives!!),
+                            distanceKm = distance.toIntOrNull(),
+                        )
+                        // Closed once both are kept: closing first would take this scope, and the keeping, with it.
+                        scope.launch {
+                            try {
+                                keepEnd(container, leave, departs, places, private, way = null, ride = null)
+                                keepEnd(container, come, arrives, places, private, way, transit)
+                            } finally { onBack() }
+                        }
+                    },
+                    modifier = Modifier.testTag("ride_save"),
+                ) { Text(stringResource(Res.string.action_save)) }
+            }
+        }
+    }
+
+    picking?.let { which ->
+        val end = if (which == "from") leave else come
+        val fix = (end.place as? PlaceChoice.Known)?.let { places[it.id]?.fix() } ?: (end.place as? PlaceChoice.New)?.fix
+        Dialog({ picking = null }, fullWindowDialogProperties()) {
+            PlacePicker(current = end.place, fix = fix, places = places, search = container.placeSearch, onDismiss = { picking = null }) { chosen ->
+                if (which == "from") leave = leave.copy(place = chosen) else come = come.copy(place = chosen)
+                picking = null
+            }
+        }
+    }
+    timing?.let { which ->
+        val time = (if (which == "from") departs else arrives) ?: OffsetDateTime.now()
+        DateTimeDialog(time.toLocalDate(), time.hour, time.minute, onDismiss = { timing = null }) { day, hour, minute ->
+            val picked = day.atTime(hour, minute).atZone(ZoneId.systemDefault()).toOffsetDateTime()
+            if (which == "from") leave = leave.copy(time = picked) else come = come.copy(time = picked)
+            timing = null
+        }
+    }
+}
+
+/**
+ * Keeps one end of a ride: its record at its place, a check-in's at the ride's [time] and a Moment
+ * at its own, a check-in [private] or not, the arrival reached [way] by [ride]. Left as it was when
+ * nothing about it changed.
+ */
+private suspend fun keepEnd(container: AppContainer, end: RideEnd, time: OffsetDateTime, places: Map<String, Place>, private: Boolean, way: Way?, ride: Transit?) {
+    val now = recordTime()
+    val newPlace = (end.place as? PlaceChoice.New)?.let { newPlaceId() to it.toPlace(now) }
+    val placeId = when (val choice = end.place) {
+        is PlaceChoice.Known -> choice.id
+        is PlaceChoice.New -> newPlace!!.first
+        PlaceChoice.None -> return
+    }
+    val venue = (end.place as? PlaceChoice.Known)?.let { places[it.id]?.name } ?: newPlace?.second?.name
+    val was = end.record
+    val base = was ?: MomentRecord(uid = Ulid.next(), occurredAt = stamp(time), text = "", createdAt = now, updatedAt = now)
+    var moment = base.copy(
+        occurredAt = if (end.stop) stamp(time) else base.occurredAt,
+        places = listOf(placeId) + base.places.drop(1),
+        hidden = if (end.stop) private else base.hidden,
+    )
+    if (way != null) moment = moment.copy(reachedBy = way.value).withRide(ride)
+    if (was != null && moment == was) return
+    container.saveEntry(keptEntry(moment.copy(updatedAt = now), venue, placeChanged = was == null || was.places.firstOrNull() != placeId), newPlace)
+}
+
+/** Where an end is, tapped to choose it on the map. */
+@Composable
+private fun PlaceRow(place: PlaceChoice, places: Map<String, Place>, shapes: ListItemShapes, tag: String, onClick: () -> Unit) {
+    val name = when (place) {
+        is PlaceChoice.Known -> places[place.id]?.name
+        is PlaceChoice.New -> place.name.ifBlank { null }
+        PlaceChoice.None -> null
+    }
+    SegmentedListItem(onClick, shapes, Modifier.testTag(tag), leadingContent = { Icon(AppIcons.Pin, null) }) {
+        Text(name ?: stringResource(Res.string.ride_place_pick), color = if (name == null) tokens.tx3 else tokens.tx)
+    }
+}
+
+/** When an end was, its day and time, and for the arrival how many days after leaving (+1). */
+@Composable
+private fun TimeRow(time: OffsetDateTime?, later: Int?, shapes: ListItemShapes, tag: String, onClick: () -> Unit) {
+    SegmentedListItem(
+        onClick,
+        shapes,
+        Modifier.testTag(tag),
+        leadingContent = { Icon(AppIcons.Clock, null) },
+        trailingContent = later?.takeIf { it > 0 }?.let { days -> { Text(pluralStringResource(Res.plurals.ride_days_later, days, days), style = AppTheme.typography.caption) } },
+    ) {
+        Text(time?.let { formatDay(it.toLocalDate().toString()) + " " + Transit.clockOf(stamp(it)) }.orEmpty())
+    }
+}
+
+@Composable
+private fun FieldRow(icon: ImageVector, value: String, onValue: (String) -> Unit, hint: StringResource, tag: String, keyboard: KeyboardType = KeyboardType.Text) {
+    ListItem(
+        leadingContent = { Icon(icon, contentDescription = null) },
+        headlineContent = {
+            RowField(value, onValue, stringResource(hint), AppTheme.typography.body, KeyboardOptions(keyboardType = keyboard, imeAction = ImeAction.Next), Modifier.fillMaxWidth().testTag(tag))
+        },
+    )
+}

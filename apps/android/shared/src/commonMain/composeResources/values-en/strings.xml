@@ -1317,6 +1317,11 @@
     <string name="ride_arrives">Arrives 10:30</string>
     <string name="ride_times">Scheduled</string>
     <string name="ride_distance_change">Distance</string>
+    <string name="ride_new">New ride</string>
+    <string name="ride_edit">Edit ride</string>
+    <string name="ride_from">Departure</string>
+    <string name="ride_to">Arrival</string>
+    <string name="ride_place_pick">Choose a place</string>
     <string name="ride_same_day">Same day</string>
     <plurals name="ride_days_later">
         <item quantity="one">Arrives %1$d day later</item>

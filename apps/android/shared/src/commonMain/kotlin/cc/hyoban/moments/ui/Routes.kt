@@ -129,6 +129,10 @@ data class Occasions(val open: String? = null)
 @Serializable
 data object Rides
 
+/** 出行's editor for a ride: [from] and [to] the records it runs between, none for a new one. */
+@Serializable
+data class RideEdit(val from: String? = null, val to: String? = null)
+
 /**
  * A Moment to write, kept on the phone, with its parts or the part [alone] (a plugin's key, a bill) by itself; at a [stay] of the
  * footprints (`StayAt.encoded`), its time and place, kept as that stay's check-in when nothing is written;

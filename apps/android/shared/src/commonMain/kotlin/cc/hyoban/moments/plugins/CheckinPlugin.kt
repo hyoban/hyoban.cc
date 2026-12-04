@@ -126,6 +126,7 @@ fun Checkin.keptStop() = KeptStop(uid, at, venue, place, locked, reachedBy, "che
 class CheckinMapStop(val checkin: Checkin) : MapStop {
     override val key get() = "checkin-${checkin.uid}"
     override val uid get() = checkin.uid
+    override val private get() = checkin.private
     override val at get() = checkin.at
     override val place get() = checkin.place
     override val reachedBy get() = checkin.reachedBy

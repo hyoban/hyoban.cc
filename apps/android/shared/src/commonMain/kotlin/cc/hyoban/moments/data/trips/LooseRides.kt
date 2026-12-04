@@ -12,9 +12,9 @@ import cc.hyoban.moments.data.transit.Transit
 
 /**
  * A record the map places that happened, as a ride reaches it: when, at which place, how it was
- * reached, and the ride that reached it (its times by [Transit.window]).
+ * reached, the ride that reached it (its times by [Transit.window]), and whether it is kept off the site.
  */
-data class RideRecord(val uid: String, val at: String, val place: String, val by: TravelMode?, val transit: Transit? = null)
+data class RideRecord(val uid: String, val at: String, val place: String, val by: TravelMode?, val transit: Transit? = null, val private: Boolean = false)
 
 /** A ride: [by] from [from] to [to], [onBoard] what was recorded on the way. */
 data class Ride(val by: TravelMode, val from: RideRecord, val to: RideRecord, val onBoard: List<RideRecord>)

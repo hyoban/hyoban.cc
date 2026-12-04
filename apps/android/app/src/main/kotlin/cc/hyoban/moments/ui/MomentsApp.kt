@@ -860,7 +860,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                     ChangesScreen(container, onMoment = openMoment, onBack = back)
                                 }
                                 // The modules' own pages, each registered by its plugin.
-                                val modulePages = PhonePages(container, back, ledgerNav, openDay)
+                                val modulePages = PhonePages(container, back, ledgerNav, openDay, nav::navigate)
                                 Plugins.registry.all(PhonePoints.pages).forEach { set -> with(set) { pages(modulePages) } }
                             }
                         }

@@ -12,6 +12,8 @@ import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.LedgerHome
 import cc.hyoban.moments.ui.Occasions
 import cc.hyoban.moments.ui.Rides
+import cc.hyoban.moments.ui.trips.RideEditScreen
+import cc.hyoban.moments.ui.RideEdit
 import cc.hyoban.moments.ui.trips.RidesScreen
 import cc.hyoban.moments.ui.design.AppIcons
 import cc.hyoban.moments.ui.Things
@@ -62,12 +64,13 @@ val PhoneContainer.footprints: FootprintStore
 /** Where a module's row on 我 goes: a page, a page gone back to if it is the one under, or the map's footprints. */
 class MeNav(val navigate: (Any) -> Unit, val goTo: (Any) -> Unit)
 
-/** What a module's own pages on the phone are opened with: going back, the ledger's ways and a day's page. */
+/** What a module's own pages on the phone are opened with: going back, the ledger's ways, a day's page and any other page. */
 class PhonePages(
     val container: PhoneContainer,
     val back: () -> Unit,
     val ledgerNav: LedgerNav,
     val openDay: (String) -> Unit,
+    val navigate: (Any) -> Unit,
 )
 
 /** The points the phone's own pages read. */
@@ -331,7 +334,8 @@ private object TransitPhone : Plugin, PhonePageSet, MenuTabItem {
     }
 
     override fun PageBuilder.pages(pages: PhonePages) {
-        screen<Rides> { RidesScreen(pages.container, onBack = pages.back, onDay = pages.openDay) }
+        screen<Rides> { RidesScreen(pages.container, onBack = pages.back, onDay = pages.openDay, onRide = { from, to -> pages.navigate(RideEdit(from, to)) }) }
+        screen<RideEdit> { RideEditScreen(pages.container, it.from, it.to, onBack = pages.back) }
     }
 }
 
