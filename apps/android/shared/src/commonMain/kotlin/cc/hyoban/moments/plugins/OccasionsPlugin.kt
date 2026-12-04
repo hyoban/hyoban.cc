@@ -1,5 +1,6 @@
 package cc.hyoban.moments.plugins
 
+import cc.hyoban.moments.ui.NewOccasion
 import cc.hyoban.moments.data.spec.Module
 import cc.hyoban.moments.res.Res
 import cc.hyoban.moments.res.occasions_title
@@ -16,7 +17,7 @@ object OccasionsPlugin : Plugin {
         add(Points.changes, OccasionChanges)
         add(Points.partDiffs, OccasionDiff)
         add(Points.pages, object : PageSet {
-            override fun owns(route: Any) = route is Occasions
+            override fun owns(route: Any) = route is Occasions || route == NewOccasion
             override fun routeOf(link: AppLink): Any? = if (link.host == "occasions") Occasions(link.id) else null
         })
     }

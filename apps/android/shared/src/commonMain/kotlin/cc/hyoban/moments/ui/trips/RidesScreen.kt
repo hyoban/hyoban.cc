@@ -1,5 +1,7 @@
 package cc.hyoban.moments.ui.trips
 
+import cc.hyoban.moments.ui.components.LocalTabRoot
+import cc.hyoban.moments.ui.design.IconButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -45,7 +47,6 @@ import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.FilterChip
 import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.design.AppIcons
-import cc.hyoban.moments.ui.design.IconButton
 import cc.hyoban.moments.ui.design.Text
 import cc.hyoban.moments.ui.design.strong
 import cc.hyoban.moments.ui.format.formatDay
@@ -79,7 +80,7 @@ private class RideCard(val ride: Ride, val from: Place, val to: Place) {
     }
 }
 
-/** 出行: every ride, the latest first by year, one mode or all. */
+/** 出行: every ride, the latest first by year, one mode or all; a new one from 新出行. */
 @Composable
 fun RidesScreen(container: AppContainer, onBack: () -> Unit, onDay: (String) -> Unit, onRide: (String?, String?) -> Unit) {
     val rides by container.rides.collectAsStateWithLifecycle()
@@ -95,13 +96,15 @@ fun RidesScreen(container: AppContainer, onBack: () -> Unit, onDay: (String) -> 
     // A ride is edited where both its records can be, as a card's menu would allow each.
     val actions = LocalMomentActions.current
     val editable = { card: RideCard -> actions != null && actions.canEdit(card.ride.from.uid) && actions.canEdit(card.ride.to.uid) }
+    // 新出行 floats over the tab (its plugin's), else stays in the bar.
+    val floats = LocalTabRoot.current != null
     SubPage(
         stringResource(Res.string.module_transit),
         onBack,
         Modifier.background(AppColors.page),
         subtitle = subtitle,
         actions = {
-            IconButton(onClick = { onRide(null, null) }, modifier = Modifier.testTag("ride_add")) {
+            if (!floats) IconButton(onClick = { onRide(null, null) }, modifier = Modifier.testTag("ride_add")) {
                 Icon(AppIcons.Plus, contentDescription = stringResource(Res.string.ride_new))
             }
         },

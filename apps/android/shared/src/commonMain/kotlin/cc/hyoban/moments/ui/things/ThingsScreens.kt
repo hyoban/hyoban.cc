@@ -1,5 +1,7 @@
 package cc.hyoban.moments.ui.things
 
+import androidx.compose.runtime.SideEffect
+import cc.hyoban.moments.ui.components.LocalTabRoot
 import cc.hyoban.moments.ui.LocalBottomClearance
 import cc.hyoban.moments.res.*
 import org.jetbrains.compose.resources.StringResource
@@ -176,6 +178,10 @@ enum class ThingKind(val key: String, val title: StringResource) {
 /** Which kind was looked at last, where 东西 opens again from 我 until the app is gone. */
 private var lastKind: ThingKind? = null
 
+/** The kind 东西's tab shows, for what 记录 floating over it adds. */
+var thingsTabKind by mutableStateOf<ThingKind?>(null)
+    private set
+
 /**
  * 东西: the devices, the subscriptions and, with an API that imported it, the car, one page that
  * switches between the three from its title (29); [kind] is the one to open on, else the one
@@ -187,6 +193,8 @@ fun ThingsScreen(container: AppContainer, onBack: () -> Unit, onDay: (String) ->
     val kinds = ThingKind.entries.filter { if (it == ThingKind.CAR) settings.connected && settings.isOn(Module.CAR) else settings.isOn(Module.THINGS) }
     var shown by rememberSaveable { mutableStateOf((kind ?: lastKind)?.takeIf { it in kinds } ?: kinds.firstOrNull() ?: ThingKind.DEVICES) }
     lastKind = shown
+    val tab = LocalTabRoot.current != null
+    SideEffect { if (tab) thingsTabKind = shown }
     val menu = if (kinds.size < 2) null else TitleMenu(stringResource(Res.string.things_switch)) { close ->
         kinds.forEach { each ->
             DropdownMenuItem(
@@ -217,13 +225,15 @@ fun DevicesScreen(container: AppContainer, onBack: () -> Unit, open: String? = n
     var editing by remember(open) { mutableStateOf(devices.firstOrNull { it.uid == open }) }
     var adding by rememberSaveable { mutableStateOf(false) }
     val (sold, owned) = devices.partition { it.soldOn != null }
+    // 添加设备 floats over the tab (its plugin's [NewDevice]), else stays in the bar.
+    val floats = LocalTabRoot.current != null
     SubPage(
         stringResource(Res.string.devices_title),
         onBack,
         Modifier.background(AppColors.page),
         titleMenu = titleMenu,
         actions = {
-            IconButton(onClick = { adding = true }, modifier = Modifier.testTag("device_add")) {
+            if (!floats) IconButton(onClick = { adding = true }, modifier = Modifier.testTag("device_add")) {
                 Icon(AppIcons.Plus, contentDescription = stringResource(Res.string.device_add))
             }
         },
@@ -292,6 +302,18 @@ fun DevicesScreen(container: AppContainer, onBack: () -> Unit, open: String? = n
         )
     }
 }
+
+/** 添加设备's sheet on its own, [NewDevice], offering the categories in use. */
+@Composable
+fun NewDeviceSheet(container: AppContainer, onDismiss: () -> Unit) {
+    val entries by container.repository.entries.collectAsStateWithLifecycle()
+    val categories = remember(entries) { Things.devices(entries.values).map { it.category }.distinct() }
+    DeviceSheet(container, null, categories, onDismiss)
+}
+
+/** 添加订阅's sheet on its own, [NewSubscription]. */
+@Composable
+fun NewSubscriptionSheet(container: AppContainer, onDismiss: () -> Unit) = SubscriptionSheet(container, null, onDismiss)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -403,13 +425,15 @@ fun SubscriptionsScreen(container: AppContainer, onBack: () -> Unit, open: Strin
     val monthly = going.filter { it.period == Period.MONTH }.sortedBy { it.next(today) }
     val yearly = going.filter { it.period == Period.YEAR }.sortedWith(compareByDescending<Subscription> { it.lapsed(today) }.thenBy { it.next(today) })
     val once = going.filter { it.period == Period.ONCE }
+    // 添加订阅 floats over the tab (its plugin's [NewSubscription]), else stays in the bar.
+    val floats = LocalTabRoot.current != null
     SubPage(
         stringResource(Res.string.subscriptions_title),
         onBack,
         Modifier.background(AppColors.page),
         titleMenu = titleMenu,
         actions = {
-            IconButton(onClick = { adding = true }, modifier = Modifier.testTag("subscription_add")) {
+            if (!floats) IconButton(onClick = { adding = true }, modifier = Modifier.testTag("subscription_add")) {
                 Icon(AppIcons.Plus, contentDescription = stringResource(Res.string.subscription_add))
             }
         },

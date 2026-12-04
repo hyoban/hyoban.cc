@@ -165,7 +165,22 @@ data class EditMoment(val uid: String)
  * windows, where [NewMoment] and [EditMoment] are pages of their own.
  */
 @Serializable
-data class EditorDialog(val uid: String? = null, val alone: String? = null, val stay: String? = null, val plan: String? = null)
+data class EditorDialog(val uid: String? = null, val alone: String? = null, val stay: String? = null, val plan: String? = null) : OverPage
+
+/** A route drawn over the page under it, a dialog or a sheet; that page stays the one shown, with its tabs. */
+interface OverPage
+
+/** 添加纪念日: a new occasion's sheet. */
+@Serializable
+data object NewOccasion : OverPage
+
+/** 添加设备: a new device's sheet. */
+@Serializable
+data object NewDevice : OverPage
+
+/** 添加订阅: a new subscription's sheet. */
+@Serializable
+data object NewSubscription : OverPage
 
 /** The changes kept on the phone, to look over and publish. */
 @Serializable

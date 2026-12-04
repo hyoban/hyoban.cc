@@ -1,5 +1,12 @@
 package cc.hyoban.moments.plugins
 
+import cc.hyoban.moments.ui.things.thingsTabKind
+import cc.hyoban.moments.ui.things.ThingKind
+import cc.hyoban.moments.ui.occasions.NewOccasionSheet
+import cc.hyoban.moments.ui.NewSubscription
+import cc.hyoban.moments.ui.NewDevice
+import cc.hyoban.moments.ui.NewOccasion
+import cc.hyoban.moments.ui.NewMoment
 import android.content.Context
 import android.util.Log
 import androidx.compose.runtime.Composable
@@ -114,12 +121,12 @@ interface MenuTabItem {
     /** Whether its row is in the menu: its module on, or whatever else its page needs. The bar is outside the pages, so this reads [PhoneContainer.settings], not `LocalSettings`. */
     @Composable fun shown(container: PhoneContainer): Boolean
 
-    /** The timeline's 记录 over its page too, opening the composer with this part, and its name; null for none. */
-    fun record(container: PhoneContainer): TabRecord? = null
+    /** What 记录, floating over its page, adds there: the page or sheet it opens and its name; null for nothing. */
+    @Composable fun create(container: PhoneContainer): TabCreate? = null
 }
 
-/** A menu tab's 记录: the composer's part it opens with ([NewMoment.alone]) and the button's name. */
-data class TabRecord(val part: String, val name: StringResource)
+/** A menu tab's 记录: the route it opens to add one, and the button's name. */
+class TabCreate(val route: Any, val name: StringResource)
 
 /**
  * The groups of 我, top to bottom: what is kept here, under the changes and without a caption;
@@ -205,9 +212,9 @@ private object LedgerPhone : Plugin, PhonePageSet, MenuTabItem {
 
     @Composable override fun shown(container: PhoneContainer) = container.settings.isOn(module)
 
-    // 记一笔, a bill of its own, where the ledger is kept to write.
-    override fun record(container: PhoneContainer) =
-        TabRecord(LedgerPlugin.BILL_PART, Res.string.ledger_new_bill).takeIf { container.ledger.writable }
+    // 记一笔, a bill of its own in the composer, where the ledger is kept to write.
+    @Composable override fun create(container: PhoneContainer) =
+        TabCreate(NewMoment(alone = LedgerPlugin.BILL_PART), Res.string.ledger_new_bill).takeIf { container.ledger.writable }
 
     override fun Contributions.contribute() {
         // The ledger stays on this phone, outside API sync and Android's backup; only its public bills publish.
@@ -326,6 +333,13 @@ private object ThingsPhone : Plugin, MenuTabItem {
         return settings.isOn(Module.THINGS) || (settings.connected && settings.isOn(Module.CAR))
     }
 
+    // 添加设备 or 添加订阅, in its sheet, by the kind the page shows; the car adds nothing.
+    @Composable override fun create(container: PhoneContainer) = when (thingsTabKind) {
+        ThingKind.DEVICES -> TabCreate(NewDevice, Res.string.device_add)
+        ThingKind.SUBSCRIPTIONS -> TabCreate(NewSubscription, Res.string.subscription_add)
+        else -> null
+    }
+
 }
 
 /** 出行's page in the tab bar's menu, after 纪念日. */
@@ -337,6 +351,9 @@ private object TransitPhone : Plugin, PhonePageSet, MenuTabItem {
     override val icon = AppIcons.Train
 
     @Composable override fun shown(container: PhoneContainer) = container.settings.isOn(module)
+
+    // 新出行, in the ride's editor.
+    @Composable override fun create(container: PhoneContainer) = TabCreate(RideEdit(), Res.string.ride_new)
 
     override fun Contributions.contribute() {
         add(PhonePoints.pages, this@TransitPhone)
@@ -358,6 +375,9 @@ private object OccasionsPhone : Plugin, PhonePageSet, MenuTabItem {
 
     @Composable override fun shown(container: PhoneContainer) = container.settings.isOn(module)
 
+    // 添加纪念日, in its sheet.
+    @Composable override fun create(container: PhoneContainer) = TabCreate(NewOccasion, Res.string.occasion_add)
+
     override fun Contributions.contribute() {
         add(PhonePoints.pages, this@OccasionsPhone)
         add(PhonePoints.menuTabs, this@OccasionsPhone)
@@ -367,5 +387,6 @@ private object OccasionsPhone : Plugin, PhonePageSet, MenuTabItem {
         screen<Occasions> { route ->
             OccasionsScreen(pages.container, onBack = pages.back, open = route.open)
         }
+        sheet<NewOccasion> { NewOccasionSheet(pages.container, onDismiss = pages.back) }
     }
 }

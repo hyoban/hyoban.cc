@@ -1,5 +1,8 @@
 package cc.hyoban.moments.ui
 
+import cc.hyoban.moments.ui.things.NewSubscriptionSheet
+import cc.hyoban.moments.ui.things.NewDeviceSheet
+import cc.hyoban.moments.plugins.TabCreate
 import cc.hyoban.moments.res.*
 import org.jetbrains.compose.resources.StringResource
 import cc.hyoban.moments.ui.design.edgeBlur
@@ -178,7 +181,6 @@ import cc.hyoban.moments.ledger.Txn
 import cc.hyoban.moments.plugins.LedgerPlugin
 import cc.hyoban.moments.plugins.MeNav
 import cc.hyoban.moments.plugins.MenuTabItem
-import cc.hyoban.moments.plugins.TabRecord
 import cc.hyoban.moments.plugins.PhoneLedgerDevice
 import cc.hyoban.moments.plugins.PhonePages
 import cc.hyoban.moments.plugins.PhonePoints
@@ -260,10 +262,10 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     // on it rather than sliding it in, and back and the tabs lead on from there as they would
     // had it been opened in the app.
     val nav = rememberSaveable(saver = AppNav.Saver) { AppNav.of(listOf(pages.first()) + pages.drop(1).map(opened)) }
-    // The page shown, under a dialog over it, as the editor is on a wide window: the tabs stay
-    // with that page rather than going as the dialog opens.
+    // The page shown, under a dialog or sheet over it, as the editor is on a wide window: the tabs
+    // stay with that page rather than going as the dialog opens.
     val stack = nav.stack
-    val entry = stack.lastOrNull { it.route !is EditorDialog }
+    val entry = stack.lastOrNull { it.route !is OverPage }
     // The tab whose page is shown, by its route: one of Tab's, or a menu page's.
     val current: Any? = entry?.let { tabRouteOf(it, it === stack.first()) }
     val openEditor: (String?, String?) -> Unit = { uid, alone ->
@@ -399,30 +401,31 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
     }
     // A tab tapped twice, told to its page: back to its top, or the map to every place.
     val tabReselects = remember { MutableSharedFlow<Any>(extraBufferCapacity = 1) }
-    // 记录, the one button over the tabs, on the timeline and on a menu tab that has one of its own
-    // (the ledger's 记一笔): on its own above the floating bar at the page's end, or under the bar
-    // down the rail.
-    val tabRecord = menuTabs.firstOrNull { it.route == current }?.record(container)
-    val recordShown = current == Feed || tabRecord != null
-    // Kept while it goes, so it doesn't change its name as it shrinks away.
-    var lastRecord by remember { mutableStateOf<TabRecord?>(null) }
-    if (recordShown) lastRecord = tabRecord
-    val currentOpenEditor by rememberUpdatedState(openEditor)
-    val railedNow by rememberUpdatedState(railed)
-    val tabAccessory: @Composable () -> Unit = remember {
-        {
-            val record = lastRecord
-            if (record == null) {
-                NewMomentButton(onClick = { currentOpenEditor(null, null) }, inRail = railedNow)
-            } else {
-                NewMomentButton(onClick = { currentOpenEditor(null, record.part) }, inRail = railedNow, name = record.name)
-            }
-        }
-    }
     // The tabs' pages, kept composed behind navigation once opened, as the map is.
     val keptTabs = remember { KeptTabs() }
     // The kept page shown as the tab, whose tabs and snackbar lift are the app's while it is.
     val activeKept = current?.let { keptTabs.byRoute[it] }
+    // 记录, the one button over the tabs: on the timeline, and on a menu tab whose plugin adds
+    // something there, opening that (记一笔, 新出行, 添加设备…): on its own above the floating bar
+    // at the page's end, or under the bar down the rail.
+    val tabCreate = menuTabs.firstOrNull { it.route == current }?.create(container)
+    val recordShown = current == Feed || tabCreate != null
+    // Kept while it goes, so it doesn't change its name as it shrinks away.
+    var lastCreate by remember { mutableStateOf<TabCreate?>(null) }
+    val currentOpened by rememberUpdatedState(opened)
+    if (recordShown) lastCreate = tabCreate
+    val currentOpenEditor by rememberUpdatedState(openEditor)
+    val railedNow by rememberUpdatedState(railed)
+    val tabAccessory: @Composable () -> Unit = remember {
+        {
+            val create = lastCreate
+            if (create == null) {
+                NewMomentButton(onClick = { currentOpenEditor(null, null) }, inRail = railedNow)
+            } else {
+                NewMomentButton(onClick = { nav.navigate(currentOpened(create.route)) }, inRail = railedNow, name = create.name)
+            }
+        }
+    }
     // Brief messages from any page, one at a time, at the foot of the screen above the tabs.
     val messages = remember { SnackbarHostState() }
     // How much a page's own controls at its foot, a floating toolbar, lift the snackbar above them.
@@ -831,6 +834,8 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                 screen<Things> { route ->
                                     ThingsScreen(container, onBack = back, onDay = openDay, kind = ThingKind.of(route.kind), open = route.open)
                                 }
+                                sheet<NewDevice> { NewDeviceSheet(container, onDismiss = back) }
+                                sheet<NewSubscription> { NewSubscriptionSheet(container, onDismiss = back) }
                                 screen<NewMoment> { route ->
                                     NewMomentScreen(container, onBack = back, onSaved = back, alone = route.alone, stay = StayAt.of(route.stay), plan = route.plan)
                                 }
@@ -891,7 +896,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                 if (tab == nav.tab) shownEntries = entries
                             }
                         }
-                        val sceneState = rememberSceneState(shownEntries, remember { listOf(DialogSceneStrategy(), SinglePaneSceneStrategy()) }, onBack = back)
+                        val sceneState = rememberSceneState(shownEntries, remember { listOf(SheetSceneStrategy(), DialogSceneStrategy(), SinglePaneSceneStrategy()) }, onBack = back)
                         val navState = rememberNavigationEventState(sceneState)
                         // Navigation's back only from BackGesture, on a dispatcher of its own.
                         CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides navEvents) {
@@ -1235,12 +1240,13 @@ private fun PageBuilder.entryOf(page: Page): NavEntry<Page> {
     return NavEntry(
         page,
         contentKey = page.id,
-        metadata = mapOf(PAGE to page) + (dialog?.let { DialogSceneStrategy.dialog(it) } ?: emptyMap()),
+        metadata = mapOf(PAGE to page) + (dialog?.let { DialogSceneStrategy.dialog(it) } ?: emptyMap()) +
+            (if (spec?.sheet == true) SheetSceneStrategy.sheet() else emptyMap()),
     ) {
         when {
             // A module's page left on a stack after it was turned off.
             spec == null -> Box(Modifier.fillMaxSize())
-            dialog != null -> spec.content(page.route)
+            dialog != null || spec.sheet -> spec.content(page.route)
             else -> ScreenFrame(page, spec.content)
         }
     }

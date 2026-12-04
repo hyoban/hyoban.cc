@@ -1,5 +1,10 @@
 package cc.hyoban.moments.ui
 
+import androidx.navigation3.scene.SceneStrategyScope
+import androidx.navigation3.scene.SceneStrategy
+import androidx.navigation3.scene.Scene
+import androidx.navigation3.scene.OverlayScene
+import androidx.navigation3.runtime.NavEntry
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
@@ -24,8 +29,11 @@ class Page(val route: Any, val id: String = UUID.randomUUID().toString()) {
     override fun toString(): String = "Page($route, $id)"
 }
 
-/** How a page is drawn: as a page, or as a dialog over the page under it. */
-class PageSpec(val dialog: DialogProperties?, val content: @Composable (Any) -> Unit)
+/**
+ * How a page is drawn: as a page, as a dialog over the page under it, or as a [sheet] over it,
+ * which draws its own window.
+ */
+class PageSpec(val dialog: DialogProperties?, val sheet: Boolean = false, val content: @Composable (Any) -> Unit)
 
 /** The pages the app can show, each by its route's class. */
 class PageBuilder {
@@ -44,7 +52,39 @@ class PageBuilder {
         specs[T::class] = PageSpec(properties) { content(it as T) }
     }
 
+    /** A sheet for routes of [T], over the page under it; it opens its own window and pops when dismissed. */
+    inline fun <reified T : Any> sheet(noinline content: @Composable (T) -> Unit) {
+        @Suppress("UNCHECKED_CAST")
+        specs[T::class] = PageSpec(null, sheet = true) { content(it as T) }
+    }
+
     fun spec(route: Any): PageSpec? = specs[route::class]
+}
+
+/** Draws a [PageBuilder.sheet] route over the pages under it, which stay as they are. */
+class SheetSceneStrategy<T : Any> : SceneStrategy<T> {
+    override fun SceneStrategyScope<T>.calculateScene(entries: List<NavEntry<T>>): Scene<T>? {
+        val last = entries.lastOrNull()?.takeIf { it.metadata[SHEET] == true } ?: return null
+        val under = entries.dropLast(1)
+        return SheetScene(last.contentKey, last, under, under)
+    }
+
+    companion object {
+        private const val SHEET = "sheet"
+
+        /** The metadata that marks an entry as a sheet. */
+        fun sheet(): Map<String, Any> = mapOf(SHEET to true)
+    }
+}
+
+private class SheetScene<T : Any>(
+    override val key: Any,
+    private val entry: NavEntry<T>,
+    override val previousEntries: List<NavEntry<T>>,
+    override val overlaidEntries: List<NavEntry<T>>,
+) : OverlayScene<T> {
+    override val entries: List<NavEntry<T>> = listOf(entry)
+    override val content: @Composable () -> Unit = { entry.Content() }
 }
 
 /**

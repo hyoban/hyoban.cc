@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.occasions
 
+import cc.hyoban.moments.ui.components.LocalTabRoot
 import cc.hyoban.moments.res.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -111,12 +112,14 @@ fun OccasionsScreen(container: AppContainer, onBack: () -> Unit, open: String? =
     var editing by remember(open) { mutableStateOf(all.firstOrNull { it.uid == open }) }
     var adding by rememberSaveable { mutableStateOf(false) }
     val (coming, passed) = all.partition { it.next(today, lunar) != null }
+    // 添加纪念日 floats over the tab (its plugin's [NewOccasion]), else stays in the bar.
+    val floats = LocalTabRoot.current != null
     SubPage(
         stringResource(Res.string.occasions_title),
         onBack,
         Modifier.background(AppColors.page),
         actions = {
-            IconButton(onClick = { adding = true }, modifier = Modifier.testTag("occasion_add")) {
+            if (!floats) IconButton(onClick = { adding = true }, modifier = Modifier.testTag("occasion_add")) {
                 Icon(AppIcons.Plus, contentDescription = stringResource(Res.string.occasion_add))
             }
         },
@@ -176,6 +179,11 @@ private fun OccasionRow(title: String, supporting: String, distance: String, uid
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).testTag("occasion_$uid"),
     )
 }
+
+/** 添加纪念日's sheet on its own, [NewOccasion]. */
+@Composable
+fun NewOccasionSheet(container: AppContainer, onDismiss: () -> Unit, lunar: Lunar = ChineseLunar) =
+    OccasionSheet(container, null, lunar, onDismiss)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
