@@ -333,15 +333,13 @@ passed on a copy.
   `rememberNavigationEventDispatcherOwner`.
 - `MainActivity` sets the window's attributes again once attached: without it ColorOS sends no
   back-gesture progress and predictive back can't follow the finger. Keep it.
-- 记录 is the app's one button over the tabs: on 时间线, and on every tab that adds something,
-  opening the route it names: 地图's 新建旅程 (`Tab.create`), a menu tab's as its plugin names it in
-  `MenuTabItem.create` (记一笔, 新出行, 添加设备…). An add form
-  is a route of its own: a page, or a sheet (`PageBuilder.sheet`, an `OverPage` route drawn over the
-  page under it). Such a page keeps an add button in its bar only where nothing floats (not its
-  tab's root, or on the Mac). On its own above the
-  floating bar at the page's end (under the bar down the rail), so the bar takes the width and
-  keeps its length and place whichever tab is shown. It floats over the page, which keeps no
-  room for it; pages don't add buttons beside the bar.
+- 记录 is the app's one button beside the tabs, on every tab alike: on the bar's right in the same row
+  (under the bar down the rail), as iOS keeps its prominent tab. It opens what the tab adds:
+  地图's 新建旅程 (`Tab.create`), a menu tab's as its plugin names it in `MenuTabItem.create`
+  (记一笔, 新出行, 添加设备…), else a new Moment. An add form is a route of its own: a page, or a
+  sheet (`PageBuilder.sheet`, an `OverPage` route drawn over the page under it). Such a page keeps
+  an add button in its bar only where 记录 doesn't reach it (not its tab's root, or on the Mac).
+  Pages add no other floating buttons.
 - Judge tab-bar and tab-switch smoothness on `-Pfast`, installed with its baseline profile's
   `.dm` (README, Building), with a fixed `adb shell input tap` sequence and `dumpsys gfxinfo`
   (reset first, a warm-up run before the measured ones), not by hand.

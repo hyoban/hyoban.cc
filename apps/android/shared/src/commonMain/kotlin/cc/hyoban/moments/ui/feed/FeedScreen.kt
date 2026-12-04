@@ -501,8 +501,8 @@ private const val VIEW_FADE_IN_MS = 210
 
 /**
  * Records a Moment or a bill: a round ink button, named by a tooltip and for a screen reader;
- * beside the floating tabs it has their soft shadow, [inRail] none, level with the rail. A menu
- * tab's page that has one of its own names it by [name].
+ * beside the floating tabs it has their soft shadow, [inRail] none, level with the rail. On a
+ * tab that adds something of its own it does that, named by [name].
  */
 @Composable
 fun NewMomentButton(onClick: () -> Unit, inRail: Boolean = false, name: StringResource = Res.string.action_new_moment) {
