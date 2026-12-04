@@ -238,7 +238,7 @@ abstract class AppContainer(
             val records = moments.mapNotNull { moment ->
                 moment.places.firstOrNull()?.let { RideRecord(moment.uid, moment.occurredAt, it, TravelMode.of(moment.reachedBy), moment.ride) }
             } + stops.filter { isLived(it.at, it.planned, trips) }.mapNotNull { stop ->
-                stop.place?.let { RideRecord(stop.key, stop.at, it, TravelMode.of(stop.reachedBy), stop.transit) }
+                stop.place?.let { RideRecord(stop.uid, stop.at, it, TravelMode.of(stop.reachedBy), stop.transit) }
             }
             rides(records, places)
         }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, emptyList())

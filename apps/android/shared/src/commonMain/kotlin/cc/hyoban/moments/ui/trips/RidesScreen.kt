@@ -1,6 +1,7 @@
 package cc.hyoban.moments.ui.trips
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
@@ -35,12 +37,14 @@ import cc.hyoban.moments.data.transit.Transit
 import cc.hyoban.moments.data.trips.Ride
 import cc.hyoban.moments.data.trips.Way
 import cc.hyoban.moments.res.*
+import cc.hyoban.moments.ui.LocalMomentActions
 import cc.hyoban.moments.ui.components.AppColors
 import cc.hyoban.moments.ui.components.PressableCard
 import cc.hyoban.moments.ui.components.SubPage
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.FilterChip
 import cc.hyoban.moments.ui.design.Icon
+import cc.hyoban.moments.ui.design.PressIndication
 import cc.hyoban.moments.ui.design.Text
 import cc.hyoban.moments.ui.design.strong
 import cc.hyoban.moments.ui.format.formatDay
@@ -55,7 +59,8 @@ import kotlin.math.roundToInt
 
 // 出行, a page of the tab bar's menu: every ride taken, as a boarding pass each, the latest first
 // by year, and how many and how far above them. A ride is how a record was reached other than by
-// car, from the record before it, as the maps draw it (`rides`).
+// car, from the record before it, as the maps draw it (`rides`). Each end opens its record in the
+// editor where it can be edited; the rest of the pass opens the day it arrived.
 
 /** A ride as its card shows it: where from and to, and how far, as typed or else as the crow flies. */
 private class RideCard(val ride: Ride, val from: Place, val to: Place) {
@@ -132,6 +137,9 @@ private fun RidePass(card: RideCard, onClick: () -> Unit) {
         minutes >= 60 -> stringResource(Res.string.ride_hours, (minutes / 60).toInt(), (minutes % 60).toInt())
         else -> stringResource(Res.string.ride_minutes, minutes.toInt())
     }
+    // Each end edits its own record, as a card's menu would allow; else it is part of the pass.
+    val actions = LocalMomentActions.current
+    val edit = { uid: String -> actions?.takeIf { it.canEdit(uid) }?.let { { it.onEdit(uid) } } }
     val distance = "%,d".format(card.km).let {
         if (card.typedKm != null) stringResource(Res.string.transit_distance, it) else stringResource(Res.string.rides_distance, it)
     }
@@ -143,23 +151,27 @@ private fun RidePass(card: RideCard, onClick: () -> Unit) {
                 Text(formatDay(day, LocalDate.parse(day)), style = AppTheme.typography.caption, color = tokens.tx2)
             }
             Row(Modifier.padding(top = Space.m), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-                End(departs, card.from.name, Alignment.Start, Modifier.weight(1f))
+                End(departs, card.from.name, Alignment.Start, Modifier.weight(1f).testTag("ride_from_${card.ride.from.uid}"), edit(card.ride.from.uid))
                 Column(Modifier.width(96.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(middle, style = AppTheme.typography.caption, color = tokens.tx3, maxLines = 1)
                     Way(card.ride.by)
                     Text(distance, style = AppTheme.typography.caption, color = tokens.tx3, maxLines = 1)
                 }
-                End(arrives, card.to.name, Alignment.End, Modifier.weight(1f))
+                End(arrives, card.to.name, Alignment.End, Modifier.weight(1f).testTag("ride_to_${card.ride.to.uid}"), edit(card.ride.to.uid))
             }
         }
     }
 }
 
-/** One end of a ride: its time above its place when it has one, else its place alone. */
+/** One end of a ride: its time above its place when it has one, else its place alone; [onEdit] opens its record. */
 @Composable
-private fun End(time: String?, place: String, alignment: Alignment.Horizontal, modifier: Modifier) {
+private fun End(time: String?, place: String, alignment: Alignment.Horizontal, modifier: Modifier, onEdit: (() -> Unit)?) {
     val align = if (alignment == Alignment.End) TextAlign.End else TextAlign.Start
-    Column(modifier, horizontalAlignment = alignment) {
+    val label = stringResource(Res.string.action_edit)
+    val tap = if (onEdit == null) Modifier else {
+        Modifier.clip(AppTheme.shapes.medium).clickable(interactionSource = null, indication = PressIndication, onClickLabel = label, onClick = onEdit)
+    }
+    Column(modifier.then(tap), horizontalAlignment = alignment) {
         if (time != null) {
             Text(time, style = AppTheme.typography.title.strong)
             Text(place, style = AppTheme.typography.caption, color = tokens.tx2, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = align)

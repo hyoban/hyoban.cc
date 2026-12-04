@@ -19,6 +19,9 @@ import java.util.WeakHashMap
  */
 interface MapStop {
     val key: String
+
+    /** Its record's own uid, as its editor and the site name it. */
+    val uid: String
     val at: String
 
     /** Its place's id. */

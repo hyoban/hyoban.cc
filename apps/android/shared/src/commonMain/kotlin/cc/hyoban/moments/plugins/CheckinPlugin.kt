@@ -125,6 +125,7 @@ fun Checkin.keptStop() = KeptStop(uid, at, venue, place, locked, reachedBy, "che
 /** A check-in on 地图: a record of its place, its row in the place's panel dated. */
 class CheckinMapStop(val checkin: Checkin) : MapStop {
     override val key get() = "checkin-${checkin.uid}"
+    override val uid get() = checkin.uid
     override val at get() = checkin.at
     override val place get() = checkin.place
     override val reachedBy get() = checkin.reachedBy

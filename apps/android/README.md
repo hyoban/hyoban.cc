@@ -80,7 +80,7 @@ Pages each have a `moments://` link; see `routeOf` in `ui/MomentsApp.kt`.
   occasions recurring by Gregorian or lunar date.
 - **出行.** Every ride (a record reached other than by car, from the record before it, as the
   maps draw it) as a boarding pass, by year and mode, with its distance as typed or else as the
-  crow flies; a pass opens its day.
+  crow flies; each end opens its record in the editor, the rest of the pass its day.
 - **Sharing.** A Moment's share sheet hands text and photos (location stripped) to another
   app's composer and never posts. 准备图文 is the fallback for any app. The opt-in
   分享与记账助手 accessibility service fills Telegram, Threads and Instagram composers and
