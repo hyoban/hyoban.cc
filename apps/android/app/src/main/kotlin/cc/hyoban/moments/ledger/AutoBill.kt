@@ -8,6 +8,7 @@ import android.net.Uri
 import android.util.Log
 import cc.hyoban.moments.MainActivity
 import cc.hyoban.moments.core.rethrowIfCancellation
+import cc.hyoban.moments.data.HttpException
 import cc.hyoban.moments.data.ai.BillAssistant
 import cc.hyoban.moments.data.ai.BillReading
 import cc.hyoban.moments.plugins.ledger
@@ -28,6 +29,8 @@ object AutoBill {
         data class Paid(val payment: Payment, val existing: Txn?) : Outcome
         data object NotPaid : Outcome
         data object NotSetUp : Outcome
+        /** The AI service turned the request away for its quota or rate (429). */
+        data object Limited : Outcome
         data object Failed : Outcome
     }
 
@@ -50,8 +53,9 @@ object AutoBill {
         } catch (error: Exception) {
             error.rethrowIfCancellation()
             // What failed, and nothing of the page.
-            Log.w(TAG, "payment page not read: ${error.javaClass.simpleName}")
-            return Outcome.Failed
+            val status = (error as? HttpException)?.let { " ${it.code}" }.orEmpty()
+            Log.w(TAG, "payment page not read: ${error.javaClass.simpleName}$status")
+            return if ((error as? HttpException)?.code == 429) Outcome.Limited else Outcome.Failed
         }
         return when (reading) {
             BillReading.NotPaid -> Outcome.NotPaid.also { Log.i(TAG, "page read, not a payment") }

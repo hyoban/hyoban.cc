@@ -1056,6 +1056,7 @@
     <string name="payment_capture_locked">请解锁后再读取页面</string>
     <string name="payment_capture_not_found">没能读到当前页面</string>
     <string name="payment_capture_failed">AI 没能识别这一页，请自己填写</string>
+    <string name="payment_capture_limited">AI 服务额度用完或请求太多，请自己填写</string>
 
     <string name="side_key_title">侧键</string>
     <string name="side_key_enabled">启用侧键自定义</string>

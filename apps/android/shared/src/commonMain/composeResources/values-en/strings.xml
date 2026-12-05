@@ -1103,6 +1103,7 @@
     <string name="payment_capture_locked">Unlock the phone before reading a page</string>
     <string name="payment_capture_not_found">Couldn’t read the page in front</string>
     <string name="payment_capture_failed">The AI couldn’t read this page; fill it in yourself</string>
+    <string name="payment_capture_limited">The AI service is out of quota or busy; fill it in yourself</string>
 
     <string name="side_key_title">Side key</string>
     <string name="side_key_enabled">Enable side key</string>
