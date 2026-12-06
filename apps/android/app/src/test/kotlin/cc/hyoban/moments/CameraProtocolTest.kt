@@ -124,7 +124,7 @@ class CameraProtocolTest {
         assertEquals(listOf(Ptp.ContentFile(0, "A:/DCIM/100MSDCF/DSC00002.HIF", 0xB110, 1000)), list[1].files)
     }
 
-    @Test fun `session lists the card, reads a thumbnail, downloads in chunks and deletes`() {
+    @Test fun `session lists the card, reads a thumbnail, downloads the whole file and deletes`() {
         val file = ByteArray(9 * 1024 * 1024 + 17) { (it * 31).toByte() }
         val camera = FakeCamera(file)
         val ptp = PtpIpConnection.open(SocketFactory.getDefault(), "127.0.0.1", UUID.randomUUID(), "test", port = camera.port)
@@ -143,7 +143,11 @@ class CameraProtocolTest {
             val seen = mutableListOf<Long>()
             session.download(content, jpeg, out, { seen += it })
             assertArrayEquals(file, out.toByteArray())
-            assertEquals(listOf(4L * 1024 * 1024, 8L * 1024 * 1024, file.size.toLong()), seen)
+            // One request for the whole file, its progress told packet by packet.
+            assertEquals(listOf(file.size), camera.pieces)
+            assertEquals(file.size / 65536 + 1, seen.size)
+            assertEquals(seen.sorted().distinct(), seen)
+            assertEquals(file.size.toLong(), seen.last())
             assertTrue(session.delete(content))
             Thread.sleep(200)
             assertEquals(1, changed)
@@ -187,6 +191,8 @@ class CameraProtocolTest {
         val port = server.localPort
         val operations = mutableListOf<Int>()
         val params = mutableMapOf<Int, List<Int>>()
+        /** The length asked for in each content data request. */
+        val pieces = mutableListOf<Int>()
 
         init {
             thread(isDaemon = true) {
@@ -231,6 +237,7 @@ class CameraProtocolTest {
                     Ptp.SONY_GET_CONTENT_INFO_LIST -> data(contentList(Triple(131073, false, listOf("A:/DCIM/100MSDCF/DSC00001.JPG" to file.size.toLong(), "A:/DCIM/100MSDCF/DSC00001.ARW" to 1000L))))
                     Ptp.SONY_GET_CONTENT_COMPRESSED_DATA -> data(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1, 2, 3))
                     Ptp.SONY_GET_CONTENT_DATA -> {
+                        synchronized(operations) { pieces += p[4] }
                         val offset = (p[2].toLong() and 0xFFFFFFFFL) or (p[3].toLong() shl 32)
                         data(file.copyOfRange(offset.toInt(), minOf(file.size.toLong(), offset + p[4]).toInt()))
                     }
