@@ -334,7 +334,9 @@ adb -s emulator-5554 shell am instrument -w -e class cc.hyoban.moments.footprint
   version from the newest tag, so a local build installs over the release.
 - **Release notes.** [CHANGELOG.md](CHANGELOG.md) has a `## 1.2.3` section per version, newest
   first, Chinese then English under a `---`. The workflow puts that section in the release and
-  fails without one. It says what someone using the app sees, under 新增 / 变化 / 修复 (Added /
+  fails without one. Changes not yet released are written as they are committed under
+  `## 未发布` at the top, which a release renames to its version. It is kept as the difference
+  from the last release: a later change to something unreleased rewrites its line. It says what someone using the app sees, under 新增 / 变化 / 修复 (Added /
   Changed / Fixed), leaving out empty groups, refactors, dependencies and tests; 需要留意 (Mind)
   lists anything the user must do or can't undo (a new permission, a newer API needed first,
   data an older version can't open, a higher Android version).

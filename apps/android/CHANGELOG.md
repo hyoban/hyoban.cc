@@ -2,6 +2,35 @@
 
 更新说明，最新在上，每版先中文后英文。Release notes, newest first, Chinese then English.
 
+## 未发布
+
+### 新增
+
+- **步数**：新的记录项。从 Health Connect 读每天的步数，显示在时间线、当天页面和旅程每一天的
+  最后一行。步数只留在手机上，只进你自己的 WebDAV 备份。
+- 足迹和旅程里判断一段路是不是步行时会参考步数：走路或跑步不再因为系统还停在「乘车」「骑行」
+  而被认错。
+
+### 需要留意
+
+- 步数要在 我 → 步数 里允许 Here 读取，并且手机的健康 App 要把步数写进 Health Connect（在
+  Health Connect 里允许它写入）。能读到多早取决于健康 App 写进去了多少。
+
+---
+
+### Added
+
+- **Steps**: a new item. Each day's steps are read from Health Connect and shown as the last
+  line of the day on the timeline, on the day's page and in a trip's days. Steps stay on the
+  phone and go only into your own WebDAV backup.
+- Footprints and trips use the steps to tell whether a stretch was walked: a walk or a run is
+  no longer mistaken for a drive or a ride because the system still said so.
+
+### Mind
+
+- Allow Here to read steps in Me → Steps, and let your phone's health app write steps to
+  Health Connect (allow it there). How far back they go depends on what the health app wrote.
+
 ## 1.0.0
 
 Here 的第一个正式版本。
