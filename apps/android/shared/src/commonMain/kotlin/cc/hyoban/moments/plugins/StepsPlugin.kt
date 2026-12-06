@@ -9,7 +9,8 @@ import cc.hyoban.moments.res.Res
 import cc.hyoban.moments.res.steps_day
 import cc.hyoban.moments.res.steps_title
 import cc.hyoban.moments.steps.STEPS_DATABASE
-import cc.hyoban.moments.steps.Steps
+import cc.hyoban.moments.steps.StepClue
+import cc.hyoban.moments.footprints.TravelClues
 import cc.hyoban.moments.ui.StepsSettings
 import cc.hyoban.moments.ui.design.AppIcons
 import androidx.compose.foundation.layout.size
@@ -42,12 +43,12 @@ object StepsPlugin : Plugin {
             override fun routeOf(link: AppLink): Any? = if (link.host == "steps") StepsSettings else null
         })
         add(Points.joins, StepsJoin)
+        // Asked before the activities recognised: steps say on foot whatever those said.
+        add(Points.travelClues, TravelClues(order = 10) { container, from, to ->
+            Plugins.registry.service(Services.steps, container) { true }?.spans(from, to)?.takeIf { it.isNotEmpty() }?.let(::StepClue)
+        })
     }
 }
-
-/** The steps the pages read on this device, or null where no plugin here gives them or their module is off. */
-val AppContainer.steps: Steps?
-    get() = Plugins.registry.service(Services.steps, this, settings::isOn)
 
 /**
  * Each day's steps as the day's last line, on the timeline's days and in a trip's days, as the

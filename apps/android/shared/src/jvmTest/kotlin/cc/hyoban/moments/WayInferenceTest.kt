@@ -5,7 +5,9 @@ import cc.hyoban.moments.data.trips.Way
 import cc.hyoban.moments.data.trips.inferWay
 import cc.hyoban.moments.data.trips.measureWay
 import cc.hyoban.moments.footprints.ActivityChange
+import cc.hyoban.moments.footprints.ActivityClue
 import cc.hyoban.moments.footprints.TrackPoint
+import cc.hyoban.moments.steps.StepClue
 import cc.hyoban.moments.steps.StepSpan
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -28,41 +30,41 @@ class WayInferenceTest {
     @Test
     fun walkingIsSlow() {
         val walk = track(1.3)
-        assertEquals(Way.WALK, inferWay(walk, emptyList(), start, end(walk)))
+        assertEquals(Way.WALK, inferWay(walk, start, end(walk)))
     }
 
     @Test
     fun drivingIsHighwaySpeed() {
         val drive = track(25.0)
-        assertEquals(Way.DRIVE, inferWay(drive, emptyList(), start, end(drive)))
+        assertEquals(Way.DRIVE, inferWay(drive, start, end(drive)))
     }
 
     @Test
     fun aTrainOutrunsTheHighway() {
         val train = track(70.0)
-        assertEquals(Way.TRAIN, inferWay(train, emptyList(), start, end(train)))
+        assertEquals(Way.TRAIN, inferWay(train, start, end(train)))
     }
 
     @Test
     fun slowInTownIsCyclingOrDrivingByWhatTheDeviceSaid() {
         val slow = track(5.0)
-        assertEquals(Way.BIKE, inferWay(slow, listOf(ActivityChange(0, 1, true)), start, end(slow)))
-        assertEquals(Way.DRIVE, inferWay(slow, listOf(ActivityChange(0, 0, true)), start, end(slow)))
+        assertEquals(Way.BIKE, inferWay(slow, start, end(slow), listOf(ActivityClue(listOf(ActivityChange(0, 1, true))))))
+        assertEquals(Way.DRIVE, inferWay(slow, start, end(slow), listOf(ActivityClue(listOf(ActivityChange(0, 0, true))))))
     }
 
     @Test
     fun stepsSayOnFootWhateverTheDeviceSaid() {
         // A jog at a ride's pace, the device saying a bicycle: a stride a metre says on foot.
         val jog = track(3.0)
-        val riding = listOf(ActivityChange(0, 1, true))
+        val riding = ActivityClue(listOf(ActivityChange(0, 1, true)))
         val strides = List(29) { StepSpan(it * 60_000L, (it + 1) * 60_000L, 170) }
-        assertEquals(Way.BIKE, inferWay(jog, riding, start, end(jog)))
-        assertEquals(Way.WALK, inferWay(jog, riding, start, end(jog), strides))
+        assertEquals(Way.BIKE, inferWay(jog, start, end(jog), listOf(riding)))
+        assertEquals(Way.WALK, inferWay(jog, start, end(jog), listOf(StepClue(strides), riding)))
         // What pedalling counts is too few to a metre.
-        assertEquals(Way.BIKE, inferWay(jog, riding, start, end(jog), strides.map { it.copy(steps = 40) }))
+        assertEquals(Way.BIKE, inferWay(jog, start, end(jog), listOf(StepClue(strides.map { it.copy(steps = 40) }), riding)))
         // And nothing on foot keeps up with the road.
         val drive = track(25.0)
-        assertEquals(Way.DRIVE, inferWay(drive, emptyList(), start, end(drive), strides))
+        assertEquals(Way.DRIVE, inferWay(drive, start, end(drive), listOf(StepClue(strides))))
     }
 
     @Test
@@ -74,15 +76,15 @@ class WayInferenceTest {
             TrackPoint(120_000, 35.0, 139.002, 10.0),
             TrackPoint(7_200_000, 35.0, 144.999, 10.0),
         )
-        assertEquals(Way.PLANE, inferWay(points, emptyList(), start, far))
+        assertEquals(Way.PLANE, inferWay(points, start, far))
     }
 
     @Test
     fun tooLittleKeptSaysNothing() {
-        assertNull(inferWay(track(25.0, count = 3), emptyList(), start, Fix(35.0, 139.5)))
+        assertNull(inferWay(track(25.0, count = 3), start, Fix(35.0, 139.5)))
         // Kept only near the start of a long way.
         val stub = track(25.0, count = 6)
-        assertNull(inferWay(stub, emptyList(), start, Fix(35.0, 140.0)))
+        assertNull(inferWay(stub, start, Fix(35.0, 140.0)))
     }
 
     @Test

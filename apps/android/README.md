@@ -202,7 +202,7 @@ in the WebDAV backup.
 - A day read is kept even after Health Connect drops it; days are never removed.
 - A day's steps are its last line on the timeline, its own page and a trip's days, as the
   car's driving is, and not in 演示模式.
-- While 步数 is on, the steps counted during a move help tell how it went (`StepRates`): at a
+- While 步数 is on, the steps counted during a move help tell how it went (`StepClue`, one of the plugins' `TravelClue`s): at a
   walk's pace with a walk's steps a minute it is a walk even when the device still said a
   vehicle, at a ride's pace with a run's it is on foot, and a trip's leg with a stride to the
   metre is walked. Steps only ever add a walk: none counted says nothing, and nothing at a

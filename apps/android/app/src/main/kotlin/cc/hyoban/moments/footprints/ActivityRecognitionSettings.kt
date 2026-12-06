@@ -10,7 +10,6 @@ import cc.hyoban.moments.ui.settings.SettingsGroupView
 import cc.hyoban.moments.ui.settings.SettingsRow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import cc.hyoban.moments.plugins.FootprintNeeds
 import cc.hyoban.moments.ui.components.PermissionWords
 import cc.hyoban.moments.ui.components.rememberPermissionAsk
 import cc.hyoban.moments.ui.design.PermissionFact

@@ -63,7 +63,6 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import cc.hyoban.moments.Settings
-import cc.hyoban.moments.plugins.GalleryNeeds
 import cc.hyoban.moments.ui.viewer.MotionSource
 import cc.hyoban.moments.ui.viewer.PLAYED_VIDEOS
 import cc.hyoban.moments.ui.viewer.ReadAhead

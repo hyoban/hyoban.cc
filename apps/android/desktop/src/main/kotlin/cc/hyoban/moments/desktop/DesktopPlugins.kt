@@ -14,6 +14,10 @@ import cc.hyoban.moments.ui.Things
 import cc.hyoban.moments.ui.design.AppIcons
 import org.jetbrains.compose.resources.StringResource
 import cc.hyoban.moments.AppContainer
+import cc.hyoban.moments.backup.fromBackup
+import cc.hyoban.moments.footprints.FOOTPRINTS_BACKUP
+import cc.hyoban.moments.ledger.LEDGER_BACKUP
+import cc.hyoban.moments.steps.STEPS_BACKUP
 import cc.hyoban.moments.core.FilePrefs
 import cc.hyoban.moments.core.Token
 import cc.hyoban.moments.nas.FolderKeep
@@ -97,12 +101,12 @@ internal object DesktopPlugins {
         ModuleSection(
             Module.FOOTPRINTS, "footprints", Res.string.footprints_title, AppIcons.Footprints, FootprintDays,
             shows = { it == FootprintDays },
-            services = { provide(Services.footprints) { (it as DesktopContainer).phoneBackup.footprints } },
+            services = { fromBackup(Services.footprints, FOOTPRINTS_BACKUP) { (it as DesktopContainer).phoneBackup } },
         ) { pages, _ -> FootprintDaysScreen(pages.container, pages.source(), onDay = pages.openDay, onBack = pages.back) },
         ModuleSection(
             Module.LEDGER, "ledger", Res.string.me_ledger, AppIcons.Wallet, LedgerHome(), mine = true,
             shows = { it is LedgerHome || it is LedgerBill || it is LedgerAccount || it is LedgerFilter },
-            services = { provide(Services.ledger) { (it as DesktopContainer).phoneBackup.ledger } },
+            services = { fromBackup(Services.ledger, LEDGER_BACKUP) { (it as DesktopContainer).phoneBackup } },
         ) { pages, route ->
             when (route) {
                 is LedgerHome -> LedgerScreen(pages.container, pages.ledgerNav, route.tab, source = pages.source())
@@ -148,7 +152,7 @@ private object StepsMac : Plugin {
     override val module = Module.STEPS
 
     override fun Contributions.contribute() {
-        provide(Services.steps) { (it as DesktopContainer).phoneBackup.steps }
+        fromBackup(Services.steps, STEPS_BACKUP) { (it as DesktopContainer).phoneBackup }
     }
 }
 

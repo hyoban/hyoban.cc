@@ -1,5 +1,10 @@
 package cc.hyoban.moments.plugins
 
+import cc.hyoban.moments.update.UpdateNeeds
+import cc.hyoban.moments.ui.picker.GalleryNeeds
+import cc.hyoban.moments.sidekey.SideKeyNeeds
+import cc.hyoban.moments.ui.ledger.AutoBillNeeds
+import cc.hyoban.moments.camera.CameraNeeds
 import android.content.Context
 import android.provider.MediaStore
 import android.widget.Toast

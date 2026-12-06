@@ -18,7 +18,6 @@ import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.hyoban.moments.PhoneContainer
-import cc.hyoban.moments.plugins.StepsNeeds
 import cc.hyoban.moments.plugins.healthSteps
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.components.AppColors

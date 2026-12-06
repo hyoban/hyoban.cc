@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.onboarding
 
+import cc.hyoban.moments.footprints.FootprintNeeds
 import cc.hyoban.moments.res.*
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -28,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import cc.hyoban.moments.PhoneContainer
-import cc.hyoban.moments.plugins.FootprintNeeds
 import cc.hyoban.moments.plugins.PhoneNeed
 import cc.hyoban.moments.footprints.BackgroundAllowances
 import cc.hyoban.moments.footprints.RecordingService

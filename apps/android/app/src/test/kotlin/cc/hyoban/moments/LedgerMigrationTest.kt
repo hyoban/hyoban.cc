@@ -3,7 +3,7 @@ package cc.hyoban.moments
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
-import cc.hyoban.moments.backup.readLedger
+import cc.hyoban.moments.ledger.readLedger
 import cc.hyoban.moments.ledger.LEDGER_VERSION
 import cc.hyoban.moments.ledger.TXNS_TABLE
 import cc.hyoban.moments.ledger.TXNS_UPGRADES

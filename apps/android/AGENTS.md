@@ -55,7 +55,9 @@ Run commands from `apps/android` with JDK 25+ and the Android SDK set in `local.
   never read as a failure, and HTTP calls `await()` rather than blocking on `execute()`.
 - On the Mac and tablets, the ledger, footprints and steps are read from the phone's latest WebDAV
   backup (`backup/PhoneBackup`) and are read-only (`LedgerSource.writable` false; boards
-  D17–D20, T17–T20). Pages gate every write on `writable`.
+  D17–D20, T17–T20). Pages gate every write on `writable`. `PhoneBackup` names no module: each
+  reads its own database through a `BackupReader` kept beside its code (`steps/BackupSteps`),
+  which the device's plugin gives with `fromBackup`.
 - 相册, 选照片 (`ui/picker`) and the NAS client (`nas/`) are shared. Photo sources are
   plugins (`Points.photoSources`, by `order`): the NAS on every device, gallery and camera in
   `:app`. A device adds only sharing and storage through `Device.picker` (`PickerDevice`). The
@@ -98,6 +100,12 @@ Check Mac changes in its window (`./gradlew :desktop:run`), light and dark.
   module alone, never by the plugin's own switch.
 - A page of a plugin without a module (`XiaohongshuPlugin`'s `NoteSignIn`) is still owned
   through `Points.pages` and registered through `PhonePoints.pages`.
+- On the phone each module's plugin is a file of its own in `plugins/` (`StepsPhone.kt`), and
+  what it needs of the phone (`PhoneNeed`) is declared beside its code (`steps/StepsNeeds.kt`).
+- What says how a time was travelled beside the footprints' speeds is a `TravelClue` its plugin
+  adds to `Points.travelClues` (the activities recognised, the steps counted), asked in `order`,
+  the first to say winning. `trackParts` and `inferWay` name no module: add a clue, not a
+  parameter.
 - `DayRecord` and `DayAnchor` draw themselves; host pages lay them out by time and never name
   a module. Shared by every page: the movement contract (`Footprints`, `TrackPoint`,
   `Services.dayTracks`) and money formatting (`data.money`).

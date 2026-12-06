@@ -7,7 +7,9 @@ import cc.hyoban.moments.Settings
 import cc.hyoban.moments.data.spec.Module
 import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.data.spec.TripRecord
+import cc.hyoban.moments.backup.BackupReader
 import cc.hyoban.moments.footprints.Footprints
+import cc.hyoban.moments.footprints.TravelClues
 import cc.hyoban.moments.ui.Feed
 import cc.hyoban.moments.ui.compose.ComposerPart
 import cc.hyoban.moments.ui.compose.PlaceAlone
@@ -117,6 +119,12 @@ object Points {
 
     /** What draws over 地图's atlas and its panel (the phone's footprints). */
     val mapOverlays = Point<MapOverlay>("map-overlays")
+
+    /** What a device without its own reads of the phone's backup ([BackupReader]); see [Contributions.fromBackup]. */
+    val backupReaders = Point<BackupReader<*>>("backup-readers")
+
+    /** What it knows of how a time was travelled beside the footprints' speeds ([TravelClues]). */
+    val travelClues = Point<TravelClues>("travel-clues")
 
     /** What it keeps in the device's private folder, and what of it the phone's WebDAV backup carries ([KeptFiles]). */
     val kept = Point<KeptFiles>("kept")

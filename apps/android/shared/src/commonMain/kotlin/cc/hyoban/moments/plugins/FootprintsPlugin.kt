@@ -10,7 +10,9 @@ import cc.hyoban.moments.ui.Atlas
 import cc.hyoban.moments.ui.FootprintSettings
 import cc.hyoban.moments.ui.design.AppIcons
 import androidx.compose.runtime.remember
+import cc.hyoban.moments.footprints.ActivityClue
 import cc.hyoban.moments.footprints.Footprints
+import cc.hyoban.moments.footprints.TravelClues
 import cc.hyoban.moments.ui.footprints.FootprintsOnMap
 import cc.hyoban.moments.footprints.TravelMode
 import cc.hyoban.moments.ui.map.AtlasFootprintLine
@@ -50,6 +52,7 @@ object FootprintsPlugin : Plugin, MapOverlay {
                 }
         })
         add(Points.mapOverlays, this@FootprintsPlugin)
+        add(Points.travelClues, TravelClues(order = 20) { container, from, to -> ActivityClue(container.footprints.activities(from, to)) })
     }
 
     // The chosen time's track and its panel, drawn on the atlas as the shared map takes them.

@@ -1,5 +1,10 @@
 package cc.hyoban.moments.steps
 
+import cc.hyoban.moments.data.trips.Way
+import cc.hyoban.moments.footprints.Pace
+import cc.hyoban.moments.footprints.TravelClue
+import cc.hyoban.moments.footprints.TravelMode
+import cc.hyoban.moments.footprints.WayGone
 import kotlinx.coroutines.flow.StateFlow
 
 /** The steps' database, in the phone's private folder and its backup, which the Mac reads. */
@@ -63,5 +68,29 @@ class StepRates(spans: List<StepSpan>) {
 
         /** Steps to a metre gone on foot at the least: a walk's are about 1.4 and a run's 1, pedalling's well under half. */
         const val STRIDES = 0.7
+    }
+}
+
+/**
+ * The steps counted in a time as a clue to how it was travelled. They only ever say on foot:
+ * none counted (the phone left behind, not read yet) says nothing.
+ */
+class StepClue(spans: List<StepSpan>) : TravelClue {
+    private val rates = StepRates(spans)
+
+    // A walk's rate at a walk's pace is a walk, and a run's at a ride's pace a run, whatever
+    // activity was recognised: its word can be stale, and pedalling counts fewer.
+    override fun mode(from: Long, to: Long, pace: Pace): TravelMode? {
+        if (pace.bySpeed == TravelMode.DRIVE) return null
+        val perMinute = rates.perMinute(from, to)
+        return TravelMode.WALK.takeIf { perMinute >= if (pace.bySpeed == TravelMode.WALK) StepRates.WALK else StepRates.RUN }
+    }
+
+    // A stride's worth to each metre gone while it moved is on foot, at a walk or a run; a ride
+    // or a crawling car counts next to none.
+    override fun way(gone: WayGone): Way? {
+        if (rates.isEmpty) return null
+        val stepped = gone.moving.sumOf { rates.perMinute(it.first, it.last) * (it.last - it.first) / 60_000.0 }
+        return Way.WALK.takeIf { stepped >= gone.metres * StepRates.STRIDES }
     }
 }

@@ -10,7 +10,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import cc.hyoban.moments.plugins.FootprintNeeds
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.components.PermissionWords
 import cc.hyoban.moments.ui.components.openAppSettings

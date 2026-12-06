@@ -1,6 +1,6 @@
 package cc.hyoban.moments.ui.settings
 
-import cc.hyoban.moments.plugins.UpdateNeeds
+import cc.hyoban.moments.update.UpdateNeeds
 import cc.hyoban.moments.res.*
 import android.content.Context
 import androidx.compose.runtime.Composable

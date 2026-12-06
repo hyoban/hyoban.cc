@@ -15,7 +15,6 @@ import cc.hyoban.moments.footprints.footprintDrawing
 import cc.hyoban.moments.footprints.trackParts
 import cc.hyoban.moments.footprints.trackStats
 import cc.hyoban.moments.plugins.footprints
-import cc.hyoban.moments.plugins.steps
 import cc.hyoban.moments.ui.settings.ActionRow
 
 import org.jetbrains.compose.resources.StringResource
@@ -141,8 +140,6 @@ fun FootprintsOnMap(
     val scope = rememberCoroutineScope()
     val store = container.footprints
     val recording = Plugins.registry.service(Services.footprintRecording, container, settings::isOn)
-    // The steps counted then, while 步数 is on, which tell a walk where the speed can't.
-    val steps = container.steps
     val revision by store.revision.collectAsStateWithLifecycle()
     val status by (recording?.status ?: NoStatus).collectAsStateWithLifecycle()
     // What they show is the 足迹 layer's time, chosen in the map's layers menu with every other layer's.
@@ -188,10 +185,10 @@ fun FootprintsOnMap(
                     else -> (selection.to ?: Long.MAX_VALUE) >= now && (selection.from ?: 0L) <= now
                 }
                 val tail = unconfirmed.takeIf { live && it.isNotEmpty() && System.currentTimeMillis() - it.last().time <= TRACK_GAP_MS }.orEmpty()
+                // What else the modules kept of that time says how each move went, where the speeds can't.
                 val parts = if (points.isEmpty()) emptyList() else trackParts(
                     points,
-                    store.activities(points.first().time - ACTIVITY_LOOKBACK_MS, points.last().time),
-                    steps?.spans(points.first().time, points.last().time).orEmpty(),
+                    Plugins.travelClues(container, settings::isOn, points.first().time - ACTIVITY_LOOKBACK_MS, points.last().time),
                 )
                 TrackView(state, store.history(), points, trackStats(points), parts, footprintDrawing(points, parts, tail), recording?.deletable(selection) == true)
             }

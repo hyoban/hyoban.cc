@@ -1,7 +1,6 @@
 package cc.hyoban.moments.sidekey
 
 import cc.hyoban.moments.plugins.PhonePlugins
-import cc.hyoban.moments.plugins.SideKeyNeeds
 import cc.hyoban.moments.plugins.SideKeyPlugin
 
 import cc.hyoban.moments.res.*

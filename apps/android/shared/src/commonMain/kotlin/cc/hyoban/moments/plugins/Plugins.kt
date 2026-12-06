@@ -8,6 +8,7 @@ import cc.hyoban.moments.data.spec.Module
 import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.data.spec.TripRecord
 import cc.hyoban.moments.footprints.Footprints
+import cc.hyoban.moments.footprints.TravelClue
 import cc.hyoban.moments.ui.feed.TimelineJoin
 import cc.hyoban.moments.ui.map.TimedLayer
 import cc.hyoban.moments.ui.trips.KeptStop
@@ -113,6 +114,13 @@ object Plugins {
         registry.on(Points.mapLayers, settings::isOn).any { source ->
             source.layer(settings, footprints = true)?.second?.let { it.timed == layer && (!shown || it.on) } == true
         }
+
+    /**
+     * What the modules that are on kept of how the time from [from] to [to] was travelled, in the
+     * order they are asked; read off the main thread.
+     */
+    fun travelClues(container: AppContainer, isOn: (Module) -> Boolean, from: Long, to: Long): List<TravelClue> =
+        registry.on(Points.travelClues, isOn).sortedBy { it.order }.mapNotNull { it.read(container, from, to) }
 
     /** Where each day's movement is kept, or null while no plugin that is on keeps it. */
     fun dayTracks(container: AppContainer, isOn: (Module) -> Boolean): Footprints? =

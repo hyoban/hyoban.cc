@@ -10,7 +10,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import org.jetbrains.compose.resources.stringResource
 import cc.hyoban.moments.AppContainer
-import cc.hyoban.moments.plugins.AutoBillNeeds
 import cc.hyoban.moments.plugins.AutoBillPlugin
 import cc.hyoban.moments.plugins.ModelDialog
 import cc.hyoban.moments.plugins.NotesDialog

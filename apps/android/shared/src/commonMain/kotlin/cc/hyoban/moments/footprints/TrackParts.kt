@@ -1,7 +1,5 @@
 package cc.hyoban.moments.footprints
 
-import cc.hyoban.moments.steps.StepRates
-import cc.hyoban.moments.steps.StepSpan
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -90,11 +88,10 @@ internal fun bridgeable(before: List<TrackPoint>, after: List<TrackPoint>): Bool
 
 /**
  * Reads refined points, those the map draws, so spikes and stationary clouds are already gone.
- * [activities], when activity recognition kept them, say how a move went before its speeds do;
- * [steps], where the phone counted them, say a walk or a run whatever the activity said.
+ * [clues], what else was kept of that time, say how a move went before its speeds do, the first
+ * of them to say winning.
  */
-fun trackParts(points: List<TrackPoint>, activities: List<ActivityChange> = emptyList(), steps: List<StepSpan> = emptyList()): List<TrackPart> {
-    val hints = Hints(activityModes(activities), StepRates(steps))
+fun trackParts(points: List<TrackPoint>, clues: List<TravelClue> = emptyList()): List<TrackPart> {
     val parts = mutableListOf<TrackPart>()
     var moveStart = 0
     var i = 0
@@ -104,13 +101,13 @@ fun trackParts(points: List<TrackPoint>, activities: List<ActivityChange> = empt
         val (from, to) = if (points[j].time - points[i].time >= STAY_MIN_MS) stillCore(points, i, j) else i to i
         if (points[to].time - points[from].time >= STAY_MIN_MS) {
             // The walk in and out stays with the moves, which end and begin where the stay does.
-            parts += moves(points.subList(moveStart, from + 1), hints)
+            parts += moves(points.subList(moveStart, from + 1), clues)
             parts += TrackStay(points[from].time, points[to].time, points.subList(from, to + 1))
             moveStart = to
             i = j + 1
         } else i++
     }
-    parts += moves(points.subList(moveStart, points.size), hints)
+    parts += moves(points.subList(moveStart, points.size), clues)
     // A gap inside a stay (a pause, GPS resting) leaves two stays with nothing between: one stay.
     val merged = mutableListOf<TrackPart>()
     for (part in parts) {
@@ -141,11 +138,8 @@ private fun stillCore(points: List<TrackPoint>, i: Int, j: Int): Pair<Int, Int> 
 
 private class Run(val mode: TravelMode, val from: Int, var to: Int)
 
-/** What says how a move went besides its speeds: the activities recognised and the steps counted. */
-private class Hints(val activities: List<ActivitySpan>, val steps: StepRates)
-
 /** One move between stays, split where its mode changes and smoothed over stops and slow traffic. */
-private fun moves(points: List<TrackPoint>, hints: Hints): List<TrackMove> {
+private fun moves(points: List<TrackPoint>, clues: List<TravelClue>): List<TrackMove> {
     if (points.size < 2) return emptyList()
     val runs = mutableListOf<Run>()
     var from = 0
@@ -153,12 +147,7 @@ private fun moves(points: List<TrackPoint>, hints: Hints): List<TrackMove> {
         var to = from + 1
         while (to < points.lastIndex && points[to].time - points[from].time < CHUNK_MS) to++
         val chunk = points.subList(from, to + 1)
-        val middle = (chunk.first().time + chunk.last().time) / 2
-        val mode = modeOf(
-            chunk,
-            hints.activities.lastOrNull { middle in it.start until it.end }?.mode,
-            hints.steps.perMinute(chunk.first().time, chunk.last().time),
-        )
+        val mode = modeOf(chunk, clues)
         val last = runs.lastOrNull()
         if (last?.mode == mode) last.to = to else runs += Run(mode, from, to)
         from = to
@@ -223,36 +212,7 @@ private fun trustedSpeed(point: TrackPoint): Double? {
     val error = point.speedAccuracy
     return speed.takeIf { it.isFinite() && it >= 0 && (error == null || error <= MAX_SPEED_ERROR) }
 }
-
-/** How long Play services' word holds when nothing follows it. */
-private const val ACTIVITY_HOLD_MS = 30 * 60_000L
-
-private data class ActivitySpan(val start: Long, val end: Long, val mode: TravelMode)
-
-/** From each activity entered until it is left, another is entered, or the hold runs out; STILL says nothing of a mode. */
-private fun activityModes(changes: List<ActivityChange>): List<ActivitySpan> {
-    val sorted = changes.sortedBy { it.time }
-    return sorted.withIndex().mapNotNull { (index, change) ->
-        val mode = when (change.activity) {
-            IN_VEHICLE -> TravelMode.DRIVE
-            ON_BICYCLE -> TravelMode.CYCLE
-            ON_FOOT, WALKING, RUNNING -> TravelMode.WALK
-            else -> null
-        }
-        if (!change.entering || mode == null) return@mapNotNull null
-        val ends = sorted.drop(index + 1).firstOrNull { it.activity == change.activity && !it.entering || it.entering && it.activity != change.activity }
-        ActivitySpan(change.time, minOf(ends?.time ?: Long.MAX_VALUE, change.time + ACTIVITY_HOLD_MS), mode)
-    }
-}
-
-// Play services' DetectedActivity types, kept here so the reading needs no Google library.
-private const val IN_VEHICLE = 0
-private const val ON_BICYCLE = 1
-private const val ON_FOOT = 2
-private const val WALKING = 7
-private const val RUNNING = 8
-
-private fun modeOf(chunk: List<TrackPoint>, hint: TravelMode?, stepsPerMinute: Double): TravelMode {
+private fun modeOf(chunk: List<TrackPoint>, clues: List<TravelClue>): TravelMode {
     var metres = 0.0
     var millis = 0L
     chunk.zipWithNext { a, b -> if (connected(a, b)) { metres += distanceMetres(a, b); millis += b.time - a.time } }
@@ -264,18 +224,8 @@ private fun modeOf(chunk: List<TrackPoint>, hint: TravelMode?, stepsPerMinute: D
         average >= CYCLE_AVERAGE || top >= CYCLE_TOP -> TravelMode.CYCLE
         else -> TravelMode.WALK
     }
-    // Steps at a walk's rate at a walk's pace are a walk, and at a run's rate a run even at a ride's
-    // pace, whatever activity was recognised: its word can be stale, and pedalling counts fewer.
-    if (bySpeed == TravelMode.WALK && stepsPerMinute >= StepRates.WALK) return TravelMode.WALK
-    if (bySpeed == TravelMode.CYCLE && stepsPerMinute >= StepRates.RUN) return TravelMode.WALK
-    // The activity is believed unless the speed rules it out: a car may crawl and a run may pass a
-    // ride's pace, but no walk or ride goes at a drive's.
-    return when (hint) {
-        TravelMode.DRIVE -> TravelMode.DRIVE
-        TravelMode.CYCLE -> if (average >= RIDE_LIMIT) TravelMode.DRIVE else TravelMode.CYCLE
-        TravelMode.WALK -> if (bySpeed == TravelMode.DRIVE) TravelMode.DRIVE else TravelMode.WALK
-        null -> bySpeed
-    }
+    val pace = Pace(bySpeed, average)
+    return clues.firstNotNullOfOrNull { it.mode(chunk.first().time, chunk.last().time, pace) } ?: bySpeed
 }
 
 const val STAY_RADIUS_M = 120.0
@@ -295,7 +245,7 @@ private const val DRIVE_TOP = 35 / 3.6
 private const val CYCLE_AVERAGE = 8 / 3.6
 private const val CYCLE_TOP = 14 / 3.6
 private const val CAR_PARK_TOP = 25 / 3.6
-private const val RIDE_LIMIT = 35 / 3.6
+internal const val RIDE_LIMIT = 35 / 3.6
 
 private const val BRIDGE_MAX_MS = 15 * 60_000L
 /** 18 km/h: walking into a metro station or a car park is not bridged. */

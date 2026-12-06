@@ -1,6 +1,5 @@
 package cc.hyoban.moments.camera
 
-import cc.hyoban.moments.plugins.CameraNeeds
 import cc.hyoban.moments.plugins.CameraPlugin
 import cc.hyoban.moments.plugins.PhoneNeed
 import cc.hyoban.moments.plugins.PhonePlugins
