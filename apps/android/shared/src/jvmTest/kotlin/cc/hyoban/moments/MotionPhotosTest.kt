@@ -67,21 +67,6 @@ class MotionPhotosTest {
     }
 
     @Test
-    fun `a still published before splitting forgot its clip takes it back, and a whole motion photo keeps it`() {
-        val xmp = """GCamera:MicroVideo="1" GCamera:MicroVideoOffset="${clip.size}""""
-        val (published, still) = photo(xmp, ByteArray(0))
-        assertTrue(MotionPhotos.forgetClip(published))
-        assertEquals(still.size.toLong(), published.length())
-        assertEquals(emptyList(), MotionPhotos.clipClaims(String(published.readBytes(), Charsets.ISO_8859_1)))
-        assertFalse(MotionPhotos.forgetClip(published))
-
-        val (whole, _) = photo(xmp, clip)
-        val bytes = whole.readBytes()
-        assertFalse(MotionPhotos.forgetClip(whole))
-        assertContentEquals(bytes, whole.readBytes())
-    }
-
-    @Test
     fun `the older MicroVideo offset counts from the end`() {
         val (file, still) = photo("""GCamera:MicroVideo="1" GCamera:MicroVideoOffset="${clip.size}"""", clip)
 

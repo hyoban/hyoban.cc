@@ -11,8 +11,8 @@ import java.nio.channels.FileChannel
  * container (`Item:Semantic="MotionPhoto"` with its `Item:Length`) or the older
  * `GCamera:MicroVideoOffset`. Split in two they make a live photo's still and video.
  *
- * A still keeps none of that XMP ([forgetClip]): Telegram and others trust it without looking
- * for the MP4, cut the still where it says and fail to send it.
+ * A split still keeps none of that XMP: Telegram and others trust it without looking for the
+ * MP4, cut the still where it says and fail to send it.
  */
 object MotionPhotos {
     /** Where the clip starts in [file], or null when it is a plain photo. */
@@ -51,7 +51,7 @@ object MotionPhotos {
 
     /**
      * Splits the motion photo [file] in place: its clip goes to [video], and [file] is left
-     * the still alone. Whether it was one.
+     * the still alone, its XMP no longer saying it carries a clip. Whether it was one.
      */
     fun split(file: File, video: File): Boolean {
         val start = videoStart(file) ?: return false
@@ -61,33 +61,21 @@ object MotionPhotos {
                 while (at < photo.length()) at += photo.channel.transferTo(at, photo.length() - at, out.channel)
             }
             photo.setLength(start)
+            // Each claim to the clip becomes spaces of its length, keeping the XMP well formed.
+            val head = read(photo.channel, 0, minOf(start, XMP_READ).toInt())
+            for (claim in clipClaims(String(head, Charsets.ISO_8859_1))) {
+                photo.seek(claim.first.toLong())
+                photo.write(ByteArray(claim.last - claim.first + 1) { SPACE })
+            }
         }
-        forgetClip(file)
         return true
-    }
-
-    /**
-     * Takes back, in place, what [file]'s XMP says of a clip it no longer carries, as stills
-     * split and published before [split] did this still say. Each claim becomes
-     * spaces of its length, so the file keeps its size and its XMP stays well formed; a motion
-     * photo whose clip is there is left as it is. Whether it took any back.
-     */
-    fun forgetClip(file: File): Boolean = RandomAccessFile(file, "rw").use { photo ->
-        if (videoStart(photo.channel) != null) return false
-        val head = read(photo.channel, 0, minOf(photo.length(), XMP_READ).toInt())
-        val claims = clipClaims(String(head, Charsets.ISO_8859_1))
-        for (claim in claims) {
-            photo.seek(claim.first.toLong())
-            photo.write(ByteArray(claim.last - claim.first + 1) { SPACE })
-        }
-        claims.isNotEmpty()
     }
 
     /**
      * Where the XMP in [head] says the file is a motion photo: the camera's `MotionPhoto` and
      * `MicroVideo` properties, and the container item whose semantic is `MotionPhoto`.
      */
-    fun clipClaims(head: String): List<IntRange> {
+    internal fun clipClaims(head: String): List<IntRange> {
         val start = head.indexOf("<x:xmpmeta").takeIf { it >= 0 } ?: return emptyList()
         val end = head.indexOf("</x:xmpmeta>", start).takeIf { it >= 0 } ?: return emptyList()
         val xmp = head.substring(start, end)
