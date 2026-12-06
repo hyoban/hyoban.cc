@@ -10,6 +10,9 @@ import java.nio.channels.FileChannel
  * appended after it, and the clip's length in the photo's XMP, in Google's Motion Photo
  * container (`Item:Semantic="MotionPhoto"` with its `Item:Length`) or the older
  * `GCamera:MicroVideoOffset`. Split in two they make a live photo's still and video.
+ *
+ * A still keeps none of that XMP ([forgetClip]): Telegram and others trust it without looking
+ * for the MP4, cut the still where it says and fail to send it.
  */
 object MotionPhotos {
     /** Where the clip starts in [file], or null when it is a plain photo. */
@@ -59,12 +62,48 @@ object MotionPhotos {
             }
             photo.setLength(start)
         }
+        forgetClip(file)
         return true
+    }
+
+    /**
+     * Takes back, in place, what [file]'s XMP says of a clip it no longer carries, as stills
+     * split and published before [split] did this still say. Each claim becomes
+     * spaces of its length, so the file keeps its size and its XMP stays well formed; a motion
+     * photo whose clip is there is left as it is. Whether it took any back.
+     */
+    fun forgetClip(file: File): Boolean = RandomAccessFile(file, "rw").use { photo ->
+        if (videoStart(photo.channel) != null) return false
+        val head = read(photo.channel, 0, minOf(photo.length(), XMP_READ).toInt())
+        val claims = clipClaims(String(head, Charsets.ISO_8859_1))
+        for (claim in claims) {
+            photo.seek(claim.first.toLong())
+            photo.write(ByteArray(claim.last - claim.first + 1) { SPACE })
+        }
+        claims.isNotEmpty()
+    }
+
+    /**
+     * Where the XMP in [head] says the file is a motion photo: the camera's `MotionPhoto` and
+     * `MicroVideo` properties, and the container item whose semantic is `MotionPhoto`.
+     */
+    fun clipClaims(head: String): List<IntRange> {
+        val start = head.indexOf("<x:xmpmeta").takeIf { it >= 0 } ?: return emptyList()
+        val end = head.indexOf("</x:xmpmeta>", start).takeIf { it >= 0 } ?: return emptyList()
+        val xmp = head.substring(start, end)
+        return CLAIMS.flatMap { pattern -> pattern.findAll(xmp).map { it.range.first + start..it.range.last + start } }
     }
 
     /** How much of a photo is read for its XMP: it sits in the first segments, an Ultra HDR one's too. */
     private const val XMP_READ = 256L * 1024
     private val ITEM = Regex("""<Container:Item\b[^>]*>""")
     private val LENGTH = Regex("""Item:Length="(\d+)"""")
+    private val CLAIMS = listOf(
+        Regex("""\bG?Camera:(?:MotionPhoto|MicroVideo)\w*\s*=\s*"[^"]*""""),
+        Regex("""\bG?Camera:(?:MotionPhoto|MicroVideo)\w*\s*=\s*'[^']*'"""),
+        Regex("""<(G?Camera:(?:MotionPhoto|MicroVideo)\w*)\b[^>]*>[^<]*</\1>"""),
+        Regex("""\bItem:Semantic\s*=\s*(?:"MotionPhoto"|'MotionPhoto')"""),
+    )
+    private const val SPACE: Byte = 0x20
     private val MICRO_VIDEO_OFFSET = Regex("""GCamera:MicroVideoOffset="(\d+)"""")
 }

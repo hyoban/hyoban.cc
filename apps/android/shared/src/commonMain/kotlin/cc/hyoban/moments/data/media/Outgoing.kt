@@ -1,6 +1,7 @@
 package cc.hyoban.moments.data.media
 
 import cc.hyoban.moments.data.Http
+import cc.hyoban.moments.data.local.MotionPhotos
 import cc.hyoban.moments.data.spec.MediaType
 import cc.hyoban.moments.data.spec.MomentMedia
 import cc.hyoban.moments.data.spec.PublishedMedia
@@ -13,7 +14,8 @@ import java.io.InputStream
  * A photo or video as it leaves the device, whichever way it goes (the phone's share sheet, a
  * folder on the Mac): the device's own copy while it is there, else the published original,
  * downloaded once per original, as objects never change; and never where it was taken, which
- * is blanked on everything written ([Location.stripped]), as publishing blanks it.
+ * is blanked on everything written ([Location.stripped]), as publishing blanks it. A still
+ * no longer claims the clip it was split from ([MotionPhotos.forgetClip]).
  */
 object Outgoing {
     /** One file of an item: where the device keeps it, if it does, and what was published of it. */
@@ -114,13 +116,14 @@ object Outgoing {
         return file to type
     }
 
-    /** Blanks where [file] was taken, keeping its name. */
+    /** Blanks where [file] was taken, and a still's claim to a clip it lacks, keeping its name. */
     private fun blank(file: File, video: Boolean, directory: File) {
         val stripped = Location.stripped(file, video, directory)
         if (stripped != file && !stripped.renameTo(file)) {
             stripped.delete()
             throw IOException("Can't blank the location of ${file.name}")
         }
+        if (!video) MotionPhotos.forgetClip(file)
     }
 
     /** The pictures a computer's files are, by their names' endings: what its file dialog offers and a drop takes. */

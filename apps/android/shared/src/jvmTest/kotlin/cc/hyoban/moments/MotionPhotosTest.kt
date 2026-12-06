@@ -39,8 +39,46 @@ class MotionPhotosTest {
         val video = File(directory, "photo.mp4")
 
         assertTrue(MotionPhotos.split(file, video))
-        assertContentEquals(still, file.readBytes())
         assertContentEquals(clip, video.readBytes())
+        assertEquals(still.size.toLong(), file.length())
+        val head = String(file.readBytes(), Charsets.ISO_8859_1)
+        assertNull(MotionPhotos.videoLength(head))
+        assertTrue("Item:Semantic=\"GainMap\"" in head)
+    }
+
+    @Test
+    fun `a split still no longer says it is a motion photo, so a receiver won't cut it for a clip`() {
+        val xmp = """<rdf:Description GCamera:MotionPhoto="1" GCamera:MotionPhotoVersion='1'
+            GCamera:MotionPhotoPresentationTimestampUs="433" GCamera:MicroVideo="1" GCamera:MicroVideoOffset="${clip.size}">
+            <Camera:MotionPhoto>1</Camera:MotionPhoto>
+            <Container:Item Item:Mime="image/jpeg" Item:Semantic="Primary" Item:Length="0"/>
+            <Container:Item Item:Mime="video/mp4" Item:Semantic="MotionPhoto" Item:Length="${clip.size}"/>
+            </rdf:Description>"""
+        val (file, still) = photo(xmp, clip)
+
+        assertTrue(MotionPhotos.split(file, File(directory, "photo.mp4")))
+        val bytes = file.readBytes()
+        val head = String(bytes, Charsets.ISO_8859_1)
+        assertEquals(still.size, bytes.size)
+        assertEquals(emptyList(), MotionPhotos.clipClaims(head))
+        assertTrue("Item:Semantic=\"Primary\"" in head && "<rdf:Description " in head && "</rdf:Description>" in head)
+        // Only spaces were written: everything else is as it was.
+        for (index in bytes.indices) if (bytes[index] != still[index]) assertEquals(' '.code.toByte(), bytes[index])
+    }
+
+    @Test
+    fun `a still published before splitting forgot its clip takes it back, and a whole motion photo keeps it`() {
+        val xmp = """GCamera:MicroVideo="1" GCamera:MicroVideoOffset="${clip.size}""""
+        val (published, still) = photo(xmp, ByteArray(0))
+        assertTrue(MotionPhotos.forgetClip(published))
+        assertEquals(still.size.toLong(), published.length())
+        assertEquals(emptyList(), MotionPhotos.clipClaims(String(published.readBytes(), Charsets.ISO_8859_1)))
+        assertFalse(MotionPhotos.forgetClip(published))
+
+        val (whole, _) = photo(xmp, clip)
+        val bytes = whole.readBytes()
+        assertFalse(MotionPhotos.forgetClip(whole))
+        assertContentEquals(bytes, whole.readBytes())
     }
 
     @Test
