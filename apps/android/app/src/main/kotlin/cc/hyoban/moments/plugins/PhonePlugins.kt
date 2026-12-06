@@ -21,6 +21,8 @@ import cc.hyoban.moments.ui.Occasions
 import cc.hyoban.moments.ui.Rides
 import cc.hyoban.moments.ui.trips.RideEditScreen
 import cc.hyoban.moments.ui.RideEdit
+import cc.hyoban.moments.ui.RideImport
+import cc.hyoban.moments.ui.trips.RideImportScreen
 import cc.hyoban.moments.ui.trips.RidesScreen
 import cc.hyoban.moments.ui.design.AppIcons
 import cc.hyoban.moments.ui.Things
@@ -125,8 +127,11 @@ interface MenuTabItem {
     @Composable fun create(container: PhoneContainer): TabCreate? = null
 }
 
-/** A menu tab's 记录: the route it opens to add one, and the button's name. */
-class TabCreate(val route: Any, val name: StringResource)
+/**
+ * A menu tab's 记录: the route it opens to add one, and the button's name; with [more], other ways
+ * to add, 记录 opens a menu of them all, this first, each by its [icon] and name.
+ */
+class TabCreate(val route: Any, val name: StringResource, val icon: ImageVector? = null, val more: List<TabCreate> = emptyList())
 
 /**
  * The groups of 我, top to bottom: what is kept here, under the changes and without a caption;
@@ -352,8 +357,9 @@ private object TransitPhone : Plugin, PhonePageSet, MenuTabItem {
 
     @Composable override fun shown(container: PhoneContainer) = container.settings.isOn(module)
 
-    // 新出行, in the ride's editor.
-    @Composable override fun create(container: PhoneContainer) = TabCreate(RideEdit(), Res.string.ride_new)
+    // 新出行, in the ride's editor, or 从截图识别.
+    @Composable override fun create(container: PhoneContainer) =
+        TabCreate(RideEdit(), Res.string.ride_new, AppIcons.Plus, more = listOf(TabCreate(RideImport, Res.string.ride_import, AppIcons.Image)))
 
     override fun Contributions.contribute() {
         add(PhonePoints.pages, this@TransitPhone)
@@ -361,8 +367,9 @@ private object TransitPhone : Plugin, PhonePageSet, MenuTabItem {
     }
 
     override fun PageBuilder.pages(pages: PhonePages) {
-        screen<Rides> { RidesScreen(pages.container, onBack = pages.back, onDay = pages.openDay, onRide = { from, to -> pages.navigate(RideEdit(from, to)) }) }
+        screen<Rides> { RidesScreen(pages.container, onBack = pages.back, onDay = pages.openDay, onRide = { from, to -> pages.navigate(RideEdit(from, to)) }, onImport = { pages.navigate(RideImport) }) }
         screen<RideEdit> { RideEditScreen(pages.container, it.from, it.to, onBack = pages.back) }
+        screen<RideImport> { RideImportScreen(pages.container, onBack = pages.back) }
     }
 }
 

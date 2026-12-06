@@ -1323,6 +1323,36 @@
     <string name="ride_distance_change">里程</string>
     <string name="ride_new">新出行</string>
     <string name="ride_edit">编辑出行</string>
+    <string name="ride_import">从截图识别</string>
+    <string name="ride_import_pick">选截图</string>
+    <string name="ride_import_again">重新选</string>
+    <string name="ride_import_note">选航旅纵横等出行 App 的行程截图，截图会发给 服务 里的识图模型。</string>
+    <string name="ride_import_need_ai">先在 服务 里设好 AI 服务的地址、密钥和模型。</string>
+    <string name="ride_import_reading">正在识别截图</string>
+    <plurals name="ride_import_reading_count">
+        <item quantity="other">正在识别，已认出 %1$d 段</item>
+    </plurals>
+    <string name="ride_import_failed">没能识别：%1$s</string>
+    <string name="ride_import_none">截图里没有认出航班或火车。模型 %1$s 可能看不到图片，可以在 服务 里设一个能看图的识图模型。</string>
+    <string name="ride_import_unreadable">没能读取所选的截图</string>
+    <string name="ride_import_recorded">已记录</string>
+    <string name="ride_import_recorded_as">已记录为 %1$s</string>
+    <string name="ride_import_chosen">已选</string>
+    <string name="ride_import_not_chosen">未选</string>
+    <string name="ride_import_no_day">没认出日期</string>
+    <string name="ride_import_no_time">--:--</string>
+    <plurals name="ride_import_recorded_count">
+        <item quantity="other">已记录 %1$d 段</item>
+    </plurals>
+    <plurals name="ride_import_summary">
+        <item quantity="other">认出 %1$d 段，%2$d 段没记过</item>
+    </plurals>
+    <plurals name="ride_import_save">
+        <item quantity="other">保存 %1$d 段</item>
+    </plurals>
+    <string name="setting_vision_model">识图模型</string>
+    <string name="vision_model_hint">要能看图，留空就用和 AI 规划同一个</string>
+    <string name="vision_model_same">同 AI 规划：%1$s</string>
     <string name="ride_from">出发</string>
     <string name="ride_to">到达</string>
     <string name="ride_place_pick">选择地点</string>

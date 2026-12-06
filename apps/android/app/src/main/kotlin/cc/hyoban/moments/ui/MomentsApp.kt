@@ -3,6 +3,11 @@ package cc.hyoban.moments.ui
 import cc.hyoban.moments.ui.things.NewSubscriptionSheet
 import cc.hyoban.moments.ui.things.NewDeviceSheet
 import cc.hyoban.moments.plugins.TabCreate
+import cc.hyoban.moments.ui.design.DropdownMenu
+import cc.hyoban.moments.ui.design.DropdownMenuItem
+import cc.hyoban.moments.ui.design.Icon
+import cc.hyoban.moments.ui.design.Text
+import androidx.compose.ui.unit.DpOffset
 import cc.hyoban.moments.res.*
 import org.jetbrains.compose.resources.StringResource
 import cc.hyoban.moments.ui.design.edgeBlur
@@ -425,8 +430,26 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
             val create = currentCreate
             if (create == null) {
                 NewMomentButton(onClick = { currentOpenEditor(null, null) }, inRail = railedNow)
-            } else {
+            } else if (create.more.isEmpty()) {
                 NewMomentButton(onClick = { nav.navigate(currentOpened(create.route)) }, inRail = railedNow, name = create.name)
+            } else {
+                // Several ways to add (新出行 or 从截图识别): a menu of them, the tab's own first.
+                var choosing by remember { mutableStateOf(false) }
+                Box {
+                    NewMomentButton(onClick = { choosing = true }, inRail = railedNow, name = create.name)
+                    DropdownMenu(choosing, onDismissRequest = { choosing = false }, offset = DpOffset(0.dp, Space.s)) {
+                        (listOf(create) + create.more).forEach { way ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(way.name)) },
+                                onClick = {
+                                    choosing = false
+                                    nav.navigate(currentOpened(way.route))
+                                },
+                                leadingIcon = way.icon?.let { icon -> { Icon(icon, contentDescription = null) } },
+                            )
+                        }
+                    }
+                }
             }
         }
     }

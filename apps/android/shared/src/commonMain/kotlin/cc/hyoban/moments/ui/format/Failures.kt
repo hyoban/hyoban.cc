@@ -9,6 +9,7 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import javax.net.ssl.SSLException
 import cc.hyoban.moments.data.ai.ChatAnswerException
+import cc.hyoban.moments.data.ai.RideAnswerException
 
 // Why something failed, in words a reader can act on rather than the exception's own,
 // which is English and names requests and status codes.
@@ -17,7 +18,7 @@ import cc.hyoban.moments.data.ai.ChatAnswerException
 fun failureReason(error: Throwable): String = textOf(
     when (error) {
         is NoTokenException -> Res.string.reason_no_token
-        is ChatAnswerException -> Res.string.reason_no_answer
+        is ChatAnswerException, is RideAnswerException -> Res.string.reason_no_answer
         is HttpException -> when (error.code) {
             401, 403 -> Res.string.reason_token
             404 -> Res.string.reason_not_found

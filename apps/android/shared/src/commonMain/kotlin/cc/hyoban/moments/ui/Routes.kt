@@ -133,6 +133,10 @@ data object Rides
 @Serializable
 data class RideEdit(val from: String? = null, val to: String? = null)
 
+/** 从截图识别: rides read off screenshots of a travel app by the owner's model, checked before they are kept. */
+@Serializable
+data object RideImport
+
 /**
  * A Moment to write, kept on the phone, with its parts or the part [alone] (a plugin's key, a bill) by itself; at a [stay] of the
  * footprints (`StayAt.encoded`), its time and place, kept as that stay's check-in when nothing is written;

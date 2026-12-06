@@ -1323,6 +1323,40 @@
     <string name="ride_distance_change">Distance</string>
     <string name="ride_new">New ride</string>
     <string name="ride_edit">Edit ride</string>
+    <string name="ride_import">Read from screenshots</string>
+    <string name="ride_import_pick">Choose screenshots</string>
+    <string name="ride_import_again">Choose again</string>
+    <string name="ride_import_note">Choose screenshots of trips in a travel app such as Umetrip. They are sent to the vision model set in Services.</string>
+    <string name="ride_import_need_ai">Set the AI service’s address, key and model in Services first.</string>
+    <string name="ride_import_reading">Reading the screenshots</string>
+    <plurals name="ride_import_reading_count">
+        <item quantity="one">Reading… %1$d ride so far</item>
+        <item quantity="other">Reading… %1$d rides so far</item>
+    </plurals>
+    <string name="ride_import_failed">Couldn’t read them: %1$s</string>
+    <string name="ride_import_none">No flights or trains found in the screenshots. The model %1$s may not see pictures; set a vision model that does in Services.</string>
+    <string name="ride_import_unreadable">Couldn’t open the chosen screenshots</string>
+    <string name="ride_import_recorded">Already recorded</string>
+    <string name="ride_import_recorded_as">Recorded as %1$s</string>
+    <string name="ride_import_chosen">Chosen</string>
+    <string name="ride_import_not_chosen">Not chosen</string>
+    <string name="ride_import_no_day">Day not read</string>
+    <string name="ride_import_no_time">--:--</string>
+    <plurals name="ride_import_recorded_count">
+        <item quantity="one">%1$d already recorded</item>
+        <item quantity="other">%1$d already recorded</item>
+    </plurals>
+    <plurals name="ride_import_summary">
+        <item quantity="one">Read %1$d ride, %2$d not recorded yet</item>
+        <item quantity="other">Read %1$d rides, %2$d not recorded yet</item>
+    </plurals>
+    <plurals name="ride_import_save">
+        <item quantity="one">Save %1$d ride</item>
+        <item quantity="other">Save %1$d rides</item>
+    </plurals>
+    <string name="setting_vision_model">Vision model</string>
+    <string name="vision_model_hint">Must read pictures; leave empty to use the Plan with AI model</string>
+    <string name="vision_model_same">Same as Plan with AI: %1$s</string>
     <string name="ride_from">Departure</string>
     <string name="ride_to">Arrival</string>
     <string name="ride_place_pick">Choose a place</string>

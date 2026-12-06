@@ -3,6 +3,8 @@ package cc.hyoban.moments.ui.trips
 import cc.hyoban.moments.ui.components.LocalTabRoot
 import cc.hyoban.moments.ui.design.IconButton
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.data.spec.Place
-import cc.hyoban.moments.data.spec.TravelMode
 import cc.hyoban.moments.data.transit.Transit
 import cc.hyoban.moments.data.trips.Ride
 import cc.hyoban.moments.data.trips.Way
@@ -45,6 +46,8 @@ import cc.hyoban.moments.ui.components.PressableCard
 import cc.hyoban.moments.ui.components.SubPage
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.FilterChip
+import cc.hyoban.moments.ui.design.DropdownMenu
+import cc.hyoban.moments.ui.design.DropdownMenuItem
 import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.design.AppIcons
 import cc.hyoban.moments.ui.design.Text
@@ -62,7 +65,8 @@ import kotlin.math.roundToInt
 // 出行, a page of the tab bar's menu: every ride taken, as a boarding pass each, the latest first
 // by year, and how many and how far above them. A ride is how a record was reached other than by
 // car, from the record before it, as the maps draw it (`rides`). A pass opens the ride in its editor
-// (`RideEditScreen`) where both its records can be edited, else the day it arrived; + writes a new one.
+// (`RideEditScreen`) where both its records can be edited, else the day it arrived; + writes a new
+// one or reads them off screenshots (`RideImportScreen`).
 
 /** A ride as its card shows it: where from and to, and how far, as typed or else as the crow flies. */
 private class RideCard(val ride: Ride, val from: Place, val to: Place) {
@@ -82,7 +86,7 @@ private class RideCard(val ride: Ride, val from: Place, val to: Place) {
 
 /** 出行: every ride, the latest first by year, one mode or all; a new one from 新出行. */
 @Composable
-fun RidesScreen(container: AppContainer, onBack: () -> Unit, onDay: (String) -> Unit, onRide: (String?, String?) -> Unit) {
+fun RidesScreen(container: AppContainer, onBack: () -> Unit, onDay: (String) -> Unit, onRide: (String?, String?) -> Unit, onImport: () -> Unit) {
     val rides by container.rides.collectAsStateWithLifecycle()
     val places by container.repository.places.collectAsStateWithLifecycle()
     val cards = remember(rides, places) {
@@ -104,8 +108,25 @@ fun RidesScreen(container: AppContainer, onBack: () -> Unit, onDay: (String) -> 
         Modifier.background(AppColors.page),
         subtitle = subtitle,
         actions = {
-            if (!floats) IconButton(onClick = { onRide(null, null) }, modifier = Modifier.testTag("ride_add")) {
-                Icon(AppIcons.Plus, contentDescription = stringResource(Res.string.ride_new))
+            // 新出行 or 从截图识别, as 记录 offers them.
+            if (!floats) Box {
+                var adding by remember { mutableStateOf(false) }
+                IconButton(onClick = { adding = true }, modifier = Modifier.testTag("ride_add")) {
+                    Icon(AppIcons.Plus, contentDescription = stringResource(Res.string.ride_new))
+                }
+                DropdownMenu(adding, onDismissRequest = { adding = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.ride_new)) },
+                        onClick = { adding = false; onRide(null, null) },
+                        leadingIcon = { Icon(AppIcons.Plus, null) },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.ride_import)) },
+                        onClick = { adding = false; onImport() },
+                        modifier = Modifier.testTag("ride_import"),
+                        leadingIcon = { Icon(AppIcons.Image, null) },
+                    )
+                }
             }
         },
     ) {
@@ -146,37 +167,78 @@ private fun RidePass(card: RideCard, onClick: () -> Unit) {
     val way = Way.of(card.ride.by.value) ?: Way.WALK
     val transit = card.transit
     val name = wayName(way)
-    val title = listOfNotNull(transit?.number, transit?.operator).joinToString(" · ").ifEmpty { name }
     val day = card.day
-    val departs = Transit.clockOf(transit?.departs).ifEmpty { null }
-    val arrives = Transit.clockOf(transit?.arrives).ifEmpty { null }
-    val minutes = card.minutes
-    val middle = when {
-        minutes == null -> name
-        minutes >= 60 -> stringResource(Res.string.ride_hours, (minutes / 60).toInt(), (minutes % 60).toInt())
-        else -> stringResource(Res.string.ride_minutes, minutes.toInt())
-    }
     val distance = "%,d".format(card.km).let {
         if (card.typedKm != null) stringResource(Res.string.transit_distance, it) else stringResource(Res.string.rides_distance, it)
     }
     PressableCard(onClick, Modifier.testTag("ride_${card.ride.to.uid}")) {
-        Column(Modifier.padding(Space.l)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                Icon(wayIcon(way), null, tint = tokens.tx2)
-                Text(title, style = AppTheme.typography.body.strong, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                // Private as the record it reached, which carries the ride, is: off the site.
-                if (card.ride.to.private) Icon(AppIcons.Lock, stringResource(Res.string.visibility_private), Modifier.size(16.dp).testTag("ride_private"), tint = tokens.tx3)
-                Text(formatDay(day, LocalDate.parse(day)), style = AppTheme.typography.caption, color = tokens.tx2)
+        RidePassBody(
+            way = way,
+            title = listOfNotNull(transit?.number, transit?.operator).joinToString(" · ").ifEmpty { name },
+            from = PassEnd(Transit.clockOf(transit?.departs).ifEmpty { null }, card.from.name),
+            to = PassEnd(Transit.clockOf(transit?.arrives).ifEmpty { null }, card.to.name),
+            daysLater = transit?.daysLater,
+            minutes = card.minutes,
+            below = distance,
+            dashed = !card.ride.by.road,
+        ) {
+            // Private as the record it reached, which carries the ride, is: off the site.
+            if (card.ride.to.private) Icon(AppIcons.Lock, stringResource(Res.string.visibility_private), Modifier.size(16.dp).testTag("ride_private"), tint = tokens.tx3)
+            Text(formatDay(day, LocalDate.parse(day)), style = AppTheme.typography.caption, color = tokens.tx2)
+        }
+    }
+}
+
+/**
+ * One end of a pass: its time ([time] null for none), its place; faint where still to be chosen,
+ * and, where given, what tapping the time or the place does.
+ */
+internal class PassEnd(
+    val time: String?,
+    val place: String,
+    val timeFaint: Boolean = false,
+    val placeFaint: Boolean = false,
+    val onTime: (() -> Unit)? = null,
+    val onPlace: (() -> Unit)? = null,
+    val tag: String? = null,
+)
+
+/**
+ * A boarding pass's inside, as 出行 and 从截图识别 show a ride: its mode's icon and [title], then
+ * [trailing] (a lock, its day, a check); from and to with their times, how long between them over a
+ * line, dashed but on the roads, and [below] it, like how far.
+ */
+@Composable
+internal fun RidePassBody(
+    way: Way,
+    title: String,
+    from: PassEnd,
+    to: PassEnd,
+    daysLater: Int?,
+    minutes: Long?,
+    below: String?,
+    dashed: Boolean,
+    trailing: @Composable RowScope.() -> Unit,
+) {
+    val middle = when {
+        minutes == null -> wayName(way)
+        minutes >= 60 -> stringResource(Res.string.ride_hours, (minutes / 60).toInt(), (minutes % 60).toInt())
+        else -> stringResource(Res.string.ride_minutes, minutes.toInt())
+    }
+    Column(Modifier.padding(Space.l)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            Icon(wayIcon(way), null, tint = tokens.tx2)
+            Text(title, style = AppTheme.typography.body.strong, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            trailing()
+        }
+        Row(Modifier.padding(top = Space.m), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+            End(from, Alignment.Start, Modifier.weight(1f))
+            Column(Modifier.width(96.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(middle, style = AppTheme.typography.caption, color = tokens.tx3, maxLines = 1)
+                Way(dashed)
+                if (below != null) Text(below, style = AppTheme.typography.caption, color = tokens.tx3, maxLines = 1)
             }
-            Row(Modifier.padding(top = Space.m), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-                End(departs, card.from.name, Alignment.Start, Modifier.weight(1f))
-                Column(Modifier.width(96.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(middle, style = AppTheme.typography.caption, color = tokens.tx3, maxLines = 1)
-                    Way(card.ride.by)
-                    Text(distance, style = AppTheme.typography.caption, color = tokens.tx3, maxLines = 1)
-                }
-                End(arrives, card.to.name, Alignment.End, Modifier.weight(1f), transit?.daysLater)
-            }
+            End(to, Alignment.End, Modifier.weight(1f), daysLater)
         }
     }
 }
@@ -186,33 +248,42 @@ private fun RidePass(card: RideCard, onClick: () -> Unit) {
  * marks an arrival days after the day it left (+1).
  */
 @Composable
-private fun End(time: String?, place: String, alignment: Alignment.Horizontal, modifier: Modifier, daysLater: Int? = null) {
+private fun End(end: PassEnd, alignment: Alignment.Horizontal, modifier: Modifier, daysLater: Int? = null) {
     val align = if (alignment == Alignment.End) TextAlign.End else TextAlign.Start
+    fun Modifier.tap(onClick: (() -> Unit)?, tag: String?) =
+        if (onClick == null) this else clickable(onClick = onClick).then(if (tag != null) Modifier.testTag(tag) else Modifier)
     Column(modifier, horizontalAlignment = alignment) {
+        val time = end.time
         if (time != null) {
             val later = daysLater?.takeIf { it > 0 }
-            if (later == null) Text(time, style = AppTheme.typography.title.strong)
-            else {
-                val said = pluralStringResource(Res.plurals.ride_days_later, later, later)
-                Row(Modifier.semantics(mergeDescendants = true) { stateDescription = said }) {
-                    Text(time, style = AppTheme.typography.title.strong)
-                    Text("+$later", style = AppTheme.typography.caption.strong, color = tokens.tx2, modifier = Modifier.padding(start = 2.dp))
-                }
+            val timeColour = if (end.timeFaint) tokens.tx3 else tokens.tx
+            val said = later?.let { pluralStringResource(Res.plurals.ride_days_later, it, it) }
+            Row(Modifier.tap(end.onTime, end.tag?.let { "${it}_time" }).semantics(mergeDescendants = true) { if (said != null) stateDescription = said }) {
+                Text(time, style = AppTheme.typography.title.strong, color = timeColour)
+                if (later != null) Text("+$later", style = AppTheme.typography.caption.strong, color = tokens.tx2, modifier = Modifier.padding(start = 2.dp))
             }
-            Text(place, style = AppTheme.typography.caption, color = tokens.tx2, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = align)
+            Text(
+                end.place,
+                style = AppTheme.typography.caption,
+                color = if (end.placeFaint) tokens.tx3 else tokens.tx2,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = align,
+                modifier = Modifier.tap(end.onPlace, end.tag),
+            )
         } else {
-            Text(place, style = AppTheme.typography.body, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = align)
+            Text(end.place, style = AppTheme.typography.body, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = align, modifier = Modifier.tap(end.onPlace, end.tag))
         }
     }
 }
 
 /** The line between the ends, dashed as the maps draw all but the roads. */
 @Composable
-private fun Way(by: TravelMode) {
+private fun Way(dashed: Boolean) {
     val colour = tokens.tx3
     Box(
         Modifier.fillMaxWidth().padding(vertical = 6.dp).height(2.dp).drawBehind {
-            val dash = if (by.road) null else PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
+            val dash = if (!dashed) null else PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
             drawLine(colour, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), strokeWidth = size.height, pathEffect = dash)
         },
     )

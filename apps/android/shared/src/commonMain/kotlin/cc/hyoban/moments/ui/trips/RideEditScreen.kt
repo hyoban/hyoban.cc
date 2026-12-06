@@ -90,7 +90,7 @@ private val RIDE_WAYS = listOf(Way.PLANE, Way.TRAIN, Way.METRO, Way.BUS, Way.FER
  * One end of the ride as the form holds it: the record it was, if any, whether that is a check-in,
  * where, the record's time, the ride's scheduled time there, and which of the two were set by hand.
  */
-private data class RideEnd(
+internal data class RideEnd(
     val record: MomentRecord?,
     val stop: Boolean,
     val place: PlaceChoice,
@@ -261,15 +261,16 @@ private fun recordLabel(end: RideEnd) = stringResource(if (end.stop) Res.string.
 
 /**
  * Keeps one end of a ride: its record at its place and its own time, a check-in [private] or not,
- * the arrival reached [way] by [ride]. Left as it was when nothing about it changed.
+ * the arrival reached [way] by [ride]. Left as it was when nothing about it changed. Gives the id
+ * of its place, a new one's as kept, none without a place.
  */
-private suspend fun keepEnd(container: AppContainer, end: RideEnd, places: Map<String, Place>, private: Boolean, way: Way?, ride: Transit?) {
+internal suspend fun keepEnd(container: AppContainer, end: RideEnd, places: Map<String, Place>, private: Boolean, way: Way?, ride: Transit?): String? {
     val now = recordTime()
     val newPlace = (end.place as? PlaceChoice.New)?.let { newPlaceId() to it.toPlace(now) }
     val placeId = when (val choice = end.place) {
         is PlaceChoice.Known -> choice.id
         is PlaceChoice.New -> newPlace!!.first
-        PlaceChoice.None -> return
+        PlaceChoice.None -> return null
     }
     val venue = (end.place as? PlaceChoice.Known)?.let { places[it.id]?.name } ?: newPlace?.second?.name
     val was = end.record
@@ -282,13 +283,14 @@ private suspend fun keepEnd(container: AppContainer, end: RideEnd, places: Map<S
         hidden = if (end.stop) private else base.hidden,
     )
     if (way != null) moment = moment.copy(reachedBy = way.value).withRide(ride)
-    if (was != null && moment == was) return
+    if (was != null && moment == was) return placeId
     container.saveEntry(keptEntry(moment.copy(updatedAt = now), venue, placeChanged = was == null || was.places.firstOrNull() != placeId), newPlace)
+    return placeId
 }
 
 /** Where an end is, tapped to choose it on the map. */
 @Composable
-private fun PlaceRow(place: PlaceChoice, places: Map<String, Place>, shapes: ListItemShapes, tag: String, onClick: () -> Unit) {
+internal fun PlaceRow(place: PlaceChoice, places: Map<String, Place>, shapes: ListItemShapes, tag: String, onClick: () -> Unit) {
     val name = when (place) {
         is PlaceChoice.Known -> places[place.id]?.name
         is PlaceChoice.New -> place.name.ifBlank { null }

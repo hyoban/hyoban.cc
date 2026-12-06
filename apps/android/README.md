@@ -35,8 +35,8 @@ field) stays waiting. 清除全部更改 reverts everything to what the site has
 Pages each have a `moments://` link; see `routeOf` in `ui/MomentsApp.kt`.
 
 - **时间线, 地图, 相册** have slots of their own on the glass tab bar (`ui/GlassTabBar.kt`), with
-  记录 beside it on every tab: it adds what the tab adds (新建旅程, 记一笔, 新出行, 添加设备…), else a
-  Moment. Its last slot shows the menu page last chosen (账本, 东西, 纪念日, 出行 while their
+  记录 beside it on every tab: it adds what the tab adds (新建旅程, 记一笔, 新出行, 添加设备…; a menu where the
+  tab has several ways, as 出行 does), else a Moment. Its last slot shows the menu page last chosen (账本, 东西, 纪念日, 出行 while their
   modules are on, and **我**) and goes to it; tapped again there, held, or slid up, it opens
   the menu of those pages. A tab's page slides in from its side; back on another tab returns to
   时间线. Wide windows and landscape phones move the tabs to the side, away from the camera cutout.
@@ -89,7 +89,21 @@ Pages each have a `moments://` link; see `routeOf` in `ui/MomentsApp.kt`.
   a new ride as two check-ins, the arrival carrying the ride. An end's two times follow each other
   while the other isn't set by hand and is empty or the same (a new check-in's always); an empty
   scheduled time fills from its record's by a button. 私有 sets the check-ins and leaves a Moment
-  end's visibility as it is.
+  end's visibility as it is. 记录 there (or + where it is in the bar) offers 新出行 or 从截图识别
+  (`ui/trips/RideImportScreen.kt`, `data/ai/RideReader`): up to nine screenshots of a travel app's
+  past flights and trains, each sent as a JPEG 1080 wide (a long one in pieces 2.5 widths tall, each
+  showing half a width of the one before, a ride read in two kept once) with today's date and
+  nothing else to the AI service set for 和 AI 规划, as 识图模型 (empty: 规划's model; it must take
+  pictures). The answer streams in, counted as it comes, so a gateway doesn't give up on a long one,
+  and `adb logcat -s RideImport:W` says how many pieces went, to which model, and how many rides
+  came back in how long, never what they say. Each ride
+  read is checked before it is kept: its times on the phone's clock (a day off the screenshot is
+  picked by hand), its ends matched to a known place by name (a station's with or without 站, an
+  airport's with or without its terminal, the terminal read deciding between several) or else to
+  the place search's answer as a new station or airport, made once for every ride sharing it. One
+  already recorded starts unchosen: one that left and arrived at the same minutes whatever its
+  number (the number it was recorded under shown where it differs), or of the same number and day. 保存 keeps each as 新出行 does, its
+  scheduled times its check-ins' own.
 - **Sharing.** A Moment's share sheet hands text and photos (location stripped) to another
   app's composer and never posts. 准备图文 is the fallback for any app. The opt-in
   分享与记账助手 accessibility service fills Telegram, Threads and Instagram composers and

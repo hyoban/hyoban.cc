@@ -24,6 +24,7 @@ import cc.hyoban.moments.data.transit.withRide
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.LocalSettings
 import cc.hyoban.moments.ui.RideEdit
+import cc.hyoban.moments.ui.RideImport
 import cc.hyoban.moments.ui.Rides
 import cc.hyoban.moments.ui.compose.AddChip
 import cc.hyoban.moments.ui.compose.ComposerPart
@@ -56,7 +57,7 @@ object TransitPlugin : Plugin {
     override fun Contributions.contribute() {
         add(Points.modules, ModuleCard(Module.TRANSIT, Res.string.module_transit, AppIcons.Train))
         add(Points.pages, object : PageSet {
-            override fun owns(route: Any) = route is Rides || route is RideEdit
+            override fun owns(route: Any) = route is Rides || route is RideEdit || route is RideImport
         })
         add(Points.partDiffs, TransitDiff)
         add(Points.composerParts, TransitComposer)

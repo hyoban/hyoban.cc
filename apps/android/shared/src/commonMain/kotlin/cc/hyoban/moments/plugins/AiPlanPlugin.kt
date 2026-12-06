@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.core.rethrowIfCancellation
+import cc.hyoban.moments.data.spec.Module
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.NoteSignIn
 import cc.hyoban.moments.ui.design.AlertDialog
@@ -79,6 +80,7 @@ object AiPlanPlugin : Plugin, SettingsGroup {
         var editingKey by rememberSaveable { mutableStateOf(false) }
         var editingModel by rememberSaveable { mutableStateOf(false) }
         var editingNotes by rememberSaveable { mutableStateOf(false) }
+        var editingVision by rememberSaveable { mutableStateOf(false) }
         val address = addressRow(settings.aiUrl, Res.string.setting_ai_url, AppIcons.Cloud) { editingUrl = true }
         val aiKey = SettingsRow.Value(
             AppIcons.Key, stringResource(Res.string.setting_ai_key), "ai_key",
@@ -89,6 +91,13 @@ object AiPlanPlugin : Plugin, SettingsGroup {
             AppIcons.Sliders, stringResource(Res.string.setting_ai_model), "ai_model",
             settings.aiModel.value.ifEmpty { stringResource(Res.string.setting_unset) },
         ) { editingModel = true }
+        // 识图模型 for 出行's 从截图识别 while 出行 is on: empty, the same model, named so.
+        val vision = if (!settings.isOn(Module.TRANSIT)) null else SettingsRow.Value(
+            AppIcons.Image, stringResource(Res.string.setting_vision_model), "vision_model",
+            settings.visionModel.value.ifBlank { null }
+                ?: settings.aiModel.value.ifBlank { null }?.let { stringResource(Res.string.vision_model_same, it) }
+                ?: stringResource(Res.string.setting_unset),
+        ) { editingVision = true }
         // What the owner tells the model besides, its first line shown.
         val aiNotes = SettingsRow.Value(
             AppIcons.Notes, stringResource(Res.string.setting_ai_notes), "ai_notes",
@@ -122,6 +131,17 @@ object AiPlanPlugin : Plugin, SettingsGroup {
                 editingModel = false
             }
         }
+        if (editingVision) {
+            ModelDialog(
+                settings.visionModel.value, settings.aiUrl.value, settings.aiKey.value,
+                onDismiss = { editingVision = false },
+                title = Res.string.setting_vision_model,
+                hint = Res.string.vision_model_hint,
+            ) { text ->
+                settings.visionModel.set(text.trim())
+                editingVision = false
+            }
+        }
         if (editingNotes) {
             NotesDialog(settings.aiNotes.value, onDismiss = { editingNotes = false }) { text ->
                 settings.aiNotes.set(text.trim())
@@ -134,7 +154,7 @@ object AiPlanPlugin : Plugin, SettingsGroup {
                 editingUrl = false
             }
         }
-        return SettingsGroupSpec(stringResource(Res.string.section_ai), note, listOfNotNull(address, aiKey, aiModel, aiNotes, xiaohongshu))
+        return SettingsGroupSpec(stringResource(Res.string.section_ai), note, listOfNotNull(address, aiKey, aiModel, vision, aiNotes, xiaohongshu))
     }
 }
 

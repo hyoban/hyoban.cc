@@ -57,6 +57,9 @@ class Settings(private val prefs: Prefs, secrets: File) {
     /** 记账说明: what the owner tells the model reading a payment page, after the app's own instructions. */
     val billNotes = Setting(prefs, "ai_bill_notes", "")
 
+    /** 识图模型: the model that reads screenshots for 从截图识别, at [aiUrl]; empty, the same as [aiModel]. It must take pictures. */
+    val visionModel = Setting(prefs, "ai_vision_model", "")
+
     /** Whether a plan can be talked over:the address, the key and the model are all set. */
     val aiReady get() = aiUrl.isSet && aiKey.isSet && aiModel.isSet
 

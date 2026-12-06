@@ -336,10 +336,11 @@ passed on a copy.
 - 记录 is the app's one button beside the tabs, on every tab alike: on the bar's right in the same row
   (under the bar down the rail), as iOS keeps its prominent tab. It opens what the tab adds:
   地图's 新建旅程 (`Tab.create`), a menu tab's as its plugin names it in `MenuTabItem.create`
-  (记一笔, 新出行, 添加设备…), else a new Moment. An add form is a route of its own: a page, or a
-  sheet (`PageBuilder.sheet`, an `OverPage` route drawn over the page under it). Such a page keeps
-  an add button in its bar only where 记录 doesn't reach it (not its tab's root, or on the Mac).
-  Pages add no other floating buttons.
+  (记一笔, 新出行, 添加设备…; a menu of `TabCreate.more` where a tab has several), else a new
+  Moment. An add form is a route of its own: a page, or a sheet (`PageBuilder.sheet`, an
+  `OverPage` route drawn over the page under it). Such a page keeps an add button in its bar
+  only where 记录 doesn't reach it (not its tab's root, or on the Mac). Pages add no other
+  floating buttons.
 - Judge tab-bar and tab-switch smoothness on `-Pfast`, installed with its baseline profile's
   `.dm` (README, Building), with a fixed `adb shell input tap` sequence and `dumpsys gfxinfo`
   (reset first, a warm-up run before the measured ones), not by hand.
@@ -430,6 +431,9 @@ passed on a copy.
     out of Android's backups.
   - Conversations stay on the device and in its WebDAV backup (`plan-chats.json`, declared by
     `AiPlanPlugin` in `Points.kept`), nowhere else.
+- 从截图识别 (出行) sends only the screenshots the owner picks, scaled to JPEG, and today's date, when
+  asked and straight to the owner's AI service (识图模型, else 和 AI 规划's model). Rides read are
+  kept only when the owner saves them, and publish only through 全部发布.
 - Beyond the services above, the app's only request of its own is for updates: this repository's
   GitHub releases feed (not the API) and the APK (`update/`), carrying nothing from the phone.
 - No keys in the build (README, Keys and services): keyed services take the owner's own keys,
