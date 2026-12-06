@@ -1,0 +1,89 @@
+# Here for Android
+
+更新说明，最新在上，每版先中文后英文。Release notes, newest first, Chinese then English.
+
+## 1.0.0
+
+Here 的第一个正式版本。
+
+Here 把生活记在手机上：写下的时刻、去过的地方、走过的旅程，还有只留在手机里的账本和足迹。
+接上自己的站点后，改动经你过目再一次发布；不接也能单独用。
+
+需要 Android 13 或更高版本的 arm64 手机。
+
+- **时间线、地图、相册**：时刻和打卡按时间读，地点和旅程在地图上看，旅程可以回放。相册把手机
+  图库、NAS 和相机里的照片放在一起。
+- **写**：一条时刻可以有文字、最多九张照片或视频、时间、地点和花费；只有地点就是一次打卡。时间
+  和地点取自第一张照片。新选的照片默认给人脸和车牌打码，在手机上完成。
+- **地图**：地点按第一次去的年份着色，可以按时间筛选，也可以关掉地点照片只看气泡。路线沿公路
+  和铁路画，航班沿大圆航线。
+- **旅程与计划**：从离家和回家的打卡里发现可能的旅程；计划中的旅程只出现在地图和旅程页；
+  可以和你自己配置的 AI 服务一起规划。
+- **出行**：乘车、航班、地铁、轮渡记作「怎么到这儿的」，每一程是一张登机牌，也可以从出行 App
+  的截图里识别过去的航班和火车。
+- **账本**：多账本、多币种、账户、分类和退款，支持导入 iCost 的备份和导出；侧键或控制中心的
+  「AI 记账」读当前页面记一笔。账单默认私有。
+- **足迹**：在手机上记录 GPS 轨迹，永不发布。可导入 GPX 和一生足迹的 CSV。
+- **东西、纪念日**：设备与订阅、按公历或农历重复的日子。不用的模块可以在「记录项」里关掉，
+  数据保留。
+- **发布**：所有改动先留在手机上，「发布更改」逐项列出与站点的差异，「全部发布」一次送出。上传的
+  原图会抹掉拍摄位置。
+- **分享**：把文字和照片交给别的 App 的编辑框，从不替你发送。
+- **小组件**：那年今天、旅程、热力图。
+- **备份与更新**：账本、足迹和记录可备份到你自己的 WebDAV 目录并从中恢复；更新来自这个仓库的
+  GitHub Releases，安装前校验签名。
+- **隐私**：构建里没有密钥，也没有默认的站点。记录只在你点「全部发布」时离开手机；账本和足迹
+  除了你自己的 WebDAV 备份哪儿也不去。
+
+### 需要留意
+
+- 账本和足迹只存在手机上，卸载即丢失。请在 我 → 备份 里设好备份。
+- 侧键只支持特定机型，相机只支持 Sony α7C II（Android 16 及以上）。
+
+---
+
+The first stable release of Here.
+
+Here keeps your life on your phone: the Moments you write, the places you have been, the trips
+you took, and a ledger and GPS footprints that never leave it. Connect your own site and your
+changes are published together once you have reviewed them; without one, Here works on its own.
+
+It needs an arm64 phone running Android 13 or later.
+
+- **Timeline, Map, Album**: read Moments and check-ins by time, see places and trips on the map,
+  and play a trip back. Album brings together photos from the phone's gallery, a NAS and a camera.
+- **Writing**: a Moment holds text, up to nine photos or videos, a time, a place and a cost; a
+  place alone is a check-in. Time and place come from the first photo. Faces and licence plates
+  in newly picked photos are covered by default, on the phone.
+- **Map**: places are coloured by the year you first went, can be narrowed to a time, and can be
+  drawn as balloons with Place photos off. Routes follow roads and railways; flights follow
+  their great circle.
+- **Trips and plans**: possible trips are found from check-ins leaving and returning home. A
+  planned trip shows only on the map and trip pages, and can be planned with the AI service you
+  set up.
+- **Transit**: a train, flight, metro or ferry is recorded as how you got somewhere. Each ride
+  is a boarding pass, and past flights and trains can be read from a travel app's screenshots.
+- **Ledger**: several books and currencies, accounts, categories and refunds, importing iCost
+  backups and exports. AI bill, from the side key or a quick settings tile, reads the page in
+  front and records it. Bills are private by default.
+- **Footprints**: GPS tracks recorded on the phone and never published. GPX and 一生足迹 CSV
+  files can be imported.
+- **Things and Occasions**: devices and subscriptions, and days that recur by the Gregorian or
+  lunar calendar. Turn off the modules you don't use in Items; their data stays.
+- **Publishing**: every change stays on the phone until you publish. Publish changes lists each
+  one against the site's copy, and Publish all sends them together. Uploaded originals have
+  their location removed.
+- **Sharing**: text and photos are handed to another app's composer. Here never posts for you.
+- **Widgets**: On this day, Trips and Heatmap.
+- **Backup and updates**: the ledger, footprints and records back up to your own WebDAV
+  directory and restore from it. Updates come from this repository's GitHub Releases, and the
+  signature is checked before installing.
+- **Privacy**: the build holds no keys and no default site. Records leave the phone only when
+  you tap Publish all; the ledger and footprints go nowhere but your own WebDAV backup.
+
+### Mind
+
+- The ledger and footprints exist only on the phone, and uninstalling loses them. Set up a
+  backup in Me → Backup.
+- The side key works on one phone model only, and the camera only with a Sony α7C II (Android 16
+  or later).

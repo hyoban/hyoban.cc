@@ -139,7 +139,9 @@ Check Mac changes in its window (`./gradlew :desktop:run`), light and dark.
   app/build/outputs/apk/release/baselineProfiles/0/app-release.dm` (with the profile the phone
   compiles ahead of time; `dumpsys package` says `speed-profile`). Debug and release share a
   signing key, so either installs over the other. The emulator only gets debug builds.
-- Release (README, Releasing) only when asked. Check Mac packaging changes in the packaged
+- Release (README, Releasing) only when asked. Before a tag, draft the version's section of
+  `CHANGELOG.md` from the commits to `apps/android` since the last tag, in Chinese and English,
+  for the owner to approve; it is committed in or before the tagged commit. Check Mac packaging changes in the packaged
   build (`./gradlew :desktop:packageReleaseDmg`), opening each page by `HERE_OPEN` and reading
   stderr. Keep anything reached by reflection, JNI or ServiceLoader in `desktop/rules.pro`. The
   release key and passwords are the user's: never create, read, print or commit them, or set

@@ -311,6 +311,14 @@ adb -s emulator-5554 shell am instrument -w -e class cc.hyoban.moments.footprint
   run on `main` has passed its `android` job (unit tests included), `here-1.2.3.apk` in a GitHub
   release of the same name. Tag only commits already pushed to `main`. Other builds take their
   version from the newest tag, so a local build installs over the release.
+- **Release notes.** [CHANGELOG.md](CHANGELOG.md) has a `## 1.2.3` section per version, newest
+  first, Chinese then English under a `---`. The workflow puts that section in the release and
+  fails without one. It says what someone using the app sees, under 新增 / 变化 / 修复 (Added /
+  Changed / Fixed), leaving out empty groups, refactors, dependencies and tests; 需要留意 (Mind)
+  lists anything the user must do or can't undo (a new permission, a newer API needed first,
+  data an older version can't open, a higher Android version).
+- **Versions.** A patch only fixes; a minor adds or visibly changes something; a major is for a
+  change the user must act on to upgrade.
 - **Mac.** Pushing `mac-v1.2.3` runs `.github/workflows/mac-release.yml`, which runs
   `./gradlew :desktop:packageReleaseDmg -PappVersion=1.2.3` (ProGuard with
   `desktop/rules.pro`, shrinking only) and publishes `Here-1.2.3.dmg`. It packages with

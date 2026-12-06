@@ -1,7 +1,8 @@
 name: Android release
 
 # Pushing a tag `android-v1.2.3` builds the app at that version, signed with the release key,
-# and puts the APK in a GitHub release of the same name. The app finds its updates by that tag and
+# and puts the APK in a GitHub release of the same name, with the version's notes from
+# apps/android/CHANGELOG.md and GitHub's link to the changes since the last one. The app finds its updates by that tag and
 # the APK's name, `here-1.2.3.apk`, so keep both. Tests aren't run again here: the release waits for
 # the commit's Verify run on `main` and publishes only if its `android` job passed.
 on:
@@ -21,6 +22,17 @@ jobs:
         working-directory: apps/android
     steps:
       - uses: actions/checkout@v7
+      # The release's body is this version's section of CHANGELOG.md, from its `## 1.2.3` heading
+      # to the next version's. A tag without one fails here, before anything is built.
+      - name: Read the release notes
+        run: |
+          version="${GITHUB_REF_NAME#android-v}"
+          awk -v heading="## $version" '$0 == heading { on = 1; next } on && /^## / { exit } on' \
+            CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::error::apps/android/CHANGELOG.md has no '## $version' section"
+            exit 1
+          fi
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -79,4 +91,4 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#android-v}"
           gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/here-$version.apk" \
-            --title "Here $version" --generate-notes
+            --title "Here $version" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes
