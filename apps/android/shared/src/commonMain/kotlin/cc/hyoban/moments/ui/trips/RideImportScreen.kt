@@ -48,6 +48,7 @@ import cc.hyoban.moments.data.transit.RecordedRide
 import cc.hyoban.moments.data.transit.knownPlaceNamed
 import cc.hyoban.moments.data.transit.recordedRide
 import cc.hyoban.moments.data.transit.rideTimes
+import cc.hyoban.moments.data.transit.servesRide
 import cc.hyoban.moments.data.trips.Way
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.LocalDevice
@@ -187,12 +188,14 @@ private class RideImport(private val container: AppContainer) {
         }
     }
 
-    /** A known place of [name], else the search's best answer for it as a new station or airport; none when nothing is found. */
+    /** A known place of [name], else the search's best station (or airport, for a flight) of that name as a new one; none when the search finds no such place. */
     private suspend fun matched(name: String, terminal: String?, way: Way, places: Map<String, Place>, sources: Map<PlaceSource, String>): PlaceChoice {
         knownPlaceNamed(name, places, terminal)?.let { return PlaceChoice.Known(it) }
         val results = runCatching { container.placeSearch.search(name, SEARCH_NEAR) }
             .onFailure { it.rethrowIfCancellation() }.getOrNull().orEmpty()
-        val best = results.firstOrNull { it.name == name } ?: results.firstOrNull() ?: return PlaceChoice.None
+        // Only a station for a train and an airport for a flight: a shop or a metro stop of the same name is left for the owner to choose.
+        val fitting = results.filter { servesRide(it, way) }
+        val best = fitting.firstOrNull { it.name == name } ?: fitting.firstOrNull() ?: return PlaceChoice.None
         best.source?.let(sources::get)?.let { return PlaceChoice.Known(it) }
         val kind = if (way == Way.PLANE) PlaceKind.AIRPORT else PlaceKind.STATION
         return PlaceChoice.New(best.name, best.fix, kind, best.source)

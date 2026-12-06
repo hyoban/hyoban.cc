@@ -100,7 +100,9 @@ Pages each have a `moments://` link; see `routeOf` in `ui/MomentsApp.kt`.
   read is checked before it is kept: its times on the phone's clock (a day off the screenshot is
   picked by hand), its ends matched to a known place by name (a station's with or without 站, an
   airport's with or without its terminal, the terminal read deciding between several) or else to
-  the place search's answer as a new station or airport, made once for every ride sharing it. One
+  the place search's answer as a new station or airport, made once for every ride sharing it. Only
+  a railway station (for a train) or an airport (for a flight) is taken from the search, by the
+  map service's kind or OpenStreetMap's tags; with none, the end is left to choose. One
   already recorded starts unchosen: one that left and arrived at the same minutes whatever its
   number (the number it was recorded under shown where it differs), or of the same number and day. 保存 keeps each as 新出行 does, its
   scheduled times its check-ins' own.

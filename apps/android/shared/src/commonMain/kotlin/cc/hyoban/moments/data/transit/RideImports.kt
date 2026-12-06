@@ -1,6 +1,9 @@
 package cc.hyoban.moments.data.transit
 
 import cc.hyoban.moments.data.ai.ReadRide
+import cc.hyoban.moments.data.local.Found
+import cc.hyoban.moments.data.spec.PlaceKind
+import cc.hyoban.moments.data.trips.Way
 import cc.hyoban.moments.data.spec.Place
 import cc.hyoban.moments.data.trips.Ride
 import java.time.OffsetDateTime
@@ -68,4 +71,21 @@ fun knownPlaceNamed(name: String, places: Map<String, Place>, terminal: String? 
     val number = terminal?.filter(Char::isDigit)?.takeIf { it.isNotEmpty() } ?: return null
     val atTerminal = Regex("""(?:[Tt]$number|(?<!\d)${number}号)(?:航站楼)?$""")
     return alike.filter { atTerminal.containsMatchIn(it.value.name.trim()) }.singleOrNull()?.key
+}
+
+/**
+ * Whether [found] is where a ride by [way] leaves or arrives: an airport for a flight, a railway
+ * station for a train. By the kind AMap or Tencent give it, else by OpenStreetMap's tags from
+ * Photon, else, with neither, by its name; never a metro or bus station of the same name.
+ */
+fun servesRide(found: Found, way: Way): Boolean {
+    val plane = way == Way.PLANE
+    found.placeKind?.let { return it == if (plane) PlaceKind.AIRPORT else PlaceKind.STATION }
+    if (found.kind != null) return if (plane) {
+        found.kind == "aeroway" && found.type in setOf("aerodrome", "terminal")
+    } else {
+        found.kind == "railway" && found.type in setOf("station", "halt")
+    }
+    val name = found.name
+    return if (plane) "机场" in name || "Airport" in name else name.endsWith("站") && listOf("地铁", "公交", "汽车", "客运").none { it in name }
 }

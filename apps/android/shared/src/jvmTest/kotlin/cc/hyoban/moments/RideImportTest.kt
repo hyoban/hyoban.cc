@@ -12,6 +12,10 @@ import cc.hyoban.moments.data.transit.RecordedRide
 import cc.hyoban.moments.data.transit.knownPlaceNamed
 import cc.hyoban.moments.data.transit.recordedRide
 import cc.hyoban.moments.data.transit.rideTimes
+import cc.hyoban.moments.data.transit.servesRide
+import cc.hyoban.moments.data.local.Fix
+import cc.hyoban.moments.data.local.Found
+import cc.hyoban.moments.data.spec.PlaceKind
 import cc.hyoban.moments.data.trips.Ride
 import cc.hyoban.moments.data.trips.RideRecord
 import cc.hyoban.moments.data.trips.Way
@@ -19,6 +23,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -154,5 +159,25 @@ class RideImportTest {
     @Test fun ridesAreCountedAsTheAnswerComesIn() {
         assertEquals(0, RideReader.ridesSoFar("""{"rides": ["""))
         assertEquals(2, RideReader.ridesSoFar("""{"rides": [{"mode": "train", "number": "G1"}, {"mode" : "pl"""))
+    }
+
+    @Test fun onlyAStationOrAnAirportIsTakenFromTheSearch() {
+        val at = Fix(30.0, 120.0)
+        // By the kind a Chinese map service gives.
+        assertTrue(servesRide(Found("甲站", at, placeKind = PlaceKind.STATION), Way.TRAIN))
+        assertFalse(servesRide(Found("甲站", at, placeKind = PlaceKind.METRO), Way.TRAIN))
+        assertFalse(servesRide(Found("甲站", at, placeKind = PlaceKind.FOOD), Way.TRAIN))
+        assertTrue(servesRide(Found("乙国际机场", at, placeKind = PlaceKind.AIRPORT), Way.PLANE))
+        assertFalse(servesRide(Found("乙国际机场", at, placeKind = PlaceKind.STATION), Way.PLANE))
+        // By OpenStreetMap's tags.
+        assertTrue(servesRide(Found("甲站", at, kind = "railway", type = "station"), Way.TRAIN))
+        assertFalse(servesRide(Found("甲站", at, kind = "highway", type = "bus_stop"), Way.TRAIN))
+        assertTrue(servesRide(Found("Somewhere Airport", at, kind = "aeroway", type = "aerodrome"), Way.PLANE))
+        assertFalse(servesRide(Found("机场路", at, kind = "highway", type = "primary"), Way.PLANE))
+        // With neither, by its name.
+        assertTrue(servesRide(Found("甲站", at), Way.TRAIN))
+        assertFalse(servesRide(Found("甲站地铁站", at), Way.TRAIN))
+        assertFalse(servesRide(Found("甲", at), Way.TRAIN))
+        assertTrue(servesRide(Found("乙国际机场", at), Way.PLANE))
     }
 }
