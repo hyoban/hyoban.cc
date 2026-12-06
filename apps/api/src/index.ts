@@ -346,6 +346,7 @@ export async function postToChannel(env: Env) {
       bucket: env.BUCKET,
       telegram: createTelegram(env.TELEGRAM_BOT_TOKEN),
       chat: env.TELEGRAM_CHAT_ID,
+      fetchPhoto: (url) => fetch(url),
       now: timestamp(),
     })
 

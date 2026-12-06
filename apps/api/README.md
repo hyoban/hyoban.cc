@@ -123,13 +123,15 @@ With `TELEGRAM_BOT_TOKEN` set, the Worker posts the Moments the site shows to th
   not the current year); 🧳 and the trip unless it is private; 💰 人均 with the cost and verdict
   (😋 好吃, 😌 还行 or 😖 踩雷 for a meal, else 👍 值, 👌 还行 or 👎 不值). No link.
 - **Media**: albums of ten, the caption on them, or sent after them past 1024 characters.
-  Photos go as JPEGs from Cloudflare Images; a video over 50 MB goes as its first frame.
+  Photos go as JPEGs from Cloudflare Images, which the Worker fetches and uploads, as Telegram's
+  own fetcher fails on some (`WEBPAGE_CURL_FAILED`); a video over 50 MB goes as its first frame.
 - **Updates**: changed text edits the post; changed media are replaced in their messages. A
   change in media count reposts it, since Telegram can't add to or remove from an album.
 - **Deletes**: a Moment the site stops showing, or one made planned, has its post deleted. A
   planned Moment is posted only once it becomes real.
 - `telegram_posts` keeps each Moment's messages. Only Moments published since
-  `telegram_since` are posted, so a restore never reposts old ones.
+  `telegram_since` are posted, so a restore never reposts old ones. Moving it forward skips
+  whatever waits unposted from before.
 - It runs after a write the site shows, after `POST /v2/build` and on the 15-minute cron,
   from the revision the last complete run reached (`telegram_revision`), under a lease in
   `meta` so two runs never post twice.

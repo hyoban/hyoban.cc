@@ -28,6 +28,10 @@ function setUpChannel() {
   `)
 
   const calls = []
+  /** The photos fetched from the image origin to upload. */
+  const fetched = []
+  /** How the image origin answers. */
+  const origin = { status: 200 }
   let nextMessage = 100
   const telegram = {
     failing: false,
@@ -53,10 +57,17 @@ function setUpChannel() {
       bucket: setup.bucket,
       telegram,
       chat: '@channel',
+      async fetchPhoto(url) {
+        fetched.push(url)
+        return new Response(photo, {
+          status: origin.status,
+          headers: { 'Content-Type': 'image/jpeg' },
+        })
+      },
       now: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
     })
 
-  return { ...setup, calls, telegram, sync }
+  return { ...setup, calls, fetched, origin, telegram, sync }
 }
 
 async function publish(env, changes = {}) {
@@ -74,7 +85,7 @@ async function publish(env, changes = {}) {
 }
 
 test('a Moment published is posted once, its words under its photo with the place and trip and no link', async () => {
-  const { env, calls, sync } = setUpChannel()
+  const { env, calls, fetched, sync } = setUpChannel()
 
   assert.deepEqual(
     await sync(),
@@ -89,10 +100,11 @@ test('a Moment published is posted once, its words under its photo with the plac
   assert.equal(calls[0].method, 'sendPhoto')
   assert.equal(calls[0].params.chat_id, '@channel')
   assert.equal(calls[0].params.caption, `在码头等船。\n\n📍 ${nanjing} ${at} 🧳 ${trip}`)
-  assert.equal(
-    calls[0].params.photo,
+  assert.deepEqual(fetched, [
     'https://image.hyoban.cc/cdn-cgi/image/width=2560,format=jpeg/moments/01m3vdbhc042d43kwzwe67yp1t/01m3vdbhc1hw3w1z58armsh236.jpg',
-  )
+  ])
+  assert.ok(calls[0].params.photo instanceof File, 'uploaded, not left for Telegram to fetch')
+  assert.deepEqual(new Uint8Array(await calls[0].params.photo.arrayBuffer()), photo)
   assert.deepEqual(await sync(), { posted: 0, edited: 0, deleted: 0 }, 'and not again')
 })
 
@@ -162,7 +174,7 @@ test('changed words edit the caption; a Moment the site no longer shows is delet
 })
 
 test('a photo swapped for another is replaced in its message, its caption kept with it', async () => {
-  const { env, calls, sync } = setUpChannel()
+  const { env, calls, fetched, sync } = setUpChannel()
   const swapped = { ...dockMoment.media[0], uid: '01M3VDBHC1HW3W1Z58ARMSH237' }
 
   await publish(env)
@@ -179,9 +191,14 @@ test('a photo swapped for another is replaced in its message, its caption kept w
   assert.equal(calls[1].params.message_id, '100')
   assert.deepEqual(JSON.parse(calls[1].params.media), {
     type: 'photo',
-    media: `https://image.hyoban.cc/cdn-cgi/image/width=2560,format=jpeg/moments/01m3vdbhc042d43kwzwe67yp1t/01m3vdbhc1hw3w1z58armsh237.jpg`,
+    media: 'attach://file0',
     caption: `船来了。\n\n📍 ${nanjing} ${at} 🧳 ${trip}`,
   })
+  assert.ok(calls[1].params.file0 instanceof File)
+  assert.equal(
+    fetched.at(-1),
+    `https://image.hyoban.cc/cdn-cgi/image/width=2560,format=jpeg/moments/01m3vdbhc042d43kwzwe67yp1t/01m3vdbhc1hw3w1z58armsh237.jpg`,
+  )
   assert.deepEqual(await sync(), { posted: 0, edited: 0, deleted: 0 }, 'and kept as it is now')
 })
 
@@ -263,4 +280,18 @@ test('a run that fails is picked up by the next; one while another runs leaves t
 
   assert.deepEqual(await sync(), { posted: 1, edited: 0, deleted: 0 })
   assert.equal(calls.length, 1)
+})
+
+test("a photo the image origin won't serve fails the run, so nothing goes half posted", async () => {
+  const { env, calls, origin, sync } = setUpChannel()
+
+  await publish(env)
+  origin.status = 502
+
+  await assert.rejects(sync(), /answered 502/)
+  assert.equal(calls.length, 0)
+
+  origin.status = 200
+
+  assert.deepEqual(await sync(), { posted: 1, edited: 0, deleted: 0 })
 })

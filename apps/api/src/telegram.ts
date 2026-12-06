@@ -32,7 +32,11 @@ const SINCE = 'telegram_since'
 const REVISION = 'telegram_revision'
 const LEASE = 'telegram_lease'
 
-/** A photo by the URL Telegram fetches it from, or a video uploaded from the bucket. */
+/**
+ * A photo by its URL on the image origin, or a video by its key in the bucket. Both are
+ * uploaded: Telegram's own fetcher fails on some of the origin's photos without saying why
+ * (`WEBPAGE_CURL_FAILED`), and one Moment it can't post holds up every one after it.
+ */
 type PostMedia = { type: 'photo'; url: string } | { type: 'video'; key: string }
 
 /** What a Moment is posted as. */
@@ -108,6 +112,8 @@ export interface ChannelContext {
   telegram: Telegram
   /** The channel, as `@name` or its numeric id. */
   chat: string
+  /** Fetches a photo from the image origin to upload. */
+  fetchPhoto: (url: string) => Promise<Response>
   /** When the run happens, as the records stamp it. */
   now: string
 }
@@ -313,7 +319,7 @@ function toPostMedia(media: MomentRecord['media'][number]): PostMedia[] {
 
   if (media.type !== 'video') {
     // A live photo goes as its still. Cloudflare Images makes a JPEG Telegram takes
-    // whatever the original is, under the 5 MB it fetches a photo up to.
+    // whatever the original is, under the 10 MB a bot uploads a photo up to.
     return [
       { type: 'photo', url: transformed('image/width=2560,format=jpeg', media.published.key) },
     ]
@@ -399,15 +405,27 @@ async function send(context: ChannelContext, post: Post): Promise<Posted> {
   }
 }
 
-/** A photo or video as Telegram's InputMedia, a video's file attached to the form. */
+/** A photo or video as Telegram's InputMedia, its file attached to the form. */
 async function toInputMedia(
   context: ChannelContext,
   form: FormData,
   item: PostMedia,
   index: number,
 ) {
+  const name = `file${index}`
+
   if (item.type === 'photo') {
-    return { type: 'photo', media: item.url }
+    const response = await context.fetchPhoto(item.url)
+
+    if (!response.ok) {
+      throw new Error(`The photo ${item.url} answered ${response.status}.`)
+    }
+
+    const type = response.headers.get('Content-Type') ?? 'image/jpeg'
+
+    form.append(name, new File([await response.blob()], `${name}.jpg`, { type }))
+
+    return { type: 'photo', media: `attach://${name}` }
   }
 
   const object = await context.bucket.get(item.key)
@@ -416,7 +434,6 @@ async function toInputMedia(
     throw new Error(`The video ${item.key} isn't in the bucket.`)
   }
 
-  const name = `file${index}`
   const type = object.httpMetadata?.contentType ?? 'video/mp4'
 
   form.append(name, new File([await new Response(object.body).blob()], name, { type }))
@@ -436,8 +453,12 @@ async function sendAlbum(context: ChannelContext, album: PostMedia[], caption: s
   if (media.length === 1) {
     const [item] = media as [{ type: string; media: string }]
     const method = item.type === 'photo' ? 'sendPhoto' : 'sendVideo'
+    // A message of its own takes its file as the field itself.
+    const attached = item.media.replace(/^attach:\/\//, '')
+    const file = form.get(attached)
 
-    form.append(item.type, item.media)
+    form.delete(attached)
+    form.append(item.type, file ?? item.media)
 
     if (caption) {
       form.append('caption', caption)
