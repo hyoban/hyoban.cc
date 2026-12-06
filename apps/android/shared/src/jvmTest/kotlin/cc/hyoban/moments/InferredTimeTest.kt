@@ -21,8 +21,15 @@ class InferredTimeTest {
     fun `the photos' times run from the earliest to the latest`() {
         val taken = listOf(at("2026-10-30T13:30:27+08:00"), at("2026-10-30T04:00:00Z"), at("2026-10-30T12:10:00+08:00"))
         val span = InferredTime(at("2026-10-30T04:00:00Z"), at("2026-10-30T13:30:27+08:00"), TimeSource.PHOTO)
-        assertEquals(span, inferredTime(taken, emptyList(), stay, now, editing = false))
-        assertEquals(span, inferredTime(taken, emptyList(), null, now, editing = true))
+        assertEquals(span, inferredTime(taken, emptyList(), null, now, editing = false))
+        assertEquals(span, inferredTime(taken, emptyList(), stay, now, editing = true))
+    }
+
+    @Test
+    fun `a new one at a stay keeps the stay's time when photos are added`() {
+        val stayEnd = at("2026-10-30T11:40:00+08:00")
+        val taken = listOf(at("2026-10-30T13:30:27+08:00"))
+        assertEquals(InferredTime(stay, stayEnd, TimeSource.STAY), inferredTime(taken, emptyList(), stay, now, editing = false, stayEnd = stayEnd))
     }
 
     @Test
@@ -34,7 +41,7 @@ class InferredTimeTest {
     @Test
     fun `a file's time stands in only when no photo says when it was taken`() {
         val saved = listOf(at("2026-10-29T20:00:00+08:00"))
-        assertEquals(InferredTime(saved.first(), null, TimeSource.PHOTO), inferredTime(emptyList(), saved, stay, now, editing = false))
+        assertEquals(InferredTime(saved.first(), null, TimeSource.PHOTO), inferredTime(emptyList(), saved, null, now, editing = false))
         assertEquals(at("2026-10-30T13:30:00+08:00"), inferredTime(listOf(at("2026-10-30T13:30:00+08:00")), saved, null, now, editing = false)?.start)
     }
 

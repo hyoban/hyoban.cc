@@ -380,8 +380,8 @@ fun NewMomentScreen(
     // The photo open in the viewer, by where it is in the row.
     var viewing by rememberSaveable { mutableStateOf<Int?>(null) }
 
-    // When: as chosen or saved, else as worked out from the photos (those saved with it too), the
-    // stay or now; a saved one whose photos say nothing keeps its saved time.
+    // When: as chosen or saved, else the stay's, else as worked out from the photos (those saved
+    // with it too) or now; a saved one whose photos say nothing keeps its saved time.
     val inferred = inferredTime(
         taken = photos.mapNotNull { infos[it]?.takenAt ?: nasDetails[it]?.takenAt ?: originalMedia[it]?.takenAt?.let(::parseStamp) },
         saved = photos.mapNotNull { infos[it]?.savedAt },
@@ -1474,10 +1474,10 @@ enum class TimeSource(val label: StringResource, val reset: StringResource) {
 data class InferredTime(val start: OffsetDateTime, val end: OffsetDateTime?, val source: TimeSource)
 
 /**
- * The time the editor works out for a Moment by itself: from the earliest photo's to the latest's,
- * else, when none says, the times the photos' files were made ([saved]), else a new one's [stay]
- * (to [stayEnd]) or [now]. One being [editing] has only its photos' to go by, and none when they
- * say nothing. Photos all taken in one minute give no end.
+ * The time the editor works out for a Moment by itself: a new one's [stay] (to [stayEnd]), which
+ * photos added to it don't change; else from the earliest photo's to the latest's, else, when none
+ * says, the times the photos' files were made ([saved]), else [now]. One being [editing] has only
+ * its photos' to go by, and none when they say nothing. Photos all taken in one minute give no end.
  */
 fun inferredTime(
     taken: List<OffsetDateTime>,
@@ -1487,13 +1487,12 @@ fun inferredTime(
     editing: Boolean,
     stayEnd: OffsetDateTime? = null,
 ): InferredTime? {
+    if (!editing && stay != null) return InferredTime(stay, stayEnd?.takeIf { it.isAfter(stay) && !sameMinute(it, stay) }, TimeSource.STAY)
     val photos = taken.ifEmpty { saved }
     val first = photos.minByOrNull { it.toInstant() }
     val last = photos.maxByOrNull { it.toInstant() }
     if (first != null) return InferredTime(first, last?.takeUnless { sameMinute(it, first) }, TimeSource.PHOTO)
-    if (editing) return null
-    return stay?.let { InferredTime(it, stayEnd?.takeIf { end -> end.isAfter(it) && !sameMinute(end, it) }, TimeSource.STAY) }
-        ?: InferredTime(now, null, TimeSource.NOW)
+    return if (editing) null else InferredTime(now, null, TimeSource.NOW)
 }
 
 /** Where the editor's own place for a Moment came from: its helper row's words, and its way back to it. */
