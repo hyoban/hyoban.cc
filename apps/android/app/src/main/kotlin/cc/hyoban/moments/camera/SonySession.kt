@@ -1,5 +1,6 @@
 package cc.hyoban.moments.camera
 
+import android.util.Log
 import java.io.Closeable
 import java.io.IOException
 import java.io.OutputStream
@@ -40,20 +41,35 @@ internal class SonySession(private val ptp: PtpIpConnection) : Closeable {
         ptp.ok(Ptp.SONY_GET_CONTENT_COMPRESSED_DATA, content.id, fileRef(content, file), THUMBNAIL).data
 
     /**
-     * The whole of [file] to [out], in chunks so [progress] can say how far it is and [cancelled]
-     * stop it between them.
+     * Asked for in one piece, the whole file: the camera waits before each piece it sends, so a
+     * file came about a quarter slower in 4 MiB pieces. Back to [CHUNK] for the rest of the session
+     * once it refuses that.
+     */
+    @Volatile private var whole = true
+
+    /**
+     * The whole of [file] to [out], in one piece unless the camera refuses it; [progress] says how
+     * far it is packet by packet, and [cancelled] stops it between pieces.
      */
     fun download(content: Ptp.Content, file: Ptp.ContentFile, out: OutputStream, progress: (Long) -> Unit = {}, cancelled: () -> Boolean = { false }) {
         var offset = 0L
         while (offset < file.size) {
             if (cancelled()) throw CancellationException()
             var got = 0L
-            val length = minOf(CHUNK, file.size - offset).toInt()
-            ptp.ok(Ptp.SONY_GET_CONTENT_DATA, content.id, fileRef(content, file), offset.toInt(), (offset ushr 32).toInt(), length,
-                sink = { b, from, size -> out.write(b, from, size); got += size })
+            val piece = if (whole) minOf(file.size - offset, Int.MAX_VALUE.toLong()) else minOf(CHUNK, file.size - offset)
+            val answer = ptp.call(Ptp.SONY_GET_CONTENT_DATA, content.id, fileRef(content, file), offset.toInt(), (offset ushr 32).toInt(), piece.toInt(),
+                sink = { b, from, size -> out.write(b, from, size); got += size; progress(offset + got) })
+            if (!answer.ok) {
+                // Refused a piece that large before sending any of it: ask in pieces from here on.
+                if (whole && piece > CHUNK && got == 0L) {
+                    Log.w(TAG, "camera: refused a whole file (0x%04X), reading in pieces".format(answer.code))
+                    whole = false
+                    continue
+                }
+                throw PtpException(answer.code, Ptp.SONY_GET_CONTENT_DATA)
+            }
             if (got == 0L) throw IOException("the camera sent nothing")
             offset += got
-            progress(offset)
         }
     }
 
