@@ -42,9 +42,13 @@
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
+    <!-- Each day's steps, read from Health Connect, and those from before it was allowed. -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
 
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
+        <package android:name="com.google.android.apps.healthdata" />
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
         <package android:name="com.twitter.android" />
         <package android:name="org.telegram.messenger" />
@@ -112,7 +116,23 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="moments" />
             </intent-filter>
+            <!-- Why the steps are read, asked by Health Connect on Android 13, where it is an app. -->
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
         </activity>
+        <!-- The same, asked by the system's permission pages from Android 14; without it
+             Health Connect refuses every request. -->
+        <activity-alias
+            android:name=".ViewPermissionUsageActivity"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- A page a widget opens, over the app in its task: back closes it, and the app's
              icon closes it too and shows the app as it was rather than the page. -->

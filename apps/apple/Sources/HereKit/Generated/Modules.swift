@@ -7,6 +7,7 @@
 /// when it is turned on again. `Module(rawValue:)` finds one by its key.
 public enum Module: String, CaseIterable, Sendable {
     case footprints = "footprints"
+    case steps = "steps"
     case ledger = "ledger"
     case things = "things"
     case car = "car"
@@ -20,6 +21,7 @@ public enum Module: String, CaseIterable, Sendable {
     public var plugins: [String] {
         switch self {
         case .footprints: []
+        case .steps: []
         case .ledger: ["bill"]
         case .things: ["device", "subscription"]
         case .car: ["charge"]
@@ -35,6 +37,7 @@ public enum Module: String, CaseIterable, Sendable {
     public var tables: [String] {
         switch self {
         case .footprints: []
+        case .steps: []
         case .ledger: []
         case .things: []
         case .car: ["vehicle_months", "vehicle_assisted", "vehicle_captures"]

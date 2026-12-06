@@ -30,6 +30,7 @@ object Plugins {
         CheckinPlugin,
         ThingsPlugin,
         FootprintsPlugin,
+        StepsPlugin,
         OccasionsPlugin,
         TransitPlugin,
         NasPlugin,

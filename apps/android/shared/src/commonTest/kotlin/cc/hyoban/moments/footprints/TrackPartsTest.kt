@@ -1,5 +1,7 @@
 package cc.hyoban.moments.footprints
 
+import cc.hyoban.moments.steps.StepRates
+import cc.hyoban.moments.steps.StepSpan
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.Test
@@ -101,6 +103,39 @@ class TrackPartsTest {
         assertEquals(listOf(TravelMode.CYCLE), trackParts(slow).filterIsInstance<TrackMove>().map { it.mode })
         val inCar = listOf(ActivityChange(-60_000, 0, entering = true))
         assertEquals(listOf(TravelMode.DRIVE), trackParts(slow, inCar).filterIsInstance<TrackMove>().map { it.mode })
+    }
+
+    /** [perMinute] steps counted in each minute of [minutes] from [start]. */
+    private fun steps(start: Long, minutes: Int, perMinute: Long) = (0 until minutes).map { StepSpan(start + it * 60_000L, start + (it + 1) * 60_000L, perMinute) }
+
+    @Test fun stepsTellAWalkFromAStaleDrive() {
+        // Out of the car and walking, the device still saying a vehicle: the steps say on foot.
+        val walk = leg(0, 900, 5.0)
+        val inCar = listOf(ActivityChange(-60_000, 0, entering = true))
+        assertEquals(listOf(TravelMode.DRIVE), trackParts(walk, inCar).filterIsInstance<TrackMove>().map { it.mode })
+        assertEquals(listOf(TravelMode.WALK), trackParts(walk, inCar, steps(0, 15, 100)).filterIsInstance<TrackMove>().map { it.mode })
+        // The few a seated ride shakes out change nothing.
+        assertEquals(listOf(TravelMode.DRIVE), trackParts(walk, inCar, steps(0, 15, 8)).filterIsInstance<TrackMove>().map { it.mode })
+    }
+
+    @Test fun stepsTellARunFromARide() {
+        val quick = leg(0, 900, 12.0)
+        assertEquals(listOf(TravelMode.CYCLE), trackParts(quick).filterIsInstance<TrackMove>().map { it.mode })
+        assertEquals(listOf(TravelMode.CYCLE), trackParts(quick, steps = steps(0, 15, 70)).filterIsInstance<TrackMove>().map { it.mode })
+        assertEquals(listOf(TravelMode.WALK), trackParts(quick, steps = steps(0, 15, 165)).filterIsInstance<TrackMove>().map { it.mode })
+    }
+
+    @Test fun stepsNeverSlowADrive() {
+        val fast = leg(0, 900, 70.0)
+        assertEquals(listOf(TravelMode.DRIVE), trackParts(fast, steps = steps(0, 15, 170)).filterIsInstance<TrackMove>().map { it.mode })
+    }
+
+    @Test fun stepsAreSharedOverTheTimeTheyWereCounted() {
+        val rates = StepRates(listOf(StepSpan(0, 60_000, 120), StepSpan(120_000, 180_000, 60)))
+        assertEquals(120.0, rates.perMinute(0, 30_000), 0.001)
+        assertEquals(60.0, rates.perMinute(0, 180_000), 0.001)
+        assertEquals(0.0, rates.perMinute(60_000, 120_000), 0.001)
+        assertEquals(0.0, rates.perMinute(200_000, 300_000), 0.001)
     }
 
     @Test fun speedOverrulesAnImpossibleActivity() {

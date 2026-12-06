@@ -486,6 +486,7 @@ export interface Module {
 
 export const modules = [
   { id: 'footprints', plugins: [], tables: [] },
+  { id: 'steps', plugins: [], tables: [] },
   { id: 'ledger', plugins: ['bill'], tables: [] },
   { id: 'things', plugins: ['device', 'subscription'], tables: [] },
   {

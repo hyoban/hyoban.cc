@@ -53,7 +53,7 @@ Run commands from `apps/android` with JDK 25+ and the Android SDK set in `local.
   is only for the page's own motion and messages. Suspending work catches with
   `runSuspendCatching` or `rethrowIfCancellation()` (`core/Catching.kt`), so a cancellation is
   never read as a failure, and HTTP calls `await()` rather than blocking on `execute()`.
-- On the Mac and tablets, the ledger and footprints are read from the phone's latest WebDAV
+- On the Mac and tablets, the ledger, footprints and steps are read from the phone's latest WebDAV
   backup (`backup/PhoneBackup`) and are read-only (`LedgerSource.writable` false; boards
   D17–D20, T17–T20). Pages gate every write on `writable`.
 - 相册, 选照片 (`ui/picker`) and the NAS client (`nas/`) are shared. Photo sources are
@@ -82,7 +82,7 @@ Check Mac changes in its window (`./gradlew :desktop:run`), light and dark.
   actions, heatmap sources, background work, `PhoneNeed`, `PhoneChannel`) and `DesktopPoints`
   (`:desktop`: sidebar sections and pages). Add a point only once two plugins contribute to it.
 - A module's stores and clients are its plugin's services, keyed in `Services`: `ledger`,
-  `footprints`, `footprintRecording` (phone only), `nas`, `swarm`, `noteSearch` (phone only),
+  `footprints`, `footprintRecording` (phone only), `steps`, `nas`, `swarm`, `noteSearch` (phone only),
   `shownCheckins`. Each is built once per container on first request. Its own plugin, and
   anything that must work with the module off, uses `registry.own`; everything else uses
   `registry.service`, which is null while the module is off. Each has an extension property
@@ -110,7 +110,7 @@ Check Mac changes in its window (`./gradlew :desktop:run`), light and dark.
 - Notification channels: a channel's id, name and importance never change once shipped
   (`NotificationChannelsTest`). Create each just before its first notification, never all at
   start. The host's own channels are `HostChannels`.
-- Files in `noBackupFilesDir` are declared in `Points.kept`. Ledger and footprint databases,
+- Files in `noBackupFilesDir` are declared in `Points.kept`. Ledger, footprint and steps databases,
   the footprints' two JSON files and plan chats go into the WebDAV backup (`BackupArchive`),
   in plugin order with `copy.db` last; secrets, caches and pairing are declared as excluded.
   `BackupTest` fails for an undeclared file.
@@ -167,6 +167,9 @@ passed on a copy.
 - Publishing, once the user agrees, is tested with a Moment written on the phone with text
   "test" and 不加地点 (so no real place reaches the site), published, deleted, and the deletion
   published. Close the keyboard before tapping the place row, or the tap types into the text.
+- The phone's log buffers are 256 KiB and roll over within half a minute, so `adb logcat -d`
+  after the fact finds nothing. Before the user does the step, start `adb logcat -s <Tag>` into
+  a file in the background and read that file.
 - A failed publish shows only a brief toast; the exception is in `adb logcat -s Moments:W`,
   the API side in `npx wrangler tail hyoban-cc-api` (read-only, from `apps/api`). Phone traffic
   goes through FlClash, which drops and stalls at times; uploads must ride that out.
@@ -362,6 +365,11 @@ passed on a copy.
   (`changedEntries`); Moments are derived from entries. Don't bring back a separate Moment store.
 - Footprint gaps are bridged only by straight lines worked out on the phone, never by a
   router or any request: footprint coordinates don't leave the phone for it.
+- Steps are read only from Health Connect, as its daily totals and its records, while the app is on screen
+  (OPPO 健康 writes them there a record a minute, once allowed to in Health Connect);
+  don't count them with the phone's sensors or ask to read in the background. They stay on the
+  phone like the footprints. In telling how a move went they only ever add a walk: steps
+  missing (phone left behind, not synced yet) must never turn a walk into something else.
 - Ledger and footprints follow the shared privacy rules and publish only through 全部发布
   (`data/store/Outside.kt`). Their only other requests: exchange rates on request, Photon naming
   a footprint point for a bill (`footprints/BillPlaces`, point only), the place picker naming a

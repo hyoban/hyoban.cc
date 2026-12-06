@@ -86,6 +86,10 @@ object NoteSignIn
 @Serializable
 object FootprintSettings
 
+/** 步数: reading each day's steps from Health Connect, a page under 我. */
+@Serializable
+object StepsSettings
+
 /** The physical side key and the action assigned to each gesture. */
 @Serializable
 object SideKeySettings

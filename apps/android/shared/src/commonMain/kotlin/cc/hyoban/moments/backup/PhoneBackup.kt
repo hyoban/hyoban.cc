@@ -40,6 +40,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import cc.hyoban.moments.footprints.FOOTPRINTS_DATABASE
 import cc.hyoban.moments.ledger.LEDGER_DATABASE
+import cc.hyoban.moments.steps.STEPS_DATABASE
+import cc.hyoban.moments.steps.StepSpan
+import cc.hyoban.moments.steps.Steps
 
 /** The last backup read, when the phone made it; or why it couldn't be read. */
 data class BackupRead(val madeAt: LocalDateTime?, val failure: String? = null)
@@ -95,6 +98,7 @@ class PhoneBackup(prefs: Prefs, secrets: File, private val folder: File, private
             _read.value = readMade()
             ledger.reload()
             footprints.reload()
+            steps.reload()
         } catch (error: Exception) {
             error.rethrowIfCancellation()
             _read.value = BackupRead(_read.value?.madeAt, error.message ?: error::class.simpleName)
@@ -105,7 +109,7 @@ class PhoneBackup(prefs: Prefs, secrets: File, private val folder: File, private
 
     /** Puts the ledger's and the footprints' databases of [zip] in place of those read before. */
     private fun unpack(zip: File) {
-        val wanted = setOf(LEDGER, FOOTPRINTS)
+        val wanted = setOf(LEDGER, FOOTPRINTS, STEPS)
         val fresh = mutableMapOf<String, File>()
         ZipInputStream(zip.inputStream().buffered()).use { input ->
             generateSequence { input.nextEntry }.forEach { entry ->
@@ -155,6 +159,29 @@ class PhoneBackup(prefs: Prefs, secrets: File, private val folder: File, private
         }
     }
 
+    /** The phone's steps as its backup holds them, each day's count. */
+    val steps = BackupSteps()
+
+    inner class BackupSteps : Steps {
+        private val _days = MutableStateFlow<Map<String, Long>>(emptyMap())
+        override val days: StateFlow<Map<String, Long>> = _days.asStateFlow()
+
+        fun reload() {
+            _days.value = read(STEPS, emptyMap()) {
+                prepare("SELECT day, steps FROM days").use { buildMap { while (it.step()) put(it.getText(0), it.getLong(1)) } }
+            }
+        }
+
+        // A backup from before the spans were kept has no such table: none then.
+        override fun spans(from: Long, to: Long): List<StepSpan> = read(STEPS, emptyList()) {
+            prepare("SELECT start, end, steps FROM spans WHERE end > ? AND start < ? ORDER BY start").use { statement ->
+                statement.bindLong(1, from)
+                statement.bindLong(2, to)
+                buildList { while (statement.step()) add(StepSpan(statement.getLong(0), statement.getLong(1), statement.getLong(2))) }
+            }
+        }
+    }
+
     /** The phone's footprints as its backup holds them, shown here and never recorded. */
     val footprints = BackupFootprints()
 
@@ -200,11 +227,13 @@ class PhoneBackup(prefs: Prefs, secrets: File, private val folder: File, private
 
     init {
         ledger.reload()
+        steps.reload()
     }
 
     private companion object {
         const val LEDGER = LEDGER_DATABASE
         const val FOOTPRINTS = FOOTPRINTS_DATABASE
+        const val STEPS = STEPS_DATABASE
 
         /** The name of the backup read last, beside its databases. */
         const val MADE = "backup-name"

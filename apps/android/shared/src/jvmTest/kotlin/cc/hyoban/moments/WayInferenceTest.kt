@@ -6,6 +6,7 @@ import cc.hyoban.moments.data.trips.inferWay
 import cc.hyoban.moments.data.trips.measureWay
 import cc.hyoban.moments.footprints.ActivityChange
 import cc.hyoban.moments.footprints.TrackPoint
+import cc.hyoban.moments.steps.StepSpan
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -47,6 +48,21 @@ class WayInferenceTest {
         val slow = track(5.0)
         assertEquals(Way.BIKE, inferWay(slow, listOf(ActivityChange(0, 1, true)), start, end(slow)))
         assertEquals(Way.DRIVE, inferWay(slow, listOf(ActivityChange(0, 0, true)), start, end(slow)))
+    }
+
+    @Test
+    fun stepsSayOnFootWhateverTheDeviceSaid() {
+        // A jog at a ride's pace, the device saying a bicycle: a stride a metre says on foot.
+        val jog = track(3.0)
+        val riding = listOf(ActivityChange(0, 1, true))
+        val strides = List(29) { StepSpan(it * 60_000L, (it + 1) * 60_000L, 170) }
+        assertEquals(Way.BIKE, inferWay(jog, riding, start, end(jog)))
+        assertEquals(Way.WALK, inferWay(jog, riding, start, end(jog), strides))
+        // What pedalling counts is too few to a metre.
+        assertEquals(Way.BIKE, inferWay(jog, riding, start, end(jog), strides.map { it.copy(steps = 40) }))
+        // And nothing on foot keeps up with the road.
+        val drive = track(25.0)
+        assertEquals(Way.DRIVE, inferWay(drive, emptyList(), start, end(drive), strides))
     }
 
     @Test

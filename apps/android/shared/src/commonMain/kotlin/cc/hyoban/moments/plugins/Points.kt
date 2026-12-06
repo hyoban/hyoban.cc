@@ -36,6 +36,7 @@ import cc.hyoban.moments.data.things.Checkins
 import cc.hyoban.moments.footprints.FootprintRecording
 import cc.hyoban.moments.ledger.LedgerSource
 import cc.hyoban.moments.nas.Nas
+import cc.hyoban.moments.steps.Steps
 import cc.hyoban.moments.ui.map.AtlasFootprintsOnMap
 import cc.hyoban.moments.ui.map.MapOverlayActions
 import cc.hyoban.moments.ui.publish.PartDiff
@@ -131,6 +132,9 @@ object Services {
 
     /** The footprints: the phone's own store; the phone backup's on the Mac. */
     val footprints = Service<Footprints>("footprints")
+
+    /** Each day's steps: the phone's own store, read from Health Connect; the phone backup's on the Mac. */
+    val steps = Service<Steps>("steps")
 
     /** Recording the footprints, and exporting or deleting them: the phone's; none on the Mac, which only shows them. */
     val footprintRecording = Service<FootprintRecording>("footprint-recording")

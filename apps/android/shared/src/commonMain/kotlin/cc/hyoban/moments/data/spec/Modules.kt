@@ -11,6 +11,7 @@ package cc.hyoban.moments.data.spec
  */
 enum class Module(val key: String, val plugins: List<String>, val tables: List<String>) {
     FOOTPRINTS("footprints", emptyList(), emptyList()),
+    STEPS("steps", emptyList(), emptyList()),
     LEDGER("ledger", listOf("bill"), emptyList()),
     THINGS("things", listOf("device", "subscription"), emptyList()),
     CAR("car", listOf("charge"), listOf("vehicle_months", "vehicle_assisted", "vehicle_captures")),

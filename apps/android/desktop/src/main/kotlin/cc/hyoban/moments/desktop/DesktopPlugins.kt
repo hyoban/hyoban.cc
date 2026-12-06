@@ -88,7 +88,7 @@ private class DesktopModule(val section: ModuleSection) : Plugin {
 
 /** The Mac's own plugins, installed beside every device's as it starts, in the sidebar's order. */
 internal object DesktopPlugins {
-    val all: List<Plugin> get() = modules.map(::DesktopModule) + PhoneBackupPlugin + NasMac
+    val all: List<Plugin> get() = modules.map(::DesktopModule) + StepsMac + PhoneBackupPlugin + NasMac
 
     /** The modules' sections, in the sidebar's order. */
     val sections: List<ModuleSection> get() = Plugins.registry.all(DesktopPoints.sections)
@@ -141,6 +141,15 @@ private object PhoneBackupPlugin : Plugin, SettingsGroup, OnboardingStart {
     @Composable
     override fun row(container: AppContainer, next: () -> Unit) =
         phoneBackupStart((container as DesktopContainer).phoneBackup, next)
+}
+
+/** 步数 on the Mac: each day's steps as the phone's backup holds them, among the day's figures. */
+private object StepsMac : Plugin {
+    override val module = Module.STEPS
+
+    override fun Contributions.contribute() {
+        provide(Services.steps) { (it as DesktopContainer).phoneBackup.steps }
+    }
 }
 
 /**

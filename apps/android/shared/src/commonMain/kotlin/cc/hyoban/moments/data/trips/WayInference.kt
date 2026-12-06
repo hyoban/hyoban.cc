@@ -4,6 +4,8 @@ import cc.hyoban.moments.data.local.Fix
 import cc.hyoban.moments.data.local.distance
 import cc.hyoban.moments.footprints.ActivityChange
 import cc.hyoban.moments.footprints.TrackPoint
+import cc.hyoban.moments.steps.StepRates
+import cc.hyoban.moments.steps.StepSpan
 
 // How a way between two stops of a trip was gone, worked out on the device from the footprints
 // kept between them: never written anywhere, and so never published, until the owner says it.
@@ -51,9 +53,10 @@ private const val FLIGHT_SPEED = 70.0
  * How the way from [from] to [to] was gone, by the footprints [points] kept between the two stops
  * and the [activities] the device said: a long jump with nothing between, a flight; else by how
  * fast most of the way was gone, the activities settling walking, cycling and a vehicle where the
- * speeds alone are slow; null when too little of the way was kept to say.
+ * speeds alone are slow, and the [steps] counted then saying a walk or a run over both; null when
+ * too little of the way was kept to say.
  */
-fun inferWay(points: List<TrackPoint>, activities: List<ActivityChange>, from: Fix, to: Fix): Way? {
+fun inferWay(points: List<TrackPoint>, activities: List<ActivityChange>, from: Fix, to: Fix, steps: List<StepSpan> = emptyList()): Way? {
     val track = points.sortedBy { it.time }
     if (track.size < 4) return null
     val straight = distance(from, to)
@@ -79,8 +82,17 @@ fun inferWay(points: List<TrackPoint>, activities: List<ActivityChange>, from: F
     val typical = speedAt(0.5)
     val fast = speedAt(0.8)
     val entered = activities.filter { it.entering }.map { it.activity }
+    // The steps counted while it moved, to each metre gone: a stride's worth is on foot, at a walk
+    // or a run, whatever activity was recognised; a ride or a crawling car counts next to none.
+    val rates = StepRates(steps)
+    val stepped = if (rates.isEmpty) 0.0 else track.zipWithNext().sumOf { (a, b) ->
+        val seconds = (b.time - a.time) / 1000.0
+        val metres = distance(Fix(a.latitude, a.longitude), Fix(b.latitude, b.longitude))
+        if (seconds > 0 && metres > 10 && metres / seconds > 0.8 && metres / seconds < FLIGHT_SPEED) rates.perMinute(a.time, b.time) * seconds / 60 else 0.0
+    }
     return when {
         fast > VEHICLE -> if (moving.filter { it.second > TRAIN_SPEED }.sumOf { it.first } >= gone * 0.4) Way.TRAIN else Way.DRIVE
+        stepped >= gone * StepRates.STRIDES -> Way.WALK
         ON_BICYCLE in entered && typical > WALKING -> Way.BIKE
         IN_VEHICLE in entered && typical > WALKING -> Way.DRIVE
         typical <= WALKING || entered.any { it in ON_FOOT } -> Way.WALK

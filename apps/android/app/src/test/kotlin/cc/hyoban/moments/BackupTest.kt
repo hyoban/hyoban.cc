@@ -20,7 +20,7 @@ class BackupTest {
     @Test
     fun holdsWhatItHeldBeforeThePluginsSaidSo() {
         // The backup's databases and files, in the order they were written before each plugin declared its own.
-        val databases = listOf("ledger.sqlite", "footprints.sqlite", "copy.db")
+        val databases = listOf("ledger.sqlite", "footprints.sqlite", "steps.sqlite", "copy.db")
         val files = listOf("connection-reminders.json", "companion-connections.json", "plan-chats.json")
         assertEquals(databases, BackupArchive.databaseNames)
         assertEquals(files, BackupArchive.fileNames)

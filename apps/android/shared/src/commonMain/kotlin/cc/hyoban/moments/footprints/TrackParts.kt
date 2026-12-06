@@ -1,10 +1,12 @@
 package cc.hyoban.moments.footprints
 
+import cc.hyoban.moments.steps.StepRates
+import cc.hyoban.moments.steps.StepSpan
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-/** How a move went, told from its speeds alone: the samples carry no activity. */
+/** How a move went, told from its speeds, the activity recognised then and how fast the steps came. */
 enum class TravelMode { WALK, CYCLE, DRIVE }
 
 /** A day or trip read as stays and moves, in time order. */
@@ -88,10 +90,11 @@ internal fun bridgeable(before: List<TrackPoint>, after: List<TrackPoint>): Bool
 
 /**
  * Reads refined points, those the map draws, so spikes and stationary clouds are already gone.
- * [activities], when activity recognition kept them, say how a move went before its speeds do.
+ * [activities], when activity recognition kept them, say how a move went before its speeds do;
+ * [steps], where the phone counted them, say a walk or a run whatever the activity said.
  */
-fun trackParts(points: List<TrackPoint>, activities: List<ActivityChange> = emptyList()): List<TrackPart> {
-    val hints = activityModes(activities)
+fun trackParts(points: List<TrackPoint>, activities: List<ActivityChange> = emptyList(), steps: List<StepSpan> = emptyList()): List<TrackPart> {
+    val hints = Hints(activityModes(activities), StepRates(steps))
     val parts = mutableListOf<TrackPart>()
     var moveStart = 0
     var i = 0
@@ -138,8 +141,11 @@ private fun stillCore(points: List<TrackPoint>, i: Int, j: Int): Pair<Int, Int> 
 
 private class Run(val mode: TravelMode, val from: Int, var to: Int)
 
+/** What says how a move went besides its speeds: the activities recognised and the steps counted. */
+private class Hints(val activities: List<ActivitySpan>, val steps: StepRates)
+
 /** One move between stays, split where its mode changes and smoothed over stops and slow traffic. */
-private fun moves(points: List<TrackPoint>, hints: List<ActivitySpan>): List<TrackMove> {
+private fun moves(points: List<TrackPoint>, hints: Hints): List<TrackMove> {
     if (points.size < 2) return emptyList()
     val runs = mutableListOf<Run>()
     var from = 0
@@ -148,7 +154,11 @@ private fun moves(points: List<TrackPoint>, hints: List<ActivitySpan>): List<Tra
         while (to < points.lastIndex && points[to].time - points[from].time < CHUNK_MS) to++
         val chunk = points.subList(from, to + 1)
         val middle = (chunk.first().time + chunk.last().time) / 2
-        val mode = modeOf(chunk, hints.lastOrNull { middle in it.start until it.end }?.mode)
+        val mode = modeOf(
+            chunk,
+            hints.activities.lastOrNull { middle in it.start until it.end }?.mode,
+            hints.steps.perMinute(chunk.first().time, chunk.last().time),
+        )
         val last = runs.lastOrNull()
         if (last?.mode == mode) last.to = to else runs += Run(mode, from, to)
         from = to
@@ -242,7 +252,7 @@ private const val ON_FOOT = 2
 private const val WALKING = 7
 private const val RUNNING = 8
 
-private fun modeOf(chunk: List<TrackPoint>, hint: TravelMode?): TravelMode {
+private fun modeOf(chunk: List<TrackPoint>, hint: TravelMode?, stepsPerMinute: Double): TravelMode {
     var metres = 0.0
     var millis = 0L
     chunk.zipWithNext { a, b -> if (connected(a, b)) { metres += distanceMetres(a, b); millis += b.time - a.time } }
@@ -254,6 +264,10 @@ private fun modeOf(chunk: List<TrackPoint>, hint: TravelMode?): TravelMode {
         average >= CYCLE_AVERAGE || top >= CYCLE_TOP -> TravelMode.CYCLE
         else -> TravelMode.WALK
     }
+    // Steps at a walk's rate at a walk's pace are a walk, and at a run's rate a run even at a ride's
+    // pace, whatever activity was recognised: its word can be stale, and pedalling counts fewer.
+    if (bySpeed == TravelMode.WALK && stepsPerMinute >= StepRates.WALK) return TravelMode.WALK
+    if (bySpeed == TravelMode.CYCLE && stepsPerMinute >= StepRates.RUN) return TravelMode.WALK
     // The activity is believed unless the speed rules it out: a car may crawl and a run may pass a
     // ride's pace, but no walk or ride goes at a drive's.
     return when (hint) {

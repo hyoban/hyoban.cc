@@ -39,6 +39,7 @@ import cc.hyoban.moments.data.trips.measureWay
 import cc.hyoban.moments.footprints.Footprints
 import cc.hyoban.moments.plugins.Plugins
 import cc.hyoban.moments.plugins.Points
+import cc.hyoban.moments.plugins.steps
 import cc.hyoban.moments.data.spec.Entries
 import kotlinx.serialization.json.JsonObject
 import cc.hyoban.moments.ui.LocalSettings
@@ -134,11 +135,12 @@ private fun LegRow(container: AppContainer, footprints: Footprints?, leg: TripLe
     val planned = leg.stop.planned || trip?.planned == true || isAhead(leg.stop.at)
     val asked = "${leg.stop.key}@${span?.first}-${span?.last}@$kept"
     val reading = !planned && span != null && footprints != null
+    val steps = container.steps
     LaunchedEffect(asked, reading) {
         if (!reading || footprints == null || asked in GoneWays.known) return@LaunchedEffect
         GoneWays.known[asked] = withContext(Dispatchers.Default) {
             val points = footprints.points(TrackSelection(from = span.first, to = span.last))
-            inferWay(points, footprints.activities(span.first, span.last), leg.from, leg.to) to measureWay(points)
+            inferWay(points, footprints.activities(span.first, span.last), leg.from, leg.to, steps?.spans(span.first, span.last).orEmpty()) to measureWay(points)
         }
     }
     val read = GoneWays.known[asked].takeIf { reading }

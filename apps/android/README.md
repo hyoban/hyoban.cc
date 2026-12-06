@@ -1,7 +1,7 @@
 # Here for Android and Mac
 
 Here keeps the site's Moments, places and trips on the phone, lets new ones be written there,
-and adds what stays on the phone: a ledger and GPS footprints. Its look is the app's design
+and adds what stays on the phone: a ledger, GPS footprints and each day's steps. Its look is the app's design
 system (the 「Here App 设计系统」 artifact, implemented in `ui/design` and `ui/theme`). The same
 Gradle project builds the Mac app (`:desktop`).
 
@@ -117,7 +117,7 @@ Pages each have a `moments://` link; see `routeOf` in `ui/MomentsApp.kt`.
   unauthenticated limit runs out behind shared proxies), then downloads the APK, checks its
   package, version and signature, and hands it to the system installer.
 - **Backup.** 备份 writes `here-backup-<timestamp>.zip` to the owner's WebDAV directory: the
-  ledger, footprints and record copy (`VACUUM INTO`) plus `local/` without media. It keeps
+  ledger, footprints, steps and record copy (`VACUUM INTO`) plus `local/` without media. It keeps
   the newest seven. Restoring stages files and swaps them in on the next start
   (`BackupArchive.restoreStaged`).
 - **清理缓存** (我, `data/media/Caches.kt`) shows and empties what the cache holds that can be
@@ -186,6 +186,27 @@ synced or published; they leave the phone only in the WebDAV backup.
   killed).
 - Diagnostics are rotating JSONL files in `noBackupFilesDir/footprint-diagnostics/`, never
   holding a coordinate, network name or token.
+
+## Steps
+
+步数 (`steps/`) keeps each day's step count, and the steps as they were written (a minute at a
+time), in `noBackupFilesDir/steps.sqlite`, never synced or published; it leaves the phone only
+in the WebDAV backup.
+
+- Read from Health Connect (`HealthSteps`) as its daily total across the apps writing there,
+  so the phone's health app must sync to Health Connect. Allowed on 我 → 步数, by Health
+  Connect's own prompt.
+- Health Connect answers only while the app is on screen: the steps are read as the app comes
+  to the front (at most every 10 minutes), the last week counted again each time. Without
+  读取全部历史 only the 30 days before access was allowed can be read.
+- A day read is kept even after Health Connect drops it; days are never removed.
+- A day's steps are its last line on the timeline, its own page and a trip's days, as the
+  car's driving is, and not in 演示模式.
+- While 步数 is on, the steps counted during a move help tell how it went (`StepRates`): at a
+  walk's pace with a walk's steps a minute it is a walk even when the device still said a
+  vehicle, at a ride's pace with a run's it is on foot, and a trip's leg with a stride to the
+  metre is walked. Steps only ever add a walk: none counted says nothing, and nothing at a
+  vehicle's speed is on foot.
 
 ## Camera
 
@@ -276,7 +297,7 @@ It keeps its data in `~/Library/Application Support/Here`, or `HERE_HOME`. `HERE
 or `en` overrides the language. `HERE_OPEN` opens a page for a trial run: `map`, `trips`,
 `footprints`, `ledger`, `things`, `occasions`, `settings`, `changes`, `search`, `new`, or
 `moment:<uid>`, `photo:<uid>`, `edit:<uid>`, `trip:<id>`, `play:<id>`, `trip-edit:<id>`,
-`day:<date>`, `place:<id>`, read by the same table as the phone's `moments://` links. The ledger and footprints are read-only on the Mac, from the
+`day:<date>`, `place:<id>`, read by the same table as the phone's `moments://` links. The ledger, footprints and steps are read-only on the Mac, from the
 phone's latest WebDAV backup.
 
 ### Tests
@@ -359,7 +380,7 @@ window.
 - `data/local`, `data/media`: records written on the phone; media URLs, chosen as the site does.
 - `data/swarm`, `data/things`, `data/occasions`, `data/trips`: imports and domain logic.
 - `publish`, `backup`, `update`: publishing, WebDAV backup, self-update.
-- `ledger`, `footprints`, `share`, `accessibility`, `sidekey`, `camera`, `nas`: the features
+- `ledger`, `footprints`, `steps`, `share`, `accessibility`, `sidekey`, `camera`, `nas`: the features
   above.
 - `widget`: Glance widgets.
 - `ui`: Compose screens; `ui/design` and `ui/theme` are the design system.

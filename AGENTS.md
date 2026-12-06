@@ -120,8 +120,8 @@ in `apps/android`, also read [its guide](apps/android/AGENTS.md).
 
 ### Private data and bills
 
-- The ledger and GPS footprints are private, stay on the phone and are excluded from
-  Android backup. The only copy that leaves is the opt-in WebDAV backup to the owner's
+- The ledger, GPS footprints and each day's steps are private, stay on the phone and are
+  excluded from Android backup. The only copy that leaves is the opt-in WebDAV backup to the owner's
   server (every database except photos and videos).
 - A book can make its bills public from a given date (by bill date); each bill can
   override that. A public bill publishes only its kind, amount, currency, category and
