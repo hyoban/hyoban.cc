@@ -51,6 +51,7 @@ needs Chromium's Region Capture).
         count: 2,
         firstYear: 2026,
         months: ['2026-05', '2024-10'],
+        monthCounts: [1, 1], // posts in each of months; getPlaceMarkers fills it
         years: [2026, 2024],
         color: '#3b82f6',
       },
@@ -272,6 +273,9 @@ A year link narrows the map to that year:
 
 - Only places with Moments then stay; the others step back to gray dots. Only trips under way
   then stay, on the map and in the trip list, framed beside `data-trip-map-moments`.
+- A place that stays is counted and coloured by its Moments then alone: in the period's year's
+  colour, its drawer listing only them. Mark each post in a place's fragment with
+  `data-trip-map-date="<date key>"` so the drawer can hide the rest.
 - Pressing it again (or from one of its months), a `-year-clear` button, the Moments' close
   button or Esc shows everything again. The `-year-clear` button, and the `<li>` holding it,
   shows only while a period is picked.

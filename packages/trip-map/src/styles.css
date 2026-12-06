@@ -242,6 +242,11 @@
   transform: translateX(-50%);
 }
 
+/* A Moment or check-in in a place's drawer outside the period picked. */
+[data-trip-map-date][hidden] {
+  display: none;
+}
+
 .trip-map-pin-label[hidden] {
   display: none;
 }

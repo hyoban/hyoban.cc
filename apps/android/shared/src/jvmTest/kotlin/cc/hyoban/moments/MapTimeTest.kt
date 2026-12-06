@@ -70,6 +70,19 @@ class MapTimeTest {
     }
 
     @Test
+    fun aTimeShowsPlacesByTheirRecordsInIt() {
+        // In 2024 the hill is counted and coloured by its check-in then, not its Moment of 2021.
+        val kept = keptIn({ MapTime.Year(2024) }, places, trips, stops = true, today)
+        val shown = kept.placesIn(places).associateBy { it.id }
+        assertEquals(2024, shown.getValue("hill").firstYear)
+        assertEquals(1, shown.getValue("hill").count)
+        assertEquals(setOf(2024), shown.getValue("hill").years)
+        // A place the time leaves off stays as it was, for the map to leave out.
+        assertEquals(places.single { it.id == "cafe" }, shown.getValue("cafe"))
+        assertEquals(places, keptIn({ MapTime.All }, places, trips, stops = true, today).placesIn(places))
+    }
+
+    @Test
     fun checkinsNotCountedKeepNothingByThem() {
         val kept = keptIn({ if (it == TimedLayer.PLACES) MapTime.Year(2024) else MapTime.All }, places, trips, stops = false, today)
         assertEquals(setOf("lake"), kept.places)

@@ -16,7 +16,7 @@ const dayLabel = `${year}/${month}/${day} ${weekdayFormatter.format(new Date(`${
 
 <!-- A check-in in its place's drawer: one quiet line, the day and time it was there and
      the venue by its name, among the place's Moments. -->
-<article class="checkin-entry">
+<article class="checkin-entry" data-trip-map-date={placeLink ? undefined : checkin.dateKey}>
   <span class="i-lucide-map-pin-check-inside" aria-hidden="true" />
   <span class="sr-only">签到</span>
   <time datetime={checkin.occurredAt}>{dayLabel}{checkin.occurredLabel && ` ${checkin.occurredLabel}`}</time>

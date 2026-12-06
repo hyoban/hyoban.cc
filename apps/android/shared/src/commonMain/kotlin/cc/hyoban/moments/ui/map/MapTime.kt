@@ -287,12 +287,24 @@ private fun TimeChoice(words: String, chosen: Boolean, tag: String, onClick: () 
  */
 class AtlasKept(
     val places: Set<String>?,
+    /**
+     * The places kept, each as the time sees it: counted, and coloured by its first year, by its
+     * records in the time alone, so nothing of another time shows. Null with [places].
+     */
+    val timed: List<MapPlace>?,
+    /** The days of the places' Moments and of their stops (check-ins); null where all are kept. */
+    val placeDays: ClosedRange<LocalDate>?,
+    val stopDays: ClosedRange<LocalDate>?,
     val trips: Set<String>?,
     /** The routes' days, which the possible trips are kept by too. */
     val routeDays: ClosedRange<LocalDate>?,
     val photoDays: ClosedRange<LocalDate>?,
     val fogPlaces: List<MapPlace>,
-)
+) {
+    /** [all] with the places kept as the time sees them; [all] itself while every place is kept. */
+    fun placesIn(all: List<MapPlace>): List<MapPlace> =
+        timed?.associateBy { it.id }?.let { timed -> all.map { timed[it.id] ?: it } } ?: all
+}
 
 fun keptIn(
     timeOf: (TimedLayer) -> MapTime,
@@ -312,8 +324,18 @@ fun keptIn(
     val stopDays = timeOf(TimedLayer.STOPS).days(today)
     val routeDays = timeOf(TimedLayer.ROUTES).days(today)
     val fogDays = timeOf(TimedLayer.FOG).days(today)
+    val whole = (placeDays == null || !moments) && (stopDays == null || !stops)
+    val timed = if (whole) null else keep(moments, placeDays, stopDays).map { place ->
+        val days = place.momentDays.filter { placeDays == null || it in placeDays } +
+            (if (stops) place.stopDays.filter { stopDays == null || it in stopDays } else emptyList())
+        val years = days.map { it.year }
+        place.copy(count = days.size, firstYear = years.min(), years = years.toSet())
+    }
     return AtlasKept(
-        places = if ((placeDays == null || !moments) && (stopDays == null || !stops)) null else keep(moments, placeDays, stopDays).mapTo(HashSet()) { it.id },
+        places = timed?.mapTo(HashSet()) { it.id },
+        timed = timed,
+        placeDays = placeDays,
+        stopDays = stopDays,
         trips = routeDays?.let { range ->
             val spans = trips.map { Triple(it.id, it.start, it.end) } + rides.map { Triple(it.id, it.start, it.end) }
             spans.filter { (_, start, end) -> dayOf(start) <= range.endInclusive && dayOf(end) >= range.start }.mapTo(HashSet()) { it.first }

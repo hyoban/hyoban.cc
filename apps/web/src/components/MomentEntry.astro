@@ -18,7 +18,10 @@ interface Props {
   priorityMedia?: string | undefined
   /** The Moment a shared link names, set off from the rest of its day. */
   shared?: boolean
-  /** Leaves out one of the places: the one whose drawer the Moment shows in. */
+  /**
+   * Leaves out one of the places: the one whose drawer the Moment shows in, which hides it
+   * by its day (`data-trip-map-date`) outside the period the map is narrowed to.
+   */
   exceptLocation?: string
   showLocation?: boolean
   /** Links the trip the Moment is a stop of, picked in the trip list; off beside the trip's own link. */
@@ -65,6 +68,7 @@ function formatDay(dateKey: string) {
   class:list={['moment-entry', { 'moment-entry--shared': shared }]}
   data-moment-shared={shared ? '' : undefined}
   data-trip-map-stop-entry={stopEntry}
+  data-trip-map-date={exceptLocation ? moment.dateKey : undefined}
 >
   <!-- One line: the date, the time and the share button whole, and the places cut short
        when the column is too narrow for them. -->

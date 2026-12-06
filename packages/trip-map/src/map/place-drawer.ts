@@ -1,5 +1,6 @@
 import type { MapElements } from '../elements.ts'
 import { t, type Messages } from '../messages.ts'
+import { isInPeriod, type Period } from './period.ts'
 import type { PlaceMarker } from './place-markers.ts'
 import { createSheet, type Sheet } from './sheet.ts'
 
@@ -16,6 +17,7 @@ export type PlaceDrawer = ReturnType<typeof createPlaceDrawer>
 export function createPlaceDrawer({
   createLightboxMedia,
   elements,
+  getPeriod,
   getPlaceUrl,
   narrow,
   messages,
@@ -31,6 +33,8 @@ export function createPlaceDrawer({
     | ((dialog: HTMLDialogElement, signal: AbortSignal) => LightboxMedia)
     | undefined
   elements: MapElements
+  /** The year or month the map is narrowed to: the drawer shows only its Moments then. */
+  getPeriod: () => Period | undefined
   getPlaceUrl: (id: string) => string
   /** Whether the screen is a phone's, where the drawer comes up from the bottom. */
   narrow: MediaQueryList
@@ -156,9 +160,19 @@ export function createPlaceDrawer({
     } else {
       template.innerHTML = text
       drawerContent.replaceChildren(template.content)
+      keepPeriod()
     }
 
     drawerContent.removeAttribute('aria-busy')
+  }
+
+  /** Hides the Moments and check-ins outside the period picked, or shows them all again. */
+  function keepPeriod() {
+    const period = getPeriod()
+
+    for (const entry of drawerContent.querySelectorAll<HTMLElement>('[data-trip-map-date]')) {
+      entry.hidden = period !== undefined && !isInPeriod(entry.dataset.tripMapDate ?? '', period)
+    }
   }
 
   /** The place's totals, each of its years a button narrowing the map to that year. */
@@ -341,6 +355,15 @@ export function createPlaceDrawer({
     },
     load,
     open,
+    /** The open place again, as the period now picked sees it. */
+    refresh(place: PlaceMarker) {
+      if (!shown || activeId !== place.id) {
+        return
+      }
+
+      setEyebrow(place)
+      keepPeriod()
+    },
     /** The drawer it is, for one to open over it. */
     sheet,
     /** Remembers what to put focus back on; set before a place opens from the URL. */

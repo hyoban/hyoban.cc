@@ -304,6 +304,7 @@ export function createTripMap(options: TripMapOptions): TripMap {
   const drawer = createPlaceDrawer({
     createLightboxMedia: options.createLightboxMedia,
     elements,
+    getPeriod: () => markers.period,
     getPlaceUrl: urls.getPlaceUrl,
     narrow,
     messages,
@@ -840,8 +841,12 @@ export function createTripMap(options: TripMapOptions): TripMap {
       clearItem.hidden = next === undefined
     }
 
+    const openPlace = drawer.activeId ? markers.getPlace(drawer.activeId) : undefined
+
     if (drawer.activeId && !markers.isShown(drawer.activeId)) {
       requestSelectionClose()
+    } else if (openPlace) {
+      drawer.refresh(openPlace)
     }
 
     syncPeriodUrl()

@@ -25,3 +25,43 @@ export function overlapsPeriod(start: string, end: string, period: Period) {
 
   return start.slice(0, key.length) <= key && end.slice(0, key.length) >= key
 }
+
+/**
+ * A place as a period sees it, with Moments then: counted, and in the colour of its year
+ * (`yearColor`), by those Moments alone, so nothing of another time shows. Any other place
+ * as it is.
+ */
+export function getPlaceInPeriod<
+  Place extends Readonly<{
+    color: string
+    count: number
+    firstYear: number
+    monthCounts?: readonly number[] | undefined
+    months: readonly string[]
+    years: readonly number[]
+  }>,
+>(
+  place: Place,
+  period: Period | undefined,
+  yearColor: (year: number) => string | undefined,
+): Place {
+  if (!period) {
+    return place
+  }
+
+  const count = place.months.reduce(
+    (total, month, index) =>
+      isInPeriod(month, period) ? total + (place.monthCounts?.[index] ?? 1) : total,
+    0,
+  )
+
+  return count === 0
+    ? place
+    : {
+        ...place,
+        color: yearColor(period.year) ?? place.color,
+        count,
+        firstYear: period.year,
+        years: [period.year],
+      }
+}

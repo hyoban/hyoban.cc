@@ -182,6 +182,9 @@ in `apps/android`, also read [its guide](apps/android/AGENTS.md).
   place, routes in their year's color) match on Web and App; change both together. Both can
   turn places' photos off (地点照片), drawing every place as a balloon, as a check-in is, gathering
   into stacks only where packed tighter (radius 28 rather than 40).
+- Narrowed to a time (the app's layer times, the site's year or month), a place shows only
+  that time: coloured by its first year then, counted and listed (sheet, drawer) by its
+  records then alone. Nothing of another time shows.
 - App-only: per-layer time filtering in its layers menu, the 照片 switch (相册 photos at
   their locations), and footprints. The site keeps a year picker in its legend.
 - Lines never get thicker: a route keeps one width when raised, zoomed or played back. A

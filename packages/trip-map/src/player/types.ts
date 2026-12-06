@@ -48,6 +48,8 @@ export type PlaceMarker = {
   detail?: string | undefined
   /** The months it has posts in (`2025-06`), newest first. */
   months: string[]
+  /** How many posts each of `months` has, in the same order; without it, a month counts as one. */
+  monthCounts?: number[] | undefined
   /** The years it has posts in, newest first. */
   years: number[]
   /** What sort of place it is (`cafe`, `station`), for the icon on its pin. */

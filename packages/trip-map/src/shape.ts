@@ -300,23 +300,33 @@ export function getPlaceMarkers(
   groups: readonly PlaceGroup[],
   yearColor: (year: number) => string,
 ): PlaceMarker[] {
-  return groups.map((group) => ({
-    color: yearColor(group.firstYear),
-    count: group.moments.length,
-    id: group.id,
-    firstYear: group.firstYear,
-    latitude: group.location.latitude,
-    longitude: group.location.longitude,
-    name: group.location.name,
-    // Newest first, for narrowing the map to a month.
-    months: [...new Set(group.moments.map((moment) => moment.dateKey.slice(0, 7)))].sort(
-      (first, second) => second.localeCompare(first),
-    ),
-    // Newest first, for the drawer's line of totals.
-    years: [...new Set(group.moments.map((moment) => getYear(moment.dateKey)))].sort(
-      (first, second) => second - first,
-    ),
-  }))
+  return groups.map((group) => {
+    // Newest first, for narrowing the map to a month and counting it then.
+    const months = new Map<string, number>()
+
+    for (const moment of group.moments) {
+      const month = moment.dateKey.slice(0, 7)
+      months.set(month, (months.get(month) ?? 0) + 1)
+    }
+
+    const sorted = [...months].sort(([first], [second]) => second.localeCompare(first))
+
+    return {
+      color: yearColor(group.firstYear),
+      count: group.moments.length,
+      id: group.id,
+      firstYear: group.firstYear,
+      latitude: group.location.latitude,
+      longitude: group.location.longitude,
+      name: group.location.name,
+      months: sorted.map(([month]) => month),
+      monthCounts: sorted.map(([, count]) => count),
+      // Newest first, for the drawer's line of totals.
+      years: [...new Set(group.moments.map((moment) => getYear(moment.dateKey)))].sort(
+        (first, second) => second - first,
+      ),
+    }
+  })
 }
 
 /** The totals a screenshot of the map puts in its header. */

@@ -420,8 +420,10 @@ private fun MapContent(
     val layers = atlasLayers(settings, footprints = footprintsOn, toggleFog = toggleFog)
 
     // With 地点 off, only the check-ins' places, and the one open; with 地点照片 off, balloons.
-    val drawnPlaces = remember(mapPlaces, settings.mapPlaces, settings.mapPlacePhotos, stopsOn, selected) {
-        layerPlaces(mapPlaces, settings.mapPlaces, stopsOn, selected, settings.mapPlacePhotos)
+    // In a time, each place as the time sees it: coloured and counted by its records there alone.
+    val timedPlaces = remember(mapPlaces, kept) { kept.placesIn(mapPlaces) }
+    val drawnPlaces = remember(timedPlaces, settings.mapPlaces, settings.mapPlacePhotos, stopsOn, selected) {
+        layerPlaces(timedPlaces, settings.mapPlaces, stopsOn, selected, settings.mapPlacePhotos)
     }
     val sheetState = rememberStandardBottomSheetState(initialValue = SheetValue.PartiallyExpanded, skipHiddenState = false)
     var screenHeight by remember { mutableIntStateOf(0) }
@@ -429,7 +431,7 @@ private fun MapContent(
     val statusTop = WindowInsets.statusBars.getTop(density)
     Box(modifier.fillMaxSize().onSizeChanged { screenHeight = it.height }) {
         SharedAtlasMap(
-            drawnPlaces ?: mapPlaces,
+            drawnPlaces ?: timedPlaces,
             colors,
             mapRoutes,
             selected,
@@ -615,8 +617,13 @@ private fun MapContent(
                 },
             )
         } else {
-            val here = byPlace[id].orEmpty()
-            val visits = stopsByPlace[id].orEmpty()
+            // Only the records in the time, as the map counts them.
+            val here = remember(byPlace, id, kept.placeDays) {
+                byPlace[id].orEmpty().filter { moment -> kept.placeDays?.let { dayOf(moment.occurredAt) in it } != false }
+            }
+            val visits = remember(stopsByPlace, id, kept.stopDays) {
+                stopsByPlace[id].orEmpty().filter { stop -> kept.stopDays?.let { dayOf(stop.at) in it } != false }
+            }
             val years = remember(here, visits) { (here.map { yearOf(it.occurredAt) } + visits.map { yearOf(it.at) }).distinct().sortedDescending() }
             PlaceSheet(
                 place, id, here, visits, years, colors, places, container.mediaUrls,

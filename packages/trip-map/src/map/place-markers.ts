@@ -4,7 +4,7 @@ import { getIconBody, getPlaceKindIcon } from '../icons.ts'
 import { t, type Messages } from '../messages.ts'
 import { createPopupContent, MAP_POPUP_CLASS } from '../player/dom.ts'
 import type { PlaceMarker } from '../player/types.ts'
-import { isInPeriod, type Period } from './period.ts'
+import { getPlaceInPeriod, isInPeriod, type Period } from './period.ts'
 import { getFramingPitch, getMapPitch } from './basemap.ts'
 import type { ScreenshotPlace } from './screenshot.ts'
 import {
@@ -129,7 +129,7 @@ export function createPlaceMarkers({
   let places = photosShown ? givenPlaces : withoutPhotos(givenPlaces)
   let placesById = new Map(places.map((place) => [place.id, place]))
   // A cluster takes the colour of its latest year, like a place does.
-  const yearColors = new Map(places.map((place) => [place.firstYear, place.color]))
+  const yearColors = new Map(givenPlaces.map((place) => [place.firstYear, place.color]))
   const markers = new Map<string, MarkerEntry>()
   const clusterMarkers = new Map<number, ClusterMarkerEntry>()
   // The places outside the period picked, left on the map as gray dots near the view.
@@ -1018,6 +1018,31 @@ export function createPlaceMarkers({
 
   createMarkers()
 
+  /**
+   * The places drawn anew: as photos or balloons, and in a period each with Moments then
+   * counted and coloured by those alone, so no other year's colour shows.
+   */
+  function rebuild() {
+    const drawn = photosShown ? givenPlaces : withoutPhotos(givenPlaces)
+    places = drawn.map((place) => getPlaceInPeriod(place, period, (year) => yearColors.get(year)))
+    placesById = new Map(places.map((place) => [place.id, place]))
+
+    for (const marker of markers.values()) {
+      marker.popup.remove()
+      marker.marker.remove()
+    }
+
+    markers.clear()
+    clearClusterMarkers()
+    createMarkers()
+
+    for (const [id, marker] of markers) {
+      marker.button.setAttribute('aria-pressed', String(id === pressedId))
+    }
+
+    refilter()
+  }
+
   return {
     destroy() {
       for (const marker of markers.values()) {
@@ -1085,23 +1110,7 @@ export function createPlaceMarkers({
       }
 
       photosShown = shown
-      places = shown ? givenPlaces : withoutPhotos(givenPlaces)
-      placesById = new Map(places.map((place) => [place.id, place]))
-
-      for (const marker of markers.values()) {
-        marker.popup.remove()
-        marker.marker.remove()
-      }
-
-      markers.clear()
-      clearClusterMarkers()
-      createMarkers()
-
-      for (const [id, marker] of markers) {
-        marker.button.setAttribute('aria-pressed', String(id === pressedId))
-      }
-
-      refilter()
+      rebuild()
     },
     sync,
     get period() {
@@ -1113,7 +1122,7 @@ export function createPlaceMarkers({
      */
     setPeriod(next: Period | undefined) {
       period = next
-      refilter()
+      rebuild()
     },
     /** Leaves only a trip's own places on the map, or every place again. */
     setTripPlaces(next: readonly string[] | undefined) {
