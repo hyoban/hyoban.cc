@@ -358,6 +358,8 @@ passed on a copy.
   shows 没有改动. `PartDiffsTest` fails for a spec part without one.
 - The phone stores every record it writes or changes as the entry it will publish
   (`changedEntries`); Moments are derived from entries. Don't bring back a separate Moment store.
+- Footprint gaps are bridged only by straight lines worked out on the phone, never by a
+  router or any request: footprint coordinates don't leave the phone for it.
 - Ledger and footprints follow the shared privacy rules and publish only through 全部发布
   (`data/store/Outside.kt`). Their only other requests: exchange rates on request, Photon naming
   a footprint point for a bill (`footprints/BillPlaces`, point only), the place picker naming a

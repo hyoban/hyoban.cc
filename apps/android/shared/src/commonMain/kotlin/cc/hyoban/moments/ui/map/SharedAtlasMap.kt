@@ -189,6 +189,8 @@ data class AtlasFootprints(
     val focus: LongRange? = null,
     /** While recording, the line's last point to the newest fix still unconfirmed. */
     val tail: List<TrackPoint> = emptyList(),
+    /** Gaps a vehicle went through unseen, drawn straight and dashed as inferred. */
+    val bridges: List<List<TrackPoint>> = emptyList(),
 ) {
     val points get() = lines.flatMap(AtlasFootprintLine::points) + stays + tail
 }
@@ -621,6 +623,7 @@ fun SharedAtlasMap(
     val driveGeoJson = remember(footprints.lines) { footprintsOf(AtlasFootprintMode.DRIVE) }
     val cycleGeoJson = remember(footprints.lines) { footprintsOf(AtlasFootprintMode.CYCLE) }
     val walkGeoJson = remember(footprints.lines) { footprintsOf(AtlasFootprintMode.WALK) }
+    val bridgeGeoJson = remember(footprints.bridges, footprintSpan) { footprintFeatures(footprints.bridges, footprintSpan.first, footprintSpan.second) }
     val endGeoJson = remember(footprints) { pointsData(footprints.ends) }
     val tailGeoJson = remember(footprints.tail) {
         GeoJsonData.Features(FeatureCollection(listOfNotNull(footprints.tail.takeIf { it.size >= 2 }?.let { tail ->
@@ -788,6 +791,7 @@ fun SharedAtlasMap(
         val drives = rememberGeoJsonSource(driveGeoJson)
         val cycles = rememberGeoJsonSource(cycleGeoJson)
         val walks = rememberGeoJsonSource(walkGeoJson)
+        val bridges = rememberGeoJsonSource(bridgeGeoJson)
         val ends = rememberGeoJsonSource(endGeoJson)
         val tail = rememberGeoJsonSource(tailGeoJson)
         val stays = rememberGeoJsonSource(stayGeoJson)
@@ -942,6 +946,7 @@ fun SharedAtlasMap(
             LineLayer("shared-footprint-drives", drives, color = footprintColor, opacity = footprintOpacity, width = const(2.dp), cap = const(LineCap.Round), join = const(LineJoin.Round), onClick = footprintClick, hitPadding = 22.dp)
             LineLayer("shared-footprint-cycles", cycles, color = footprintColor, opacity = footprintOpacity, width = const(1.5.dp), cap = const(LineCap.Round), join = const(LineJoin.Round), onClick = footprintClick, hitPadding = 22.dp)
             LineLayer("shared-footprint-walks", walks, color = footprintColor, opacity = footprintOpacity, width = const(2.5.dp), cap = const(LineCap.Round), join = const(LineJoin.Round), dasharray = const(listOf(0, 2)), onClick = footprintClick, hitPadding = 22.dp)
+            LineLayer("shared-footprint-bridges", bridges, color = footprintColor, opacity = footprintOpacity, width = const(2.dp), cap = const(LineCap.Butt), join = const(LineJoin.Round), dasharray = const(listOf(2, 2)), onClick = footprintClick, hitPadding = 22.dp)
             LineLayer("shared-footprint-tail", tail, color = const(ink), opacity = const(if (focus == null) FootprintTailOpacity else FootprintUnfocused * FootprintTailOpacity), width = const(2.dp), cap = const(LineCap.Round), join = const(LineJoin.Round))
             CircleLayer("shared-footprint-ends", ends, radius = const(4.dp), color = const(ink), strokeWidth = const(1.5.dp), strokeColor = const(ring), onClick = footprintClick, hitPadding = 22.dp)
             CircleLayer("shared-footprint-stays", stays, radius = const(5.dp), color = const(ring), strokeWidth = const(2.5.dp), strokeColor = const(ink), onClick = stayClick, hitPadding = 22.dp)

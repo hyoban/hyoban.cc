@@ -74,6 +74,7 @@ object FootprintsPlugin : Plugin, MapOverlay {
                 ends = state.drawing.ends,
                 stays = state.drawing.stays,
                 tail = state.drawing.tail,
+                bridges = state.drawing.bridges,
             )
         }
         content(AtlasFootprintsOnMap(

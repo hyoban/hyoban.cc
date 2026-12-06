@@ -59,6 +59,40 @@ class TrackPartsTest {
         assertEquals(listOf(TravelMode.DRIVE), drawing.lines.map { it.first }.distinct())
     }
 
+    /** Refined points of one recording, the drive broken by a gap of [gapSeconds] covered at [kmh]. */
+    private fun tunnel(gapSeconds: Int, kmh: Double, exitKmh: Double = 60.0): List<TrackPoint> {
+        val before = leg(0, 300, 60.0).map { it.copy(segment = "r:refined:1") }
+        val start = before.last().time + gapSeconds * 1000L
+        val after = leg(start, 300, exitKmh, before.last().longitudeMetres() + kmh / 3.6 * gapSeconds).map { it.copy(segment = "r:refined:2") }
+        return before + after
+    }
+
+    @Test fun aDriveThroughATunnelIsBridgedStraight() {
+        val points = tunnel(120, 60.0)
+        val drawing = footprintDrawing(points, trackParts(points))
+        val bridge = drawing.bridges.single()
+        assertEquals(listOf(points[60].time, points[61].time), bridge.map { it.time })
+        assertTrue(drawing.ends.none { it.time == points[60].time || it.time == points[61].time })
+    }
+
+    @Test fun aFadingSkyBeforeTheTunnelStillBridges() {
+        // The receiver guesses on into the tunnel, its speed error climbing past trust.
+        val points = tunnel(120, 60.0).mapIndexed { i, p -> if (i in 54..60) p.copy(speedAccuracy = 3.0 + (i - 54) * 5) else p }
+        assertEquals(1, footprintDrawing(points, emptyList()).bridges.size)
+        // With no trusted speed in the last minute before it, the gap stays open.
+        val untrusted = tunnel(120, 60.0).mapIndexed { i, p -> if (i in 47..60) p.copy(speedAccuracy = 10.0) else p }
+        assertTrue(footprintDrawing(untrusted, emptyList()).bridges.isEmpty())
+    }
+
+    @Test fun onlyAGapTheSpeedsExplainIsBridged() {
+        // Too long, a stop inside, walking out, or another recording: the line stays broken.
+        assertTrue(footprintDrawing(tunnel(20 * 60, 60.0), emptyList()).bridges.isEmpty())
+        assertTrue(footprintDrawing(tunnel(300, 10.0), emptyList()).bridges.isEmpty())
+        assertTrue(footprintDrawing(tunnel(120, 5.0, exitKmh = 5.0), emptyList()).bridges.isEmpty())
+        val paused = tunnel(120, 60.0).mapIndexed { i, p -> if (i > 60) p.copy(segment = "s:refined:2") else p }
+        assertTrue(footprintDrawing(paused, emptyList()).bridges.isEmpty())
+    }
+
     private fun TrackPoint.longitudeMetres() = (longitude - 121.0) * 95_000
 
     @Test fun anActivityTellsADriveFromARideAtTheSameSpeed() {

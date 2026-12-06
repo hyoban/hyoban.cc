@@ -176,6 +176,10 @@ synced or published; they leave the phone only in the WebDAV backup.
   `TrackParts` splits it into stays and moves (walk, ride, drive). A stay begins and ends where
   the fixes' speeds go still, so walking in and out is a move. A stay can be kept as a
   place or a check-in.
+- A gap a vehicle went through unseen (a tunnel: one recording, at most 15 minutes, a trusted
+  vehicle speed within a minute on each side, and a straight-line pace those speeds allow) is
+  drawn as a straight dashed line, inferred (`bridgeable` in `footprints/TrackParts`). It is
+  only drawn: never stored, measured or exported, and no router is asked.
 - 连接自动控制 starts and pauses recording by chosen Wi-Fi networks and Bluetooth devices.
   It acts on changes, not on what it finds at startup, except that a recording a connection
   started is paused when the connections now say pause (a pause missed while the process was

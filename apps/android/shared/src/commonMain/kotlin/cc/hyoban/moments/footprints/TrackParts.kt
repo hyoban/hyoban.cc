@@ -2,6 +2,7 @@ package cc.hyoban.moments.footprints
 
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 
 /** How a move went, told from its speeds alone: the samples carry no activity. */
 enum class TravelMode { WALK, CYCLE, DRIVE }
@@ -39,6 +40,8 @@ data class FootprintDrawing(
     val stays: List<TrackPoint> = emptyList(),
     /** While recording, the line's last point to the newest fix still unconfirmed, drawn pale. */
     val tail: List<TrackPoint> = emptyList(),
+    /** Straight lines over gaps a vehicle went through unseen (a tunnel), each its two ends: inferred, drawn dashed. */
+    val bridges: List<List<TrackPoint>> = emptyList(),
 ) {
     val points get() = lines.flatMap { it.second } + stays + tail
 }
@@ -48,10 +51,39 @@ fun footprintDrawing(points: List<TrackPoint>, parts: List<TrackPart>, tail: Lis
     val lines = parts.filterIsInstance<TrackMove>().flatMap { move -> trackSegments(move.points).filter { it.size > 1 }.map { move.mode to it } }
     // A stay's marker stands for the breaks around it; ends elsewhere show where the line was lost.
     // The line's end that the tail goes on from is not lost.
-    val ends = trackSegments(points).flatMap { listOf(it.first(), it.last()).distinct() }
+    val segments = trackSegments(points)
+    val bridges = segments.zipWithNext { a, b -> listOf(a.last(), b.first()).takeIf { bridgeable(a, b) } }.filterNotNull()
+    val bridged = bridges.flatten().mapTo(HashSet()) { it.time }
+    val ends = segments.flatMap { listOf(it.first(), it.last()).distinct() }
         .filter { end -> stays.none { distanceMetres(it, end) <= 2 * STAY_RADIUS_M } }
         .filter { end -> tail.firstOrNull()?.time != end.time }
-    return FootprintDrawing(lines, ends, stays, tail)
+        .filter { end -> end.time !in bridged }
+    return FootprintDrawing(lines, ends, stays, tail, bridges)
+}
+
+/**
+ * Whether the line lost between the segment [before] and the one [after] it can be drawn straight
+ * across as inferred: one recording, gone quiet no longer than [BRIDGE_MAX_MS], moving at vehicle
+ * speed on both sides of the gap, and covering the straight distance at a pace those speeds allow.
+ * Only drawn: never stored, measured or exported, and nothing is asked of a router.
+ */
+internal fun bridgeable(before: List<TrackPoint>, after: List<TrackPoint>): Boolean {
+    val a = before.last()
+    val b = after.first()
+    if (a.segment.substringBefore(":refined:") != b.segment.substringBefore(":refined:")) return false
+    val gap = b.time - a.time
+    if (gap <= TRACK_GAP_MS || gap > BRIDGE_MAX_MS) return false
+    if (a.accuracy > MAX_TRACK_ACCURACY || b.accuracy > MAX_TRACK_ACCURACY) return false
+    // As the sky fades into a tunnel the receiver keeps guessing, its speed error climbing past
+    // trust: the speed on each side is the nearest trusted one within [BRIDGE_SPEED_WINDOW_MS].
+    val into = before.asReversed().asSequence().takeWhile { a.time - it.time <= BRIDGE_SPEED_WINDOW_MS }
+        .firstNotNullOfOrNull(::trustedSpeed) ?: return false
+    val out = after.asSequence().takeWhile { it.time - b.time <= BRIDGE_SPEED_WINDOW_MS }
+        .firstNotNullOfOrNull(::trustedSpeed) ?: return false
+    if (into < BRIDGE_MIN_SPEED || out < BRIDGE_MIN_SPEED) return false
+    // The straight line is shorter than the way taken; much shorter means a stop or a detour.
+    val pace = distanceMetres(a, b) / (gap / 1000.0)
+    return pace >= BRIDGE_MIN_PACE * min(into, out) && pace <= BRIDGE_MAX_PACE * max(into, out)
 }
 
 /**
@@ -250,3 +282,10 @@ private const val CYCLE_AVERAGE = 8 / 3.6
 private const val CYCLE_TOP = 14 / 3.6
 private const val CAR_PARK_TOP = 25 / 3.6
 private const val RIDE_LIMIT = 35 / 3.6
+
+private const val BRIDGE_MAX_MS = 15 * 60_000L
+/** 18 km/h: walking into a metro station or a car park is not bridged. */
+private const val BRIDGE_MIN_SPEED = 5.0
+private const val BRIDGE_SPEED_WINDOW_MS = 60_000L
+private const val BRIDGE_MIN_PACE = 0.5
+private const val BRIDGE_MAX_PACE = 1.3
