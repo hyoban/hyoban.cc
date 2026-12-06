@@ -298,16 +298,19 @@ sealed interface BadgeKind {
 }
 
 /**
- * The design's MediaBadge: the small label on a tile saying what it holds, a live photo's icon and
- * 实况, a video's play icon and its length (视频 where that isn't known), or RAW, on a scrim, 20 high.
+ * The design's MediaBadge: the small label on a tile saying what it holds, a live photo's icon
+ * alone in a circle, a video's play icon and its length (视频 where that isn't known), or RAW, on
+ * a scrim, 20 high.
  * It is read with the tile it is on, so a screen reader skips it.
  */
 @Composable
 fun MediaBadge(kind: BadgeKind, modifier: Modifier = Modifier) {
+    val iconOnly = kind == BadgeKind.Live
     Row(
-        modifier.height(20.dp).clip(CircleShape).background(MediaOverlay.control).padding(horizontal = 6.dp).clearAndSetSemantics {},
+        modifier.then(if (iconOnly) Modifier.size(20.dp) else Modifier.height(20.dp)).clip(CircleShape).background(MediaOverlay.control)
+            .padding(horizontal = if (iconOnly) 0.dp else 6.dp).clearAndSetSemantics {},
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.xs),
+        horizontalArrangement = if (iconOnly) Arrangement.Center else Arrangement.spacedBy(Space.xs),
     ) {
         val icon = when (kind) {
             BadgeKind.Live -> AppIcons.Live
@@ -316,11 +319,11 @@ fun MediaBadge(kind: BadgeKind, modifier: Modifier = Modifier) {
         }
         icon?.let { Icon(it, contentDescription = null, tint = MediaOverlay.content, modifier = Modifier.size(12.dp)) }
         val words = when (kind) {
-            BadgeKind.Live -> stringResource(Res.string.label_live)
+            BadgeKind.Live -> null
             is BadgeKind.Video -> kind.millis?.let(::formatClock) ?: stringResource(Res.string.media_video)
             BadgeKind.Raw -> "RAW"
         }
-        Text(words, color = MediaOverlay.content, style = AppTheme.typography.caption)
+        words?.let { Text(it, color = MediaOverlay.content, style = AppTheme.typography.caption) }
     }
 }
 

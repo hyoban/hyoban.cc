@@ -8,6 +8,9 @@ import cc.hyoban.moments.res.*
 import cc.hyoban.moments.data.local.MotionPhotos
 import android.app.Activity
 import android.content.Context
+import android.graphics.Bitmap
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.ImageBitmap
 import android.net.Uri
 import android.provider.MediaStore
@@ -267,6 +270,27 @@ private val GALLERY_FACETS = setOf(Facet.KIND, Facet.TIME)
 /** The gallery's thumbnails, by the media store's id, shared by the grid and the viewer. */
 private val localThumbs = LruCache<String, ImageBitmap>(300)
 
+/**
+ * The thumbnail cut to [item]'s own shape where the two differ: the media store may hand back the
+ * photo's EXIF thumbnail, which a camera such as the a7C II fits a 3:2 photo into 4:3 with black
+ * bars above and below.
+ */
+private fun Bitmap.inShapeOf(item: LocalItem): Bitmap {
+    val w = item.width ?: return this
+    val h = item.height ?: return this
+    if (width <= 0 || height <= 0) return this
+    val shape = w.toFloat() / h
+    val own = width.toFloat() / height
+    if (abs(own / shape - 1) < 0.03f) return this
+    return if (own > shape) {
+        val inner = (height * shape).roundToInt().coerceIn(1, width)
+        Bitmap.createBitmap(this, (width - inner) / 2, 0, inner, height)
+    } else {
+        val inner = (width / shape).roundToInt().coerceIn(1, height)
+        Bitmap.createBitmap(this, 0, (height - inner) / 2, width, inner)
+    }
+}
+
 internal data class GalleryPick(val item: LocalItem, override val source: GallerySource) : Pick {
     override val key get() = item.key
     override val day get() = item.day
@@ -279,7 +303,7 @@ internal data class GalleryPick(val item: LocalItem, override val source: Galler
     override fun cachedThumb(size: Int): ImageBitmap? = localThumbs.get("$key@$size")
 
     override suspend fun thumbnail(size: Int): ImageBitmap? = withContext(Dispatchers.IO) {
-        runCatching { source.context.contentResolver.loadThumbnail(item.uri, Size(size, size), null).asImageBitmap() }.getOrNull()
+        runCatching { source.context.contentResolver.loadThumbnail(item.uri, Size(size, size), null).inShapeOf(item).asImageBitmap() }.getOrNull()
     }?.also { localThumbs.put("$key@$size", it) }
 
     /** A video; else a motion photo where the media store says so, or until it has said. */
