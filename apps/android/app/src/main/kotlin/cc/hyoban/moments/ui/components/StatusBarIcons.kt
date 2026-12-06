@@ -6,6 +6,7 @@ import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import android.view.PixelCopy
 import android.view.ViewTreeObserver
 import androidx.compose.runtime.Composable
@@ -25,6 +26,12 @@ private const val SAMPLE_DELAY_MS = 120L
 
 /** The longest the strip goes unlooked at while frames keep coming, a scroll or what plays. */
 private const val SAMPLE_MAX_WAIT_MS = 1000L
+
+/**
+ * How long a copy may stay out before it counts as lost: a copy whose window's surface is
+ * replaced meanwhile may never answer, and waiting on it would leave the icons as they were for good.
+ */
+private const val COPY_TIMEOUT_MS = 500L
 
 // Dark icons over what is lighter than this, light icons over what is darker than that;
 // between the two they stay as they are, so a middling photo doesn't flip them back and forth.
@@ -56,14 +63,17 @@ fun AdaptiveStatusBarIcons() {
     DisposableEffect(view, window) {
         val controller = WindowCompat.getInsetsController(window, view)
         val handler = Handler(Looper.getMainLooper())
-        // Copied down to a few pixels, which PixelCopy scales to as it copies.
-        val strip = createBitmap(48, 2)
+        // Copied down to a few pixels, which PixelCopy scales to as it copies. Each copy gets its
+        // own, so one given up on can't write into the next.
+        var strip = createBitmap(48, 2)
         val pixels = IntArray(strip.width * strip.height)
         var scheduled = false
         // When the last frame was drawn, and the first since the strip was last looked at.
         var lastDrawn = 0L
         var firstDrawn = 0L
         var copying = false
+        // Which copy is out: an answer to an earlier one, given up on, is let go.
+        var copyId = 0
         // A sample that came while a copy was still out: the copy shows an older frame, so look again.
         var again = false
         var stopped = false
@@ -101,18 +111,43 @@ fun AdaptiveStatusBarIcons() {
                 return@Runnable
             }
             copying = true
+            val id = ++copyId
+            val target = createBitmap(strip.width, strip.height)
+
+            // Once a copy is over, answered or given up on: look again if frames came meanwhile,
+            // or if it was lost, as nothing else would until something is drawn.
+            fun done(retry: Boolean) {
+                copying = false
+                if (stopped) return
+                if ((again || retry) && !scheduled) {
+                    again = false
+                    scheduled = true
+                    firstDrawn = SystemClock.uptimeMillis()
+                    handler.postDelayed(sample, if (retry) SAMPLE_DELAY_MS else 0)
+                }
+            }
+
+            val lost = Runnable {
+                if (copying && copyId == id) {
+                    Log.w("Moments", "Status bar copy got no answer in ${COPY_TIMEOUT_MS}ms")
+                    copyId++
+                    done(retry = true)
+                }
+            }
             try {
-                PixelCopy.request(window, Rect(0, 0, view.width, bar), strip, { result ->
-                    copying = false
-                    if (stopped) return@request
-                    if (result == PixelCopy.SUCCESS) apply()
-                    if (again && !scheduled) {
-                        again = false
-                        scheduled = true
-                        firstDrawn = SystemClock.uptimeMillis()
-                        handler.post(sample)
+                PixelCopy.request(window, Rect(0, 0, view.width, bar), target, { result ->
+                    if (copyId != id) return@request
+                    handler.removeCallbacks(lost)
+                    val copied = result == PixelCopy.SUCCESS
+                    if (copied && !stopped) {
+                        strip = target
+                        apply()
+                    } else if (!copied) {
+                        Log.w("Moments", "Status bar copy failed: $result")
                     }
+                    done(retry = false)
                 }, handler)
+                handler.postDelayed(lost, COPY_TIMEOUT_MS)
             } catch (_: IllegalArgumentException) {
                 // The window has no surface yet, or no longer.
                 copying = false
@@ -129,7 +164,7 @@ fun AdaptiveStatusBarIcons() {
         view.viewTreeObserver.addOnDrawListener(drawn)
         onDispose {
             stopped = true
-            handler.removeCallbacks(sample)
+            handler.removeCallbacksAndMessages(null)
             if (view.viewTreeObserver.isAlive) view.viewTreeObserver.removeOnDrawListener(drawn)
         }
     }
