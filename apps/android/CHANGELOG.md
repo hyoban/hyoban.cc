@@ -11,6 +11,10 @@
 - 足迹和旅程里判断一段路是不是步行时会参考步数：走路或跑步不再因为系统还停在「乘车」「骑行」
   而被认错。
 
+### 修复
+
+- 打码又能认出人脸和车牌了：1.0.0 里它总是说「现在认不了人脸和车牌」。
+
 ### 需要留意
 
 - 步数要在 我 → 步数 里允许 Here 读取，并且手机的健康 App 要把步数写进 Health Connect（在
@@ -25,6 +29,10 @@
   phone and go only into your own WebDAV backup.
 - Footprints and trips use the steps to tell whether a stretch was walked: a walk or a run is
   no longer mistaken for a drive or a ride because the system still said so.
+
+### Fixed
+
+- Covering faces and plates finds them again: in 1.0.0 it always said it couldn't.
 
 ### Mind
 
