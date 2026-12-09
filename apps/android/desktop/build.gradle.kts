@@ -22,6 +22,8 @@ kotlin {
 sourceSets["main"].resources.srcDir(rootProject.file("../web/src/data/boundaries"))
 // Where China's shifted coordinates apply, the file the phone carries in its own resources.
 sourceSets["main"].resources.srcDir(rootProject.file("app/src/main/resources"))
+// The metro networks a ride is drawn along, the API's own file, as the phone takes it.
+sourceSets["main"].resources.srcDir(rootProject.file("../api/src/metro"))
 
 // MapLibre Compose brings every desktop backend and Compose's Material; the Mac draws its maps with
 // Metal and the app has no Material, so these stay out of what is packaged.

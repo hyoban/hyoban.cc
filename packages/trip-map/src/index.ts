@@ -108,5 +108,6 @@ export {
   type StopDetails,
 } from './shape.ts'
 export { createYearPalette, YEAR_COLORS, type Theme } from './theme.ts'
+export { METRO_STATION_REACH_KM, routeMetro, type MetroLine, type MetroNetwork } from './metro.ts'
 export * from './trips.ts'
 export * from './weather.ts'

@@ -94,8 +94,8 @@ is open.
    date range, with optional waypoints (places passed without a post), `straightLegs` (legs
    not driven) and `sameWayBack` legs. A waypoint's `by`, or a post's `reachedBy`, says how
    its place was reached and wins over `straightLegs`: car, walk, bike and bus follow the
-   roads; a plane flies its great circle; ferry and metro go straight; a train follows its
-   rail line. All but the road ones are dashed. A `ride` (`departs`, `arrives`) on a waypoint
+   roads; a plane flies its great circle; a ferry goes straight; a train follows its rail
+   line and a metro its tracks. All but the road ones are dashed. A `ride` (`departs`, `arrives`) on a waypoint
    or post puts what was recorded strictly between the two along the ride's line, by time,
    instead of bending the line to its place. `getLooseRides` finds the rides no trip holds
    both ends of, each as a short trip for `buildTrip`; `getRideSummary` turns one into what
@@ -126,8 +126,10 @@ is open.
    ```
 
    Routes come from Valhalla (FOSSGIS's public server, no key) and OpenRailRouting for
-   trains. Fetch them once and cache them; hyoban.cc's API (`apps/api/src/routes.ts`) shows
-   how. A leg without a route is drawn straight.
+   trains. A metro leg's (`getMetroLegKey`) comes from `routeMetro`, which finds the way
+   between two places' nearest stations on a network you give it: one running of each line,
+   its track and its stations' places on it. Fetch them once and cache them; hyoban.cc's API
+   (`apps/api/src/routes.ts`) shows how. A leg without a route is drawn straight.
 
 3. **Shape the data.** `shapeTripData` turns a built trip into the `TripData` the player
    plays, adding what only you know about each stop. `getTripSummary` gives the overview each

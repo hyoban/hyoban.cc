@@ -2,6 +2,21 @@
 
 更新说明，最新在上，每版先中文后英文。Release notes, newest first, Chinese then English.
 
+## 未发布
+
+### 变化
+
+- 苏州的地铁出行沿轨道画出来，换乘也算在内，不再是一条直线；起点或终点离地铁站超过 1.5 公里，
+  或者不在苏州的线网里，还是直线。
+
+---
+
+### Changed
+
+- A metro ride in Suzhou is drawn along its tracks, changes of line included, rather than as
+  a straight line; one that starts or ends over 1.5 km from a station, or outside Suzhou's
+  network, stays straight.
+
 ## 1.1.0
 
 ### 新增

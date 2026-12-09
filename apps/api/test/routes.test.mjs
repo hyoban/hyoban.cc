@@ -566,3 +566,26 @@ test("a trip's public check-ins are stops its route is fetched through, its priv
     globalThis.fetch = realFetch
   }
 })
+
+test('a metro leg is found on the networks kept here, with nothing fetched', async () => {
+  const fetchRoute = createRouteFetcher(() => {
+    throw new Error('A metro leg asks no router')
+  })
+  // Suzhou's line 1, end to end: about 25 km of track.
+  const route = await fetchRoute({
+    by: 'metro',
+    from: { latitude: 31.277, longitude: 120.514, name: 'West' },
+    to: { latitude: 31.3286, longitude: 120.7517, name: 'East' },
+  })
+
+  assert.ok(route.distance > 24_000 && route.distance < 26_500)
+  assert.ok(route.coordinates.length > 5)
+  assert.equal(
+    await fetchRoute({
+      by: 'metro',
+      from: { latitude: 30, longitude: 120, name: 'Nowhere' },
+      to: { latitude: 31.3286, longitude: 120.7517, name: 'East' },
+    }),
+    undefined,
+  )
+})

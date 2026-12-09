@@ -65,8 +65,8 @@ export type TripRoute = Readonly<{
 
 /**
  * How a leg was travelled. Car, walking, bike and bus follow the road route; a plane its
- * great circle; ferry and metro go straight; a train follows its rail line once one is
- * cached, otherwise straight. All but the road ones are drawn dashed.
+ * great circle; a ferry goes straight; a train follows its rail line and a metro its tracks
+ * once one is cached, otherwise straight. All but the road ones are drawn dashed.
  */
 export type TravelMode = 'bike' | 'bus' | 'car' | 'ferry' | 'metro' | 'plane' | 'train' | 'walk'
 
@@ -225,7 +225,10 @@ export function defineTrips<const T extends readonly TripDefinition[]>(trips: T)
 export type BuildTripOptions = {
   /** The place a location id names. */
   resolveLocation: (id: string) => TripLocation
-  /** Cached routes by `getLegKey` or `getTrainLegKey`; a leg without one is drawn straight. */
+  /**
+   * Cached routes by `getLegKey`, `getTrainLegKey` or `getMetroLegKey`; a leg without one is
+   * drawn straight.
+   */
   routes?: Readonly<Record<string, TripRoute>> | undefined
 }
 
@@ -314,9 +317,11 @@ export function buildTrip<T extends TripMoment>(
           [from.longitude, from.latitude] as const,
           ...((by === 'train'
             ? routes[getTrainLegKey(from, to)]
-            : isRoadMode(by)
-              ? routes[getLegKey(from, to)]
-              : undefined
+            : by === 'metro'
+              ? routes[getMetroLegKey(from, to)]
+              : isRoadMode(by)
+                ? routes[getLegKey(from, to)]
+                : undefined
           )?.coordinates ?? []),
           [to.longitude, to.latitude] as const,
         ]
@@ -357,13 +362,15 @@ export function buildTrip<T extends TripMoment>(
         ? { coordinates: getGreatCircle(from, to), distance: getDistanceKm(from, to) * 1000 }
         : by === 'train'
           ? routes[getTrainLegKey(from, to)]
-          : !isRoadMode(by)
-            ? undefined
-            : outbound
-              ? { ...outbound, coordinates: [...outbound.coordinates].reverse() }
-              : retraced
-                ? undefined
-                : routes[getLegKey(from, to)]
+          : by === 'metro'
+            ? routes[getMetroLegKey(from, to)]
+            : !isRoadMode(by)
+              ? undefined
+              : outbound
+                ? { ...outbound, coordinates: [...outbound.coordinates].reverse() }
+                : retraced
+                  ? undefined
+                  : routes[getLegKey(from, to)]
 
     return {
       by,
@@ -468,6 +475,11 @@ export function getLegKey(from: MapLocation, to: MapLocation) {
 /** Identifies a train leg's rail line, kept apart from a drive between the same places. */
 export function getTrainLegKey(from: MapLocation, to: MapLocation) {
   return `train:${getLegKey(from, to)}`
+}
+
+/** Identifies a metro leg's way along its tracks, kept apart as a train's is. */
+export function getMetroLegKey(from: MapLocation, to: MapLocation) {
+  return `metro:${getLegKey(from, to)}`
 }
 
 /** Identifies a day's weather at a place, to about 1 km. */

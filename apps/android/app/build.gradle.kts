@@ -118,6 +118,8 @@ android {
 
     // The cities the map's fog of war lights, the site's own file (scripts/generate-city-boundaries.mjs).
     sourceSets["main"].assets.srcDir(rootProject.file("../web/src/data/boundaries"))
+    // The metro networks a ride is drawn along, the API's own file (scripts/generate-metro-lines.mjs).
+    sourceSets["main"].resources.srcDir(rootProject.file("../api/src/metro"))
 
     buildFeatures {
         aidl = true

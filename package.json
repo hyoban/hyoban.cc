@@ -23,6 +23,7 @@
     "zeekr:check": "node scripts/convert-zeekr-data.mjs --check",
     "map:bench": "node scripts/bench-map.mjs",
     "map:cities": "node scripts/generate-city-boundaries.mjs",
+    "map:metro": "node scripts/generate-metro-lines.mjs",
     "places:locate": "node scripts/locate-places.mjs",
     "media:generate": "node scripts/generate-media.mjs",
     "moments:audit": "node scripts/audit-moments.mjs",

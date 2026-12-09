@@ -5,6 +5,7 @@ import cc.hyoban.moments.data.spec.StraightLeg
 import cc.hyoban.moments.data.spec.TravelMode
 import cc.hyoban.moments.data.spec.TripRecord
 import cc.hyoban.moments.data.trips.LegRequest
+import cc.hyoban.moments.data.trips.LegWay
 import cc.hyoban.moments.data.trips.PhoneRoutes
 import cc.hyoban.moments.data.trips.RouteSegment
 import cc.hyoban.moments.data.trips.Routers
@@ -63,14 +64,14 @@ class PhoneRoutesTest {
     }
 
     @Test
-    fun `a stop's own way wins over the trip's note, a bus asked for by road and the metro not`() {
+    fun `a stop's own way wins over the trip's note, a bus asked for by road and the metro along its tracks`() {
         val legs = legsOf(
             trip(StraightLeg("a", "b", TravelMode.TRAIN), StraightLeg("b", "c", TravelMode.FERRY)),
             listOf(a, b.copy(by = TravelMode.BUS), c.copy(by = TravelMode.METRO), d.copy(by = TravelMode.DRIVE)),
         )
         assertEquals(listOf(TravelMode.BUS, TravelMode.METRO, null), legs.map { it.by })
         assertEquals(legKey(a.place, b.place), requestOf(legs[0])?.key)
-        assertEquals(null, requestOf(legs[1]))
+        assertEquals(LegRequest("metro:${legKey(b.place, c.place)}", LegWay.METRO, 120.01 to 30.02, 121.0 to 30.5), requestOf(legs[1]))
         assertEquals(listOf(false, true, false), segmentsOf(legs, emptyMap()).map { it.straight })
     }
 
@@ -109,7 +110,7 @@ class PhoneRoutesTest {
                 else -> if (failing) throw IOException("dropped") else listOf(5.0 to 6.0, 7.0 to 8.0)
             }
         })
-        fun leg(key: String) = LegRequest(key, false, 0.0 to 0.0, 1.0 to 1.0)
+        fun leg(key: String) = LegRequest(key, LegWay.ROAD, 0.0 to 0.0, 1.0 to 1.0)
 
         routes.fill(listOf(leg("road"), leg("sea"), leg("flaky"), leg("road")))
         assertEquals(mapOf("road" to listOf(1.0 to 2.0, 3.0 to 4.0), "sea" to emptyList()), routes.lines.value)

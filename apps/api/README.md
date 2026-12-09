@@ -94,8 +94,14 @@ Each leg between consecutive places of a trip (its Moments, marks and public che
   distance and time.
 - **Trains** (`train:` keys) come from OpenRailRouting's demo, between the places'
   `station`s.
-- **Ferries and metros** are straight; **flights** follow their great circle, worked out
-  where they are drawn.
+- **Metros** (`metro:` keys) follow the tracks of the networks in
+  `src/metro/metro-lines.json`, between the stations nearest the two places (within 1.5 km),
+  by the shortest way that changes lines least (trip-map's `routeMetro`); nothing is asked of
+  a router. `vp run map:metro` writes the file from OpenStreetMap (© OpenStreetMap
+  contributors, ODbL) for the networks its script lists; run it when a line opens. A ride
+  outside them is straight.
+- **Ferries** are straight; **flights** follow their great circle, worked out where they are
+  drawn.
 
 Neither router needs a key, so the app can route the same way. After a write the trips see,
 the Worker fetches missing legs (up to 30, 2 at a time, as the public routers ask) and marks

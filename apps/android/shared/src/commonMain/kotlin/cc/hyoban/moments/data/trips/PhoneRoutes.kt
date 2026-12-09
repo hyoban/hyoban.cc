@@ -42,7 +42,8 @@ import kotlin.math.sin
 // The routes of the trips the API hasn't routed, worked out on the phone as the API works
 // out the rest (apps/api/src/routes.ts): a drive along the road FOSSGIS's public Valhalla
 // finds, a train along the rail line OpenRailRouting's demo finds between the places'
-// stations, a flight along its great circle, a ferry straight. Neither needs a key. Each leg is kept by the key
+// stations, a metro along the tracks of the networks kept in the app (MetroLines.kt), a flight
+// along its great circle, a ferry straight. Neither router needs a key. Each leg is kept by the key
 // the API keeps it by, so a trip once published draws as it did.
 
 /** A point as (longitude, latitude). */
@@ -51,8 +52,11 @@ typealias LngLat = Pair<Double, Double>
 /** A leg of a trip between two of its stops, [by] null for a drive. */
 data class TripLeg(val from: Stop, val to: Stop, val by: TravelMode?)
 
-/** A leg to ask a router for: its key, and its ends, a train's at their stations. */
-data class LegRequest(val key: String, val train: Boolean, val from: LngLat, val to: LngLat)
+/** What a leg follows: the roads, a train's rail line, or a metro's tracks. */
+enum class LegWay { ROAD, RAIL, METRO }
+
+/** A leg to ask a router for: its key, what it follows, and its ends, a train's at their stations. */
+data class LegRequest(val key: String, val way: LegWay, val from: LngLat, val to: LngLat)
 
 /** A drive's key, as `@hyoban/trip-map`'s `getLegKey`: both ends to five places. */
 fun legKey(from: Place, to: Place): String =
@@ -60,6 +64,9 @@ fun legKey(from: Place, to: Place): String =
 
 /** A train's key, as `getTrainLegKey`. */
 fun trainLegKey(from: Place, to: Place): String = "train:${legKey(from, to)}"
+
+/** A metro's key, as `getMetroLegKey`. */
+fun metroLegKey(from: Place, to: Place): String = "metro:${legKey(from, to)}"
 
 /**
  * A trip's legs between its stops, as the site's `buildTrip` takes them: as the stop reached says,
@@ -77,12 +84,13 @@ fun legsOf(stops: List<Stop>, noted: (Stop, Stop) -> TravelMode? = { _, _ -> nul
         TripLeg(from, to, (to.by ?: noted(from, to)).takeUnless { it == TravelMode.DRIVE })
     }
 
-/** What a leg is asked for as: along the roads, on the rails, or null for one that goes straight. */
+/** What a leg is asked for as: along the roads, on the rails or a metro's tracks, or null for one that goes straight. */
 fun requestOf(leg: TripLeg): LegRequest? = when (leg.by) {
-    null, TravelMode.WALK, TravelMode.BIKE, TravelMode.BUS -> LegRequest(legKey(leg.from.place, leg.to.place), false, leg.from.place.lngLat(), leg.to.place.lngLat())
+    null, TravelMode.WALK, TravelMode.BIKE, TravelMode.BUS -> LegRequest(legKey(leg.from.place, leg.to.place), LegWay.ROAD, leg.from.place.lngLat(), leg.to.place.lngLat())
+    TravelMode.METRO -> LegRequest(metroLegKey(leg.from.place, leg.to.place), LegWay.METRO, leg.from.place.lngLat(), leg.to.place.lngLat())
     TravelMode.TRAIN -> LegRequest(
         trainLegKey(leg.from.place, leg.to.place),
-        true,
+        LegWay.RAIL,
         leg.from.place.station() ?: leg.from.place.lngLat(),
         leg.to.place.station() ?: leg.to.place.lngLat(),
     )
@@ -169,7 +177,7 @@ fun segmentsOf(legs: List<TripLeg>, lines: Map<String, List<LngLat>>): List<Rout
 
 /**
  * The legs routed on the phone, kept in [file] by their keys: a line for each, or none for a
- * leg no road or rail joins, drawn straight and not asked for again. A leg that failed is
+ * leg no road, rail or metro line joins, drawn straight and not asked for again. A leg that failed is
  * asked for again the next time.
  */
 class PhoneRoutes(
@@ -233,7 +241,11 @@ object Routers {
 
     /** A leg's line, or null when there is no way along it; an [IOException] when asking failed. */
     suspend fun route(leg: LegRequest): List<LngLat>? = withContext(Dispatchers.IO) {
-        if (leg.train) rail(leg) else drive(leg)
+        when (leg.way) {
+            LegWay.ROAD -> drive(leg)
+            LegWay.RAIL -> rail(leg)
+            LegWay.METRO -> MetroLines.route(leg.from, leg.to)?.let(::simplify)
+        }
     }
 
     private suspend fun drive(leg: LegRequest): List<LngLat>? {

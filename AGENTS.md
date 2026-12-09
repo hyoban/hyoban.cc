@@ -155,8 +155,8 @@ in `apps/android`, also read [its guide](apps/android/AGENTS.md).
   `transit` part (the 出行 module). A record's `reachedBy` decides its leg on every map, route
   and playback, over the trip's older `straightLegs` notes (which still apply where a record
   says nothing): `drive`, `walk`, `bike` and `bus` follow the roads, `plane` flies its great
-  circle (worked out on the device, nothing fetched), `metro` and `ferry` go straight, `train`
-  follows the rails; all but the road ones are dashed. Each mode has its own playback icon.
+  circle (worked out on the device, nothing fetched), `ferry` goes straight, `train` follows
+  the rails, `metro` its tracks; all but the road ones are dashed. Each mode has its own playback icon.
   What was recorded strictly between a ride's `departs` and `arrives` was on board (one at
   either minute is at the gate): the ride is drawn whole from where it left, and those records
   sit along it at their share of its time (their pins stay at their places); without those
@@ -170,6 +170,11 @@ in `apps/android`, also read [its guide](apps/android/AGENTS.md).
   keeps its original id (including the app's `p-<ulid>`), never one derived from its name.
   A known id is that place; matching a Swarm venue by `source`, or any known place, is the
   app's job when the place is chosen.
+- A metro leg follows the tracks between the stations nearest its two places, found without
+  a request on the networks in `apps/api/src/metro/metro-lines.json` (`vp run map:metro`, from
+  OpenStreetMap), by `routeMetro` on the API and `MetroLines.kt` on the device; change both
+  together. A ride outside those networks, or over 1.5 km from a station, is straight. Add a
+  city in the script only when asked.
 - Trip routes come from keyless routers (Valhalla for driving, OpenRailRouting for trains)
   so the app can route trips like the API. Don't bring back a keyed router for route lines.
   Only travel time and distance in 和 AI 规划 (`route_time`, the sheet's legs) may fall

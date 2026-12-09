@@ -1,3 +1,4 @@
+import metroLines from './metro/metro-lines.json' with { type: 'json' }
 import { SITE_HOST } from './site.ts'
 import {
   placesSchema,
@@ -15,16 +16,19 @@ import {
   getLegKey,
   getLineKm,
   getLooseRides,
+  getMetroLegKey,
   getTrainLegKey,
   getTripSummary,
   isInTrip,
   isRoadMode,
+  routeMetro,
   simplifyLine,
   trimTurnBacks,
   type Trip,
   type TripDefinition,
   type TripLocation,
   type TripMoment,
+  type MetroNetwork,
   type TripRoute,
 } from '@hyoban/trip-map'
 import {
@@ -54,8 +58,9 @@ import { commit, toEntry, upsert, type WriteContext } from './writes.ts'
 // The trips' routes. Each leg between two consecutive places of a trip is driven along
 // the road FOSSGIS's public Valhalla finds, or for a train leg along the rail line
 // OpenRailRouting's public demo finds between the places' stations, neither needing a key,
-// so the app can route its own trips the same way; a ferry or a flight
-// is drawn straight. After a write the site shows, the API works out every leg the
+// so the app can route its own trips the same way; a metro leg along the tracks of the
+// networks kept in `metro/metro-lines.json`, found here with nothing asked; a ferry or a
+// flight is drawn straight. After a write the site shows, the API works out every leg the
 // published trips have, fetches the ones it doesn't have yet, and marks deleted the ones
 // no trip has any more, so the site's build and the app read the same routes. Rides no trip
 // draws (trip-map's `getLooseRides`) have their legs fetched the same way, for the site's map.
@@ -63,8 +68,11 @@ import { commit, toEntry, upsert, type WriteContext } from './writes.ts'
 /** A place's point to route from: its station for a train, else the place. */
 type Point = Readonly<{ latitude: number; longitude: number; name: string }>
 
-/** A leg to fetch: a drive between two places, or a rail line between their stations. */
-export type Leg = Readonly<{ by: 'car' | 'train'; from: Point; to: Point }>
+/**
+ * A leg to fetch: a drive between two places, a rail line between their stations, or a metro
+ * ride between the stations nearest them.
+ */
+export type Leg = Readonly<{ by: 'car' | 'metro' | 'train'; from: Point; to: Point }>
 
 /** Fetches one leg's route; undefined when there is none, as for a drive across the sea. */
 export type RouteFetcher = (leg: Leg) => Promise<Route | undefined>
@@ -97,6 +105,9 @@ const NO_ROUTE = 'routes_none'
  * and a leg keeps its old route until its new one comes.
  */
 const AGAIN = 'routes_again'
+
+/** What each kind of leg follows, as the log names it. */
+const WAYS = { car: 'road', metro: 'metro line', train: 'rail line' } as const
 
 /** What the trips are built from, read at one revision. */
 export async function readTripInputs(db: Database) {
@@ -231,7 +242,7 @@ export function buildLooseRides(
 
 /**
  * Every leg the trips need fetched, by its key: legs along the roads not taken back the
- * same way (driven, walked, cycled or by bus, one road route for all), and trains.
+ * same way (driven, walked, cycled or by bus, one road route for all), trains and metros.
  */
 export function getNeededLegs(trips: readonly Pick<Trip<TripMoment>, 'legs'>[], places: Places) {
   const legs = new Map<string, Leg>()
@@ -249,6 +260,11 @@ export function getNeededLegs(trips: readonly Pick<Trip<TripMoment>, 'legs'>[], 
           from: station(ends.from.id, ends.from),
           to: station(ends.to.id, ends.to),
         })
+        continue
+      }
+
+      if (leg.by === 'metro') {
+        legs.set(getMetroLegKey(ends.from, ends.to), { by: 'metro', from: ends.from, to: ends.to })
         continue
       }
 
@@ -303,9 +319,7 @@ export async function fillRoutes(context: WriteContext, fetchRoute: RouteFetcher
         }
 
         noRoute.add(key)
-        console.warn(
-          `No ${leg.by === 'train' ? 'rail line' : 'road'} for ${leg.from.name} → ${leg.to.name}; drawn straight`,
-        )
+        console.warn(`No ${WAYS[leg.by]} for ${leg.from.name} → ${leg.to.name}; drawn straight`)
       } catch (caught) {
         failed += 1
         console.error(`Fetching ${leg.from.name} → ${leg.to.name} failed`, caught)
@@ -483,9 +497,23 @@ function sameKeys(first: ReadonlySet<string>, second: ReadonlySet<string>) {
   return first.size === second.size && [...first].every((key) => second.has(key))
 }
 
-/** Fetches drive legs from Valhalla and train legs from OpenRailRouting. */
+/**
+ * Fetches drive legs from Valhalla and train legs from OpenRailRouting; a metro leg is found
+ * on the networks kept here, with nothing fetched.
+ */
 export function createRouteFetcher(fetcher: typeof fetch = fetch): RouteFetcher {
-  return async (leg) => (leg.by === 'train' ? fetchRail(leg, fetcher) : fetchDrive(leg, fetcher))
+  return async (leg) =>
+    leg.by === 'metro'
+      ? findMetro(leg)
+      : leg.by === 'train'
+        ? fetchRail(leg, fetcher)
+        : fetchDrive(leg, fetcher)
+}
+
+function findMetro({ from, to }: Leg) {
+  const route = routeMetro(metroLines as unknown as MetroNetwork, from, to)
+
+  return route && { ...route, coordinates: simplify(route.coordinates) }
 }
 
 /** Both public servers ask to be told who is calling. */

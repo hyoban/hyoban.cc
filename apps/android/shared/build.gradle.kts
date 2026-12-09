@@ -68,6 +68,8 @@ kotlin {
         }
         // Where China's shifted coordinates apply, the file the phone and the Mac carry in their resources.
         jvmTest.get().resources.srcDir(rootProject.file("app/src/main/resources"))
+        // The metro networks a ride is drawn along, the API's own file, carried the same way.
+        jvmTest.get().resources.srcDir(rootProject.file("../api/src/metro"))
         jvmMain.dependencies {
             implementation(libs.metadata.extractor)
         }
