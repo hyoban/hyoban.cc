@@ -81,16 +81,17 @@ const figures = [
     }
   }
 
+  /* Even columns, but never narrower than their figure: a long amount takes from the others. */
   .trip-details__figures {
     display: grid;
-    grid-template-columns: repeat(var(--figure-columns), minmax(0, 1fr));
+    grid-template-columns: repeat(var(--figure-columns), minmax(max-content, 1fr));
     gap: 0.75rem;
     font-variant-numeric: tabular-nums;
 
     /* Four figures in a row leave their words no room on a phone: two rows of two there. */
     @media (max-width: 30rem) {
       &[data-figures='4'] {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(2, minmax(max-content, 1fr));
       }
     }
 
@@ -113,11 +114,15 @@ const figures = [
       color: var(--color-tx-2);
       font-size: 0.8125rem;
       font-weight: 500;
+      line-height: 1;
       letter-spacing: 0;
     }
   }
 
+  /* Its words are cut to the column, not counted in its width. */
   .trip-details__note {
+    width: 0;
+    min-width: 100%;
     overflow: hidden;
     color: var(--color-tx-3);
     font-size: 0.75rem;
