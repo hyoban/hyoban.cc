@@ -21,7 +21,7 @@ Generators, run from the repository root:
 
 A web build will get its own generator beside them. Never edit generated files by hand.
 
-`tokens.json` is also the design-system artifact's `project/tokens.json`, in the shape that
-page reads: change it here, regenerate, then publish the same file to the artifact. The year
+The design artboards (see the [Android guide](../../apps/android/AGENTS.md#design)) carry these
+values as CSS variables: change `tokens.json` here, regenerate, then update them there. The year
 colours must match the site's (`packages/trip-map/src/theme.ts`). `vp test` checks that, that
 generated code is current, and the contrast of text and controls in both themes.

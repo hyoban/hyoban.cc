@@ -2,7 +2,7 @@
 
 Here keeps the site's Moments, places and trips on the phone, lets new ones be written there,
 and adds what stays on the phone: a ledger, GPS footprints and each day's steps. Its look is the app's design
-system (the 「Here App 设计系统」 artifact, implemented in `ui/design` and `ui/theme`). The same
+system (the 「Here App 设计系统」 artboard, implemented in `ui/design` and `ui/theme`). The same
 Gradle project builds the Mac app (`:desktop`).
 
 ## Data and sync

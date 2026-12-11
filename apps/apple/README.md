@@ -8,7 +8,7 @@ Here in SwiftUI: a native Mac app now, iPhone and iPad later.
   Glass), as drawn by the page canvas's Mac boards (M00, M09, M10) and the design system's
   Mac cards. It only reads, and holds nothing else.
 - **iPhone and iPad** will follow the Android app's design system (the 「Here App 设计系统」
-  and 「Here App 页面设计稿」 artifacts) and its data contract: `GET /v2/rows` into a copy of
+  and 「Here App 页面设计稿」 artboards) and its data contract: `GET /v2/rows` into a copy of
   D1's tables.
 
 The Compose Desktop Mac app in `apps/android` stays as it is beside this one.

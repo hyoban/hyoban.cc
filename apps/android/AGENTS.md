@@ -197,16 +197,19 @@ passed on a copy.
 
 ## Design
 
-- The app follows its own design system, the 「Here App 设计系统」 artifact, not Material 3.
+- The app follows its own design system, the 「Here App 设计系统」 artboard, not Material 3.
+  It and the 「Here App 页面设计稿」 artboard are Artideck's, in `.artideck/artifacts/artboard/`
+  (`here-app-design-system`, `here-app-pages`): on the owner's Mac only, ignored by git.
   It is platform-neutral (for future iOS, Android and web versions): name things by what they
   are, not by Compose or Material, and record only where Android implements it. Desktops keep
   its look with a desktop structure; tablets stay touch (D and Pad boards, Desktop and Pad
-  cards). The design rules themselves live in the artifact's README and component cards; this
-  section covers only the Android implementation.
+  cards). The design rules themselves live in the README and component READMEs under
+  `.artideck/claude-source/here-app-design-system/project/`; this section covers only the
+  Android implementation.
 - Design first. A change to what the app shows or does goes into the design first: page
-  artboards and notes in the 「Here App 页面设计稿」 canvas, component cards (or a new card) in
+  boards and notes in the 「Here App 页面设计稿」 artboard, component cards (or a new card) in
   the design system. If building shows the design is wrong, fix the design in the same task.
-  When a task ends, the artboards, cards and app agree.
+  When a task ends, the boards, cards and app agree.
 - No Material dependency (`androidx.compose.material3`, `glance-material3`) and no icon
   packs. Components are the app's own in `ui/design` on Compose foundation: `AppTheme` (colour
   roles, type, shapes, springs, a press wash instead of ripples) and every component. Some keep
@@ -214,8 +217,8 @@ passed on a copy.
   `TextButton` for the rest, one chip look (`FilterChip` to choose, `AssistChip` to act), no
   unused icons.
 - Tokens come from `packages/design-tokens`: `vp run design:tokens` generates
-  `ui/theme/Tokens.kt`; never edit it, change `tokens.json`, regenerate and publish to the
-  artifact. Colours are `tokens.*` by the design's names, with no role layer. Hairlines are
+  `ui/theme/Tokens.kt`; never edit it, change `tokens.json`, regenerate and update the
+  artboards. Colours are `tokens.*` by the design's names, with no role layer. Hairlines are
   `cardBorder` and `dividerColor`, the one shadow `ShadowElevation` via `softShadow`, levels
   `SurfaceLevel`. The glass is the one other material, only for the tab bar, its menu and its lens
   (`GlassTabBar.kt`): `tokens.glass*`, `Blur.glass*`, `GlassShadows` and `Springs.glass*`, the
