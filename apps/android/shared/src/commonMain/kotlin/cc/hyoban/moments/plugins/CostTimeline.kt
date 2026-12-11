@@ -35,10 +35,10 @@ internal fun CostCardLine(cost: MomentCost) {
 }
 
 /**
- * What a Moment cost, with its amount, leading the foot of its bubble, drawn as the bills under it
- * are, its amount at the edge; it opens the Moment as the rest of its bubble does.
+ * What a Moment cost, leading the foot of its bubble, drawn as the bills under it are, its
+ * amount at the edge when it says one; it opens the Moment as the rest of its bubble does.
  */
-internal class CostFoot(val cost: MomentCost, val amount: Double) : DayRecord {
+internal class CostFoot(val cost: MomentCost) : DayRecord {
     override val key get() = "cost"
     override val time get() = ""
     override val instant: Long? get() = null
@@ -58,7 +58,7 @@ internal class CostFoot(val cost: MomentCost, val amount: Double) : DayRecord {
             cost.people?.takeIf { it > 1 }?.let { pluralStringResource(Res.plurals.count_food_people, it, it) },
         ).joinToString(" "),
         time = null,
-        end = AnnotatedString(costMoney(amount, cost.currency)),
+        end = AnnotatedString(cost.amount?.let { costMoney(it, cost.currency) }.orEmpty()),
         endColor = tokens.tx,
         large = large,
         timed = false,
@@ -67,6 +67,6 @@ internal class CostFoot(val cost: MomentCost, val amount: Double) : DayRecord {
     )
 }
 
-/** The foot of a Moment's bubble for its cost, if it has an amount and is a meal as [meal] says. */
+/** The foot of a Moment's bubble for its cost, if it says anything of it and is a meal as [meal] says. */
 internal fun costFoot(moment: MomentRecord, meal: Boolean): DayRecord? =
-    costOf(moment, meal)?.let { cost -> cost.amount?.let { CostFoot(cost, it) } }
+    costOf(moment, meal)?.takeIf { it.items.isNotEmpty() || it.verdict != null || it.amount != null }?.let(::CostFoot)

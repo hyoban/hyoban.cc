@@ -9,6 +9,7 @@
 - 苏州的地铁出行沿轨道画出来，换乘也算在内，不再是一条直线；起点或终点离地铁站超过 1.5 公里，
   或者不在苏州的线网里，还是直线。
 - 选了地点、加了美食或花费就能保存，不用再补文字或照片。
+- 美食和花费没填金额时，时间线的气泡里也显示菜名（或花在哪）和评价。
 
 ---
 
@@ -18,6 +19,8 @@
   a straight line; one that starts or ends over 1.5 km from a station, or outside Suzhou's
   network, stays straight.
 - A meal or a cost at a place can be saved without adding words or a photo.
+- A meal or a cost without an amount still shows what it was and its verdict in the timeline's
+  bubbles.
 
 ## 1.1.0
 

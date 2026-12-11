@@ -366,6 +366,7 @@ internal fun RecordRow(
     /** What follows the title, faint: a charge's energy beside its bill, a day's driving time and energy. */
     note: String? = null,
     noteColor: Color = tokens.tx3,
+    /** At the line's edge, an amount or a distance; left out when empty. */
     end: AnnotatedString,
     endColor: Color,
     large: Boolean,
@@ -413,11 +414,11 @@ internal fun RecordRow(
         if (large) {
             Column(Modifier.weight(1f)) {
                 words(Modifier)
-                Text(end, style = AppTheme.typography.body, color = endColor)
+                if (end.isNotEmpty()) Text(end, style = AppTheme.typography.body, color = endColor)
             }
         } else {
             words(Modifier.weight(1f))
-            Text(end, style = AppTheme.typography.body, color = endColor, maxLines = 1)
+            if (end.isNotEmpty()) Text(end, style = AppTheme.typography.body, color = endColor, maxLines = 1)
         }
         if (timed && timeAtEnd) timeColumn()
     }

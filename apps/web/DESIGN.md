@@ -83,7 +83,7 @@ uses view transitions.
   - Moments and public check-ins are bubbles from the right on the `hover` gray, with place
     and time faint after the last line. Bills whose time overlaps the record's to the
     minute, and no other record's, and charges paid at that exact time sit at the
-    bubble's foot.
+    bubble's foot, under the record's own meal or cost, which shows with or without an amount.
   - Other bills and charges gather between them in an outlined bubble from the left. A
     charge and a bill paid at its exact time share one line, with the energy faint after the
     bill's category. A bill shows what it cost after refunds, with the amount paid struck

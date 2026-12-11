@@ -26,20 +26,20 @@ const trip = (await getMomentTrips()).get(moment.id)
 const mapMonthPath = `/map/${moment.dateKey.slice(0, 4)}/${moment.dateKey.slice(5, 7)}/place/`
 const verdictLabels = { good: '好吃', ok: '还行', bad: '踩雷' } as const
 const worthLabels = { good: '值', ok: '还行', bad: '不值' } as const
-// What it cost leads the bills at its foot, as the app's bubble has it, when it says how
-// much: what was eaten or what it went on (else 美食 or 花费), how it was and for how many.
+// What it cost leads the bills at its foot, as the app's bubble has it: what was eaten or what
+// it went on (else 美食 or 花费), how it was and for how many, and how much when it says.
 const { cost, food } = moment
-const costLine = food?.bill?.amount !== undefined
+const costLine = food && (food.dishes.length > 0 || food.verdict || food.bill)
   ? {
       icon: 'i-lucide-utensils',
-      title: [food.dishes.join('、') || '美食', food.verdict && verdictLabels[food.verdict], food.bill.people && food.bill.people > 1 && `${food.bill.people} 人`],
-      amount: formatBillAmount(food.bill.amount, food.bill.currency ?? 'CNY'),
+      title: [food.dishes.join('、') || '美食', food.verdict && verdictLabels[food.verdict], food.bill?.people && food.bill.people > 1 && `${food.bill.people} 人`],
+      amount: food.bill?.amount !== undefined && formatBillAmount(food.bill.amount, food.bill.currency ?? 'CNY'),
     }
-  : cost?.amount !== undefined
+  : cost && (cost.items.length > 0 || cost.verdict || cost.amount !== undefined)
     ? {
         icon: 'i-lucide-receipt',
         title: [cost.items.join('、') || '花费', cost.verdict && worthLabels[cost.verdict], cost.people && cost.people > 1 && `${cost.people} 人`],
-        amount: formatBillAmount(cost.amount, cost.currency ?? 'CNY'),
+        amount: cost.amount !== undefined && formatBillAmount(cost.amount, cost.currency ?? 'CNY'),
       }
     : undefined
 const hasMedia = moment.media.length > 0
@@ -107,7 +107,7 @@ const footSpace = `"${footText.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"
                   <div class="chat-row">
                     <span class={costLine.icon} aria-hidden="true" />
                     <span class="chat-row__title">{costLine.title.filter(Boolean).join(' ')}</span>
-                    <span class="chat-row__amount">{costLine.amount}</span>
+                    {costLine.amount && <span class="chat-row__amount">{costLine.amount}</span>}
                   </div>
                 )
               }
