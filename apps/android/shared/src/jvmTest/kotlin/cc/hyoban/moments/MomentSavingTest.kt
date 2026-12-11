@@ -11,23 +11,29 @@ import kotlin.test.assertTrue
 class MomentSavingTest {
     @Test
     fun emptyMomentAsksForWords() {
-        assertEquals(SaveTap.EMPTY, saveTap(withMoment = true, written = false, keptAlone = false, editing = false, changed = false))
+        assertEquals(SaveTap.EMPTY, saveTap(withMoment = true, written = false, keptAlone = false, spentAtPlace = false, editing = false, changed = false))
     }
 
     @Test
     fun placeAloneIsKept() {
-        assertEquals(SaveTap.SAVE, saveTap(withMoment = true, written = false, keptAlone = true, editing = false, changed = true))
+        assertEquals(SaveTap.SAVE, saveTap(withMoment = true, written = false, keptAlone = true, spentAtPlace = false, editing = false, changed = true))
+    }
+
+    @Test
+    fun mealAtAPlaceNeedsNoWords() {
+        assertEquals(SaveTap.SAVE, saveTap(withMoment = true, written = false, keptAlone = false, spentAtPlace = true, editing = false, changed = true))
+        assertEquals(SaveTap.SAVE, saveTap(withMoment = true, written = false, keptAlone = false, spentAtPlace = true, editing = true, changed = true))
     }
 
     @Test
     fun billAloneNeedsNoWords() {
-        assertEquals(SaveTap.SAVE, saveTap(withMoment = false, written = false, keptAlone = false, editing = false, changed = true))
+        assertEquals(SaveTap.SAVE, saveTap(withMoment = false, written = false, keptAlone = false, spentAtPlace = false, editing = false, changed = true))
     }
 
     @Test
     fun unchangedEditCloses() {
-        assertEquals(SaveTap.LEAVE, saveTap(withMoment = true, written = true, keptAlone = false, editing = true, changed = false))
-        assertEquals(SaveTap.SAVE, saveTap(withMoment = true, written = true, keptAlone = false, editing = true, changed = true))
+        assertEquals(SaveTap.LEAVE, saveTap(withMoment = true, written = true, keptAlone = false, spentAtPlace = false, editing = true, changed = false))
+        assertEquals(SaveTap.SAVE, saveTap(withMoment = true, written = true, keptAlone = false, spentAtPlace = false, editing = true, changed = true))
     }
 
     @Test

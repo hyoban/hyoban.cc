@@ -11,12 +11,12 @@ internal enum class SaveTap {
 }
 
 /**
- * What 保存 does: with a Moment to write ([withMoment]) and nothing [written] nor kept by its
- * place alone ([keptAlone]), it is empty; one being changed ([editing]) with nothing [changed]
- * just closes; anything else is saved.
+ * What 保存 does: with a Moment to write ([withMoment]) and nothing [written], nor kept by its
+ * place alone ([keptAlone]), nor with a meal or a cost at a place ([spentAtPlace]), it is empty;
+ * one being changed ([editing]) with nothing [changed] just closes; anything else is saved.
  */
-internal fun saveTap(withMoment: Boolean, written: Boolean, keptAlone: Boolean, editing: Boolean, changed: Boolean): SaveTap = when {
-    withMoment && !written && !keptAlone -> SaveTap.EMPTY
+internal fun saveTap(withMoment: Boolean, written: Boolean, keptAlone: Boolean, spentAtPlace: Boolean, editing: Boolean, changed: Boolean): SaveTap = when {
+    withMoment && !written && !keptAlone && !spentAtPlace -> SaveTap.EMPTY
     editing && !changed -> SaveTap.LEAVE
     else -> SaveTap.SAVE
 }

@@ -14,6 +14,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import cc.hyoban.moments.data.spec.Entries
+import cc.hyoban.moments.data.spec.MomentCost
 
 /** Which check-ins a stay or a bill's time meets, as the footprints and the ledger ask. */
 class CheckinsTest {
@@ -89,5 +90,13 @@ class CheckinsTest {
 
         val nowhere = editedEntry(Entries.toMoment(written)!!.copy(places = emptyList()), null, placeChanged = true)
         assertEquals(setOf("text"), parts(nowhere).keys, "a check-in goes with its place")
+    }
+
+    @Test
+    fun aCheckinGivenAMealAloneIsAMomentThatKeepsItsCheckin() {
+        val opened = checkinAsMoment(entry("CAFE", "2026-03-03T09:00:00+08:00", null, "p-cafe"))!!
+        val eaten = editedEntry(opened.copy(cost = MomentCost(kind = MomentCost.FOOD, items = listOf("拿铁"))), "Cafe", placeChanged = false)
+        assertEquals(setOf("text", "cost", "checkin"), parts(eaten).keys)
+        assertEquals(listOf("拿铁"), Entries.toMoment(eaten)?.cost?.items)
     }
 }

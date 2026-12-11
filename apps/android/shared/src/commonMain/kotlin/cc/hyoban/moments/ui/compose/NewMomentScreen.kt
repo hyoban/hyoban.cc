@@ -483,6 +483,8 @@ fun NewMomentScreen(
     // How it is reached from the record before it, said wherever it is somewhere (or planned).
     val wayShown = planned || place != PlaceChoice.None
     val keptReachedBy = reachedBy.takeIf { wayShown }
+    // A meal or a cost somewhere needs no words or photos.
+    val spentAtPlace = withMoment && drafts.any { it.holds } && place != PlaceChoice.None
     val keptAlone = withMoment && aloneOn && !written && drafts.none { it.holds } && place != PlaceChoice.None
     // What may be locked: a planned one, or any check-in; no longer either, it is unlocked.
     val lockable = planned || keptAlone
@@ -559,14 +561,14 @@ fun NewMomentScreen(
 
     // 保存 tapped: says what is missing, closes one unchanged, or saves.
     val tapSave: () -> Unit = {
-        when (saveTap(withMoment, written, keptAlone, editing = original != null, changed = changed)) {
+        when (saveTap(withMoment, written, keptAlone, spentAtPlace, editing = original != null, changed = changed)) {
             SaveTap.EMPTY -> emptyError = true
             SaveTap.LEAVE -> onBack()
             SaveTap.SAVE -> save()
         }
     }
 
-    LaunchedEffect(written, keptAlone) { if (written || keptAlone) emptyError = false }
+    LaunchedEffect(written, keptAlone, spentAtPlace) { if (written || keptAlone || spentAtPlace) emptyError = false }
     // A full-screen dialog: an X to leave, whether it is public in the middle of the bar, and
     // the ink 保存, never greyed out, telling what is missing rather than refusing to be tapped.
     // A bill alone is typed on the keypad, pinned under its fields, as iCost has it.
