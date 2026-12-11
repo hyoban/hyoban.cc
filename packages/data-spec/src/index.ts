@@ -113,7 +113,7 @@ export const placesSchema = z.record(id, placeSchema)
 
 /**
  * A driving route between two places, or a rail line for a train leg, as the API fetched
- * it: its points as `[longitude, latitude]`, simplified to about 30 m.
+ * it: its points as `[longitude, latitude]`, simplified to about 5 m.
  */
 export const routeSchema = z.looseObject({
   coordinates: z.array(z.tuple([z.number(), z.number()])).min(2),

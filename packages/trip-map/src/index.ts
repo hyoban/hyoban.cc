@@ -102,6 +102,7 @@ export {
   getMapStats,
   getPlaceMarkers,
   getRideSummary,
+  getTripSegments,
   getTripSummary,
   shapeTripData,
   type DayCharging,

@@ -65,12 +65,13 @@ export async function readRevision(db: Database) {
 }
 
 // `GET /v2/routes` is worked out from every Moment, so `meta` keeps its trips as the
-// JSON text they are served as, their ETag, and the revision they are of.
+// JSON text they are served as, gzipped as D1 holds at most 2 MB in a value, their ETag,
+// and the revision they are of.
 
-export const TRIP_ROUTES = 'trip_routes'
+export const TRIP_ROUTES = 'trip_routes_gzip'
 export const TRIP_ROUTES_ETAG = 'trip_routes_etag'
 // Versioned: bumped when routes are drawn differently, so what was kept is worked out again.
-export const TRIP_ROUTES_REVISION = 'trip_routes_revision_4'
+export const TRIP_ROUTES_REVISION = 'trip_routes_revision_5'
 
 /**
  * In a write the trips don't see, after the revision is bumped: the routes kept for the

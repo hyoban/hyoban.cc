@@ -108,12 +108,15 @@ the Worker fetches missing legs (up to 30, 2 at a time, as the public routers as
 deleted those no trip uses. A leg with no way along it is remembered and drawn straight; a
 failed fetch is retried after the next write. `POST /v2/routes` fills on request;
 `POST /v2/routes?again=drives` first queues every drive for re-routing (e.g. after changing
-router). Each fill takes from that queue after the missing legs, and a leg keeps its old route
+router), `?again=all` every leg (e.g. after changing how finely they are kept). Each fill takes from that queue after the missing legs, and a leg keeps its old route
 until the new one arrives.
 
-`GET /v2/routes` gives each published trip's route as the site's overview draws it: drives
-joined into one stretch, other legs dashed. The response is cached in `meta` with its
-revision. Its `ETag` covers only the routes, so `If-None-Match` gets a 304 when a write
+Routes are kept simplified to about 5 m, on the phone too (`Routers` in `PhoneRoutes.kt`);
+change both together.
+
+`GET /v2/routes` gives each published trip's route that finely: drives joined into one
+stretch, other legs dashed. The site's overview draws a copy thinned to about 200 m. The
+response is cached in `meta`, gzipped, with its revision. Its `ETag` covers only the routes, so `If-None-Match` gets a 304 when a write
 changed nothing drawn:
 
 ```json

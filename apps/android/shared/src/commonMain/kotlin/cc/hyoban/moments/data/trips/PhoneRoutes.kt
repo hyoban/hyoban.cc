@@ -178,7 +178,8 @@ fun segmentsOf(legs: List<TripLeg>, lines: Map<String, List<LngLat>>): List<Rout
 /**
  * The legs routed on the phone, kept in [file] by their keys: a line for each, or none for a
  * leg no road, rail or metro line joins, drawn straight and not asked for again. A leg that failed is
- * asked for again the next time.
+ * asked for again the next time. Lines kept before they were kept finer are drawn until each is
+ * asked for again and its new one comes.
  */
 class PhoneRoutes(
     private val file: File,
@@ -190,28 +191,37 @@ class PhoneRoutes(
     private val _lines = MutableStateFlow<Map<String, List<LngLat>>>(emptyMap())
     private val filling = Mutex()
 
+    /** The keys whose lines were kept at the old 30 m, to ask for again. */
+    @Volatile private var coarse = emptySet<String>()
+
     /** Each routed leg's line by its key; empty for a leg with no way along it. */
     val lines: StateFlow<Map<String, List<LngLat>>> = _lines.asStateFlow()
 
     suspend fun load() = withContext(io) {
         if (!file.exists()) return@withContext
-        _lines.value = runCatching {
-            Json.parseToJsonElement(file.readText()).jsonObject.mapValues { (_, line) ->
+        val (kept, old) = runCatching {
+            val root = Json.parseToJsonElement(file.readText()).jsonObject
+            // Before lines were kept finer the file was the lines alone.
+            val lines = (root["lines"] as? JsonObject ?: root).mapValues { (_, line) ->
                 line.jsonArray.map { point -> point.jsonArray.let { (it[0] as JsonPrimitive).doubleOrNull!! to (it[1] as JsonPrimitive).doubleOrNull!! } }
             }
-        }.getOrDefault(emptyMap())
+            lines to (if ("lines" in root) root["coarse"]?.jsonArray?.map { (it as JsonPrimitive).content }.orEmpty().toSet() else lines.keys)
+        }.getOrDefault(emptyMap<String, List<LngLat>>() to emptySet())
+        coarse = old
+        _lines.value = kept
     }
 
     /** Routes the legs not kept yet, one at a time, keeping each as it comes. */
     suspend fun fill(legs: Collection<LegRequest>) = filling.withLock {
         for (leg in legs.distinctBy { it.key }) {
-            if (leg.key in _lines.value) continue
+            if (leg.key in _lines.value && leg.key !in coarse) continue
             val line = try {
                 route(leg) ?: emptyList()
             } catch (_: IOException) {
                 continue
             }
             _lines.value = _lines.value + (leg.key to line)
+            coarse = coarse - leg.key
             save()
             delay(pause)
         }
@@ -221,9 +231,12 @@ class PhoneRoutes(
         file.parentFile?.mkdirs()
         file.writeText(
             buildJsonObject {
-                _lines.value.forEach { (key, line) ->
-                    put(key, buildJsonArray { line.forEach { (lng, lat) -> add(buildJsonArray { add(JsonPrimitive(lng)); add(JsonPrimitive(lat)) }) } })
-                }
+                put("lines", buildJsonObject {
+                    _lines.value.forEach { (key, line) ->
+                        put(key, buildJsonArray { line.forEach { (lng, lat) -> add(buildJsonArray { add(JsonPrimitive(lng)); add(JsonPrimitive(lat)) }) } })
+                    }
+                })
+                put("coarse", buildJsonArray { coarse.forEach { add(JsonPrimitive(it)) } })
             }.toString(),
         )
     }
@@ -236,8 +249,8 @@ object Routers {
     /** Valhalla's answers for a leg it will never route: no road near (171), too long (154), no path (442, 443). */
     private val NO_PATH = setOf(154, 171, 442, 443)
 
-    /** About 30 m, as the API simplifies. */
-    private const val TOLERANCE = 0.0003
+    /** About 5 m, as the API simplifies. */
+    private const val TOLERANCE = 0.00005
 
     /** A leg's line, or null when there is no way along it; an [IOException] when asking failed. */
     suspend fun route(leg: LegRequest): List<LngLat>? = withContext(Dispatchers.IO) {

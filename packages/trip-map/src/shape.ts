@@ -138,8 +138,11 @@ export function getRideSummary(ride: Trip<TripMoment>): RideSummary {
 // straying a couple hundred metres from the road only shows when zoomed in close.
 const OVERVIEW_TOLERANCE = 0.002
 
-/** What the overview needs of every trip: its route to draw and click, and its name. */
-export function getTripSummary(trip: Trip<TripMoment>): TripSummary {
+/**
+ * A trip's whole route as the map draws it, as fine as its legs' routes are: drives one after
+ * another as one stretch, and each other leg a stretch of its own, drawn dashed.
+ */
+export function getTripSegments(trip: Trip<TripMoment>): TripSummary['segments'] {
   const points = trip.path.map((location) => ({
     coordinates: [location.longitude, location.latitude] as const,
   }))
@@ -182,13 +185,31 @@ export function getTripSummary(trip: Trip<TripMoment>): TripSummary {
     segments.push({ line: getRouteLine(points, legs, 0, points.length), straight: false })
   }
 
+  return segments.map(({ line, straight }) => ({ line: tidyLine(line), straight }))
+}
+
+/** A line to about a metre, without the points a leg repeats where it meets its place. */
+function tidyLine(line: readonly [number, number][]) {
+  const rounded = line.map(
+    ([longitude, latitude]) => [round(longitude, 5), round(latitude, 5)] as [number, number],
+  )
+  const tidy = rounded.filter(
+    ([longitude, latitude], index) =>
+      index === 0 || longitude !== rounded[index - 1]![0] || latitude !== rounded[index - 1]![1],
+  )
+
+  return tidy.length > 1 ? tidy : rounded
+}
+
+/** What the overview needs of every trip: its route to draw and click, and its name. */
+export function getTripSummary(trip: Trip<TripMoment>): TripSummary {
   return {
     end: trip.end,
     id: trip.id,
     places: [...new Set(trip.stops.flatMap((stop) => stop.locations.map(({ id }) => id)))],
-    segments: segments.map(({ line, straight }) => ({
+    segments: getTripSegments(trip).map(({ line, straight }) => ({
       line: simplifyLine(line, OVERVIEW_TOLERANCE).map(
-        ([longitude, latitude]) => [round(longitude), round(latitude)] as [number, number],
+        ([longitude, latitude]) => [round(longitude, 4), round(latitude, 4)] as [number, number],
       ),
       straight,
     })),
@@ -197,8 +218,8 @@ export function getTripSummary(trip: Trip<TripMoment>): TripSummary {
   }
 }
 
-function round(degrees: number) {
-  return Math.round(degrees * 1e4) / 1e4
+function round(degrees: number, places: number) {
+  return Number(degrees.toFixed(places))
 }
 
 /** Each trip day's weather, by day number; days without cached weather are left out. */

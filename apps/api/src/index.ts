@@ -13,7 +13,7 @@ import {
   readEntrySnapshot,
 } from './entries.ts'
 import { error, HttpError, json, jsonText, readBody } from './http.ts'
-import { createRouteFetcher, fillRoutes, readTripRoutes, routeDrivesAgain } from './routes.ts'
+import { createRouteFetcher, fillRoutes, readTripRoutes, routeAgain } from './routes.ts'
 import { createTelegram, syncChannel } from './telegram.ts'
 import { readUpload, uploadMedia, type WriteContext, type WriteResult } from './writes.ts'
 
@@ -236,14 +236,15 @@ async function route(request: Request, env: Env, executionContext?: ExecutionCon
         }
         case 'POST': {
           // `?again=drives` has every drive routed again, a batch a fill, as after the
-          // drive router changed; each leg keeps its old route until then.
+          // drive router changed, and `?again=all` every leg, as after routes are kept
+          // finer; each leg keeps its old route until then.
           const again = url.searchParams.get('again')
 
-          if (again !== null && again !== 'drives') {
-            return error(400, 'again takes only drives.')
+          if (again !== null && again !== 'drives' && again !== 'all') {
+            return error(400, 'again takes only drives or all.')
           }
 
-          const queued = again === null ? undefined : await routeDrivesAgain(db)
+          const queued = again === null ? undefined : await routeAgain(db, again)
           const result = await fillRoutes(
             { db, bucket: env.BUCKET, now: timestamp() },
             createRouteFetcher(),

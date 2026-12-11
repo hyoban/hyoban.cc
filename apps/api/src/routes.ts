@@ -18,7 +18,7 @@ import {
   getLooseRides,
   getMetroLegKey,
   getTrainLegKey,
-  getTripSummary,
+  getTripSegments,
   isInTrip,
   isRoadMode,
   routeMetro,
@@ -77,8 +77,8 @@ export type Leg = Readonly<{ by: 'car' | 'metro' | 'train'; from: Point; to: Poi
 /** Fetches one leg's route; undefined when there is none, as for a drive across the sea. */
 export type RouteFetcher = (leg: Leg) => Promise<Route | undefined>
 
-/** About 30 m; keeps city streets readable without storing every road vertex. */
-const SIMPLIFY_TOLERANCE = 0.0003
+/** About 5 m; keeps to the road zoomed in to a street, without storing every road vertex. */
+const SIMPLIFY_TOLERANCE = 0.00005
 
 /**
  * How many legs one write fetches at most, so a Worker stays well inside its limit on
@@ -387,15 +387,15 @@ export async function fillRoutes(context: WriteContext, fetchRoute: RouteFetcher
 }
 
 /**
- * Has every drive leg the trips have routed again by the fills to come, as after the
- * drive router changed; returns how many.
+ * Has every drive, or every leg, the trips have routed again by the fills to come, as after
+ * the drive router changed or routes are kept finer; returns how many.
  */
-export async function routeDrivesAgain(db: Database) {
+export async function routeAgain(db: Database, which: 'all' | 'drives') {
   const inputs = await readTripInputs(db)
-  const drives = [
+  const legs = [
     ...getNeededLegs([...buildTrips(inputs), ...buildLooseRides(inputs)], inputs.places),
   ]
-    .filter(([key, leg]) => leg.by === 'car' && key in inputs.routes)
+    .filter(([key, leg]) => (which === 'all' || leg.by === 'car') && key in inputs.routes)
     .map(([key]) => key)
 
   await db
@@ -403,10 +403,10 @@ export async function routeDrivesAgain(db: Database) {
       `INSERT INTO meta (key, value) VALUES (?1, ?2)
        ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
     )
-    .bind(AGAIN, JSON.stringify(drives.sort()))
+    .bind(AGAIN, JSON.stringify(legs.sort()))
     .run()
 
-  return drives.length
+  return legs.length
 }
 
 /** `GET /v2/routes`: the JSON text it answers, and an ETag of the routes in it. */
@@ -415,14 +415,37 @@ export interface TripRoutes {
   etag: string
 }
 
-/** What `meta` keeps of `GET /v2/routes`: the trips as JSON text, and their ETag. */
+/** The trips of `GET /v2/routes` as JSON text, the same as `meta` keeps it, and their ETag. */
 interface KeptRoutes {
   trips: string
+  packed: string
   etag: string
 }
 
+/** Text gzipped, in base64, as `meta` keeps it. */
+export async function pack(text: string) {
+  const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))
+  const bytes = new Uint8Array(await new Response(stream).arrayBuffer())
+  let binary = ''
+
+  // A piece at a time: a call takes only so many arguments.
+  for (let start = 0; start < bytes.length; start += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000))
+  }
+
+  return btoa(binary)
+}
+
+/** The text `pack` was given. */
+export async function unpack(packed: string) {
+  const bytes = Uint8Array.from(atob(packed), (character) => character.charCodeAt(0))
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+
+  return new Response(stream).text()
+}
+
 /**
- * Each published trip's route as the site's overview draws it: drives one after another
+ * Each published trip's route, as fine as its legs are kept: drives one after another
  * as one stretch, and each train, plane or ferry as a stretch of its own, drawn dashed.
  * Worked out from every Moment, so the trips are kept in `meta` as the JSON text they
  * are served as, with the revision they are of, and only worked out again once the
@@ -433,7 +456,7 @@ interface KeptRoutes {
 export async function readTripRoutes(db: Database): Promise<TripRoutes> {
   const kept = await db
     .prepare(
-      `SELECT CAST(revision.value AS INTEGER) AS revision, trips.value AS trips, etag.value AS etag
+      `SELECT CAST(revision.value AS INTEGER) AS revision, trips.value AS packed, etag.value AS etag
        FROM meta AS revision
        JOIN meta AS kept ON kept.key = ?1 AND kept.value = revision.value
        JOIN meta AS trips ON trips.key = ?2
@@ -441,10 +464,10 @@ export async function readTripRoutes(db: Database): Promise<TripRoutes> {
        WHERE revision.key = 'revision'`,
     )
     .bind(TRIP_ROUTES_REVISION, TRIP_ROUTES, TRIP_ROUTES_ETAG)
-    .first<KeptRoutes & { revision: number }>()
+    .first<{ revision: number; packed: string; etag: string }>()
 
   if (kept) {
-    return toAnswer(kept, kept.revision)
+    return toAnswer({ trips: await unpack(kept.packed), etag: kept.etag }, kept.revision)
   }
 
   const inputs = await readTripInputs(db)
@@ -460,17 +483,20 @@ async function answerTripRoutes(
   revision: number,
 ): Promise<KeptRoutes & { revision: number }> {
   const text = JSON.stringify(
-    Object.fromEntries(trips.map((trip) => [trip.id, getTripSummary(trip).segments])),
+    Object.fromEntries(trips.map((trip) => [trip.id, getTripSegments(trip)])),
   )
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
   const hex = [...new Uint8Array(digest).slice(0, 16)]
     .map((byte) => byte.toString(16).padStart(2, '0'))
     .join('')
 
-  return { trips: text, etag: `"${hex}"`, revision }
+  return { trips: text, packed: await pack(text), etag: `"${hex}"`, revision }
 }
 
-function toAnswer({ trips, etag }: KeptRoutes, revision: number): TripRoutes {
+function toAnswer(
+  { trips, etag }: Pick<KeptRoutes, 'etag' | 'trips'>,
+  revision: number,
+): TripRoutes {
   return { text: `{"revision":${revision},"trips":${trips}}`, etag }
 }
 
@@ -478,9 +504,9 @@ function toAnswer({ trips, etag }: KeptRoutes, revision: number): TripRoutes {
  * Keeps an answer, if the database is still at the revision it is of: a write that came
  * in since has it worked out again.
  */
-function keepTripRoutes(db: Database, { trips, etag }: KeptRoutes, revision: number) {
+function keepTripRoutes(db: Database, { packed, etag }: KeptRoutes, revision: number) {
   return [
-    [TRIP_ROUTES, trips],
+    [TRIP_ROUTES, packed],
     [TRIP_ROUTES_ETAG, etag],
     [TRIP_ROUTES_REVISION, String(revision)],
   ].map(([key, value]) =>

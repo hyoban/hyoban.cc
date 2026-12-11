@@ -12,6 +12,7 @@ import {
   fillRoutes,
   FETCHES_PER_RUN,
   getNeededLegs,
+  unpack,
 } from '../src/routes.ts'
 import { call, get, publishMoments, setUp, snapshot, token } from './setup.mjs'
 
@@ -30,13 +31,44 @@ function setUpWithData() {
 }
 
 /** What `meta` keeps of `GET /v2/routes`, as it answers it. */
-function readKept(sqlite) {
+async function readKept(sqlite) {
   const value = (key) => sqlite.prepare(`SELECT value FROM meta WHERE key = ?`).get(key)?.value
 
   return {
-    revision: Number(value('trip_routes_revision_4')),
-    trips: JSON.parse(value('trip_routes')),
+    revision: Number(value('trip_routes_revision_5')),
+    trips: JSON.parse(await unpack(value('trip_routes_gzip'))),
   }
+}
+
+/** A line in Valhalla's encoded polyline, the other way from `decodePolyline`. */
+function encodePolyline(line) {
+  const encode = (value) => {
+    let rest = value < 0 ? ~(value << 1) : value << 1
+    let text = ''
+
+    while (rest >= 0x20) {
+      text += String.fromCharCode((0x20 | (rest & 0x1f)) + 63)
+      rest >>= 5
+    }
+
+    return text + String.fromCharCode(rest + 63)
+  }
+  const last = [0, 0]
+
+  return line
+    .map(([longitude, latitude]) =>
+      [latitude, longitude]
+        .map((degrees, axis) => {
+          const value = Math.round(degrees * 1e6)
+          const step = encode(value - last[axis])
+
+          last[axis] = value
+
+          return step
+        })
+        .join(''),
+    )
+    .join('')
 }
 
 const refuse = async (leg) => {
@@ -293,6 +325,55 @@ test('?again=drives routes every drive again, keeping each old route until its n
   }
 })
 
+test('?again=all queues the train legs too', async () => {
+  const { env, sqlite } = setUpWithData()
+  const realFetch = globalThis.fetch
+  const realError = console.error
+
+  // The routers are down, so every leg asked for stays queued with the route it has.
+  globalThis.fetch = async () => {
+    throw new Error('The router is down')
+  }
+  console.error = () => {}
+
+  try {
+    const { body } = await call(env, 'POST', '/v2/routes?again=all', owner)
+    const queued = sqlite.prepare(`SELECT value FROM meta WHERE key = 'routes_again'`).get().value
+
+    assert.equal(body.queued, Object.keys(snapshot.routes).length)
+    assert.equal(body.removed, 0)
+    assert.deepEqual(JSON.parse(queued), Object.keys(snapshot.routes).sort())
+  } finally {
+    globalThis.fetch = realFetch
+    console.error = realError
+  }
+})
+
+test('a drive is kept to about 5 m of the road, dropping only finer bends', async () => {
+  // Bends about 20 m and 2 m off a straight road, as Valhalla encodes them.
+  const shape = encodePolyline([
+    [120, 30],
+    [120.01, 30.0002],
+    [120.02, 30],
+    [120.03, 30.00002],
+    [120.04, 30],
+  ])
+  const route = await createRouteFetcher(async () =>
+    Response.json({ trip: { legs: [{ shape }], summary: { length: 4, time: 60 } } }),
+  )({
+    by: 'car',
+    from: { latitude: 30, longitude: 120, name: 'a' },
+    to: { latitude: 30, longitude: 120.04, name: 'b' },
+  })
+
+  assert.deepEqual(route.coordinates, [
+    [120, 30],
+    [120.01, 30.0002],
+    [120.02, 30],
+    [120.04, 30],
+  ])
+})
+
 test('a leg with no route is remembered and not asked for again, and one that failed is', async () => {
   const { env, sqlite } = setUpWithData()
   const [noRoad, failing] = Object.keys(snapshot.routes).filter((key) => !key.startsWith('train:'))
@@ -389,7 +470,7 @@ test('GET /v2/routes is worked out once per revision, and again once the revisio
   const kept = () => readKept(sqlite)
   const first = (await get(env, '/v2/routes')).body
 
-  assert.deepEqual(kept(), first)
+  assert.deepEqual(await kept(), first)
 
   // A trip with nothing in it any more, as a write past the Worker (data:push) leaves it.
   sqlite.exec(`UPDATE meta SET value = CAST(value AS INTEGER) + 1 WHERE key = 'revision'`)
@@ -399,7 +480,7 @@ test('GET /v2/routes is worked out once per revision, and again once the revisio
 
   assert.equal(second.revision, first.revision + 1)
   assert.ok(!('2025-shanghai' in second.trips))
-  assert.deepEqual(kept(), second)
+  assert.deepEqual(await kept(), second)
 })
 
 test('GET /v2/routes has an ETag of its routes, which a new revision with the same routes keeps', async () => {
@@ -424,7 +505,7 @@ test('GET /v2/routes has an ETag of its routes, which a new revision with the sa
 
   assert.equal(unchanged.status, 304)
   assert.equal(unchanged.headers.get('ETag'), etag)
-  assert.equal(readKept(sqlite).revision, 2, 'worked out again for the new revision')
+  assert.equal((await readKept(sqlite)).revision, 2, 'worked out again for the new revision')
 
   sqlite.exec(`UPDATE meta SET value = CAST(value AS INTEGER) + 1 WHERE key = 'revision'`)
   sqlite.exec(`UPDATE collections SET deleted_at = '${now}' WHERE key = '2025-shanghai'`)
@@ -451,7 +532,7 @@ test('a fill keeps what GET /v2/routes answers, of the revision its own write to
   const revision = Number(
     sqlite.prepare(`SELECT value FROM meta WHERE key = 'revision'`).get().value,
   )
-  const kept = readKept(sqlite)
+  const kept = await readKept(sqlite)
 
   assert.equal(result.fetched, 1)
   assert.equal(kept.revision, revision)
@@ -504,7 +585,7 @@ test('a write the site shows brings the routes up to date before calling the dep
     await write({ ...moment, text: `${moment.text}!` })
 
     assert.deepEqual(order, ['deploy'])
-    assert.deepEqual(readKept(sqlite), { revision: before.revision + 1, trips: before.trips })
+    assert.deepEqual(await readKept(sqlite), { revision: before.revision + 1, trips: before.trips })
 
     // Hidden, it leaves the trips, so the routes are brought up to date first.
     await write({ ...moment, text: `${moment.text}!`, hidden: true })

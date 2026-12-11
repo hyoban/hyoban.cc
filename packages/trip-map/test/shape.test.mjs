@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'vite-plus/test'
-import { getTripSummary, shapeTripData } from '../src/shape.ts'
+import { getTripSegments, getTripSummary, shapeTripData } from '../src/shape.ts'
 import { buildTrip, defineTrips } from '../src/trips.ts'
 
 const hefei = { id: 'hefei', latitude: 31.8206, longitude: 117.2272, name: '合肥' }
@@ -88,4 +88,17 @@ test('summarises a trip for the overview, dashing the legs not driven', () => {
       [true, 2],
     ],
   )
+})
+
+test('keeps a bend in the whole route that the overview thins out', () => {
+  const [drive, ...rest] = trip.legs
+  const start = [drive.from.longitude, drive.from.latitude]
+  const end = [drive.to.longitude, drive.to.latitude]
+  // About 50 m off the straight way.
+  const bend = [118.01205, 31.94095]
+  const route = { coordinates: [start, bend, end], distance: 1 }
+  const bent = { ...trip, legs: [{ ...drive, route }, ...rest] }
+
+  assert.deepEqual(getTripSegments(bent)[0], { line: [start, bend, end], straight: false })
+  assert.equal(getTripSummary(bent).segments[0].line.length, 2)
 })

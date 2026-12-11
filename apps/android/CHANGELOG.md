@@ -10,6 +10,7 @@
   或者不在苏州的线网里，还是直线。
 - 选了地点、加了美食或花费就能保存，不用再补文字或照片。
 - 美食和花费没填金额时，时间线的气泡里也显示菜名（或花在哪）和评价。
+- 旅程和出行的路线画得更细，放大到街道也贴着路走；沿足迹画的旅程也一样。
 
 ---
 
@@ -21,6 +22,8 @@
 - A meal or a cost at a place can be saved without adding words or a photo.
 - A meal or a cost without an amount still shows what it was and its verdict in the timeline's
   bubbles.
+- Trips' and rides' routes are drawn finer, keeping to the road zoomed in to a street; so are
+  trips drawn along footprints.
 
 ## 1.1.0
 

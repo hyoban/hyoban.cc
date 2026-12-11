@@ -124,4 +124,32 @@ class PhoneRoutesTest {
         again.load()
         assertEquals(routes.lines.value, again.lines.value, "kept past a restart")
     }
+
+    @Test
+    fun `lines kept coarser are drawn until each is asked for again, across a restart`() = runTest {
+        val file = File(Files.createTempDirectory("routes").toFile(), "phone-routes.json")
+        file.writeText("""{"first":[[1.0,2.0],[3.0,4.0]],"second":[[5.0,6.0],[7.0,8.0]]}""")
+        fun leg(key: String) = LegRequest(key, LegWay.ROAD, 0.0 to 0.0, 1.0 to 1.0)
+        val asked = mutableListOf<String>()
+        val finer = listOf(1.0 to 2.0, 2.0 to 3.1, 3.0 to 4.0)
+        fun routes() = PhoneRoutes(file, Dispatchers.Unconfined, pause = 0, route = { asked += it.key; finer })
+
+        val before = routes()
+        before.load()
+        assertEquals(listOf(1.0 to 2.0, 3.0 to 4.0), before.lines.value["first"])
+        before.fill(listOf(leg("first")))
+        assertEquals(mapOf("first" to finer, "second" to listOf(5.0 to 6.0, 7.0 to 8.0)), before.lines.value)
+
+        val after = routes()
+        after.load()
+        asked.clear()
+        after.fill(listOf(leg("first"), leg("second")))
+        assertEquals(listOf("second"), asked)
+    }
+
+    @Test
+    fun `a line is simplified to about 5 m`() {
+        val line = listOf(120.0 to 30.0, 120.01 to 30.0002, 120.02 to 30.0, 120.03 to 30.00002, 120.04 to 30.0)
+        assertEquals(listOf(120.0 to 30.0, 120.01 to 30.0002, 120.02 to 30.0, 120.04 to 30.0), Routers.simplify(line))
+    }
 }
