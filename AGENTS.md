@@ -186,7 +186,7 @@ in `apps/android`, also read [its guide](apps/android/AGENTS.md).
 - Year colors, fog, and place pins (photos, balloons, piling and stacks, the raised open
   place, routes in their year's color) match on Web and App; change both together. Both can
   turn places' photos off (地点照片), drawing every place as a balloon, as a check-in is, gathering
-  into stacks only where packed tighter (radius 28 rather than 40).
+  into stacks only where packed tighter (radius 17 rather than 24).
 - Narrowed to a time (the app's layer times, the site's year or month), a place shows only
   that time: coloured by its first year then, counted and listed (sheet, drawer) by its
   records then alone. Nothing of another time shows.

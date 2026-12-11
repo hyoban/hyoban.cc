@@ -234,10 +234,10 @@ class AtlasMapStateStore {
 // Places gather into a stack only in a thick crowd, as on the site: this many within this many
 // pixels of a 512-pixel tile, up to the zoom past which every place stands on its own.
 private const val ClusterMaxZoom = 9
-private const val ClusterRadius = 40
+private const val ClusterRadius = 24
 
 /** Balloons, narrower than photos, gather only where they overlap more. */
-private const val BalloonClusterRadius = 28
+private const val BalloonClusterRadius = 17
 private const val ClusterMinPoints = 8
 private const val ClusterOpenMaxZoom = 11.0
 private const val ClusterOpenPadding = 80

@@ -11,6 +11,7 @@
 - 选了地点、加了美食或花费就能保存，不用再补文字或照片。
 - 美食和花费没填金额时，时间线的气泡里也显示菜名（或花在哪）和评价。
 - 旅程和出行的路线画得更细，放大到街道也贴着路走；沿足迹画的旅程也一样。
+- 地图上的地点挨得更近才会叠成一堆，离得远的不再被并进去。
 
 ---
 
@@ -24,6 +25,8 @@
   bubbles.
 - Trips' and rides' routes are drawn finer, keeping to the road zoomed in to a street; so are
   trips drawn along footprints.
+- Places on the map gather into a stack only when closer together, so one standing well apart is no
+  longer taken into it.
 
 ## 1.1.0
 

@@ -69,8 +69,8 @@ type Box = { bottom: number; left: number; right: number; top: number }
 // How close on screen, in pixels of a 512-pixel tile as Mapbox draws them, places are
 // gathered into one stack, and how many it takes: a few places side by side pile up as
 // they are, and only a thick crowd, too many to pick one from, is gathered.
-const CLUSTER_RADIUS = 40
-const BALLOON_CLUSTER_RADIUS = 28
+const CLUSTER_RADIUS = 24
+const BALLOON_CLUSTER_RADIUS = 17
 const CLUSTER_MIN_POINTS = 8
 // The pins' sizes on screen, in pixels, as styles.css draws them: a photo's side, a
 // balloon's circle and its tail, and a stack's top print with the two fanned out behind.
