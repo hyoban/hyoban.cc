@@ -18,6 +18,8 @@ interface Props {
   image?: string | undefined
   /** Plain Markdown alternate for agents and plain-text readers. */
   markdownHref?: string | undefined
+  /** Drawn under the controls beside iPhone Duo's outer display too, as the map is. */
+  edgeToEdge?: boolean | undefined
   article?: {
     author: string
     publishedTime: string
@@ -25,7 +27,12 @@ interface Props {
   } | undefined
 }
 
-const { canonicalPath, title, description, article, image, markdownHref } = Astro.props
+const { canonicalPath, title, description, article, edgeToEdge = false, image, markdownHref } = Astro.props
+const VIEWPORT = 'width=device-width,initial-scale=1,viewport-fit=cover'
+// An edge asked for by name is told apart by WebKit from one viewport-fit=cover covers. Not
+// on by default yet (https://github.com/WebKit/WebKit/pull/84396); ignored where unknown.
+// After viewport-fit, which would reset them.
+const EDGE_TO_EDGE = ['top', 'right', 'bottom', 'left'].map(edge => `,viewport-fit-${edge}=cover`).join('')
 const shareTitle = Astro.props.shareTitle ?? title.replace(` | ${SITE_TITLE}`, '')
 const canonicalUrl = new URL(canonicalPath ?? Astro.url.pathname, SITE_URL).toString()
 // Every card is drawn at one size, so a preview can lay it out before fetching it.
@@ -61,7 +68,7 @@ const TELETYPE_SITE_VERIFICATION = 'g7j8/rPFXfhyrq5q0QQV7EsYWv4='
     <meta charset="utf-8" />
     <!-- Drawn under the notch and the browser's bars too (iOS 26 Safari's floating bar, Chrome
          edge to edge), what sits by an edge kept clear of them with env(safe-area-inset-*). -->
-    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="viewport" content={VIEWPORT + (edgeToEdge ? EDGE_TO_EDGE : '')} />
     <link rel="icon" type="image/png" href={getAssetUrl('site/avatar-64.png')} />
     <meta name="generator" content={Astro.generator} />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fdfdfc" />

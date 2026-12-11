@@ -2,9 +2,20 @@
 // map, and a picture of the map from the Mapbox Static Images API that a page can show
 // while the map loads.
 
+import type { SafeArea } from './safe-area.ts'
+
 type Place = Readonly<{ latitude: number; longitude: number }>
 
-export type FramingInset = Readonly<{ bottom?: number; legend?: number; right?: number }>
+/**
+ * What's over the map: a panel along its foot or its right, how far up the legend reaches
+ * (from the map's very edge), and what the browser covers besides.
+ */
+export type FramingInset = Readonly<{
+  bottom?: number
+  legend?: number
+  right?: number
+  safeArea?: SafeArea
+}>
 
 // Places are gathered into clusters up to this zoom (see place-markers.ts).
 export const CLUSTER_MAX_ZOOM = 9
@@ -22,17 +33,18 @@ const TILE_SIZE = 512
 export function getAllPlacesPadding(narrow: boolean, inset: FramingInset = {}) {
   // A phone held upright is short of width, so the sides get only a little room.
   const side = narrow ? 20 : 56
+  const safe = inset.safeArea ?? { bottom: 0, left: 0, right: 0, top: 0 }
 
   return {
     // A panel along the foot is clear of the legend; otherwise a dot keeps a little
     // way above it.
     bottom:
       inset.bottom === undefined
-        ? Math.max(80, (inset.legend ?? 0) + LEGEND_GAP)
-        : 80 + inset.bottom,
-    left: side,
-    right: side + (inset.right ?? 0),
-    top: 88,
+        ? Math.max(80 + safe.bottom, (inset.legend ?? 0) + LEGEND_GAP)
+        : 80 + inset.bottom + safe.bottom,
+    left: side + safe.left,
+    right: side + (inset.right ?? 0) + safe.right,
+    top: 88 + safe.top,
   }
 }
 

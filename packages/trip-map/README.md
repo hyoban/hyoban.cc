@@ -17,7 +17,13 @@ needs Chromium's Region Capture).
 
 ```html
 <link rel="stylesheet" href="node_modules/@hyoban/trip-map/dist/styles.css" />
-<main data-trip-map style="position: relative; height: 100dvh">
+<style>
+  [data-trip-map]:not([data-trip-map-ratio]) {
+    position: relative;
+    height: 100dvh;
+  }
+</style>
+<main class="trip-map-page" data-trip-map>
   <div data-trip-map-canvas style="position: absolute; inset: 0"></div>
   <p data-trip-map-loading>Loading…</p>
   <section data-trip-map-fallback hidden>
@@ -77,6 +83,10 @@ in): they slide in from the right, or up from the bottom below 48rem, and swipe 
 way. Mark a sheet's scrolling part `data-drawer-content` so a mouse selects text there instead
 of dragging. `trip-map-toolbar__actions` on the toolbar's buttons moves them aside while one
 is open.
+
+Presenting or recording, the package sizes the page to the video: it sets `data-trip-map-ratio`
+on it. Give the page its own `position`, `width` and `height` in a stylesheet, only under
+`:not([data-trip-map-ratio])`, so they make way.
 
 ## What's in it
 

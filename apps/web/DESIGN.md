@@ -63,6 +63,10 @@ uses view transitions.
   day's Moments, after a hairline, come its charges and driving, in the same lines as a
   trip's. A day with only those is listed too.
 - **Map.** Drawn like the Mac app's MapKit map.
+  - It runs to every edge, also under the controls beside iPhone Duo's outer display where
+    Safari supports `viewport-fit-<edge>` (`edgeToEdge` on `Layout`). Whatever sits by an
+    edge, and the room the camera keeps, must add `env(safe-area-inset-*)` on that side;
+    scripts read it with `getSafeArea` from `@hyoban/trip-map`.
   - Each trip is a route in its year's colour, dotted where it flies or sails.
   - Each place is its newest photo framed in white with its year's dot, or else a balloon in
     its year's colour with its kind's icon and name. Pins stay on their spot; crowded places

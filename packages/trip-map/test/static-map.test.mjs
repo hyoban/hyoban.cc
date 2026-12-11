@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'vite-plus/test'
-import { getAllPlacesCamera, getPlacesExtent, getStaticMapUrl } from '../src/static-map.ts'
+import {
+  getAllPlacesCamera,
+  getAllPlacesPadding,
+  getPlacesExtent,
+  getStaticMapUrl,
+} from '../src/static-map.ts'
 
 const places = [
   { latitude: 39.9, longitude: 116.4 },
@@ -36,4 +41,18 @@ test('asks the Static Images API for the camera, without its logo', () => {
   assert.equal(url.pathname, '/styles/v1/mapbox/light-v11/static/115.00000,31.00000,3.50/800x600')
   assert.equal(url.searchParams.get('logo'), 'false')
   assert.equal(url.searchParams.get('access_token'), 'pk.test')
+})
+
+test('frames places clear of what the browser covers of the edges', () => {
+  const safeArea = { bottom: 20, left: 0, right: 84, top: 10 }
+
+  assert.deepEqual(getAllPlacesPadding(true, { safeArea }), {
+    bottom: 100,
+    left: 20,
+    right: 104,
+    top: 98,
+  })
+  // The legend's reach is measured from the very edge, so it has the safe area in it.
+  assert.equal(getAllPlacesPadding(true, { legend: 90, safeArea }).bottom, 118)
+  assert.deepEqual(getAllPlacesPadding(true, { bottom: 300, safeArea }).bottom, 400)
 })

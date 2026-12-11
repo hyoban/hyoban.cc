@@ -12,6 +12,7 @@ import { t, type Messages } from '../messages.ts'
 import { readTheme } from '../dom-theme.ts'
 import type { Theme } from '../theme.ts'
 import { cancelFrame, requestFrame } from '../frames.ts'
+import { getSafeArea } from '../safe-area.ts'
 import { createAmbientMusic } from './ambient-music.ts'
 import { createCamera } from './camera.ts'
 import { createCarModel, type Flyover } from './car-model.ts'
@@ -258,13 +259,25 @@ export function createTripPlayer(options: TripPlayerOptions) {
       return stage.getPadding()
     }
 
+    const safe = getSafeArea(page.querySelector('[data-trip-map-canvas]'))
+
     if (isNarrow()) {
       // Leaves room for the one-row toolbar, which returns when playback pauses.
-      return { bottom: panel.panel.offsetHeight + 40, left: 40, right: 40, top: 72 }
+      return {
+        bottom: panel.panel.offsetHeight + 40 + safe.bottom,
+        left: 40 + safe.left,
+        right: 40 + safe.right,
+        top: 72 + safe.top,
+      }
     }
 
     // The toolbar is hidden during playback, so the top needs little room.
-    return { bottom: 64, left: panel.panel.offsetWidth + 64, right: 64, top: 64 }
+    return {
+      bottom: 64 + safe.bottom,
+      left: panel.panel.offsetWidth + 64 + safe.left,
+      right: 64 + safe.right,
+      top: 64 + safe.top,
+    }
   }
 
   const camera = createCamera({

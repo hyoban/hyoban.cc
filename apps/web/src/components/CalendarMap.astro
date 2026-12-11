@@ -192,7 +192,7 @@ const description = pageTrip
 const image = pageTrip ? `/trip/${pageTrip.id}/og.jpg` : await getPageCardPath(Astro.url.pathname)
 ---
 
-<Layout title={title} description={description} image={image} canonicalPath={canonicalPath}>
+<Layout title={title} description={description} image={image} canonicalPath={canonicalPath} edgeToEdge>
   <Fragment slot="head">
     <!-- The map script is large; open the connection for the style and tiles while it loads. -->
     <link rel="preconnect" href="https://api.mapbox.com" crossorigin />
@@ -584,17 +584,21 @@ const image = pageTrip ? `/trip/${pageTrip.id}/og.jpg` : await getPageCardPath(A
             const legend = page.querySelector('[data-trip-map-legend]')?.getBoundingClientRect()
             const list = [...page.querySelectorAll('[data-trip-map-trip-list], [data-trip-map-trip-details], [data-trip-map-moments]')]
               .find(element => !element.hidden)
+            // What the browser covers of the edges (getSafeArea in @hyoban/trip-map).
+            const canvas = getComputedStyle(page.querySelector('[data-trip-map-canvas]'))
+            const [safeTop, safeRight, safeBottom, safeLeft] = ['Top', 'Right', 'Bottom', 'Left']
+              .map(edge => Number.parseFloat(canvas[`scrollPadding${edge}`]) || 0)
             let inset = list ? (narrow ? { bottom: list.offsetHeight + 12 } : { right: list.offsetWidth + 16 }) : {}
 
             // Nothing if what the list leaves is too small to frame anything in.
-            if (Math.min(box.width - (inset.right ?? 0), box.height - (inset.bottom ?? 0)) < 240) inset = {}
+            if (Math.min(box.width - (inset.right ?? 0) - safeLeft - safeRight, box.height - (inset.bottom ?? 0) - safeTop - safeBottom) < 240) inset = {}
 
             const side = narrow ? 20 : 56
             const padding = {
-              bottom: inset.bottom === undefined ? Math.max(80, legend?.height ? box.bottom - legend.top + 28 : 0) : 80 + inset.bottom,
-              left: side,
-              right: side + (inset.right ?? 0),
-              top: 88,
+              bottom: inset.bottom === undefined ? Math.max(80 + safeBottom, legend?.height && !(narrow && list) ? box.bottom - legend.top + 28 : 0) : 80 + inset.bottom + safeBottom,
+              left: side + safeLeft,
+              right: side + (inset.right ?? 0) + safeRight,
+              top: 88 + safeTop,
             }
             const { maxX, maxY, minX, minY } = view.extent
             const zoom = Math.min(
@@ -820,13 +824,17 @@ const image = pageTrip ? `/trip/${pageTrip.id}/og.jpg` : await getPageCardPath(A
        the controls are worth. */
     --color-glass: color-mix(in srgb, var(--color-bg) 92%, transparent);
 
-    position: relative;
     isolation: isolate;
-    width: 100%;
-    height: 100dvh;
     overflow: hidden;
     background: var(--color-bg);
     container-type: inline-size;
+
+    /* Presenting or recording, the package makes it a stage of the video's ratio. */
+    &:not([data-trip-map-ratio]) {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+    }
 
     & :global(:is(.calendar-back-link, .calendar-mode-switch)) {
       -webkit-backdrop-filter: none;
@@ -1049,7 +1057,7 @@ const image = pageTrip ? `/trip/${pageTrip.id}/og.jpg` : await getPageCardPath(A
   .trip-map-legend {
     position: absolute;
     bottom: calc(2.5rem + env(safe-area-inset-bottom));
-    left: 50%;
+    left: calc(50% + (env(safe-area-inset-left) - env(safe-area-inset-right)) / 2);
     z-index: 4;
     display: flex;
     align-items: center;
@@ -1069,7 +1077,7 @@ const image = pageTrip ? `/trip/${pageTrip.id}/og.jpg` : await getPageCardPath(A
        to the top), in line with the sheets' edge, its years a little closer to fit there;
        above the logo where it doesn't (placeLegend in @hyoban/trip-map). */
     @media (width < 48rem) {
-      right: 0.75rem;
+      right: calc(0.75rem + env(safe-area-inset-right));
       bottom: calc(0.5rem + env(safe-area-inset-bottom));
       left: auto;
       gap: 0.5rem;
@@ -1306,7 +1314,7 @@ const image = pageTrip ? `/trip/${pageTrip.id}/og.jpg` : await getPageCardPath(A
      most of the screen for a place, and less for the lists, so their routes show above.
      Each is a drawer (@hyoban/drawer), swiped back off that edge, `--drawer-inset` past it. */
   .trip-map-side {
-    --drawer-inset: 1rem;
+    --drawer-inset: calc(1rem + env(safe-area-inset-right));
 
     position: absolute;
     top: calc(1rem + env(safe-area-inset-top));
@@ -1328,7 +1336,8 @@ const image = pageTrip ? `/trip/${pageTrip.id}/og.jpg` : await getPageCardPath(A
     @media (width < 48rem) {
       --drawer-inset: calc(0.75rem + env(safe-area-inset-bottom));
 
-      inset-inline: 0.75rem;
+      right: calc(0.75rem + env(safe-area-inset-right));
+      left: calc(0.75rem + env(safe-area-inset-left));
       top: auto;
       bottom: calc(0.75rem + env(safe-area-inset-bottom));
       width: auto;
@@ -1375,7 +1384,8 @@ const image = pageTrip ? `/trip/${pageTrip.id}/og.jpg` : await getPageCardPath(A
     }
 
     @media (width < 48rem) {
-      inset: auto 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+      inset: auto calc(0.75rem + env(safe-area-inset-right))
+        calc(0.75rem + env(safe-area-inset-bottom)) calc(0.75rem + env(safe-area-inset-left));
       width: auto;
       height: min(70dvh, 40rem);
     }

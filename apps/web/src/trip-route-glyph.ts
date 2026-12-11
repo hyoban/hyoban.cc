@@ -1,4 +1,10 @@
-import { getAllPlacesCamera, projectOnCamera, TRIP_FRAME_MAX_ZOOM } from '@hyoban/trip-map'
+import {
+  getAllPlacesCamera,
+  getSafeArea,
+  projectOnCamera,
+  TRIP_FRAME_MAX_ZOOM,
+  type FramingInset,
+} from '@hyoban/trip-map'
 
 // A trip page's route drawn over the picture standing in for the map while it loads (see
 // CalendarMap.astro), framed as the map opens on it, flat (getOpeningView in
@@ -27,15 +33,20 @@ export function drawRouteGlyph(svg: SVGSVGElement, width: number, height: number
   )
   if (places.length === 0) return
 
-  let inset: { bottom?: number; legend?: number; right?: number } = narrow
+  // What the browser covers of the edges, read off the map on screen: a page about to be
+  // swapped in has no styles yet.
+  const safeArea = getSafeArea(globalThis.document.querySelector('[data-trip-map-canvas]'))
+  let inset: FramingInset = narrow
     ? { bottom: Math.min(height * 0.6, SIDE_HEIGHT) + 12 }
-    : { right: Math.min(SIDE_WIDTH, width - 32) + 16, legend: LEGEND }
-  if (Math.min(width - (inset.right ?? 0), height - (inset.bottom ?? 0)) < MIN_FRAMED) inset = {}
+    : { right: Math.min(SIDE_WIDTH, width - 32) + 16, legend: LEGEND + safeArea.bottom }
+  const roomX = width - (inset.right ?? 0) - safeArea.left - safeArea.right
+  const roomY = height - (inset.bottom ?? 0) - safeArea.top - safeArea.bottom
+  if (Math.min(roomX, roomY) < MIN_FRAMED) inset = {}
 
   const size = { height, width }
   const camera = getAllPlacesCamera(places, {
     ...size,
-    inset,
+    inset: { ...inset, safeArea },
     maxZoom: TRIP_FRAME_MAX_ZOOM,
     narrow,
   })

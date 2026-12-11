@@ -1,5 +1,6 @@
 import type { Map as MapboxMap, PaddingOptions } from 'mapbox-gl'
 import type { MapElements } from '../elements.ts'
+import { getSafeArea } from '../safe-area.ts'
 import type { Sheet } from './sheet.ts'
 
 // What's open on the map's side, and the room the map keeps clear of it: a place's drawer,
@@ -60,22 +61,33 @@ export function createMapSides({
       ? { bottom: getShownHeight(list) + 12 }
       : { right: list.offsetWidth + 16 }
     const container = getMap()?.getContainer() ?? elements.canvas
+    const safe = getSafeArea(elements.canvas)
     const room = Math.min(
-      container.clientWidth - (inset.right ?? 0),
-      container.clientHeight - (inset.bottom ?? 0),
+      container.clientWidth - (inset.right ?? 0) - safe.left - safe.right,
+      container.clientHeight - (inset.bottom ?? 0) - safe.top - safe.bottom,
     )
 
     return room < MIN_FRAMED ? {} : inset
   }
 
-  /** What framing every place keeps clear of: a list beside the map, and the legend. */
+  /**
+   * What framing every place keeps clear of: a list beside the map, the legend, and what the
+   * browser covers.
+   */
   function getFramingInset() {
     const legend = elements.legend?.getBoundingClientRect()
     const container = (getMap()?.getContainer() ?? elements.canvas).getBoundingClientRect()
+    const inset = getListInset()
+    // Over a sheet that leaves too little to frame in, as on a phone held sideways, the
+    // legend is up there with it: kept clear of, it would leave nothing at all.
+    const overSheet = isNarrow() && getOpenList() && inset.bottom === undefined
 
     return {
-      ...getListInset(),
-      ...(legend && legend.height > 0 ? { legend: container.bottom - legend.top } : {}),
+      ...inset,
+      ...(legend && legend.height > 0 && !overSheet
+        ? { legend: container.bottom - legend.top }
+        : {}),
+      safeArea: getSafeArea(elements.canvas),
     }
   }
 
@@ -100,21 +112,35 @@ export function createMapSides({
   /** Room kept on the map for what's open on its side, and around the rest. */
   function getClearPadding(): Required<PaddingOptions> {
     const side = getOpenSide()
-    return side ? getSidePadding(side) : { bottom: 32, left: 32, right: 32, top: 80 }
+    return side ? getSidePadding(side) : addSafeArea({ bottom: 32, left: 32, right: 32, top: 80 })
   }
 
   /** Room kept on the map for what sits on its side: the drawer, or a list. */
   function getSidePadding(side: HTMLElement): Required<PaddingOptions> {
     if (isNarrow()) {
-      return {
-        bottom: Math.min(getShownHeight(side) + 32, window.innerHeight * 0.82),
+      const padding = addSafeArea({
+        bottom: getShownHeight(side) + 32,
         left: 32,
         right: 32,
         top: 80,
-      }
+      })
+
+      return { ...padding, bottom: Math.min(padding.bottom, window.innerHeight * 0.82) }
     }
 
-    return { bottom: 32, left: 32, right: side.offsetWidth + 32, top: 80 }
+    return addSafeArea({ bottom: 32, left: 32, right: side.offsetWidth + 32, top: 80 })
+  }
+
+  /** `padding` in from what the browser covers of the map's edges. */
+  function addSafeArea(padding: Required<PaddingOptions>): Required<PaddingOptions> {
+    const safe = getSafeArea(elements.canvas)
+
+    return {
+      bottom: padding.bottom + safe.bottom,
+      left: padding.left + safe.left,
+      right: padding.right + safe.right,
+      top: padding.top + safe.top,
+    }
   }
 
   return { getClearPadding, getFramingInset, getOpenList, getSidePadding }

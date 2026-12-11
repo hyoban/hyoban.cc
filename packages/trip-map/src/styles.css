@@ -17,6 +17,10 @@
 [data-trip-map-canvas] {
   position: absolute;
   inset: 0;
+  /* Nothing scrolls here: this hands the safe area to the scripts in pixels, which can't
+     read env() themselves (see safe-area.ts). */
+  scroll-padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
 }
 
 /* The map's logo and attribution clear of the notch and the home indicator, where the
@@ -1361,20 +1365,38 @@ html:has(.trip-map-page[data-trip-map-ratio]) body {
   background: #000;
 }
 
-.trip-map-page[data-trip-map-ratio='portrait'] {
+/* In the middle of what the browser and the device leave clear, such as beside the controls
+   of iPhone Duo's outer display. */
+.trip-map-page[data-trip-map-ratio] {
+  --stage-room-x: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right));
+  --stage-room-y: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+
   position: fixed;
-  inset: 0;
-  width: min(100vw, calc(100dvh * 9 / 16));
-  height: min(100dvh, calc(100vw * 16 / 9));
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
   margin: auto;
 }
 
+.trip-map-page[data-trip-map-ratio='portrait'] {
+  width: min(var(--stage-room-x), calc(var(--stage-room-y) * 9 / 16));
+  height: min(var(--stage-room-y), calc(var(--stage-room-x) * 16 / 9));
+}
+
 .trip-map-page[data-trip-map-ratio='landscape'] {
-  position: fixed;
-  inset: 0;
-  width: min(100vw, calc(100dvh * 16 / 9));
-  height: min(100dvh, calc(100vw * 9 / 16));
-  margin: auto;
+  width: min(var(--stage-room-x), calc(var(--stage-room-y) * 16 / 9));
+  height: min(var(--stage-room-y), calc(var(--stage-room-x) * 9 / 16));
+}
+
+/* The stage is clear of the edges already, so the map's logo and attribution sit in its
+   corners. */
+.trip-map-page[data-trip-map-ratio] .mapboxgl-ctrl-bottom-left {
+  bottom: 0;
+  left: 0;
+}
+
+.trip-map-page[data-trip-map-ratio] .mapboxgl-ctrl-bottom-right {
+  right: 0;
+  bottom: 0;
 }
 
 .trip-map-page[data-trip-map-ratio] :is(.trip-map-toolbar, .trip-map-panel) {
@@ -1834,7 +1856,7 @@ html:has(.trip-map-page[data-trip-map-ratio]) body {
 @container (min-width: 48.0625rem) {
   .trip-map-page:has(.trip-map-panel:not([hidden])):not([data-trip-map-ratio])
     .mapboxgl-ctrl-bottom-left {
-    left: calc(min(22rem, 100cqw - 2rem) + 1.5rem);
+    left: calc(min(22rem, 100cqw - 2rem) + 1.5rem + env(safe-area-inset-left));
   }
 }
 
@@ -1880,7 +1902,7 @@ html:has(.trip-map-page[data-trip-map-ratio]) body {
       )
     )
     .mapboxgl-ctrl-bottom-right {
-    right: calc(min(28rem, calc(100vw - 2rem)) + 1.5rem);
+    right: calc(min(28rem, calc(100vw - 2rem)) + 1.5rem + env(safe-area-inset-right));
   }
 
   /* The toolbar's buttons step aside to the drawer's or the list's left. */
@@ -1902,7 +1924,13 @@ html:has(.trip-map-page[data-trip-map-ratio]) body {
       )
     )
     .trip-map-legend {
-    left: calc((100% - min(28rem, calc(100vw - 2rem)) - 1rem) / 2);
+    left: calc(
+      (
+          100% - min(28rem, calc(100vw - 2rem)) - 1rem + env(safe-area-inset-left) -
+            env(safe-area-inset-right)
+        ) /
+        2
+    );
   }
 }
 
@@ -1924,7 +1952,7 @@ html:has(.trip-map-page[data-trip-map-ratio]) body {
       )
     )
     .mapboxgl-ctrl-bottom-right {
-    right: 0;
+    right: env(safe-area-inset-right);
   }
 
   /* The attribution's ⓘ at the top right, under the page's toolbar, leaving the bottom

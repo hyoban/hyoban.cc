@@ -9,6 +9,7 @@ import { createTripOverview } from '../player/overview.ts'
 import { createTripPlayer } from '../player/player.ts'
 import type { MapStats, PlaceMarker, RideSummary, TripData, TripSummary } from '../player/types.ts'
 import { readTheme } from '../dom-theme.ts'
+import { getSafeArea } from '../safe-area.ts'
 import { getMapPitch, syncBasemapRoads, setMapPitch } from './basemap.ts'
 import { createFogLayer } from './fog-layer.ts'
 import { installLocalGlyphWorker } from './local-glyphs.ts'
@@ -537,7 +538,9 @@ export function createTripMap(options: TripMapOptions): TripMap {
       ?.getBoundingClientRect()
     const shown = attributionBox.width > 0 ? attributionBox : (buttonBox ?? attributionBox)
     const inRow = shown.bottom > logoBox.top - legend.offsetHeight && shown.top < logoBox.bottom
-    const right = inRow ? shown.left : container!.getBoundingClientRect().right
+    const right = inRow
+      ? shown.left
+      : container!.getBoundingClientRect().right - getSafeArea(elements.canvas).right
     const room = right - logoBox.right
 
     legend.toggleAttribute('data-trip-map-legend-raised', legend.offsetWidth + 16 > room)
