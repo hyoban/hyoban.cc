@@ -26,9 +26,11 @@ import cc.hyoban.moments.ui.trips.KeptStop
 import cc.hyoban.moments.ui.trips.LegStop
 import java.io.File
 import java.util.WeakHashMap
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import androidx.compose.runtime.snapshotFlow
 
 /** Swarm's check-ins brought in from its export, on or off. */
@@ -59,6 +61,7 @@ object CheckinPlugin : Plugin {
             val settings = container.settings
             val checkins = container.repository.checkins
             combine(checkins, snapshotFlow { settings.demo }) { all, demo -> shown(all, demo) }
+                .flowOn(Dispatchers.Default)
                 .stateIn(container.scope, SharingStarted.Eagerly, shown(checkins.value, settings.demo))
         }
         add(Points.searchKinds, CheckinsSearch)
@@ -84,6 +87,7 @@ object CheckinPlugin : Plugin {
     private fun mapStops(container: AppContainer) = synchronized(stops) {
         stops.getOrPut(container) {
             container.shownCheckins.map { shown -> shown.all.map(::CheckinMapStop) }
+                .flowOn(Dispatchers.Default)
                 .stateIn(container.scope, SharingStarted.Eagerly, container.shownCheckins.value.all.map(::CheckinMapStop))
         }
     }

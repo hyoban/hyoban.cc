@@ -262,6 +262,17 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/share_paths" />
         </provider>
+        <!-- Defer WorkManager initialization off cold-start ContentProvider; MomentsApplication provides Configuration. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
         <!-- WorkManager's foreground service, which publishing runs in, as a data sync. -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"

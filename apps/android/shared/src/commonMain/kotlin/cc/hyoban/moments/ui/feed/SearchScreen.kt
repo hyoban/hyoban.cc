@@ -1,5 +1,11 @@
 package cc.hyoban.moments.ui.feed
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+
 import cc.hyoban.moments.ui.components.TooltipIconButton
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.LocalSettings
@@ -20,14 +26,16 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.lazy.items
 import cc.hyoban.moments.ui.theme.tokens
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import cc.hyoban.moments.ui.design.AppIcons
 import cc.hyoban.moments.ui.design.SearchField
+import cc.hyoban.moments.ui.design.ShapePressIndication
 import cc.hyoban.moments.ui.theme.cardBorder
 import cc.hyoban.moments.ui.theme.SurfaceLevel
 import cc.hyoban.moments.ui.components.AppColors
@@ -82,7 +90,6 @@ import cc.hyoban.moments.ui.components.Thumbnail
 import cc.hyoban.moments.ui.components.sharedCard
 import cc.hyoban.moments.ui.format.formatDate
 import cc.hyoban.moments.ui.format.formatTime
-import cc.hyoban.moments.ui.theme.Corners
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.fill
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -125,10 +132,28 @@ fun SearchScreen(container: AppContainer, onMoment: (String) -> Unit, onBack: ()
     val searching = text.isNotEmpty() || filtering
     val inTime = remember(moments, filter) { moments.filtered(filter) }
     val records = rememberTimelineRecords(container, moments, filter)
-    // Each kind's matches, for its chip's count and, chosen, the list.
-    val matchedMoments = remember(inTime, places, trips, text) { if (text.isEmpty()) inTime else inTime.filter { it.matches(text, places, trips) } }
-    val scope = SearchScope(text, records, places)
-    val matchedByKind = remember(moduleKinds, records, places, text) { moduleKinds.associate { it.key to it.matches(scope) } }
+    // Debounce typed search and compute matches off the main thread so typing never stalls.
+    val scope = remember(text, records, places) { SearchScope(text, records, places) }
+    val searchResult by produceState(
+        initialValue = Triple(
+            if (text.isEmpty()) inTime else emptyList(),
+            if (text.isEmpty()) moduleKinds.associate { it.key to it.matches(scope) } else emptyMap(),
+            text,
+        ),
+        key1 = inTime,
+        key2 = places,
+        key3 = Triple(trips, records, text),
+        key4 = moduleKinds,
+    ) {
+        if (text.isNotEmpty()) delay(120L)
+        val (m, byK) = withContext(Dispatchers.Default) {
+            val matchedM = if (text.isEmpty()) inTime else inTime.filter { it.matches(text, places, trips) }
+            val matchedK = moduleKinds.associate { it.key to it.matches(scope) }
+            matchedM to matchedK
+        }
+        value = Triple(m, byK, text)
+    }
+    val (matchedMoments, matchedByKind, activeText) = searchResult
     val found = remember(kind, matchedMoments, matchedByKind, searching) {
         if (!searching) emptyList() else buildList<Found> {
             if (kind == KIND_ALL || kind == KIND_MOMENTS) matchedMoments.forEach { add(Found.Moment(it)) }
@@ -147,7 +172,7 @@ fun SearchScreen(container: AppContainer, onMoment: (String) -> Unit, onBack: ()
     // gutter, where the chips and the results below start and end.
     Column(Modifier.fillMaxSize().background(AppColors.page).imePadding()) {
         Surface(
-            shape = Corners.full,
+            shape = CircleShape,
             color = SurfaceLevel.Card.fill(),
             border = cardBorder(),
             modifier = Modifier.statusBarsPadding().padding(horizontal = Space.gutter, vertical = Space.s).fillMaxWidth(),
@@ -241,13 +266,16 @@ fun SearchScreen(container: AppContainer, onMoment: (String) -> Unit, onBack: ()
             // its words around what was searched for, that marked, and when and where under them;
             // a bill or a charge as the timeline lists it.
             val years = remember(found) { found.groupBy { it.at.take(4) }.toList() }
+            @OptIn(ExperimentalFoundationApi::class)
+            val searchCache = remember { LazyLayoutCacheWindow(aheadFraction = 0.8f, behindFraction = 0.4f) }
             Box(Modifier.weight(1f)) {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Space.xl)) {
+                @OptIn(ExperimentalFoundationApi::class)
+                LazyColumn(Modifier.fillMaxSize(), cacheWindow = searchCache, contentPadding = PaddingValues(bottom = Space.xl)) {
                     years.forEach { (year, items) ->
                         // Held at the top while its year is in sight, on the page's colour, so the
                         // rows under it say which year they are of; the next year's pushes it off.
                         // In the middle of the photos' column, as the icons in it are.
-                        stickyHeader(key = "year-$year") {
+                        stickyHeader(key = "year-$year", contentType = "year") {
                             Box(
                                 Modifier.fillMaxWidth().background(AppColors.page).padding(start = Space.gutter, top = Space.l, bottom = Space.xs),
                             ) {
@@ -261,10 +289,10 @@ fun SearchScreen(container: AppContainer, onMoment: (String) -> Unit, onBack: ()
                                 )
                             }
                         }
-                        items(items, key = { it.key }) { item ->
+                        items(items, key = { it.key }, contentType = { it::class }) { item ->
                             val row = Modifier.padding(horizontal = Space.gutter)
                             when (item) {
-                                is Found.Moment -> SearchResult(item.moment, text, places, trips, container.mediaUrls, row) { onMoment(item.moment.uid) }
+                                is Found.Moment -> SearchResult(item.moment, activeText, places, trips, container.mediaUrls, row) { onMoment(item.moment.uid) }
                                 is Found.Module -> item.found.Row(scope, row)
                             }
                         }
@@ -338,13 +366,25 @@ private fun SearchResult(
     onClick: () -> Unit,
 ) {
     val mark = SpanStyle(background = tokens.accentSoft)
-    val words = remember(moment.text) { moment.text.replace(Regex("\\s+"), " ").trim() }
+    val words = remember(moment.text) { moment.text.replace(SEARCH_WHITESPACE, " ").trim() }
     // The trip says where only when it is why the Moment was found and nothing else says so.
     val byTrip = remember(moment, text, places, trips) {
         text.isNotEmpty() && !words.contains(text, ignoreCase = true) &&
             moment.places.none { places[it]?.name?.contains(text, ignoreCase = true) == true }
     }
-    val where = if (byTrip) listOfNotNull(tripOf(moment, trips)?.title) else moment.places.map { places[it]?.name ?: it }
+    val where = remember(moment, byTrip, places, trips) {
+        if (byTrip) listOfNotNull(tripOf(moment, trips)?.title) else moment.places.map { places[it]?.name ?: it }
+    }
+    val noWords = stringResource(Res.string.label_no_words)
+    val titleText = remember(words, text, mark, noWords) {
+        marked(around(words, text), text, mark).ifEmpty { AnnotatedString(noWords) }
+    }
+    val dateStr = remember(moment.occurredAt) {
+        listOfNotNull(formatDate(moment.occurredAt, ownYear(moment.occurredAt)), formatTime(moment.occurredAt)).joinToString(" ")
+    }
+    val metaText = remember(dateStr, where, text, mark) {
+        marked((listOf(dateStr) + where).joinToString(" "), text, mark)
+    }
     SearchRow(
         lead = {
             val media = moment.media.firstOrNull()
@@ -354,13 +394,13 @@ private fun SearchResult(
         modifier = modifier.sharedCard(moment.uid).testTag("moment_${moment.uid}"),
     ) {
         Text(
-            marked(around(words, text), text, mark).ifEmpty { AnnotatedString(stringResource(Res.string.label_no_words)) },
+            titleText,
             style = AppTheme.typography.body,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            marked((listOf(listOfNotNull(formatDate(moment.occurredAt, ownYear(moment.occurredAt)), formatTime(moment.occurredAt)).joinToString(" ")) + where).joinToString(" "), text, mark),
+            metaText,
             style = AppTheme.typography.caption,
             color = tokens.tx2,
             maxLines = 1,
@@ -374,6 +414,8 @@ fun ownYear(at: String): LocalDate = LocalDate.parse(at.take(10))
 
 /** How wide what leads a result is: a Moment's photo, or an icon in the middle of the same room, so every result's words start on one edge. */
 val LEAD = 56.dp
+
+private val SEARCH_WHITESPACE = Regex("\\s+")
 
 /**
  * A result, a row on the page: what leads it in [LEAD]'s room, its lines, and [trailing] at the
@@ -389,8 +431,7 @@ fun SearchRow(
 ) {
     Row(
         modifier
-            .clip(AppTheme.shapes.medium)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(interactionSource = null, indication = ShapePressIndication(AppTheme.shapes.medium), onClick = onClick) else Modifier)
             .padding(vertical = Space.s),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.m),

@@ -80,7 +80,10 @@ internal object StepsPhone : Plugin, BackgroundWork, StartWork, MeRowItem, Phone
     override fun started(context: Context, container: PhoneContainer) {
         (context.applicationContext as Application).registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) {
-                if (container.settings.isOn(module)) container.scope.launch { container.healthSteps.read() }
+                if (container.settings.isOn(module)) container.scope.launch(Dispatchers.IO) {
+                    container.awaitFirstFrame()
+                    container.healthSteps.read()
+                }
             }
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
             override fun onActivityResumed(activity: Activity) = Unit

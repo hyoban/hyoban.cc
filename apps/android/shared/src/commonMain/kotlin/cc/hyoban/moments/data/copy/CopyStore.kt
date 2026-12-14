@@ -23,6 +23,11 @@ class CopyStore(private val file: File, private val driver: SQLiteDriver) {
     private fun open(): SQLiteConnection {
         file.parentFile?.mkdirs()
         val connection = driver.open(file.path)
+        connection.prepare("PRAGMA journal_mode = WAL").use { it.step() }
+        connection.execSQL("PRAGMA synchronous = NORMAL")
+        connection.execSQL("PRAGMA temp_store = MEMORY")
+        connection.execSQL("PRAGMA cache_size = -8000")
+        connection.execSQL("PRAGMA busy_timeout = 5000")
         val version = CopyTables.statements.joinToString("\n").hashCode()
         if (connection.single("PRAGMA user_version") != version.toLong()) {
             val tables = connection.strings("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")

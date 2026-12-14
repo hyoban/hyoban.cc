@@ -11,6 +11,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -55,6 +57,9 @@ val LocalNavAnimatedScope = compositionLocalOf<AnimatedVisibilityScope?> { null 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun Modifier.sharedCard(key: String, cardCorner: Dp = Radius.medium, page: Boolean = false): Modifier {
+    val opening = LocalCardOpening.current
+    val isOpening by remember(opening, key) { derivedStateOf { opening.value == key } }
+    if (!isOpening) return this
     val shared = LocalSharedTransitionScope.current
     val animated = LocalNavAnimatedScope.current
     if (shared == null || animated == null) return this
@@ -68,7 +73,6 @@ fun Modifier.sharedCard(key: String, cardCorner: Dp = Radius.medium, page: Boole
     // The transitions' springs, a card growing into its page being one: it grows on the
     // spatial one, its two faces cross on the effects one.
     val motion = TransitionMotion
-    val opening = LocalCardOpening.current
     return with(shared) {
         val config = remember(opening, key) {
             object : SharedTransitionScope.SharedContentConfig {

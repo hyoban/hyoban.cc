@@ -121,10 +121,17 @@ internal object LedgerJoin : TimelineJoin {
         val checkins = joinedCheckins { into.of(it) }.values.flatten()
         val uids = scope.moments.mapTo(HashSet()) { it.uid }.apply { checkins.forEach { add(it.uid) } }
         val links = AutoLinks(scope.moments, checkins)
+        val linkCache = HashMap<String, String>()
+        fun linkOf(txn: Txn): String? {
+            linkCache[txn.id]?.let { return it }
+            val uid = links.of(txn)?.takeIf { it in uids }
+            if (uid != null) linkCache[txn.id] = uid
+            return uid
+        }
         var spent: Map<String, Long> = emptyMap()
         val bills = when (span) {
             is JoinSpan.Days -> ledger.txns.filter { txn ->
-                txn.book in shown && txn.kind in SHOWN_KINDS && (span.keepTxn(txn) || links.of(txn) in uids)
+                txn.book in shown && txn.kind in SHOWN_KINDS && (span.keepTxn(txn) || linkOf(txn) != null)
             }.also { bills ->
                 // Each day's spending is the bills paid on the days shown alone.
                 val ids = bills.filter { span.keepTxn(it) }.mapTo(HashSet()) { it.id }
@@ -132,23 +139,34 @@ internal object LedgerJoin : TimelineJoin {
             }
             is JoinSpan.Trip -> {
                 val inSpan = txnsOfTrip(ledger, span.trip).filter { it.book in shown && it.kind in SHOWN_KINDS }
-                spent = inSpan.groupBy { it.dateKey }.mapValues { (_, txns) -> spendingOf(ledger, txns, currency).expense }
+                spent = if (inSpan.isEmpty()) emptyMap() else spendingOf(ledger, inSpan, currency).expenseByDay.mapKeys { it.key.toString() }
                 inSpan
             }
             is JoinSpan.Place -> txnsOfPlace(ledger, span.id, scope.allMoments.associateBy { it.uid })
                 .filter { it.book in shown && it.kind in SHOWN_KINDS }
                 .also { placeBills ->
-                    spent = placeBills.groupBy { it.dateKey }.mapValues { (_, txns) -> spendingOf(ledger, txns, currency).expense }
-                    placeBills.takeIf { it.isNotEmpty() }?.let { spendingOf(ledger, it, currency).expense }?.takeIf { it > 0 }?.let { total ->
-                        into.total(SpanFigure { stringResource(Res.string.ledger_spent, money(total, currency)) })
+                    if (placeBills.isNotEmpty()) {
+                        val summary = spendingOf(ledger, placeBills, currency)
+                        spent = summary.expenseByDay.mapKeys { it.key.toString() }
+                        summary.expense.takeIf { it > 0 }?.let { total ->
+                            into.total(SpanFigure { stringResource(Res.string.ledger_spent, money(total, currency)) })
+                        }
                     }
                 }
         }
-        into.put(BILLS_SHOWN, BillsShown(bills) { txn -> links.of(txn)?.takeIf { it in uids } })
+        val linked = LinkedHashMap<String, MutableList<Txn>>()
+        val loose = LinkedHashMap<String, MutableList<Txn>>()
+        for (txn in bills) {
+            val uid = linkOf(txn)
+            if (uid != null) {
+                linked.getOrPut(uid) { ArrayList() }.add(txn)
+            } else {
+                loose.getOrPut(txn.dateKey) { ArrayList() }.add(txn)
+            }
+        }
+        linked.values.forEach { it.sortBy { txn -> txn.shownTime } }
+        into.put(BILLS_SHOWN, BillsShown(bills) { txn -> linkCache[txn.id] })
         into.put(LINKS_SHOWN, links)
-        val (withMoment, without) = bills.partition { links.of(it) in uids }
-        val linked = withMoment.groupBy { links.of(it)!! }.mapValues { (_, txns) -> txns.sortedBy { it.shownTime } }
-        val loose = without.groupBy { it.dateKey }
         into.put(Module.LEDGER, LedgerJoined(ledger, linked, loose))
         linked.forEach { (uid, txns) -> txns.forEach { into.attach(uid, BillRecord(it, ledger), rank = 1) } }
         loose.forEach { (day, txns) -> txns.forEach { into.loose(day, BillRecord(it, ledger)) } }

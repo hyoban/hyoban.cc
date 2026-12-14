@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -23,6 +22,7 @@ import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.design.AppIcons
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.Icon
+import cc.hyoban.moments.ui.design.ShapePressIndication
 import cc.hyoban.moments.ui.design.Text
 import cc.hyoban.moments.ui.feed.BubbleFoot
 import cc.hyoban.moments.ui.feed.BubbleShape
@@ -106,9 +106,8 @@ internal fun CheckinBubble(
         Column(
             Modifier
                 .bubbleWidth(fill = withBills) { column -> minOf(column * 0.88f, 420.dp) }
-                .clip(shape)
-                .background(tokens.fill)
-                .then(if (open != null) Modifier.clickable { open(checkin.uid) } else Modifier)
+                .background(tokens.fill, shape)
+                .then(if (open != null) Modifier.clickable(interactionSource = null, indication = ShapePressIndication(shape)) { open(checkin.uid) } else Modifier)
                 .padding(end = TAIL)
                 .padding(horizontal = Space.m, vertical = Space.s)
                 .testTag("checkin_${checkin.uid}"),

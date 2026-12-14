@@ -19,10 +19,47 @@ const val TXNS_TABLE = "CREATE TABLE txns (id TEXT PRIMARY KEY, book TEXT NOT NU
 val TXNS_UPGRADES: List<Pair<Int, String>> = listOf(
     // A bill can end, as an entry does: a parking, a stay, a ride.
     6 to "ALTER TABLE txns ADD COLUMN end_time INTEGER",
+    // Indexes for the default newest-first read and category/refund updates.
+    7 to "CREATE INDEX IF NOT EXISTS txns_shown ON txns(COALESCE(end_time, time) DESC, created DESC)",
+    7 to "CREATE INDEX IF NOT EXISTS txns_related ON txns(related) WHERE related IS NOT NULL",
+    7 to "CREATE INDEX IF NOT EXISTS txns_category ON txns(category) WHERE category IS NOT NULL",
 )
 
-/** The store's version: the fifth, and one for each of [TXNS_UPGRADES]. */
-val LEDGER_VERSION: Int get() = 5 + TXNS_UPGRADES.size
+/** The store's version: the fifth, or the highest version in [TXNS_UPGRADES]. */
+val LEDGER_VERSION: Int get() = TXNS_UPGRADES.maxOfOrNull { it.first } ?: 5
+
+/** A bill from its row selected in [TXN_COLUMNS] order, reading by position without column-name lookups. */
+fun txnFromColumns(s: (Int) -> String?, l: (Int) -> Long?): Txn = Txn(
+    id = s(0)!!,
+    book = s(1)!!,
+    kind = TxnKind.of(s(2)),
+    transfer = TransferType.of(s(3)),
+    time = l(4)!!,
+    offsetMinutes = l(5)!!.toInt(),
+    amount = l(6)!!,
+    currency = s(7)!!,
+    category = s(8),
+    account = s(9),
+    accountAmount = l(10),
+    splits = decodeSplits(s(11)),
+    toAccount = s(12),
+    toAmount = l(13),
+    fee = l(14) ?: 0,
+    feeAccount = s(15),
+    discount = l(16) ?: 0,
+    discountAccount = s(17),
+    note = s(18).orEmpty(),
+    related = s(19),
+    reimburse = Reimburse.of(s(20)),
+    excluded = l(21) == 1L,
+    carrier = s(22),
+    place = s(23),
+    createdAt = l(24)!!,
+    updatedAt = l(25)!!,
+    visibility = s(26),
+    published = s(27),
+    end = l(28),
+)
 
 /** A bill from its row, each column read by name as text ([s]) or a whole number ([l]). */
 fun txnOf(s: (String) -> String?, l: (String) -> Long?): Txn = Txn(

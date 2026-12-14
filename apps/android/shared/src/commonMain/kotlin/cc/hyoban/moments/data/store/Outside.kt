@@ -72,7 +72,7 @@ interface OutsideChanges {
 
 /** Whether a bill is public: its own say, else its book's, else private. */
 fun Ledger.isPublic(txn: Txn): Boolean =
-    txn.visibility?.let { it == "public" } ?: (books.firstOrNull { it.id == txn.book }?.publicOn(txn.date) ?: false)
+    txn.visibility?.let { it == "public" } ?: (booksById[txn.book]?.publicOn(txn.date) ?: false)
 
 /**
  * What of a bill the site may have: an expense's or an income's amount, kind, category and note,
@@ -119,6 +119,7 @@ val BillChange.onlyMoves: Boolean
  */
 private fun JsonObject?.isPublished(published: String?): Boolean {
     if (this == null || published == null) return this == null && published == null
+    if (toString() == published) return true
     val site = runCatching { Json.parseToJsonElement(published) as? JsonObject }.getOrNull() ?: return false
     return samePart(this, site)
 }
@@ -210,22 +211,40 @@ data class SiteBill(val uid: String, val at: String, val part: JsonObject, val m
  * within ten minutes (a bill written here before iCost had it), each taken once.
  */
 fun Ledger.readoptions(site: List<SiteBill>): Map<String, SiteBill> {
-    val taken = (txns.map(Txn::id) + gone.map(Txn::id) + txns.mapNotNull(Txn::carrier)).toSet()
-    val open = site.filter { it.uid !in taken }
-        .mapNotNull { bill -> runCatching { OffsetDateTime.parse(bill.at).toInstant().toEpochMilli() }.getOrNull()?.let { it to bill } }
-        .toMutableList()
+    if (site.isEmpty()) return emptyMap()
+    val taken = HashSet<String>(txns.size * 2 + gone.size).apply {
+        txns.forEach { add(it.id); it.carrier?.let(::add) }
+        gone.forEach { add(it.id) }
+    }
+    data class Key(val kind: String, val currency: String, val cents: Long)
+    val open = HashMap<Key, MutableList<Pair<Long, SiteBill>>>()
+    for (bill in site) {
+        if (bill.uid in taken) continue
+        val time = runCatching { OffsetDateTime.parse(bill.at).toInstant().toEpochMilli() }.getOrNull() ?: continue
+        val kind = bill.part.text("kind") ?: continue
+        val currency = bill.part.text("currency") ?: continue
+        val cents = bill.part.text("amount")?.toDoubleOrNull()?.let { Math.round(it * 100) } ?: continue
+        open.getOrPut(Key(kind, currency, cents)) { ArrayList() }.add(time to bill)
+    }
+    if (open.isEmpty()) return emptyMap()
     val out = mutableMapOf<String, SiteBill>()
     val siteUids = site.mapTo(HashSet()) { it.uid }
     for (txn in txns.sortedBy { it.time }) {
         // One the site has under its own id is its already.
         if (txn.published != null || txn.id in siteUids || (txn.kind != TxnKind.EXPENSE && txn.kind != TxnKind.INCOME)) continue
-        val same = open.filter { (time, bill) ->
-            abs(time - txn.time) <= SAME_BILL_MS &&
-                bill.part.text("kind") == txn.kind.value && bill.part.text("currency") == txn.currency &&
-                bill.part.text("amount")?.toDoubleOrNull()?.let { abs(it * 100 - txn.amount) < 0.5 } == true
-        }.minByOrNull { (time, _) -> abs(time - txn.time) } ?: continue
-        open.remove(same)
-        out[txn.id] = same.second
+        val bucket = open[Key(txn.kind.value, txn.currency, txn.amount)] ?: continue
+        var bestIdx = -1
+        var bestDiff = Long.MAX_VALUE
+        for (i in bucket.indices) {
+            val diff = abs(bucket[i].first - txn.time)
+            if (diff <= SAME_BILL_MS && diff < bestDiff) {
+                bestDiff = diff
+                bestIdx = i
+            }
+        }
+        if (bestIdx >= 0) {
+            out[txn.id] = bucket.removeAt(bestIdx).second
+        }
     }
     return out
 }

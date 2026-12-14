@@ -14,7 +14,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import cc.hyoban.moments.ui.design.edgeBlur
-import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.clickable
@@ -48,6 +47,7 @@ import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
@@ -241,8 +241,13 @@ private fun BarPage(
     // starting [LocalTopClearance] down under its title, and once something has gone up under the
     // circles, its title as the bar folds included, the scroll edge softens it. What stays under
     // the circles with them, [accessory], lies over the page as they do, the edge reaching past it.
-    val scrolled = scroll.state.overlappedFraction > 0.01f || scroll.state.collapsedFraction > 0.01f
-    val fade by animateFloatAsState(if (scrolled) 1f else 0f, AppTheme.motionScheme.fastEffectsSpec(), label = "fade")
+    val scrolled by remember(scroll) {
+        derivedStateOf { scroll.state.overlappedFraction > 0.01f || scroll.state.collapsedFraction > 0.01f }
+    }
+    val fade = animateFloatAsState(if (scrolled) 1f else 0f, AppTheme.motionScheme.fastEffectsSpec(), label = "fade")
+    val showBlur by remember(scroll) {
+        derivedStateOf { scrolled || fade.value > 0.001f }
+    }
     val haze = rememberHazeState()
     val density = LocalDensity.current
     val row = with(density) { insets.getTop(density).toDp() } + TopBarRowHeight
@@ -268,7 +273,8 @@ private fun BarPage(
                     }
                     if (!startsSmall) TopBarLargeTitle(titleText, scroll, subtitle = subtitleText, windowInsets = insets, large = large)
                 },
-                modifier = Modifier.fillMaxSize().hazeSource(haze).background(AppColors.page),
+                modifier = Modifier.fillMaxSize()
+                    .background(AppColors.page),
             ) { measurables, constraints ->
                 // The page from the foot of its large title, as tall as is left of it, the title
                 // under the circles and the page's list under both.
@@ -282,7 +288,15 @@ private fun BarPage(
                     title?.place(0, row.roundToPx())
                 }
             }
-            Box(Modifier.fillMaxWidth().height(row + below + Space.l).graphicsLayer { alpha = fade }.edgeBlur(haze, top = true))
+            Box(
+                if (showBlur) {
+                    Modifier.fillMaxWidth().height(row + below + Space.l)
+                        .graphicsLayer { alpha = fade.value }
+                        .edgeBlur(haze, top = true)
+                } else {
+                    Modifier
+                },
+            )
             Box(Modifier.fillMaxWidth().onSizeChanged { below = with(density) { it.height.toDp() } }) { accessory?.invoke() }
             TopBar(
                 titleText,
@@ -304,8 +318,8 @@ private fun BarPage(
         val under = measurables[2].measure(loose)
         val bar = measurables[3].measure(loose)
         val state = scroll.state
-        val title = if (startsSmall || state.heightOffsetLimit == -Float.MAX_VALUE) 0f else -state.heightOffsetLimit + state.heightOffset + state.stretch
         layout(constraints.maxWidth, constraints.maxHeight) {
+            val title = if (startsSmall || state.heightOffsetLimit == -Float.MAX_VALUE) 0f else -state.heightOffsetLimit + state.heightOffset + state.stretch
             page.place(0, 0)
             blur.place(0, 0)
             under.place(0, bar.height + title.roundToInt().coerceAtLeast(0))

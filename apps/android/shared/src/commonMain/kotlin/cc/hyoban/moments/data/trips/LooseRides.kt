@@ -30,7 +30,10 @@ data class RideRoute(val id: String, val start: String, val end: String, val seg
 
 /** Every ride among [records] at [places], earliest first. */
 fun rides(records: List<RideRecord>, places: Map<String, Place>): List<Ride> {
-    val placed = records.filter { it.place in places }.sortedWith(compareBy({ epochOf(it.at) }, { it.uid }))
+    val placed = records.filter { it.place in places }
+        .map { it to epochOf(it.at) }
+        .sortedWith(compareBy({ it.second }, { it.first.uid }))
+        .map { it.first }
     return placed.indices.mapNotNull { index ->
         val reached = placed[index]
         val by = reached.by?.takeUnless { it == TravelMode.DRIVE } ?: return@mapNotNull null

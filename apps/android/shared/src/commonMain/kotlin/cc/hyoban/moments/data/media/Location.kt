@@ -20,28 +20,53 @@ object Location {
      * else a copy without it in [directory], which the caller deletes once it is sent.
      */
     fun stripped(file: File, video: Boolean, directory: File? = null): File {
-        val edits = if (video) {
-            RandomAccessFile(file, "r").use { findInBoxes(FileBytes(it), 0, it.length()) }
-        } else {
-            find(file.readBytes())
+        if (video) {
+            val edits = RandomAccessFile(file, "r").use { findInBoxes(FileBytes(it), 0, it.length()) }
+            if (edits.isEmpty()) return file
+            val copy = File.createTempFile("public-", ".${file.extension}", directory)
+            try {
+                file.copyTo(copy, overwrite = true)
+                RandomAccessFile(copy, "rw").use { out ->
+                    for (edit in edits) {
+                        out.seek(edit.at)
+                        out.write(edit.bytes)
+                    }
+                }
+            } catch (e: Throwable) {
+                copy.delete()
+                throw e
+            }
+            return copy
         }
+        val data = file.readBytes()
+        val edits = find(data)
         if (edits.isEmpty()) return file
-
+        for (edit in edits) edit.bytes.copyInto(data, edit.at.toInt())
         val copy = File.createTempFile("public-", ".${file.extension}", directory)
         try {
-            file.copyTo(copy, overwrite = true)
-            RandomAccessFile(copy, "rw").use { out ->
-                for (edit in edits) {
-                    out.seek(edit.at)
-                    out.write(edit.bytes)
-                }
-            }
+            copy.writeBytes(data)
         } catch (e: Throwable) {
             // Half a copy is no use to anyone: it goes rather than staying in the cache.
             copy.delete()
             throw e
         }
         return copy
+    }
+
+    /** Blanks location metadata directly inside an already-copied temporary [file], avoiding an extra disk copy. */
+    fun stripInPlace(file: File, video: Boolean) {
+        val edits = if (video) {
+            RandomAccessFile(file, "r").use { findInBoxes(FileBytes(it), 0, it.length()) }
+        } else {
+            find(file.readBytes())
+        }
+        if (edits.isEmpty()) return
+        RandomAccessFile(file, "rw").use { out ->
+            for (edit in edits) {
+                out.seek(edit.at)
+                out.write(edit.bytes)
+            }
+        }
     }
 
     /** The edits that blank everything in an image's [file] that says where it was taken. */

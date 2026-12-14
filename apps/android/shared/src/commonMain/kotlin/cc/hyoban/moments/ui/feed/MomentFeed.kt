@@ -39,6 +39,7 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
@@ -186,18 +187,45 @@ fun MomentFeed(
     leading: FeedLeading.() -> Unit = {},
 ) {
     val days = remember(moments) { keptDays.get(moments) { moments.groupBy { it.dateKey }.toList() } }
-    // The single column's days: those with Moments and those with the modules' records alone,
-    // newest first. Footprints and what ends a day (its driving) join a day that is there, never
-    // make one of their own.
-    // Each day's footprints as read so far, the day laid out again as its own are read.
-    val read = tracks.days.associateWith { tracks.cached(it) }
-    val timeline = remember(days, bills, read, oldestFirst, chat, chronological) { keptTimeline.get(days, bills, read, oldestFirst, chat, chronological) {
-        val byDay = days.toMap()
-        (byDay.keys + bills.loose.filterValues { day -> day.any { !it.endsDay } }.keys + bills.anchors.keys).sortedDescending().let { if (chronological) it.reversed() else it }.map { day ->
-            val items = dayItems(byDay[day].orEmpty(), bills.loose[day].orEmpty(), bills.anchors[day].orEmpty(), oldestFirst = oldestFirst || chat, day = day, track = read[day])
-            Triple(day, byDay[day].orEmpty(), items)
+    val byDay = remember(days) { days.toMap() }
+    val dayKeys = remember(byDay, bills, chronological) {
+        (byDay.keys + bills.loose.filterValues { day -> day.any { !it.endsDay } }.keys + bills.anchors.keys)
+            .sortedDescending().let { if (chronological) it.reversed() else it }
+    }
+    // Precompute which day carries each trip banner once instead of scanning trips on every day row.
+    val tripBannerByDay = remember(dayKeys, trips, onTrip) {
+        if (onTrip == null) emptyMap()
+        else buildMap<String, TripRecord> {
+            val bannered = HashSet<String>()
+            for (day in dayKeys) {
+                val trip = trips.firstOrNull { day >= it.start && day <= it.end && it.id !in bannered }
+                if (trip != null) {
+                    bannered += trip.id
+                    put(day, trip)
+                }
+            }
         }
-    } }
+    }
+    // Per-day incremental cache: when a single day's footprints arrive, only that day recomputes
+    // dayItems and chatItems; every other day reuses its cached list in O(1).
+    val dayItemCache = remember(byDay, bills, oldestFirst, chat, chronological, tripBannerByDay) {
+        HashMap<String, Triple<DayTrack?, List<DayItem>, List<ChatItem>>>()
+    }
+    val timeline = dayKeys.map { day ->
+        val track = if (day in tracks.days) tracks.cached(day) else null
+        val cached = dayItemCache[day]
+        val (items, chats) = if (cached != null && cached.first === track) {
+            cached.second to cached.third
+        } else {
+            val computed = dayItems(byDay[day].orEmpty(), bills.loose[day].orEmpty(), bills.anchors[day].orEmpty(), oldestFirst = oldestFirst || chat, day = day, track = track)
+            val trip = tripBannerByDay[day]
+            val begins = trip?.takeIf { chat && chronological && day == it.start }?.startAt?.let(::instantOf)
+            val chatList = if (chat) chatItems(computed, breakAt = begins) else emptyList()
+            dayItemCache[day] = Triple(track, computed, chatList)
+            computed to chatList
+        }
+        Triple(day, byDay[day].orEmpty(), items to chats)
+    }
     val bottom = LocalBottomClearance.current + Space.xl
     val opened = remember { OpenedAtEnd() }
     val card: @Composable (MomentRecord, Modifier, Boolean) -> Unit = { moment, cardModifier, showDate ->
@@ -290,8 +318,8 @@ fun MomentFeed(
             ) { CountingScope(this).run {
                 leadingRows(leading)
                 var month: String? = null
-                val bannered = mutableSetOf<String>()
-                timeline.forEach { (day, dayMoments, dayItems) ->
+                timeline.forEach { (day, dayMoments, itemsAndChats) ->
+                    val (dayItems, cachedChats) = itemsAndChats
                     // A day's footprints read from the phone as the day comes into view, then cut among its records.
                     if (tracks.unread(day)) item(key = "trackread-$day", contentType = "trackread") {
                         LaunchedEffect(day, tracks) { tracks.load(day) }
@@ -311,8 +339,7 @@ fun MomentFeed(
                     }
                     // Where a trip begins, reading down: above its last day on the timeline, or, read from
                     // the first day, at the time it began on its first, when that is known to the minute.
-                    val trip = if (onTrip != null) trips.firstOrNull { day >= it.start && day <= it.end && it.id !in bannered } else null
-                    if (trip != null) bannered += trip.id
+                    val trip = tripBannerByDay[day]
                     val tripBanner: (Dp, Dp) -> Unit = { top, bottom ->
                         if (trip != null && onTrip != null) item(key = "trip-${trip.id}", contentType = "trip") {
                             val count = remember(trip, allMoments, trips) { countOf(trip, allMoments, trips) }
@@ -337,15 +364,14 @@ fun MomentFeed(
                                 description = pluralStringResource(Res.plurals.count_moments, dayMoments.size, dayMoments.size),
                             )
                         }
-                        val all = chatItems(dayItems, breakAt = begins)
+                        val all = cachedChats
                         val lastChat = all.lastOrNull()?.key
                         // The trip's banner among the day's bubbles, before the first from when it began.
                         val cut = if (begins == null) all.size else all.indexOfFirst { (it.at() ?: Long.MIN_VALUE) >= begins }.let { if (it < 0) all.size else it }
                         val parts = if (begins == null) listOf(all) else listOf(all.subList(0, cut), all.subList(cut, all.size))
                         parts.forEachIndexed { part, chats ->
                             if (part == 1) tripBanner(if (cut == 0) 0.dp else Space.m, Space.m)
-                            items(chats, key = { it.key }, contentType = { it::class }) { item ->
-                                val index = chats.indexOf(item)
+                            itemsIndexed(chats, key = { _, it -> it.key }, contentType = { _, it -> it::class }) { index, item ->
                                 // Moments and check-ins come from the right, records from the left.
                                 fun sent(at: ChatItem) = at !is ChatItem.Records
                                 val joinedAbove = index > 0 && sent(chats[index - 1]) == sent(item)

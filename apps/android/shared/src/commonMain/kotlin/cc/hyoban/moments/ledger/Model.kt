@@ -224,6 +224,7 @@ data class Ledger(
     /** When its bills were last published, epoch milliseconds; null until a publish has noted it. */
     val publishedAt: Long? = null,
 ) {
+    val booksById: Map<String, Book> by lazy { books.associateBy { it.id } }
     val accountsById: Map<String, Account> by lazy { accounts.associateBy { it.id } }
     val categoriesById: Map<String, Category> by lazy { categories.associateBy { it.id } }
     val txnsById: Map<String, Txn> by lazy { txns.associateBy { it.id } }
@@ -294,9 +295,10 @@ fun parseCents(text: String?): Long? {
 
 /** [note] with [tags] after it as `#tag`, apart by spaces, leaving out those it already has. */
 fun noteWithTags(note: String, tags: List<String>): String {
-    val words = note.trim().split(Regex("\\s+")).toSet()
+    val words = note.trim().split(WHITESPACE).toSet()
     return (listOf(note.trim()) + tags.map { "#" + it.trim().removePrefix("#") }.filter { it.length > 1 && it !in words }.distinct())
         .filter { it.isNotEmpty() }.joinToString(" ")
 }
 
+private val WHITESPACE = Regex("\\s+")
 private val AT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX")

@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.hyoban.moments.core.runSuspendCatching
 import cc.hyoban.moments.data.local.Fix
 import cc.hyoban.moments.data.local.PlaceSearch
@@ -20,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
@@ -42,13 +42,46 @@ class BillPlaces(
     private val names = ConcurrentHashMap<String, String>()
     private val unreachable = ConcurrentHashMap.newKeySet<String>()
     private val asking = Mutex()
+    private val spotCache = ConcurrentHashMap<Long, BillSpot>()
+    private val emptySpots = ConcurrentHashMap.newKeySet<Long>()
+    @Volatile private var cachePlacesRef: Map<String, Place>? = null
+    @Volatile private var cacheCheckinsRef: Checkins? = null
+
+    private fun ensureCacheFresh() {
+        val p = places.value
+        val c = checkins.value
+        if (cachePlacesRef !== p || cacheCheckinsRef !== c) {
+            spotCache.clear()
+            emptySpots.clear()
+            cachePlacesRef = p
+            cacheCheckinsRef = c
+        }
+    }
+
+    /** Fast synchronous cache lookup to avoid per-row coroutines & recompositions during fling. */
+    fun cachedSpot(time: Long): Pair<Boolean, BillSpot?> {
+        ensureCacheFresh()
+        spotCache[time]?.let { return true to it }
+        if (time in emptySpots) return true to null
+        checkinPlace(time)?.let {
+            spotCache[time] = it
+            return true to it
+        }
+        return false to null
+    }
 
     /** Where a bill at [time] was, by a check-in, a known place or the footprints; null where none of them says. */
     suspend fun spotAt(time: Long): BillSpot? {
-        checkinPlace(time)?.let { return it }
-        val point = pointAt(time) ?: return null
-        knownPlace(point)?.let { (id, place) -> return BillSpot(place.name, id, point, BillSpot.From.FOOTPRINTS) }
-        return nameOf(point)?.let { BillSpot(it, null, point, BillSpot.From.FOOTPRINTS) }
+        val (hit, cached) = cachedSpot(time)
+        if (hit) return cached
+        val point = pointAt(time) ?: run {
+            emptySpots.add(time)
+            return null
+        }
+        val resolved = knownPlace(point)?.let { (id, place) -> BillSpot(place.name, id, point, BillSpot.From.FOOTPRINTS) }
+            ?: nameOf(point)?.let { BillSpot(it, null, point, BillSpot.From.FOOTPRINTS) }
+        if (resolved != null) spotCache[time] = resolved else emptySpots.add(time)
+        return resolved
     }
 
     /** The place of the check-in covering [time], while check-ins are on. */
@@ -60,9 +93,22 @@ class BillPlaces(
     }
 
     /** The known place nearest [point], when within [KNOWN_PLACE_M]: a bill's spot is that place, not a new name for it. */
-    fun knownPlace(point: Fix): Pair<String, Place>? =
-        places.value.entries.map { it to distance(point, it.value.fix()) }
-            .filter { it.second <= KNOWN_PLACE_M }.minByOrNull { it.second }?.first?.toPair()
+    fun knownPlace(point: Fix): Pair<String, Place>? {
+        var bestEntry: Map.Entry<String, Place>? = null
+        var bestDist = KNOWN_PLACE_M
+        val lat0 = point.latitude
+        val lon0 = point.longitude
+        for (entry in places.value.entries) {
+            val p = entry.value
+            if (abs(p.latitude - lat0) > 0.0012 || abs(p.longitude - lon0) > 0.0015) continue
+            val d = distance(point, p.fix())
+            if (d <= bestDist) {
+                bestDist = d
+                bestEntry = entry
+            }
+        }
+        return bestEntry?.toPair()
+    }
 
     /** Where the footprints were at [time], or null where they weren't kept. */
     suspend fun pointAt(time: Long): Fix? = withContext(Dispatchers.IO) {
@@ -106,11 +152,11 @@ val LocalBillPlaces = staticCompositionLocalOf<BillPlaces?> { null }
 /** Where [txn] was, for a bill with no place of its own; null until it is known. */
 @Composable
 fun billSpot(txn: Txn): BillSpot? {
+    if (txn.place != null) return null
     val spots = LocalBillPlaces.current ?: return null
-    val places by spots.places.collectAsStateWithLifecycle()
-    val checkins by spots.checkins.collectAsStateWithLifecycle()
-    val wanted = txn.place == null
-    return produceState<BillSpot?>(null, spots, wanted, txn.shownTime, places, checkins) {
-        value = if (wanted) spots.spotAt(txn.shownTime) else null
+    val (hit, cached) = spots.cachedSpot(txn.shownTime)
+    if (hit) return cached
+    return produceState<BillSpot?>(null, spots, txn.shownTime) {
+        value = spots.spotAt(txn.shownTime)
     }.value
 }

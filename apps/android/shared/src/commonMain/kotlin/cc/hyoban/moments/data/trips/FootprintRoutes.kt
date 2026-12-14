@@ -39,7 +39,26 @@ class FootprintRoutes(private val footprints: Footprints) {
 
     fun routes(trips: List<TripRecord>, fresh: Boolean, now: Long = System.currentTimeMillis()): Map<String, List<RouteSegment>> {
         val kept = footprints.days()
-        if (fresh || kept != days) cache = emptyMap()
+        if (fresh) {
+            cache = emptyMap()
+        } else if (kept != days) {
+            // Only invalidate trips whose span overlaps newly added or removed days (e.g. midnight rollover).
+            val prevSet = days.toHashSet()
+            val nextSet = kept.toHashSet()
+            val changedDays = buildSet {
+                for (d in prevSet) if (d !in nextSet) add(d)
+                for (d in nextSet) if (d !in prevSet) add(d)
+            }
+            if (changedDays.isNotEmpty()) {
+                val minDay = changedDays.min()
+                val maxDay = changedDays.max()
+                val tripById = trips.associateBy { it.id }
+                cache = cache.filterKeys { id ->
+                    val t = tripById[id]
+                    t != null && (t.end < minDay || t.start > maxDay)
+                }
+            }
+        }
         days = kept
         if (kept.isEmpty()) return emptyMap()
         val first = kept.last()

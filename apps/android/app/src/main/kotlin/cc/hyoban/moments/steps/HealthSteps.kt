@@ -43,9 +43,7 @@ data class StepsReading(
  * screen, so it is read as the app comes to the front, not in the background.
  */
 class HealthSteps(private val context: Context, private val store: StepsStore) {
-    private val _state = MutableStateFlow(HealthConnectClient.getSdkStatus(context).let { status ->
-        StepsReading(available = status == HealthConnectClient.SDK_AVAILABLE, outdated = status == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED, allowed = allowed(context))
-    })
+    private val _state = MutableStateFlow(StepsReading(allowed = allowed(context)))
     val state = _state.asStateFlow()
 
     /** The days kept so far. */
@@ -66,50 +64,50 @@ class HealthSteps(private val context: Context, private val store: StepsStore) {
      * right after those began to be kept), every day Health Connect still has. Unless [now], a
      * read within [RESTING_MS] of the last is left out.
      */
-    suspend fun read(all: Boolean = false, now: Boolean = all) = lock.withLock {
-        try {
-            val client = client() ?: return@withLock
-            val granted = client.permissionController.getGrantedPermissions()
-            val allowed = READ in granted
-            known = allowed
-            _state.update { it.copy(allowed = allowed, history = HISTORY in granted) }
-            if (!allowed) return@withLock
-            if (!now && System.currentTimeMillis() - readAt < RESTING_MS) return@withLock
-            _state.update { it.copy(reading = true, failed = false) }
-            val today = LocalDate.now()
-            val latest = store.days.value.keys.maxOrNull()?.let(LocalDate::parse)
-            val from = (if (all || latest == null || withContext(Dispatchers.IO) { !store.hasSpans() }) earliest(client) else latest.minusDays(RECOUNTED_DAYS)) ?: today
-            val read = HashMap<String, Long>()
-            var start = from
-            // A year at a time, well within what one answer may hold.
-            while (!start.isAfter(today)) {
-                val end = minOf(start.plusYears(1), today.plusDays(1))
-                client.aggregateGroupByPeriod(
-                    AggregateGroupByPeriodRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(start.atStartOfDay(), end.atStartOfDay()), Period.ofDays(1)),
-                ).forEach { day ->
-                    day.result[StepsRecord.COUNT_TOTAL]?.takeIf { it > 0 }?.let { read[day.startTime.toLocalDate().toString()] = it }
+    suspend fun read(all: Boolean = false, now: Boolean = all) = withContext(Dispatchers.IO) {
+        lock.withLock {
+            try {
+                val client = client() ?: return@withLock
+                val granted = client.permissionController.getGrantedPermissions()
+                val allowed = READ in granted
+                known = allowed
+                _state.update { it.copy(allowed = allowed, history = HISTORY in granted) }
+                if (!allowed) return@withLock
+                if (!now && System.currentTimeMillis() - readAt < RESTING_MS) return@withLock
+                _state.update { it.copy(reading = true, failed = false) }
+                val today = LocalDate.now()
+                val latest = store.days.value.keys.maxOrNull()?.let(LocalDate::parse)
+                val from = (if (all || latest == null || !store.hasSpans()) earliest(client) else latest.minusDays(RECOUNTED_DAYS)) ?: today
+                val read = HashMap<String, Long>()
+                var start = from
+                // A year at a time, well within what one answer may hold.
+                while (!start.isAfter(today)) {
+                    val end = minOf(start.plusYears(1), today.plusDays(1))
+                    client.aggregateGroupByPeriod(
+                        AggregateGroupByPeriodRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(start.atStartOfDay(), end.atStartOfDay()), Period.ofDays(1)),
+                    ).forEach { day ->
+                        day.result[StepsRecord.COUNT_TOTAL]?.takeIf { it > 0 }?.let { read[day.startTime.toLocalDate().toString()] = it }
+                    }
+                    start = end
                 }
-                start = end
-            }
-            // The same days as they were written, a span at a time, a page at a time.
-            val spans = ArrayList<StepSpan>()
-            var token: String? = null
-            do {
-                val page = client.readRecords(ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(from.atStartOfDay(), today.plusDays(1).atStartOfDay()), pageSize = 5000, pageToken = token))
-                page.records.mapTo(spans) { StepSpan(it.startTime.toEpochMilli(), it.endTime.toEpochMilli(), it.count) }
-                token = page.pageToken
-            } while (!token.isNullOrEmpty())
-            withContext(Dispatchers.IO) {
+                // The same days as they were written, a span at a time, a page at a time.
+                val spans = ArrayList<StepSpan>()
+                var token: String? = null
+                do {
+                    val page = client.readRecords(ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(from.atStartOfDay(), today.plusDays(1).atStartOfDay()), pageSize = 5000, pageToken = token))
+                    page.records.mapTo(spans) { StepSpan(it.startTime.toEpochMilli(), it.endTime.toEpochMilli(), it.count) }
+                    token = page.pageToken
+                } while (!token.isNullOrEmpty())
                 store.save(read)
                 store.saveSpans(spans)
+                readAt = System.currentTimeMillis()
+            } catch (error: Exception) {
+                error.rethrowIfCancellation()
+                Log.w("Steps", "Could not read the steps", error)
+                _state.update { it.copy(failed = true) }
+            } finally {
+                _state.update { it.copy(reading = false) }
             }
-            readAt = System.currentTimeMillis()
-        } catch (error: Exception) {
-            error.rethrowIfCancellation()
-            Log.w("Steps", "Could not read the steps", error)
-            _state.update { it.copy(failed = true) }
-        } finally {
-            _state.update { it.copy(reading = false) }
         }
     }
 

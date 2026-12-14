@@ -3,13 +3,14 @@ package cc.hyoban.moments.ui.trips
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.hyoban.moments.AppContainer
 import cc.hyoban.moments.data.local.fix
 import cc.hyoban.moments.data.spec.MomentRecord
+import cc.hyoban.moments.data.spec.Place
 import cc.hyoban.moments.data.spec.TripRecord
 import cc.hyoban.moments.data.trips.Way
 import cc.hyoban.moments.data.trips.inferWay
@@ -49,9 +50,19 @@ import cc.hyoban.moments.ui.compose.keptEntry
 // timeline alike, each as its trip notes it, else as its record says, else as the footprints kept
 // on this device say, worked out only for the ways in sight and never written down.
 
-/** What the footprints said of a way gone, how and how long and far, by leg and what was kept, once a run of the app. */
+/** What the footprints said of a way gone, how and how long and far, by leg and what was kept, bounded in memory. */
 private object GoneWays {
-    val known = mutableStateMapOf<String, Pair<Way?, Routers.Travel?>>()
+    private const val MAX_ENTRIES = 400
+    private val cache = object : LinkedHashMap<String, Pair<Way?, Routers.Travel?>>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Way?, Routers.Travel?>>?): Boolean =
+            size > MAX_ENTRIES
+    }
+
+    @Synchronized fun get(key: String): Pair<Way?, Routers.Travel?>? = cache[key]
+
+    @Synchronized fun put(key: String, value: Pair<Way?, Routers.Travel?>) {
+        cache[key] = value
+    }
 }
 
 /**
@@ -98,22 +109,42 @@ fun rememberLegLines(
     nextDayOnly: Boolean = false,
 ): LegLines {
     val places by container.repository.places.collectAsStateWithLifecycle()
-    val legs = remember(moments, stops, places, nextDayOnly) {
-        val placeOf = { id: String? -> id?.let(places::get)?.fix() }
-        tripLegs(
-            moments.map { PlanStop(it.uid, it.occurredAt, placeOf(it.places.firstOrNull()), it.reachedBy, place = it.places.firstOrNull(), planned = it.planned == true, parts = it.extra[Entries.OTHER_PARTS] as? JsonObject) } +
-                stops.map { PlanStop(it.key, it.at, placeOf(it.place), it.reachedBy, uid = it.uid, place = it.place, stop = true, parts = it.parts) },
-            nextDayOnly,
-        )
+    val small = moments.size + stops.size <= 60
+    val syncLegs = remember(moments, stops, places, nextDayOnly, small) {
+        if (!small) emptyMap() else computeTripLegs(moments, stops, places, nextDayOnly)
     }
+    val asyncLegs by produceState(syncLegs, moments, stops, places, nextDayOnly, small) {
+        if (small) {
+            value = syncLegs
+        } else {
+            value = withContext(Dispatchers.Default) { computeTripLegs(moments, stops, places, nextDayOnly) }
+        }
+    }
+    val legs = if (small) syncLegs else asyncLegs
     // The footprints only while their module is on: off, a way gone is by road, as with none recorded.
     val settings = LocalSettings.current
     val footprints = Plugins.dayTracks(container) { settings.isOn(it) }
-    val kept = footprints?.revision?.collectAsStateWithLifecycle()?.value ?: 0L
     val scope = rememberCoroutineScope()
-    return remember(legs, trips, kept, footprints) {
-        LegLines(legs) { leg, track, openDay -> LegRow(container, footprints, leg, track, openDay, trips, kept, scope) }
+    return remember(legs, trips, footprints) {
+        LegLines(legs) { leg, track, openDay -> LegRow(container, footprints, leg, track, openDay, trips, scope) }
     }
+}
+
+private fun computeTripLegs(
+    moments: List<MomentRecord>,
+    stops: List<LegStop>,
+    places: Map<String, Place>,
+    nextDayOnly: Boolean,
+): Map<String, TripLeg> {
+    val placeOf = { id: String? -> id?.let(places::get)?.fix() }
+    val all = ArrayList<PlanStop>(moments.size + stops.size)
+    for (it in moments) {
+        all.add(PlanStop(it.uid, it.occurredAt, placeOf(it.places.firstOrNull()), it.reachedBy, place = it.places.firstOrNull(), planned = it.planned == true, parts = it.extra[Entries.OTHER_PARTS] as? JsonObject))
+    }
+    for (it in stops) {
+        all.add(PlanStop(it.key, it.at, placeOf(it.place), it.reachedBy, uid = it.uid, place = it.place, stop = true, parts = it.parts))
+    }
+    return tripLegs(all, nextDayOnly)
 }
 
 /**
@@ -122,8 +153,10 @@ fun rememberLegLines(
  * footprints between its stops measure it.
  */
 @Composable
-private fun LegRow(container: AppContainer, footprints: Footprints?, leg: TripLeg, track: RecordLine.Track?, openDay: (() -> Unit)?, trips: List<TripRecord>, kept: Long, scope: CoroutineScope) {
-    val trip = trips.firstOrNull { leg.fromAt.isNotEmpty() && isInTrip(it, leg.fromAt) && isInTrip(it, leg.stop.at) }
+private fun LegRow(container: AppContainer, footprints: Footprints?, leg: TripLeg, track: RecordLine.Track?, openDay: (() -> Unit)?, trips: List<TripRecord>, scope: CoroutineScope) {
+    val trip = remember(trips, leg.fromAt, leg.stop.at) {
+        trips.firstOrNull { leg.fromAt.isNotEmpty() && isInTrip(it, leg.fromAt) && isInTrip(it, leg.stop.at) }
+    }
     // The trip's own note for the leg, either way round, as the maps read it.
     val noted = trip?.straightLegs?.firstOrNull {
         (it.from == leg.fromPlace && it.to == leg.stop.place) || (it.from == leg.stop.place && it.to == leg.fromPlace)
@@ -132,17 +165,33 @@ private fun LegRow(container: AppContainer, footprints: Footprints?, leg: TripLe
     val span = leg.span
     // A planned way, or one still to come, is worked out by the routers; one gone, by the footprints alone.
     val planned = leg.stop.planned || trip?.planned == true || isAhead(leg.stop.at)
-    val asked = "${leg.stop.key}@${span?.first}-${span?.last}@$kept"
     val reading = !planned && span != null && footprints != null
+    // Only legs ending within the last day can still gain footprints from live recording.
+    val recent = reading && span.last >= System.currentTimeMillis() - 86_400_000L
+    val kept = if (recent) footprints!!.revision.collectAsStateWithLifecycle().value else 0L
+    val asked = if (recent) "${leg.stop.key}@${span!!.first}-${span.last}@$kept" else "${leg.stop.key}@${span?.first}-${span?.last}"
     val settings = LocalSettings.current
-    LaunchedEffect(asked, reading) {
-        if (!reading || footprints == null || asked in GoneWays.known) return@LaunchedEffect
-        GoneWays.known[asked] = withContext(Dispatchers.Default) {
+    val read by produceState<Pair<Way?, Routers.Travel?>?>(
+        initialValue = if (reading) GoneWays.get(asked) else null,
+        key1 = asked,
+        key2 = reading,
+    ) {
+        if (!reading || footprints == null || span == null) {
+            value = null
+            return@produceState
+        }
+        val cached = GoneWays.get(asked)
+        if (cached != null) {
+            value = cached
+            return@produceState
+        }
+        val computed = withContext(Dispatchers.IO) {
             val points = footprints.points(TrackSelection(from = span.first, to = span.last))
             inferWay(points, leg.from, leg.to, Plugins.travelClues(container, settings::isOn, span.first, span.last)) to measureWay(points)
         }
+        GoneWays.put(asked, computed)
+        value = computed
     }
-    val read = GoneWays.known[asked].takeIf { reading }
     val guess = read?.first.takeIf { noted == null && said == null && !planned }
     val way = said ?: noted ?: guess ?: Way.DRIVE
     // How long and far: the footprints' line's own, else the routers' for a planned one, else the footprints' between the stops.

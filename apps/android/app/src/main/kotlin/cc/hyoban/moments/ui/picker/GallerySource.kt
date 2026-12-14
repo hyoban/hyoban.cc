@@ -12,6 +12,7 @@ import android.graphics.Bitmap
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageBitmapConfig
 import android.net.Uri
 import android.provider.MediaStore
 import android.util.LruCache
@@ -266,8 +267,21 @@ internal data class GalleryListing(val gallery: GallerySource, val albumId: Long
 /** The phone's gallery says what each photo is, and when it was taken; where, only once each is read, which it isn't for this. */
 private val GALLERY_FACETS = setOf(Facet.KIND, Facet.TIME)
 
-/** The gallery's thumbnails, by the media store's id, shared by the grid and the viewer. */
-private val localThumbs = LruCache<String, ImageBitmap>(300)
+/** Grid thumbnails, byte-bounded to 24 MiB (RGB_565 for opaque photos cuts RAM & GPU PSS in half). */
+private val localThumbs = object : LruCache<String, ImageBitmap>(24 * 1024) {
+    override fun sizeOf(key: String, value: ImageBitmap): Int {
+        val bpp = if (value.config == ImageBitmapConfig.Rgb565) 2L else 4L
+        return ((value.width.toLong() * value.height * bpp) / 1024L).toInt().coerceAtLeast(1)
+    }
+}
+
+/** Separate small LRU for 1440px viewer previews so large previews never evict or bloat grid thumbs. */
+private val largeLocalThumbs = LruCache<String, ImageBitmap>(4)
+
+internal fun trimGalleryThumbs(clear: Boolean) {
+    largeLocalThumbs.evictAll()
+    if (clear) localThumbs.evictAll() else localThumbs.trimToSize(localThumbs.maxSize() / 2)
+}
 
 /**
  * The thumbnail cut to [item]'s own shape where the two differ: the media store may hand back the
@@ -281,13 +295,22 @@ private fun Bitmap.inShapeOf(item: LocalItem): Bitmap {
     val shape = w.toFloat() / h
     val own = width.toFloat() / height
     if (abs(own / shape - 1) < 0.03f) return this
-    return if (own > shape) {
+    val cropped = if (own > shape) {
         val inner = (height * shape).roundToInt().coerceIn(1, width)
         Bitmap.createBitmap(this, (width - inner) / 2, 0, inner, height)
     } else {
         val inner = (width / shape).roundToInt().coerceIn(1, height)
         Bitmap.createBitmap(this, 0, (height - inner) / 2, width, inner)
     }
+    if (cropped !== this) recycle()
+    return cropped
+}
+
+private fun Bitmap.toCompactBitmap(): Bitmap {
+    if (hasAlpha() || config == Bitmap.Config.RGB_565) return this
+    val compact = copy(Bitmap.Config.RGB_565, false) ?: return this
+    recycle()
+    return compact
 }
 
 internal data class GalleryPick(val item: LocalItem, override val source: GallerySource) : Pick {
@@ -299,11 +322,22 @@ internal data class GalleryPick(val item: LocalItem, override val source: Galler
         else -> PhotoKind.PHOTO
     }
 
-    override fun cachedThumb(size: Int): ImageBitmap? = localThumbs.get("$key@$size")
+    override fun cachedThumb(size: Int): ImageBitmap? {
+        val k = "$key@$size"
+        return if (size >= LARGE) largeLocalThumbs.get(k) else localThumbs.get(k)
+    }
 
     override suspend fun thumbnail(size: Int): ImageBitmap? = withContext(Dispatchers.IO) {
-        runCatching { source.context.contentResolver.loadThumbnail(item.uri, Size(size, size), null).inShapeOf(item).asImageBitmap() }.getOrNull()
-    }?.also { localThumbs.put("$key@$size", it) }
+        runCatching {
+            source.context.contentResolver.loadThumbnail(item.uri, Size(size, size), null)
+                .inShapeOf(item)
+                .let { if (size < LARGE) it.toCompactBitmap() else it }
+                .asImageBitmap()
+        }.getOrNull()
+    }?.also {
+        val k = "$key@$size"
+        if (size >= LARGE) largeLocalThumbs.put(k, it) else localThumbs.put(k, it)
+    }
 
     /** A video; else a motion photo where the media store says so, or until it has said. */
     override val type get() = when {

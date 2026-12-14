@@ -17,11 +17,14 @@ import cc.hyoban.moments.data.trips.RouteSegment
 import cc.hyoban.moments.ui.trips.haversineKm
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -70,6 +73,8 @@ class AtlasPreparedStore(container: AppContainer, scope: CoroutineScope) {
 
     init {
         scope.launch {
+            container.repository.loaded.first { it }
+            @OptIn(FlowPreview::class)
             combine(
                 container.shownMoments,
                 container.repository.places,
@@ -77,9 +82,10 @@ class AtlasPreparedStore(container: AppContainer, scope: CoroutineScope) {
                 container.shownTrips,
                 combine(container.tripRoutes, container.rideRoutes, ::Pair),
             ) { moments, places, stops, trips, (routes, rides) -> AtlasInputs(moments, places, stops, trips, routes, rides) }
+                .debounce(150L)
                 .collectLatest { inputs ->
-                _value.value = withContext(Dispatchers.Default) { prepareAtlas(inputs) }
-            }
+                    _value.value = withContext(Dispatchers.Default) { prepareAtlas(inputs) }
+                }
         }
     }
 }
@@ -118,6 +124,7 @@ fun prepareAtlas(inputs: AtlasInputs): AtlasPrepared {
     }
     val colorsWithStops = yearColors(placesWithStops.map(MapPlace::firstYear))
     val colorsWithoutStops = yearColors(placesWithoutStops.map(MapPlace::firstYear))
+    val routeGeo = routeData(routes)
     return AtlasPrepared(
         inputs = inputs,
         byPlace = byPlace,
@@ -128,8 +135,8 @@ fun prepareAtlas(inputs: AtlasInputs): AtlasPrepared {
         colorsWithoutStops = colorsWithoutStops,
         routes = routes,
         kilometres = kilometres,
-        mapDataWithStops = prepareAtlasMapData(placesWithStops, routes, colorsWithStops),
-        mapDataWithoutStops = prepareAtlasMapData(placesWithoutStops, routes, colorsWithoutStops),
+        mapDataWithStops = prepareAtlasMapData(placesWithStops, routes, colorsWithStops, routeGeo),
+        mapDataWithoutStops = prepareAtlasMapData(placesWithoutStops, routes, colorsWithoutStops, routeGeo),
     )
 }
 

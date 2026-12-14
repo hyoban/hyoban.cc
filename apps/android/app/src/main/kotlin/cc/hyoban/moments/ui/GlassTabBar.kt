@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -73,7 +75,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.BlurEffect
@@ -341,14 +342,17 @@ internal fun GlassTabBar(
                         drawOutsideLens(state, geometry) { scope.drawContent() }
                     },
             ) { Glyphs(geometry, slots, selected, hasMenu, tint = null) }
-            EffectLayer(state, geometry, room, effect = { roomPx -> lensRenderEffect(state, geometry, contentOptics, null, roomPx) }) {
-                Box(
-                    Modifier.fillMaxSize().drawWithContent {
-                        val scope = this
-                        drawInsideLens(state, geometry) { scope.drawContent() }
-                    },
-                ) {
-                    Glyphs(geometry, slots, selected, hasMenu, tint = ink)
+            val lifted by remember(state) { derivedStateOf { state.lift.value > 0.001f } }
+            if (lifted) {
+                EffectLayer(state, geometry, room, effect = { roomPx -> lensRenderEffect(state, geometry, contentOptics, null, roomPx) }) {
+                    Box(
+                        Modifier.fillMaxSize().drawWithContent {
+                            val scope = this
+                            drawInsideLens(state, geometry) { scope.drawContent() }
+                        },
+                    ) {
+                        Glyphs(geometry, slots, selected, hasMenu, tint = ink)
+                    }
                 }
             }
             // The dots over everything: no glass bends or covers an owner's mark.
@@ -457,18 +461,24 @@ private fun BarGlyph(geometry: BarGeometry, index: Int, slot: BarSlot, chosen: B
         Icon(if (chosen) slot.selectedIcon else slot.icon, contentDescription = null, Modifier.size(glyph).align(Alignment.CenterStart), tint = color)
         if (chevron) {
             // Up and down, muted beside the glyph: the slot opens a menu of pages.
-            Canvas(Modifier.size(GlassBar.CHEVRON.dp, glyph).align(Alignment.CenterEnd)) {
-                val scale = GlassBar.CHEVRON_SCALE
-                val reach = 4.6.dp.toPx() * scale
-                val leg = 4.2.dp.toPx() * scale
-                val gap = 2.6.dp.toPx() * scale
-                val cx = size.width / 2f
-                val cy = size.height / 2f
-                val stroke = Stroke(1.9.dp.toPx() * scale, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                val ink = color.copy(alpha = color.alpha * GlassBar.CHEVRON_ALPHA)
-                drawPath(Path().apply { moveTo(cx - reach, cy - gap); lineTo(cx, cy - gap - leg); lineTo(cx + reach, cy - gap) }, ink, style = stroke)
-                drawPath(Path().apply { moveTo(cx - reach, cy + gap); lineTo(cx, cy + gap + leg); lineTo(cx + reach, cy + gap) }, ink, style = stroke)
-            }
+            Box(
+                Modifier.size(GlassBar.CHEVRON.dp, glyph).align(Alignment.CenterEnd).drawWithCache {
+                    val scale = GlassBar.CHEVRON_SCALE
+                    val reach = 4.6.dp.toPx() * scale
+                    val leg = 4.2.dp.toPx() * scale
+                    val gap = 2.6.dp.toPx() * scale
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val stroke = Stroke(1.9.dp.toPx() * scale, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    val path = Path().apply {
+                        moveTo(cx - reach, cy - gap); lineTo(cx, cy - gap - leg); lineTo(cx + reach, cy - gap)
+                        moveTo(cx - reach, cy + gap); lineTo(cx, cy + gap + leg); lineTo(cx + reach, cy + gap)
+                    }
+                    onDrawBehind {
+                        drawPath(path, color.copy(alpha = color.alpha * GlassBar.CHEVRON_ALPHA), style = stroke)
+                    }
+                },
+            )
         }
     }
 }
@@ -525,6 +535,20 @@ private fun DrawScope.drawGlow(state: GlassTabBarState, g: BarGeometry) {
     )
 }
 
+/** Reusable native paint + cached blur radius for lens/menu soft drop shadows (drawn on Main thread). */
+private val shadowPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+private var shadowBlurPx = -1f
+private val layerPaint = Paint()
+
+private fun configuredShadowPaint(alpha: Float, blurPx: Float): android.graphics.Paint {
+    shadowPaint.color = Color.Black.copy(alpha = alpha).toArgb()
+    if (shadowBlurPx != blurPx) {
+        shadowPaint.maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
+        shadowBlurPx = blurPx
+    }
+    return shadowPaint
+}
+
 /** The lens's soft drop, outside it only. */
 private fun DrawScope.drawLensShadow(state: GlassTabBarState, g: BarGeometry, dark: Boolean) {
     val up = state.lift.value.coerceIn(0f, 1f)
@@ -535,10 +559,7 @@ private fun DrawScope.drawLensShadow(state: GlassTabBarState, g: BarGeometry, da
     val alpha = (if (dark) shadow.dark else shadow.light) * up
     clipPath(lensPath(r), ClipOp.Difference) {
         drawIntoCanvas { canvas ->
-            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.Black.copy(alpha = alpha).toArgb()
-                maskFilter = BlurMaskFilter(shadow.blur.toPx(), BlurMaskFilter.Blur.NORMAL)
-            }
+            val paint = configuredShadowPaint(alpha, shadow.blur.toPx())
             val dy = shadow.y.toPx()
             canvas.nativeCanvas.drawRoundRect(r.left, r.top + dy, r.right, r.bottom + dy, radius, radius, paint)
         }
@@ -568,7 +589,8 @@ private fun DrawScope.drawOutsideLens(state: GlassTabBarState, g: BarGeometry, c
     if (up < 0.999f) {
         drawIntoCanvas { canvas ->
             val bounds = Rect(Offset.Zero, size)
-            canvas.saveLayer(bounds, Paint().apply { alpha = 1f - up })
+            layerPaint.alpha = 1f - up
+            canvas.saveLayer(bounds, layerPaint)
             clipPath(path) { content() }
             canvas.restore()
         }
@@ -591,7 +613,8 @@ private fun DrawScope.drawInsideLens(state: GlassTabBarState, g: BarGeometry, co
         return
     }
     drawIntoCanvas { canvas ->
-        canvas.saveLayer(Rect(Offset.Zero, size), Paint().apply { alpha = up })
+        layerPaint.alpha = up
+        canvas.saveLayer(Rect(Offset.Zero, size), layerPaint)
         inside()
         canvas.restore()
     }
@@ -839,10 +862,7 @@ internal fun GlassTabMenu(
             val strength = (if (dark) shadow.dark else shadow.light) * state.grown.coerceIn(0f, 1f)
             if (strength <= 0.001f) return@Canvas
             drawIntoCanvas { canvas ->
-                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.Black.copy(alpha = strength).toArgb()
-                    maskFilter = BlurMaskFilter(shadow.blur.toPx(), BlurMaskFilter.Blur.NORMAL)
-                }
+                val paint = configuredShadowPaint(strength, shadow.blur.toPx())
                 val dy = shadow.y.toPx()
                 canvas.nativeCanvas.drawRoundRect(r.left, r.top + dy, r.right, r.bottom + dy, radius, radius, paint)
             }

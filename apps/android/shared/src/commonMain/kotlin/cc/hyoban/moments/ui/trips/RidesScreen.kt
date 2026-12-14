@@ -1,6 +1,14 @@
 package cc.hyoban.moments.ui.trips
 
 import cc.hyoban.moments.ui.components.LocalTabRoot
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.draw.drawWithCache
+import cc.hyoban.moments.ui.LocalBottomClearance
+import cc.hyoban.moments.ui.components.LocalTopClearance
+import cc.hyoban.moments.ui.components.PageWidth
 import cc.hyoban.moments.ui.design.IconButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.RowScope
@@ -24,7 +32,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.testTag
@@ -54,7 +61,6 @@ import cc.hyoban.moments.ui.design.Text
 import cc.hyoban.moments.ui.design.strong
 import cc.hyoban.moments.ui.format.formatDay
 import cc.hyoban.moments.ui.settings.PageCaption
-import cc.hyoban.moments.ui.things.PageColumn
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.tokens
 import org.jetbrains.compose.resources.pluralStringResource
@@ -94,9 +100,11 @@ fun RidesScreen(container: AppContainer, onBack: () -> Unit, onDay: (String) -> 
     }
     var mode by rememberSaveable { mutableStateOf<String?>(null) }
     val modes = remember(cards) { cards.groupingBy { it.ride.by }.eachCount().entries.sortedByDescending { it.value } }
-    val shown = cards.filter { mode == null || it.ride.by.value == mode }
+    val shown = remember(cards, mode) { cards.filter { mode == null || it.ride.by.value == mode } }
+    val totalKm = remember(shown) { shown.sumOf { it.km } }
+    val byYear = remember(shown) { shown.groupBy { it.year }.entries.toList() }
     val subtitle = if (shown.isEmpty()) null else pluralStringResource(Res.plurals.rides_count, shown.size, shown.size) + " " +
-        stringResource(Res.string.rides_distance, "%,d".format(shown.sumOf { it.km }))
+        stringResource(Res.string.rides_distance, "%,d".format(totalKm))
     // A ride is edited where both its records can be, as a card's menu would allow each.
     val actions = LocalMomentActions.current
     val editable = { card: RideCard -> actions != null && actions.canEdit(card.ride.from.uid) && actions.canEdit(card.ride.to.uid) }
@@ -130,31 +138,49 @@ fun RidesScreen(container: AppContainer, onBack: () -> Unit, onDay: (String) -> 
             }
         },
     ) {
-        PageColumn {
-            if (cards.isEmpty()) {
-                Text(stringResource(Res.string.rides_empty), color = tokens.tx2, modifier = Modifier.padding(Space.gutter))
-                return@PageColumn
-            }
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Space.gutter, vertical = Space.xs),
-                horizontalArrangement = Arrangement.spacedBy(Space.s),
+        PageWidth(maxColumns = 1) { columns ->
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = columns.margin,
+                    top = LocalTopClearance.current,
+                    end = columns.margin,
+                    bottom = LocalBottomClearance.current + Space.xl,
+                ),
             ) {
-                FilterChip(mode == null, { mode = null }, label = { Text(stringResource(Res.string.rides_filter, stringResource(Res.string.rides_all), cards.size)) }, Modifier.testTag("rides_all"))
-                modes.forEach { (by, count) ->
-                    val way = Way.of(by.value) ?: return@forEach
-                    FilterChip(
-                        mode == by.value,
-                        { mode = if (mode == by.value) null else by.value },
-                        label = { Text(stringResource(Res.string.rides_filter, wayName(way), count)) },
-                        Modifier.testTag("rides_${by.value}"),
-                        leadingIcon = { Icon(wayIcon(way), null, Modifier.size(18.dp)) },
-                    )
+                if (cards.isEmpty()) {
+                    item(key = "empty", contentType = "empty") {
+                        Text(stringResource(Res.string.rides_empty), color = tokens.tx2, modifier = Modifier.padding(Space.gutter))
+                    }
+                    return@LazyColumn
                 }
-            }
-            shown.groupBy { it.year }.forEach { (year, inYear) ->
-                PageCaption(stringResource(Res.string.rides_year, year) + " " + pluralStringResource(Res.plurals.rides_count, inYear.size, inYear.size))
-                Column(Modifier.padding(horizontal = Space.gutter), verticalArrangement = Arrangement.spacedBy(Space.m)) {
-                    inYear.forEach { card -> RidePass(card) { if (editable(card)) onRide(card.ride.from.uid, card.ride.to.uid) else onDay(card.ride.to.at.take(10)) } }
+                item(key = "filters", contentType = "filters") {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Space.gutter, vertical = Space.xs),
+                        horizontalArrangement = Arrangement.spacedBy(Space.s),
+                    ) {
+                        FilterChip(mode == null, { mode = null }, label = { Text(stringResource(Res.string.rides_filter, stringResource(Res.string.rides_all), cards.size)) }, Modifier.testTag("rides_all"))
+                        modes.forEach { (by, count) ->
+                            val way = Way.of(by.value) ?: return@forEach
+                            FilterChip(
+                                mode == by.value,
+                                { mode = if (mode == by.value) null else by.value },
+                                label = { Text(stringResource(Res.string.rides_filter, wayName(way), count)) },
+                                Modifier.testTag("rides_${by.value}"),
+                                leadingIcon = { Icon(wayIcon(way), null, Modifier.size(18.dp)) },
+                            )
+                        }
+                    }
+                }
+                byYear.forEach { (year, inYear) ->
+                    item(key = "year-$year", contentType = "year") {
+                        PageCaption(stringResource(Res.string.rides_year, year) + " " + pluralStringResource(Res.plurals.rides_count, inYear.size, inYear.size))
+                    }
+                    items(inYear, key = { it.ride.to.uid }, contentType = { "ride" }) { card ->
+                        Box(Modifier.padding(horizontal = Space.gutter, vertical = Space.s)) {
+                            RidePass(card) { if (editable(card)) onRide(card.ride.from.uid, card.ride.to.uid) else onDay(card.ride.to.at.take(10)) }
+                        }
+                    }
                 }
             }
         }
@@ -282,9 +308,11 @@ private fun End(end: PassEnd, alignment: Alignment.Horizontal, modifier: Modifie
 private fun Way(dashed: Boolean) {
     val colour = tokens.tx3
     Box(
-        Modifier.fillMaxWidth().padding(vertical = 6.dp).height(2.dp).drawBehind {
+        Modifier.fillMaxWidth().padding(vertical = 6.dp).height(2.dp).drawWithCache {
             val dash = if (!dashed) null else PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
-            drawLine(colour, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), strokeWidth = size.height, pathEffect = dash)
+            onDrawBehind {
+                drawLine(colour, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), strokeWidth = size.height, pathEffect = dash)
+            }
         },
     )
 }

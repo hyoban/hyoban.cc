@@ -1,5 +1,9 @@
 package cc.hyoban.moments.ui.settings
 
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -82,7 +86,11 @@ fun rememberGalleryAlbums(): List<LocalAlbum> {
 /** What 相簿 says on 我: how many albums are hidden, else that all are shown. */
 @Composable
 fun galleryAlbumsSummary(): String {
+    val context = LocalContext.current
     val settings = LocalSettings.current
-    val hidden = rememberGalleryAlbums().count { settings.isAlbumHidden(it.id.toString(), it.own) }
+    val albums by produceState(emptyList<LocalAlbum>(), context) {
+        value = withContext(Dispatchers.IO) { LocalMedia.albumSummaries(context) }
+    }
+    val hidden = remember(albums, settings) { albums.count { settings.isAlbumHidden(it.id.toString(), it.own) } }
     return if (hidden == 0) stringResource(Res.string.albums_all_shown) else pluralStringResource(Res.plurals.albums_hidden, hidden, hidden)
 }

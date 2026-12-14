@@ -81,13 +81,19 @@ fun plausibleMovement(a: TrackPoint, b: TrackPoint): Boolean {
 
 fun movementAllowanceMetres(a: TrackPoint, b: TrackPoint): Double {
     val seconds = (b.time - a.time) / 1000.0
-    val speeds = listOf(a, b).mapNotNull { point ->
-        val speed = point.speed
-        val error = point.speedAccuracy
-        if (speed != null && speed.isFinite() && speed >= 0 && error != null && error.isFinite() && error in 0.0..2.5)
-            speed + 3 * error else null
+    var maxSpeed = -1.0
+    val sa = a.speed
+    val ea = a.speedAccuracy
+    if (sa != null && sa.isFinite() && sa >= 0 && ea != null && ea.isFinite() && ea in 0.0..2.5) {
+        maxSpeed = sa + 3 * ea
     }
-    val ceiling = max(3.0, speeds.maxOrNull() ?: 55.0)
+    val sb = b.speed
+    val eb = b.speedAccuracy
+    if (sb != null && sb.isFinite() && sb >= 0 && eb != null && eb.isFinite() && eb in 0.0..2.5) {
+        val v = sb + 3 * eb
+        if (v > maxSpeed) maxSpeed = v
+    }
+    val ceiling = max(3.0, if (maxSpeed >= 0.0) maxSpeed else 55.0)
     return ceiling * seconds + a.accuracy + b.accuracy
 }
 

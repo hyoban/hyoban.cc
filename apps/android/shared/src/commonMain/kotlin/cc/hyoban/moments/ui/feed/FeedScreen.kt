@@ -1,5 +1,7 @@
 package cc.hyoban.moments.ui.feed
 
+import kotlinx.coroutines.delay
+
 import org.jetbrains.compose.resources.StringResource
 import cc.hyoban.moments.ui.components.TooltipIconButton
 import androidx.compose.ui.input.key.type
@@ -28,7 +30,6 @@ import androidx.compose.ui.unit.Dp
 import cc.hyoban.moments.ui.components.isPhoneLandscape
 import cc.hyoban.moments.ui.design.edgeBlur
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import cc.hyoban.moments.ui.design.strong
 import cc.hyoban.moments.ui.LocalTabsHidden
@@ -225,10 +226,10 @@ fun FeedScreen(
     val shown = moments
     val bills = rememberTimelineRecords(container, shown, TimeFilter())
     val ledgerNav = LocalLedgerNav.current
-    // A screen ahead and half one behind composed while the list is idle between frames, so a
-    // Moment coming into view on a fling is ready rather than composed within the frame it shows.
-    val feedState = rememberLazyListState()
-    val feedCache = remember { LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 0.5f) }
+    // Start directly at the tail so the chronological timeline opens at today on Frame 1 without
+    // laying out the oldest day first and jumping twice before releasing the splash.
+    val feedState = rememberLazyListState(initialFirstVisibleItemIndex = 100_000)
+    val feedCache = remember { LazyLayoutCacheWindow(aheadFraction = 0.6f, behindFraction = 0.35f) }
     val gridState = rememberLazyStaggeredGridState()
     // The header over the views folds away as they are read back to older days and opens again as
     // they head to today, or as the tab tapped again takes them back to today. How far it is folded is kept, so a page
@@ -310,7 +311,7 @@ fun FeedScreen(
                 // keeps the system's icons clear on.
                 val haze = rememberHazeState()
                 Box(Modifier.fillMaxSize().background(AppColors.page)) {
-                    Box(Modifier.fillMaxSize().hazeSource(haze).background(AppColors.page)) {
+                    Box(Modifier.fillMaxSize().background(AppColors.page)) {
                     TabRefreshBox(pull) {
                         LoadedContent(moments.isEmpty() || !tracks.ready, loading = !loaded || syncing || !tracks.ready, message = Res.string.empty_moments) {
                             // The rows over the Moments, the changes, list or calendar and the
@@ -750,10 +751,11 @@ private fun TimelineDayMap(
     val footprints = Plugins.dayTracks(container) { settings.isOn(it) }
     LaunchedEffect(day, moments, footprints) {
         val shown = day ?: return@LaunchedEffect
+        delay(120L)
         val points = if (footprints == null) emptyList() else withContext(Dispatchers.IO) {
             footprints.points(TrackSelection(day = shown))
         }
-        val dayMoments = moments.filter { it.occurredAt.startsWith(shown) }
+        val dayMoments = withContext(Dispatchers.Default) { moments.filter { it.occurredAt.startsWith(shown) } }
         val somewhere = points.size > 1 || dayMoments.any { moment -> moment.places.any { it in places } }
         nowhere = !somewhere
         if (somewhere) mapped = MappedDay(shown, points, dayMoments)

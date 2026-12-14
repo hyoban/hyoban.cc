@@ -1,5 +1,7 @@
 package cc.hyoban.moments.ui.ledger
 
+import java.util.concurrent.ConcurrentHashMap
+
 import androidx.compose.foundation.layout.heightIn
 
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -377,6 +379,8 @@ fun categoryIconOrNull(name: String?): ImageVector? {
     }
 }
 
+private val txnIconCache = ConcurrentHashMap<String, ImageVector>()
+
 /**
  * A bill's icon: the brand its category names, else the shop its note names, else its second-level category's
  * when that names what it was, else its first-level one's, or what the bill is when it has none.
@@ -384,10 +388,20 @@ fun categoryIconOrNull(name: String?): ImageVector? {
 fun txnIcon(txn: Txn, ledger: Ledger): ImageVector = when {
     txn.kind == TxnKind.TRANSFER -> if (txn.transfer == TransferType.TRANSFER) AppIcons.Swap else AppIcons.People
     txn.kind == TxnKind.REFUND -> AppIcons.Undo
-    else -> brandIcon(ledger.categoriesById[txn.category]?.name)
-        ?: shopBrandIcon(txn.note)
-        ?: ledger.categoriesById[txn.category]?.takeIf { it.parent != null }?.let { categoryIconOrNull(it.name) }
-        ?: categoryIcon(ledger.categoriesById[ledger.topCategory(txn.category)]?.name ?: ledger.categoriesById[txn.category]?.name)
+    else -> {
+        val catName = ledger.categoriesById[txn.category]?.name
+        val topName = ledger.categoriesById[ledger.topCategory(txn.category)]?.name
+        val key = "${catName.orEmpty()}|${topName.orEmpty()}|${txn.note}"
+        txnIconCache[key] ?: (
+            brandIcon(catName)
+                ?: shopBrandIcon(txn.note)
+                ?: ledger.categoriesById[txn.category]?.takeIf { it.parent != null }?.let { categoryIconOrNull(it.name) }
+                ?: categoryIcon(topName ?: catName)
+            ).also {
+                if (txnIconCache.size > 2048) txnIconCache.clear()
+                txnIconCache[key] = it
+            }
+    }
 }
 
 /** An icon in a circle of the pressed grey, as a list item's leading avatar. */

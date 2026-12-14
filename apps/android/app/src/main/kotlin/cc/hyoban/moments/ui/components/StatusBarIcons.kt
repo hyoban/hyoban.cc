@@ -95,12 +95,14 @@ fun AdaptiveStatusBarIcons() {
             }
         }
 
+        val copyTarget = createBitmap(strip.width, strip.height)
         lateinit var sample: Runnable
         sample = Runnable {
             val now = SystemClock.uptimeMillis()
-            val settled = now - lastDrawn >= SAMPLE_DELAY_MS
-            if (!settled && now - firstDrawn < SAMPLE_MAX_WAIT_MS) {
-                handler.postDelayed(sample, minOf(lastDrawn + SAMPLE_DELAY_MS, firstDrawn + SAMPLE_MAX_WAIT_MS) - now)
+            val remaining = lastDrawn + SAMPLE_DELAY_MS - now
+            if (remaining > 0L) {
+                // Never stall RenderThread with synchronous PixelCopy mid-scroll/fling; wait until settled.
+                handler.postDelayed(sample, remaining)
                 return@Runnable
             }
             scheduled = false
@@ -112,7 +114,6 @@ fun AdaptiveStatusBarIcons() {
             }
             copying = true
             val id = ++copyId
-            val target = createBitmap(strip.width, strip.height)
 
             // Once a copy is over, answered or given up on: look again if frames came meanwhile,
             // or if it was lost, as nothing else would until something is drawn.
@@ -123,7 +124,7 @@ fun AdaptiveStatusBarIcons() {
                     again = false
                     scheduled = true
                     firstDrawn = SystemClock.uptimeMillis()
-                    handler.postDelayed(sample, if (retry) SAMPLE_DELAY_MS else 0)
+                    handler.postDelayed(sample, SAMPLE_DELAY_MS)
                 }
             }
 
@@ -135,12 +136,12 @@ fun AdaptiveStatusBarIcons() {
                 }
             }
             try {
-                PixelCopy.request(window, Rect(0, 0, view.width, bar), target, { result ->
+                PixelCopy.request(window, Rect(0, 0, view.width, bar), copyTarget, { result ->
                     if (copyId != id) return@request
                     handler.removeCallbacks(lost)
                     val copied = result == PixelCopy.SUCCESS
                     if (copied && !stopped) {
-                        strip = target
+                        strip = copyTarget
                         apply()
                     } else if (!copied) {
                         Log.w("Moments", "Status bar copy failed: $result")

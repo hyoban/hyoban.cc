@@ -1,10 +1,11 @@
 package cc.hyoban.moments.ui.map
 
+import kotlin.math.sqrt
+
 import com.google.gson.stream.JsonReader
 import com.google.gson.stream.JsonToken
 import java.io.Reader
 import java.io.StringReader
-import kotlin.math.hypot
 
 // The map's fog of war, as the site's (packages/trip-map/src/fog-of-war.ts): every city
 // under it but those a Moment was written in. The cities are the site's file, shipped as
@@ -224,23 +225,33 @@ private fun Ring.contains(x: Double, y: Double): Boolean {
 private fun nearest(regions: List<FogRegion>, x: Double, y: Double): FogRegion? {
     var nearest: FogRegion? = null
     var best = REACH
+    var bestSq = best * best
     for (region in regions) {
         if (region.fogged) continue
         val b = region.bounds
         if (x < b[0] - best || x > b[2] + best || y < b[1] - best || y > b[3] + best) continue
-        for (ring in region.polygons.flatten()) for (index in 2 until ring.size step 2) {
-            val distance = segmentDistance(x, y, ring[index - 2], ring[index - 1], ring[index], ring[index + 1])
-            if (distance < best) {
-                best = distance
-                nearest = region
+        for (polygon in region.polygons) {
+            for (ring in polygon) {
+                for (index in 2 until ring.size step 2) {
+                    val distSq = segmentDistanceSq(x, y, ring[index - 2], ring[index - 1], ring[index], ring[index + 1])
+                    if (distSq < bestSq) {
+                        bestSq = distSq
+                        best = sqrt(distSq)
+                        nearest = region
+                    }
+                }
             }
         }
     }
     return nearest
 }
 
-private fun segmentDistance(x: Double, y: Double, x1: Double, y1: Double, x2: Double, y2: Double): Double {
-    val length = (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)
-    val t = if (length == 0.0) 0.0 else (((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / length).coerceIn(0.0, 1.0)
-    return hypot(x - (x1 + t * (x2 - x1)), y - (y1 + t * (y2 - y1)))
+private fun segmentDistanceSq(x: Double, y: Double, x1: Double, y1: Double, x2: Double, y2: Double): Double {
+    val dx = x2 - x1
+    val dy = y2 - y1
+    val length = dx * dx + dy * dy
+    val t = if (length == 0.0) 0.0 else (((x - x1) * dx + (y - y1) * dy) / length).coerceIn(0.0, 1.0)
+    val px = x - (x1 + t * dx)
+    val py = y - (y1 + t * dy)
+    return px * px + py * py
 }

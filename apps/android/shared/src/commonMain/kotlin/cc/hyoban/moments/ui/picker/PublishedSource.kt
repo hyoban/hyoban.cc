@@ -1,5 +1,8 @@
 package cc.hyoban.moments.ui.picker
 
+import java.lang.ref.WeakReference
+import java.util.concurrent.CopyOnWriteArrayList
+
 import cc.hyoban.moments.plugins.nas
 import cc.hyoban.moments.ui.components.BadgeKind
 import cc.hyoban.moments.ui.components.badge
@@ -126,11 +129,17 @@ class PublishedSource(val container: AppContainer, val context: PlatformContext,
     @Composable
     override fun Dialogs() {}
 
-    /** The grid's stills read lately, by their address, so scrolling back to one shows it at once. */
-    private val stills = Lru(STILLS)
+    /** The grid's stills read lately, byte-bounded to 16 MiB so scrolling back shows them at once without OOM risk. */
+    private val stills = LinkedHashMap<String, ImageBitmap>(64, 0.75f, true)
+    private var stillBytes = 0L
 
-    private class Lru(val most: Int) : LinkedHashMap<String, ImageBitmap>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>) = size > most
+    init {
+        publishedCaches.add(WeakReference(this))
+    }
+
+    fun clearStills() = synchronized(stills) {
+        stills.clear()
+        stillBytes = 0L
     }
 
     /** The still of [media] at [size] pixels wide if it was read lately, without waiting. */
@@ -141,8 +150,20 @@ class PublishedSource(val container: AppContainer, val context: PlatformContext,
     suspend fun still(media: MomentMedia, size: Int): ImageBitmap? {
         val url = container.mediaUrls.still(media, size) ?: return null
         synchronized(stills) { stills[url] }?.let { return it }
-        return withContext(Dispatchers.IO) { container.mediaUrls.readStill(context, media, size)?.toImageBitmap() }
-            ?.also { synchronized(stills) { stills[url] = it } }
+        return withContext(Dispatchers.IO) { container.mediaUrls.readStill(context, media, size, cacheInMemory = false)?.toImageBitmap() }
+            ?.also { bmp ->
+                val added = bmp.width.toLong() * bmp.height * 4L
+                synchronized(stills) {
+                    stills.put(url, bmp)?.let { old -> stillBytes -= old.width.toLong() * old.height * 4L }
+                    stillBytes += added
+                    val iter = stills.entries.iterator()
+                    while (stillBytes > 16L * 1024 * 1024 && iter.hasNext()) {
+                        val eldest = iter.next().value
+                        stillBytes -= eldest.width.toLong() * eldest.height * 4L
+                        iter.remove()
+                    }
+                }
+            }
     }
 
     /** Reads [pick]'s tile still ahead; what the viewer shows of it is read ahead as a Moment's is. */
@@ -291,3 +312,14 @@ private const val STILLS = 300
 
 /** A published photo says what it is, and its Moment where it was. */
 private val PUBLISHED_FACETS = setOf(Facet.KIND, Facet.TIME, Facet.PLACE)
+
+private val publishedCaches = CopyOnWriteArrayList<WeakReference<PublishedSource>>()
+
+fun trimPublishedStills() {
+    val iter = publishedCaches.iterator()
+    while (iter.hasNext()) {
+        val ref = iter.next()
+        val src = ref.get()
+        if (src == null) publishedCaches.remove(ref) else src.clearStills()
+    }
+}

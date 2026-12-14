@@ -21,6 +21,8 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
 import com.google.android.gms.tasks.Task
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -40,27 +42,31 @@ object PhoneMasking : Masking {
             val image = InputImage.fromBitmap(bitmap, 0)
             val width = bitmap.width.toFloat()
             val height = bitmap.height.toFloat()
-            val detector = FaceDetection.getClient(
-                FaceDetectorOptions.Builder()
-                    .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE)
-                    .setMinFaceSize(MIN_FACE)
-                    .build(),
-            )
-            val faces = try {
-                detector.process(image).result("Faces not found in $ref")?.map { widened(it.boundingBox, width, height) }
-            } finally {
-                detector.close()
-            }
-            val reader = TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
-            val plates = try {
-                // A plate near takes in more than a tile, one far off too few pixels for its
-                // characters to be read in the small photo: it is read whole, then in tiles of
-                // the photo at its full size.
-                val whole = platesIn(reader, image, ref)?.map { plate(it, width, height) }
-                val tiled = whole?.let { platesInTiles(reader, ref) }
-                whole?.let { distinctPatches(it + tiled.orEmpty()) }
-            } finally {
-                reader.close()
+            val (faces, plates) = coroutineScope {
+                val facesJob = async {
+                    val detector = FaceDetection.getClient(
+                        FaceDetectorOptions.Builder()
+                            .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE)
+                            .setMinFaceSize(MIN_FACE)
+                            .build(),
+                    )
+                    try {
+                        detector.process(image).result("Faces not found in $ref")?.map { widened(it.boundingBox, width, height) }
+                    } finally {
+                        detector.close()
+                    }
+                }
+                val platesJob = async {
+                    val reader = TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
+                    try {
+                        val whole = platesIn(reader, image, ref)?.map { plate(it, width, height) }
+                        val tiled = whole?.let { platesInTiles(reader, ref) }
+                        whole?.let { distinctPatches(it + tiled.orEmpty()) }
+                    } finally {
+                        reader.close()
+                    }
+                }
+                facesJob.await() to platesJob.await()
             }
             if (faces == null && plates == null) null else FoundPatches(faces.orEmpty(), plates.orEmpty())
         } catch (e: Exception) {

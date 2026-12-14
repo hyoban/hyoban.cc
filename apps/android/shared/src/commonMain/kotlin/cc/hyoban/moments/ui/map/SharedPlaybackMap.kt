@@ -16,7 +16,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -380,11 +382,25 @@ fun SharedPlaybackMap(
         state.awaitViewport()
         var drawnCount = -1
         var activeShown = false
+        var lastReachedTo = Double.NaN
+        var lastDrawnTo = Double.NaN
+        var lastTip: Pair<Double, Double>? = null
+        var lastTravel: Travel? = null
         var stopsShown = -1
         var shotSerial = -1
         var last = withFrameNanos { it }
         var carry = 0L
         while (true) {
+            // Suspend instead of busy-looping at 120fps when paused and user-held.
+            if (!controller.playing && controller.held) {
+                val snapIdx = controller.index
+                val snapShot = controller.shot?.serial
+                snapshotFlow {
+                    Triple(controller.playing, controller.held, controller.index to controller.shot?.serial)
+                }.first { (playing, held, pair) -> playing || !held || pair.first != snapIdx || pair.second != snapShot }
+                last = withFrameNanos { it }
+                carry = 0L
+            }
             val now = withFrameNanos { it }
             carry += now - last
             val delta = (carry / 1_000_000).coerceAtMost(100)
@@ -398,9 +414,17 @@ fun SharedPlaybackMap(
                 drawnData = playbackLineData(if (drawnCount > 1) route.line(0.0, controller.reachedTo) else emptyList())
             }
             val tip = controller.tip
+            val travel = controller.travel
             if (tip != null || activeShown) {
-                activeData = playbackLineData(if (tip != null) route.line(controller.reachedTo, controller.drawnTo) else emptyList())
-                headData = playbackHeadData(tip, controller.travel)
+                val changed = tip != lastTip || travel != lastTravel || controller.reachedTo != lastReachedTo || controller.drawnTo != lastDrawnTo
+                if (changed) {
+                    activeData = playbackLineData(if (tip != null) route.line(controller.reachedTo, controller.drawnTo) else emptyList())
+                    headData = playbackHeadData(tip, travel)
+                    lastTip = tip
+                    lastTravel = travel
+                    lastReachedTo = controller.reachedTo
+                    lastDrawnTo = controller.drawnTo
+                }
                 activeShown = tip != null
             }
             if (controller.stopsVersion != stopsShown) {
@@ -416,9 +440,10 @@ fun SharedPlaybackMap(
             }
             if (!controller.held) playbackCamera.update(state, seconds, controller.focus, currentPadding)
             val viewport = state.viewport
-            tipOnScreen = tip?.let(::playbackPosition)?.let { viewport?.screenLocationFromPosition(it) }?.let { at ->
+            val nextTipScreen = tip?.let(::playbackPosition)?.let { viewport?.screenLocationFromPosition(it) }?.let { at ->
                 with(density) { Offset(at.x.toPx(), at.y.toPx()) }
             }
+            if (nextTipScreen != tipOnScreen) tipOnScreen = nextTipScreen
         }
     }
 }

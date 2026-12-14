@@ -6,6 +6,7 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import java.util.PriorityQueue
 import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.cos
@@ -33,13 +34,74 @@ object MetroLines {
     /** The site's `EARTH_RADIUS_KM`, so both measure a track alike. */
     private const val EARTH_RADIUS_KM = 6371.0
 
-    private class Halt(val line: Int, val index: Int, val station: String, val km: Double)
+    private class Graph(val lines: List<MetroLine>) {
+        val size: Int
+        val haltLine: IntArray
+        val haltStop: IntArray
+        val haltKm: DoubleArray
+        val haltLon: DoubleArray
+        val haltLat: DoubleArray
+        val haltStation: Array<String>
+        val stationHalts: Map<String, IntArray>
+
+        init {
+            val total = lines.sumOf { it.stops.size }
+            size = total
+            haltLine = IntArray(total)
+            haltStop = IntArray(total)
+            haltKm = DoubleArray(total)
+            haltLon = DoubleArray(total)
+            haltLat = DoubleArray(total)
+            haltStation = Array(total) { "" }
+            val byStation = HashMap<String, MutableList<Int>>(total)
+            var h = 0
+            for ((lineIndex, line) in lines.withIndex()) {
+                var km = 0.0
+                var reached = 0
+                for ((stopIndex, stop) in line.stops.withIndex()) {
+                    while (reached < stop.second) {
+                        km += kmBetween(line.point(reached), line.point(reached + 1))
+                        reached++
+                    }
+                    val pt = line.point(stop.second)
+                    val station = "${line.city}/${stop.first}"
+                    haltLine[h] = lineIndex
+                    haltStop[h] = stopIndex
+                    haltKm[h] = km
+                    haltLon[h] = pt.first
+                    haltLat[h] = pt.second
+                    haltStation[h] = station
+                    byStation.getOrPut(station) { ArrayList(2) }.add(h)
+                    h++
+                }
+            }
+            stationHalts = byStation.mapValues { (_, indices) -> indices.toIntArray() }
+        }
+
+        fun stationNear(place: LngLat): String? {
+            var nearest: String? = null
+            var least = STATION_REACH_KM
+            val latTol = STATION_REACH_KM / 110.5 + 0.001
+            val lonTol = STATION_REACH_KM / (111.0 * cos(Math.toRadians(place.second)).coerceAtLeast(0.1)) + 0.001
+            for (i in 0 until size) {
+                if (abs(haltLat[i] - place.second) > latTol || abs(haltLon[i] - place.first) > lonTol) continue
+                val away = kmBetween(haltLon[i] to haltLat[i], place)
+                if (away < least) {
+                    least = away
+                    nearest = haltStation[i]
+                }
+            }
+            return nearest
+        }
+    }
 
     private val kept: List<MetroLine> by lazy {
         val text = MetroLines::class.java.getResourceAsStream("/metro-lines.json")?.use { it.reader().readText() }
             ?: error("metro-lines.json is missing from the app's resources")
         parse(text)
     }
+
+    private val keptGraph: Graph by lazy { Graph(kept) }
 
     /** The lines of a network file. */
     fun parse(text: String): List<MetroLine> =
@@ -62,78 +124,77 @@ object MetroLines {
      * don't join them.
      */
     fun route(from: LngLat, to: LngLat, lines: List<MetroLine> = kept): List<LngLat>? {
-        val halts = mutableListOf<Halt>()
-        for ((index, line) in lines.withIndex()) {
-            var km = 0.0
-            var reached = 0
-            for ((stopIndex, stop) in line.stops.withIndex()) {
-                while (reached < stop.second) {
-                    km += kmBetween(line.point(reached), line.point(reached + 1))
-                    reached++
-                }
-                halts += Halt(index, stopIndex, "${line.city}/${stop.first}", km)
-            }
-        }
-
-        fun stationNear(place: LngLat): String? {
-            var nearest: String? = null
-            var least = STATION_REACH_KM
-            for (halt in halts) {
-                val line = lines[halt.line]
-                val away = kmBetween(line.point(line.stops[halt.index].second), place)
-                if (away < least) {
-                    least = away
-                    nearest = halt.station
-                }
-            }
-            return nearest
-        }
-
-        val start = stationNear(from) ?: return null
-        val end = stationNear(to) ?: return null
+        val graph = if (lines === kept) keptGraph else Graph(lines)
+        val start = graph.stationNear(from) ?: return null
+        val end = graph.stationNear(to) ?: return null
         if (start == end) return null
 
-        val cost = DoubleArray(halts.size) { if (halts[it].station == start) 0.0 else Double.POSITIVE_INFINITY }
-        val before = IntArray(halts.size) { -1 }
-        val done = BooleanArray(halts.size)
-        val last: Int
-        while (true) {
-            var next = -1
-            for (index in halts.indices) {
-                if (!done[index] && cost[index] < Double.POSITIVE_INFINITY && (next < 0 || cost[index] < cost[next])) next = index
-            }
-            if (next < 0) return null
-            if (halts[next].station == end) {
+        val n = graph.size
+        val cost = DoubleArray(n) { Double.POSITIVE_INFINITY }
+        val before = IntArray(n) { -1 }
+        val done = BooleanArray(n)
+        val heap = PriorityQueue<Pair<Double, Int>>(compareBy { it.first })
+        val startHalts = graph.stationHalts[start] ?: return null
+        for (h in startHalts) {
+            cost[h] = 0.0
+            heap.add(0.0 to h)
+        }
+
+        var last = -1
+        while (heap.isNotEmpty()) {
+            val (curCost, next) = heap.poll()!!
+            if (done[next]) continue
+            if (graph.haltStation[next] == end) {
                 last = next
                 break
             }
             done[next] = true
-            val halt = halts[next]
+            val lineIdx = graph.haltLine[next]
+            val lineRef = lines[lineIdx].ref
+            val kmHere = graph.haltKm[next]
 
-            fun reach(other: Int, km: Double) {
-                if (cost[next] + km < cost[other]) {
-                    cost[other] = cost[next] + km
+            fun relax(other: Int, km: Double) {
+                val cand = curCost + km
+                if (cand < cost[other]) {
+                    cost[other] = cand
                     before[other] = next
+                    heap.add(cand to other)
                 }
             }
             // Along its own line either way, then onto the station's other lines.
-            for (other in listOf(next - 1, next + 1)) {
-                if (halts.getOrNull(other)?.line == halt.line) reach(other, abs(halts[other].km - halt.km))
+            if (next - 1 >= 0 && graph.haltLine[next - 1] == lineIdx) {
+                relax(next - 1, abs(graph.haltKm[next - 1] - kmHere))
             }
-            for (other in halts.indices) {
-                if (other != next && halts[other].station == halt.station) {
-                    reach(other, if (lines[halts[other].line].ref == lines[halt.line].ref) 0.0 else CHANGE_KM)
+            if (next + 1 < n && graph.haltLine[next + 1] == lineIdx) {
+                relax(next + 1, abs(graph.haltKm[next + 1] - kmHere))
+            }
+            val transfers = graph.stationHalts[graph.haltStation[next]]
+            if (transfers != null) {
+                for (other in transfers) {
+                    if (other != next) {
+                        relax(other, if (lines[graph.haltLine[other]].ref == lineRef) 0.0 else CHANGE_KM)
+                    }
                 }
             }
         }
+        if (last < 0) return null
 
-        val path = generateSequence(last) { before[it].takeIf { index -> index >= 0 } }.toList().reversed()
+        val path = ArrayList<Int>()
+        var cursor = last
+        while (cursor >= 0) {
+            path.add(cursor)
+            cursor = before[cursor]
+        }
+        path.reverse()
         val points = mutableListOf<LngLat>()
-        for ((previous, halt) in path.map { halts[it] }.zipWithNext()) {
-            if (previous.line != halt.line) continue
-            val line = lines[halt.line]
-            val first = line.stops[previous.index].second
-            val final = line.stops[halt.index].second
+        for (i in 0 until path.size - 1) {
+            val prev = path[i]
+            val curr = path[i + 1]
+            val lineIdx = graph.haltLine[curr]
+            if (graph.haltLine[prev] != lineIdx) continue
+            val line = lines[lineIdx]
+            val first = line.stops[graph.haltStop[prev]].second
+            val final = line.stops[graph.haltStop[curr]].second
             for (at in if (final > first) first..final else first downTo final) {
                 val point = line.point(at)
                 if (points.lastOrNull() != point) points += point

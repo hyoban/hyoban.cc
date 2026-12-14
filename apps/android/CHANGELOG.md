@@ -13,6 +13,10 @@
 - 旅程和出行的路线画得更细，放大到街道也贴着路走；沿足迹画的旅程也一样。
 - 地图上的地点挨得更近才会叠成一堆，离得远的不再被并进去。
 
+### 需要留意
+
+- 账本与步数数据库新增了查询索引并升级版本号，装过本版本后不能直接降级回旧版 APK。
+
 ---
 
 ### Changed
@@ -27,6 +31,11 @@
   trips drawn along footprints.
 - Places on the map gather into a stack only when closer together, so one standing well apart is no
   longer taken into it.
+
+### Mind
+
+- The ledger and steps databases add query indexes and bump their schema versions, so installing
+  this version cannot be downgraded directly to an older APK.
 
 ## 1.1.0
 

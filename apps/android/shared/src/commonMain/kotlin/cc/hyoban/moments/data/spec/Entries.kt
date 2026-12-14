@@ -293,13 +293,61 @@ object Entries {
      * span, become the waypoints, one on the day of the waypoint before it following that one.
      */
     fun toTrip(collection: JsonObject, entries: Collection<JsonObject>): TripRecord {
-        val inside = { entry: JsonObject -> entry["place"] is JsonPrimitive && isInCollection(collection, entry) }
-        val marks = entries
-            .filter { isMark(it) && inside(it) }
+        val placedMarks = ArrayList<JsonObject>()
+        val placedCheckins = ArrayList<JsonObject>()
+        for (entry in entries) {
+            if (entry["place"] !is JsonPrimitive) continue
+            if (isMark(entry)) placedMarks.add(entry)
+            if (isPublicCheckin(entry) && !isMoment(entry)) placedCheckins.add(entry)
+        }
+        return toTripFromPlaced(collection, placedMarks, placedCheckins)
+    }
+
+    /** Builds trips for all [collections] scanning [entries] once instead of twice per collection. */
+    fun toTrips(collections: Collection<JsonObject>, entries: Collection<JsonObject>): List<TripRecord> {
+        if (collections.isEmpty()) return emptyList()
+        val placedMarks = ArrayList<JsonObject>()
+        val placedCheckins = ArrayList<JsonObject>()
+        for (entry in entries) {
+            if (entry["place"] !is JsonPrimitive) continue
+            if (isMark(entry)) placedMarks.add(entry)
+            if (isPublicCheckin(entry) && !isMoment(entry)) placedCheckins.add(entry)
+        }
+        return collections.map { toTripFromPlaced(it, placedMarks, placedCheckins) }
+    }
+
+    private fun toTripFromPlaced(
+        collection: JsonObject,
+        placedMarks: List<JsonObject>,
+        placedCheckins: List<JsonObject>,
+    ): TripRecord {
+        val exclude = strings(collection, "exclude").toHashSet()
+        val include = strings(collection, "include").toHashSet()
+        val span = collection.getValue("span").jsonObject
+        val spanStart = span.string("start")
+        val spanEnd = span.string("end")
+        val spanStartDay = spanStart.take(10)
+        val spanEndDay = spanEnd.take(10)
+        val spanStartInstant = if (spanStart.length > 10) instant(spanStart) else null
+        val spanEndInstant = if (spanEnd.length > 10) instant(spanEnd) else null
+        fun inside(entry: JsonObject): Boolean {
+            val uid = entry.string("uid")
+            if (uid in exclude) return false
+            if (uid in include) return true
+            val at = entry.string("at")
+            val day = at.take(10)
+            if (day < spanStartDay || day > spanEndDay) return false
+            if (at.length == 10) return true
+            if (day == spanStartDay && spanStartInstant != null && instant(at) < spanStartInstant) return false
+            if (day == spanEndDay && spanEndInstant != null && instant(at) > spanEndInstant) return false
+            return true
+        }
+        val marks = placedMarks
+            .filter(::inside)
             .sortedWith(compareBy<JsonObject> { (it["order"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull() ?: 0 }.thenBy { it.string("at") })
         // Its public check-ins pass where they were too, each among the marks by its time: a
         // mark with a day alone is at the time of the one before it.
-        val checkins = ArrayDeque(entries.filter { isPublicCheckin(it) && !isMoment(it) && inside(it) }.sortedWith { a, b -> compareTimes(a.string("at"), b.string("at")) })
+        val checkins = ArrayDeque(placedCheckins.filter(::inside).sortedWith { a, b -> compareTimes(a.string("at"), b.string("at")) })
         val stops = mutableListOf<JsonObject>()
         var reached: String? = null
         for (mark in marks) {
@@ -323,16 +371,15 @@ object Entries {
                 rideTimes(mark)?.let { put("ride", it) }
             }
         }
-        val span = collection.getValue("span").jsonObject
         val route = collection["route"] as? JsonObject
         val record = buildJsonObject {
             collection.filterKeys { it !in collectionKeys }.forEach { (key, value) -> put(key, value) }
             put("id", collectionKey(collection))
             put("title", collection.getValue("title"))
-            put("start", span.string("start").take(10))
-            put("end", span.string("end").take(10))
-            span.string("start").takeIf { it.length > 10 }?.let { put("startAt", it) }
-            span.string("end").takeIf { it.length > 10 }?.let { put("endAt", it) }
+            put("start", spanStartDay)
+            put("end", spanEndDay)
+            spanStart.takeIf { it.length > 10 }?.let { put("startAt", it) }
+            spanEnd.takeIf { it.length > 10 }?.let { put("endAt", it) }
             collection["music"]?.let { put("music", it) }
             collection["note"]?.let { put("note", it) }
             put("waypoints", JsonArray(waypoints))

@@ -1,25 +1,36 @@
 package cc.hyoban.moments
 
 import android.app.Application
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.util.Log
+import androidx.work.Configuration as WorkConfiguration
+import cc.hyoban.moments.backup.BackupArchive
 import cc.hyoban.moments.core.AndroidApp
 import cc.hyoban.moments.data.Http
+import cc.hyoban.moments.plugins.PhonePlugins
+import cc.hyoban.moments.plugins.Plugins
+import cc.hyoban.moments.plugins.nas
+import cc.hyoban.moments.ui.picker.trimGalleryThumbs
+import cc.hyoban.moments.ui.picker.trimPublishedStills
 import cc.hyoban.moments.widget.Widgets
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.bitmapConfig
 import coil3.video.VideoFrameDecoder
 import kotlinx.coroutines.launch
-import android.util.Log
-import cc.hyoban.moments.backup.BackupArchive
-import cc.hyoban.moments.plugins.PhonePlugins
-import cc.hyoban.moments.plugins.Plugins
 
-class MomentsApplication : Application(), SingletonImageLoader.Factory {
+class MomentsApplication : Application(), SingletonImageLoader.Factory, WorkConfiguration.Provider {
     lateinit var container: PhoneContainer
         private set
+
+    override val workManagerConfiguration: WorkConfiguration
+        get() = WorkConfiguration.Builder().build()
 
     override fun onCreate() {
         super.onCreate()
@@ -30,8 +41,12 @@ class MomentsApplication : Application(), SingletonImageLoader.Factory {
         runCatching { BackupArchive.restoreStaged(this) }
             .onFailure { Log.e("Backup", "Restore failed", it) }
         container = PhoneContainer(this)
-        // What the plugins start with the app: the backups' and updates' daily work, the side key, the paired camera.
-        PhonePlugins.started(this, container)
+        // Defer background plugin startup (WorkManager scheduling, side key, paired camera, steps)
+        // until after the first timeline frame is released so cold-start I/O stays uncontended.
+        container.scope.launch {
+            container.awaitFirstFrame()
+            PhonePlugins.started(this@MomentsApplication, container)
+        }
         lastLocales = resources.configuration.locales.toLanguageTags()
     }
 
@@ -45,6 +60,21 @@ class MomentsApplication : Application(), SingletonImageLoader.Factory {
         }
     }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        @Suppress("DEPRECATION")
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            trimGalleryThumbs(clear = level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
+            trimPublishedStills()
+            if (::container.isInitialized) {
+                runCatching { container.nas.clearThumbCache() }
+            }
+            if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+                runCatching { SingletonImageLoader.get(this).memoryCache?.clear() }
+            }
+        }
+    }
+
     private var lastLocales: String? = null
 
     /**
@@ -53,6 +83,13 @@ class MomentsApplication : Application(), SingletonImageLoader.Factory {
      */
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
+            .memoryCache {
+                MemoryCache.Builder()
+                    .maxSizeBytes(48L * 1024L * 1024L)
+                    .weakReferencesEnabled(false)
+                    .build()
+            }
+            .bitmapConfig(Bitmap.Config.RGB_565)
             .components {
                 add(OkHttpNetworkFetcherFactory(callFactory = { Http.client }))
                 add(VideoFrameDecoder.Factory())

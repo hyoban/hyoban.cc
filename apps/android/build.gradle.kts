@@ -39,12 +39,14 @@ extra["releaseVersion"] = { prefix: String, fallback: String ->
         }.standardOutput.asText.get().trim().removePrefix(prefix).ifEmpty { fallback }
 }
 
-// `-PcomposeReports` writes the Compose compiler's stability reports and metrics to each
-// module's build/compose, to see which classes and composables can be skipped.
-if (providers.gradleProperty("composeReports").isPresent) {
-    subprojects {
-        pluginManager.withPlugin("org.jetbrains.kotlin.plugin.compose") {
-            extensions.configure<org.jetbrains.kotlin.compose.compiler.gradle.ComposeCompilerGradlePluginExtension> {
+// Compose stability configuration for immutable domain/platform types, plus optional
+// `-PcomposeReports` stability reports and metrics in each module's build/compose.
+val composeReports = providers.gradleProperty("composeReports").isPresent
+subprojects {
+    pluginManager.withPlugin("org.jetbrains.kotlin.plugin.compose") {
+        extensions.configure<org.jetbrains.kotlin.compose.compiler.gradle.ComposeCompilerGradlePluginExtension> {
+            stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("compose-stability.conf"))
+            if (composeReports) {
                 reportsDestination.set(layout.buildDirectory.dir("compose/reports"))
                 metricsDestination.set(layout.buildDirectory.dir("compose/metrics"))
             }

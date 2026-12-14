@@ -46,6 +46,7 @@ open class MainActivity : ComponentActivity() {
         val container = application.container
         lifecycleScope.launch {
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                container.awaitFirstFrame()
                 try {
                     RecordingService.control(this@MainActivity)
                     ConnectionReminderService.sync(this@MainActivity)
@@ -57,7 +58,7 @@ open class MainActivity : ComponentActivity() {
             }
         }
         val pages = startPages(restored = savedInstanceState != null)
-        if (pages == listOf(Feed)) holdSplash()
+        if (pages == listOf(Feed)) holdSplash() else container.markFirstFrame()
         setContent {
             MomentsTheme {
                 MomentsApp(container = container, pages = pages)
@@ -104,6 +105,7 @@ open class MainActivity : ComponentActivity() {
     /** Lets the splash go: the timeline has what it opens with. */
     fun showTimeline() {
         splashHeld = false
+        application.container.markFirstFrame()
     }
 
     /** Whether this activity has handed its work to others and finished, so it draws nothing. */

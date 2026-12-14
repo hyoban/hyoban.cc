@@ -378,13 +378,18 @@ class Nas(
                         body.byteStream().use { input ->
                             val buffer = ByteArray(1 shl 16)
                             var done = 0L
+                            var lastPct = -1
                             while (true) {
                                 if (!job.isActive) throw CancellationException()
                                 val n = input.read(buffer)
                                 if (n < 0) break
                                 out.write(buffer, 0, n)
                                 done += n
-                                progress(index, if (total > 0) done.toFloat() / total else 0f)
+                                val pct = if (total > 0) ((done * 100) / total).toInt().coerceIn(0, 100) else 0
+                                if (pct != lastPct) {
+                                    lastPct = pct
+                                    progress(index, pct / 100f)
+                                }
                             }
                         }
                     }
@@ -397,6 +402,8 @@ class Nas(
      * an iPhone's live photo, whose clip the NAS keeps beside it ([liveStream]), or for any other.
      * Throws when the start of the original can't be read, so that isn't taken for an iPhone's.
      */
+    fun clearThumbCache() = cache.clearThumbs()
+
     suspend fun clipStart(photo: NasPhoto): Long? {
         if (photo.size <= 0) return null
         val head = head(photo) ?: throw IOException("the start of ${photo.name} not read")
@@ -542,7 +549,12 @@ class Nas(
      */
     suspend fun everyPhoto(): List<NasPhoto> {
         val days = timelineDays()
-        val kept = days.map { keptDay(it) }
+        val kept = withContext(Dispatchers.IO) {
+            days.map { day ->
+                cache.keptData.bytes(dayKey(day))
+                    ?.let { bytes -> runCatching { NasProtocol.photosFrom(bytes.decodeToString()) }.getOrNull() }
+            }
+        }
         val all = ArrayList<NasPhoto>()
         var start = 0
         var i = 0
@@ -593,6 +605,9 @@ class Nas(
 
     // Which NAS photo each original kept on the device came from -----------------------------
 
+    @Volatile private var cachedLinks: Map<String, NasLink>? = null
+    @Volatile private var cachedLiveLinks: Set<String>? = null
+
     /**
      * The NAS photo [ref] was kept from, for a Moment written with it to link it ([NasLink]);
      * null for any other photo. Kept for the last [LINKS] originals kept, from one visit to the next.
@@ -605,6 +620,8 @@ class Nas(
         next[ref.toString()] = photo.link
         while (next.size > LINKS) next.remove(next.keys.first())
         val live = (liveLinks() - ref.toString()).let { if (photo.live) it + ref.toString() else it }.filter { it in next }
+        cachedLinks = next.toMap()
+        cachedLiveLinks = live.toSet()
         prefs.edit {
             putString("links", Json.encodeToString(next.mapValues { (_, l) -> listOf(l.id.toString(), l.uploaded.toString(), l.name) }))
             putString("liveLinks", Json.encodeToString(live))
@@ -612,14 +629,14 @@ class Nas(
     }
 
     /** Which of the originals kept were live photos on the NAS. */
-    private fun liveLinks(): Set<String> = runCatching {
-        Json.decodeFromString<List<String>>(prefs.getString("liveLinks", null) ?: return emptySet()).toSet()
-    }.getOrDefault(emptySet())
+    private fun liveLinks(): Set<String> = cachedLiveLinks ?: runCatching {
+        Json.decodeFromString<List<String>>(prefs.getString("liveLinks", null) ?: return@runCatching emptySet()).toSet()
+    }.getOrDefault(emptySet()).also { cachedLiveLinks = it }
 
-    private fun links(): Map<String, NasLink> = runCatching {
-        Json.decodeFromString<Map<String, List<String>>>(prefs.getString("links", null) ?: return emptyMap())
+    private fun links(): Map<String, NasLink> = cachedLinks ?: runCatching {
+        Json.decodeFromString<Map<String, List<String>>>(prefs.getString("links", null) ?: return@runCatching emptyMap())
             .mapValues { (_, v) -> NasLink(v[0].toLong(), v[1].toLong(), v[2]) }
-    }.getOrDefault(emptyMap())
+    }.getOrDefault(emptyMap()).also { cachedLinks = it }
 
     /** The photo [link] names, enough for its stream: its thumbnails, its original and its EXIF. */
     fun photo(link: NasLink) = NasPhoto(

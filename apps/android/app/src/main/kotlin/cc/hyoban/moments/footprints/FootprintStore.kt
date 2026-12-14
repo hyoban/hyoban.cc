@@ -14,16 +14,30 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
+import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlin.concurrent.read
+import kotlin.concurrent.write
 
 /**
- * All calls are made on IO. One lock serializes service writes, UI edits and streaming export.
+ * All calls are made on IO. A read-write lock with WAL lets concurrent readers run in parallel
+ * while serializing service writes, UI edits and deletions.
  * The points table is the original sample ledger; the displayed route is a bounded streaming view.
  */
 class FootprintStore(context: Context) : SQLiteOpenHelper(
     context, File(context.noBackupFilesDir, "footprints.sqlite").absolutePath, null, 6,
 ), Footprints {
+    private val lock = ReentrantReadWriteLock()
     private val _revision = MutableStateFlow(0L)
     override val revision = _revision.asStateFlow()
+    @Volatile private var cachedDays: List<String>? = null
+
+    override fun onConfigure(db: SQLiteDatabase) {
+        super.onConfigure(db)
+        db.enableWriteAheadLogging()
+        db.execSQL("PRAGMA synchronous = NORMAL")
+        db.execSQL("PRAGMA cache_size = -8000")
+        db.execSQL("PRAGMA temp_store = MEMORY")
+    }
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE recording (id INTEGER PRIMARY KEY CHECK(id=1), daily INTEGER NOT NULL, session TEXT, paused INTEGER NOT NULL, segment TEXT NOT NULL)")
@@ -66,26 +80,31 @@ class FootprintStore(context: Context) : SQLiteOpenHelper(
         db.execSQL("CREATE TABLE place_names (cell TEXT PRIMARY KEY, name TEXT NOT NULL)")
     }
 
-    @Synchronized fun placeName(cell: String): String? =
+    fun placeName(cell: String): String? = lock.read {
         readableDatabase.rawQuery("SELECT name FROM place_names WHERE cell=?", arrayOf(cell)).use { if (it.moveToFirst()) it.getString(0) else null }
+    }
 
-    @Synchronized fun savePlaceName(cell: String, name: String) {
+    fun savePlaceName(cell: String, name: String): Unit = lock.write {
         writableDatabase.insertWithOnConflict("place_names", null, ContentValues().apply { put("cell", cell); put("name", name) }, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
     /** The sample nearest [time], no more than [within] ms either side of it, of those good to [accuracy] metres. */
-    @Synchronized fun pointNear(time: Long, within: Long, accuracy: Double): TrackPoint? = readableDatabase.rawQuery(
-        "SELECT time,lat,lon,accuracy,altitude,segment,speed,speed_accuracy,bearing,bearing_accuracy,vertical_accuracy,msl_altitude,provider,sats_used,sats_visible,cn0 FROM points WHERE time BETWEEN ? AND ? AND accuracy<=? ORDER BY abs(time-?) LIMIT 1",
-        arrayOf((time - within).toString(), (time + within).toString(), accuracy.toString(), time.toString()),
-    ).use { if (it.moveToFirst()) it.point() else null }
+    fun pointNear(time: Long, within: Long, accuracy: Double): TrackPoint? = lock.read {
+        readableDatabase.rawQuery(
+            "SELECT time,lat,lon,accuracy,altitude,segment,speed,speed_accuracy,bearing,bearing_accuracy,vertical_accuracy,msl_altitude,provider,sats_used,sats_visible,cn0 FROM points WHERE time BETWEEN ? AND ? AND accuracy<=? ORDER BY abs(time-?) LIMIT 1",
+            arrayOf((time - within).toString(), (time + within).toString(), accuracy.toString(), time.toString()),
+        ).use { if (it.moveToFirst()) it.point() else null }
+    }
 
-    @Synchronized override fun state(): RecordingState = readableDatabase.rawQuery("SELECT daily, session, paused FROM recording WHERE id=1", null).use {
-        it.moveToFirst()
-        RecordingState(it.getInt(0) != 0, it.getString(1), it.getInt(2) != 0)
+    override fun state(): RecordingState = lock.read {
+        readableDatabase.rawQuery("SELECT daily, session, paused FROM recording WHERE id=1", null).use {
+            it.moveToFirst()
+            RecordingState(it.getInt(0) != 0, it.getString(1), it.getInt(2) != 0)
+        }
     }
 
     /** [source] says who asked (you, the notification, a Wi-Fi or Bluetooth rule), and is kept with the change. */
-    @Synchronized fun command(action: String, now: Long = System.currentTimeMillis(), source: String? = null) {
+    fun command(action: String, now: Long = System.currentTimeMillis(), source: String? = null): Unit = lock.write {
         val db = writableDatabase
         db.transaction {
             val before = state()
@@ -114,33 +133,38 @@ class FootprintStore(context: Context) : SQLiteOpenHelper(
     }
 
     /** Who gave the latest recording command ([command]'s source), or null. */
-    @Synchronized fun lastCommandSource(): String? = readableDatabase.rawQuery(
-        "SELECT detail FROM events WHERE kind IN ('daily_on','daily_off','start_trip','end_trip','pause','resume') ORDER BY time DESC, id DESC LIMIT 1",
-        null,
-    ).use { if (it.moveToFirst() && !it.isNull(0)) it.getString(0) else null }
+    fun lastCommandSource(): String? = lock.read {
+        readableDatabase.rawQuery(
+            "SELECT detail FROM events WHERE kind IN ('daily_on','daily_off','start_trip','end_trip','pause','resume') ORDER BY time DESC, id DESC LIMIT 1",
+            null,
+        ).use { if (it.moveToFirst() && !it.isNull(0)) it.getString(0) else null }
+    }
 
     /** A settled connection event must not overwrite a newer manual recording choice. */
-    @Synchronized fun commandIfUnchanged(action: String, expected: RecordingState, source: String? = null): Boolean {
+    fun commandIfUnchanged(action: String, expected: RecordingState, source: String? = null): Boolean = lock.write {
         if (state() != expected) return false
         command(action, source = source)
-        return true
+        true
     }
 
-    @Synchronized fun breakSegment(): String {
+    fun breakSegment(): String = lock.write {
         command("break")
-        return readableDatabase.rawQuery("SELECT segment FROM recording WHERE id=1", null).use { it.moveToFirst(); it.getString(0) }
+        readableDatabase.rawQuery("SELECT segment FROM recording WHERE id=1", null).use { it.moveToFirst(); it.getString(0) }
     }
 
-    @Synchronized fun append(point: TrackPoint, now: Long = System.currentTimeMillis()): FixDecision =
+    fun append(point: TrackPoint, now: Long = System.currentTimeMillis()): FixDecision =
         appendBatch(listOf(point), now).single()
 
     /** One transaction and one UI invalidation per delivery, including hardware-batched fixes. */
-    @Synchronized fun appendBatch(points: List<TrackPoint>, now: Long = System.currentTimeMillis(), expectedSegment: String? = null): List<FixDecision> {
+    fun appendBatch(points: List<TrackPoint>, now: Long = System.currentTimeMillis(), expectedSegment: String? = null): List<FixDecision> = lock.write {
         if (points.isEmpty()) return emptyList()
         val state = state()
         if (!state.recording) return points.map { FixDecision.NOT_RECORDING }
         val db = writableDatabase
         val decisions = mutableListOf<FixDecision>()
+        val zone = ZoneId.systemDefault()
+        var dayChanged = false
+        val knownFirst = cachedDays?.firstOrNull()
         db.transaction {
             val segment = db.rawQuery("SELECT segment FROM recording WHERE id=1", null).use { it.moveToFirst(); it.getString(0) }
             if (expectedSegment != null && expectedSegment != segment) return points.map { FixDecision.NOT_RECORDING }
@@ -153,16 +177,20 @@ class FootprintStore(context: Context) : SQLiteOpenHelper(
                     else evaluateRawFix(point, now)
                 decisions += decision
                 if (decision != FixDecision.ACCEPT) continue
-                insertPoint(db, point.copy(segment = segment), state.session)
+                val day = insertPoint(db, point.copy(segment = segment), state.session, zone)
+                if (day != knownFirst) dayChanged = true
                 previous = point.copy(segment = segment)
             }
         }
-        if (FixDecision.ACCEPT in decisions) _revision.value++
-        return decisions
+        if (FixDecision.ACCEPT in decisions) {
+            if (dayChanged) cachedDays = null
+            _revision.value++
+        }
+        decisions
     }
 
-    private fun insertPoint(db: SQLiteDatabase, point: TrackPoint, session: String?) {
-        val day = Instant.ofEpochMilli(point.time).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+    private fun insertPoint(db: SQLiteDatabase, point: TrackPoint, session: String?, zone: ZoneId = ZoneId.systemDefault()): String {
+        val day = Instant.ofEpochMilli(point.time).atZone(zone).toLocalDate().toString()
         db.insertOrThrow("points", null, ContentValues().apply {
             put("time", point.time); put("day", day); put("lat", point.latitude); put("lon", point.longitude)
             put("accuracy", point.accuracy); put("altitude", point.altitude); put("segment", point.segment); put("session", session)
@@ -174,35 +202,60 @@ class FootprintStore(context: Context) : SQLiteOpenHelper(
                 put("provider", provider); put("sats_used", satellitesUsed); put("sats_visible", satellitesVisible); put("cn0", signal?.takeIf { it.isFinite() })
             }
         })
+        return day
     }
 
     /**
      * Adds samples read from a file ([readGpx]) to no trip. Where the phone already has samples
      * within [TRACK_GAP_MS], its own are kept and the file's left out, so importing a file twice adds nothing.
      */
-    @Synchronized fun import(points: List<TrackPoint>, now: Long = System.currentTimeMillis()): TrackImportResult {
+    fun import(points: List<TrackPoint>, now: Long = System.currentTimeMillis()): TrackImportResult = lock.write {
         var added = 0
         var overlapping = 0
         var invalid = 0
         var firstDay: String? = null
+        val zone = ZoneId.systemDefault()
+        val candidates = ArrayList<TrackPoint>(points.size)
+        var last: Long? = null
+        for (point in points.sortedBy { it.time }) {
+            if (!importable(point, now) || point.time == last) {
+                invalid++
+                continue
+            }
+            last = point.time
+            candidates += point
+        }
         val db = writableDatabase
         db.transaction {
-            // Coverage is the phone's own: decided for every point before any of the file's goes in.
-            val kept = mutableListOf<TrackPoint>()
-            var last: Long? = null
-            for (point in points.sortedBy { it.time }) {
-                if (!importable(point, now) || point.time == last) { invalid++; continue }
-                last = point.time
-                val covered = db.rawQuery("SELECT 1 FROM points WHERE time BETWEEN ? AND ? LIMIT 1",
-                    arrayOf((point.time - TRACK_GAP_MS).toString(), (point.time + TRACK_GAP_MS).toString())).use { it.moveToFirst() }
+            // Coverage is the phone's own: fetch existing timestamps in range once instead of N queries.
+            val existing = if (candidates.isEmpty()) LongArray(0) else {
+                val from = candidates.first().time - TRACK_GAP_MS
+                val to = candidates.last().time + TRACK_GAP_MS
+                db.rawQuery("SELECT time FROM points WHERE time BETWEEN ? AND ? ORDER BY time", arrayOf(from.toString(), to.toString())).use { c ->
+                    val times = LongArray(c.count)
+                    var idx = 0
+                    while (c.moveToNext()) times[idx++] = c.getLong(0)
+                    times
+                }
+            }
+            val kept = ArrayList<TrackPoint>(candidates.size)
+            var ei = 0
+            for (point in candidates) {
+                val minT = point.time - TRACK_GAP_MS
+                val maxT = point.time + TRACK_GAP_MS
+                while (ei < existing.size && existing[ei] < minT) ei++
+                val covered = ei < existing.size && existing[ei] <= maxT
                 if (covered) overlapping++ else kept += point
             }
-            kept.forEach { insertPoint(db, it, null) }
+            kept.forEach { insertPoint(db, it, null, zone) }
             added = kept.size
-            firstDay = kept.firstOrNull()?.let { Instant.ofEpochMilli(it.time).atZone(ZoneId.systemDefault()).toLocalDate().toString() }
+            firstDay = kept.firstOrNull()?.let { Instant.ofEpochMilli(it.time).atZone(zone).toLocalDate().toString() }
         }
-        if (added > 0) _revision.value++
-        return TrackImportResult(added, overlapping, invalid, firstDay)
+        if (added > 0) {
+            cachedDays = null
+            _revision.value++
+        }
+        TrackImportResult(added, overlapping, invalid, firstDay)
     }
 
     private fun insertEvent(db: SQLiteDatabase, time: Long, kind: String, detail: String?) {
@@ -210,39 +263,50 @@ class FootprintStore(context: Context) : SQLiteOpenHelper(
     }
 
     /** Why recording rested, woke or lost the sky, for reading a gap later. */
-    @Synchronized fun event(kind: String, detail: String? = null, time: Long = System.currentTimeMillis()) =
+    fun event(kind: String, detail: String? = null, time: Long = System.currentTimeMillis()): Unit = lock.write {
         insertEvent(writableDatabase, time, kind, detail)
+    }
 
-    @Synchronized fun events(from: Long, to: Long): List<TrackEvent> = readableDatabase.rawQuery(
-        "SELECT time,kind,detail FROM events WHERE time BETWEEN ? AND ? ORDER BY time,id", arrayOf(from.toString(), to.toString()),
-    ).use { c -> buildList { while (c.moveToNext()) add(TrackEvent(c.getLong(0), c.getString(1), if (c.isNull(2)) null else c.getString(2))) } }
+    fun events(from: Long, to: Long): List<TrackEvent> = lock.read {
+        readableDatabase.rawQuery(
+            "SELECT time,kind,detail FROM events WHERE time BETWEEN ? AND ? ORDER BY time,id", arrayOf(from.toString(), to.toString()),
+        ).use { c -> buildList { while (c.moveToNext()) add(TrackEvent(c.getLong(0), c.getString(1), if (c.isNull(2)) null else c.getString(2))) } }
+    }
 
     /** Play services' activity transitions as they arrive; a repeated delivery is kept once. */
-    @Synchronized fun saveActivities(activities: List<ActivityChange>) {
+    fun saveActivities(activities: List<ActivityChange>): Unit = lock.write {
         val db = writableDatabase
+        var inserted = false
         db.transaction {
-            for (change in activities) db.insertWithOnConflict("activities", null, ContentValues().apply {
-                put("time", change.time); put("activity", change.activity); put("entering", if (change.entering) 1 else 0)
-            }, SQLiteDatabase.CONFLICT_IGNORE)
+            for (change in activities) {
+                val rowId = db.insertWithOnConflict("activities", null, ContentValues().apply {
+                    put("time", change.time); put("activity", change.activity); put("entering", if (change.entering) 1 else 0)
+                }, SQLiteDatabase.CONFLICT_IGNORE)
+                if (rowId != -1L) inserted = true
+            }
         }
-        _revision.value++
+        if (inserted) _revision.value++
     }
 
-    @Synchronized override fun activities(from: Long, to: Long): List<ActivityChange> = readableDatabase.rawQuery(
-        "SELECT time,activity,entering FROM activities WHERE time BETWEEN ? AND ? ORDER BY time", arrayOf(from.toString(), to.toString()),
-    ).use { c -> buildList { while (c.moveToNext()) add(ActivityChange(c.getLong(0), c.getInt(1), c.getInt(2) != 0)) } }
+    override fun activities(from: Long, to: Long): List<ActivityChange> = lock.read {
+        readableDatabase.rawQuery(
+            "SELECT time,activity,entering FROM activities WHERE time BETWEEN ? AND ? ORDER BY time", arrayOf(from.toString(), to.toString()),
+        ).use { c -> buildList { while (c.moveToNext()) add(ActivityChange(c.getLong(0), c.getInt(1), c.getInt(2) != 0)) } }
+    }
 
     /** The days with any footprints, newest first. */
-    @Synchronized override fun days(): List<String> = readableDatabase.rawQuery("SELECT DISTINCT day FROM points ORDER BY day DESC", null).use { c ->
-        buildList { while (c.moveToNext()) add(c.getString(0)) }
+    override fun days(): List<String> = cachedDays ?: lock.read {
+        cachedDays ?: readableDatabase.rawQuery("SELECT DISTINCT day FROM points ORDER BY day DESC", null).use { c ->
+            buildList { while (c.moveToNext()) add(c.getString(0)) }
+        }.also { cachedDays = it }
     }
 
-    @Synchronized override fun history(): FootprintHistory {
+    override fun history(): FootprintHistory = lock.read {
         val days = days()
         val sessions = readableDatabase.rawQuery("SELECT id,started,ended FROM sessions ORDER BY started DESC", null).use { c ->
             buildList { while (c.moveToNext()) add(TrackSession(c.getString(0), c.getLong(1), if (c.isNull(2)) null else c.getLong(2))) }
         }
-        return FootprintHistory(days, sessions)
+        FootprintHistory(days, sessions)
     }
 
     private fun where(selection: TrackSelection): Pair<String, Array<String>> {
@@ -261,22 +325,28 @@ class FootprintStore(context: Context) : SQLiteOpenHelper(
         return readableDatabase.rawQuery("SELECT time,lat,lon,accuracy,altitude,segment,speed,speed_accuracy,bearing,bearing_accuracy,vertical_accuracy,msl_altitude,provider,sats_used,sats_visible,cn0 FROM points WHERE $where ORDER BY time,id", args)
     }
 
-    @Synchronized override fun points(selection: TrackSelection): List<TrackPoint> = cursor(selection).use { c ->
-        refinedTrack(sequence { while (c.moveToNext()) yield(c.point()) }).toList()
+    override fun points(selection: TrackSelection): List<TrackPoint> = lock.read {
+        cursor(selection).use { c ->
+            refinedTrack(sequence { while (c.moveToNext()) yield(c.point()) }).toList()
+        }
     }
 
     /** [points] and the unconfirmed end after them, for the map while recording. */
-    @Synchronized override fun pointsWithTail(selection: TrackSelection): Pair<List<TrackPoint>, List<TrackPoint>> = cursor(selection).use { c ->
-        refinedTrackWithTail(sequence { while (c.moveToNext()) yield(c.point()) })
+    override fun pointsWithTail(selection: TrackSelection): Pair<List<TrackPoint>, List<TrackPoint>> = lock.read {
+        cursor(selection).use { c ->
+            refinedTrackWithTail(sequence { while (c.moveToNext()) yield(c.point()) })
+        }
     }
 
-    @Synchronized fun export(selection: TrackSelection, writer: Writer, raw: Boolean = false) = cursor(selection).use { c ->
-        val samples = sequence { while (c.moveToNext()) yield(c.point()) }
-        writeGpx(writer, if (raw) samples else refinedTrack(samples), raw = raw)
+    fun export(selection: TrackSelection, writer: Writer, raw: Boolean = false) = lock.read {
+        cursor(selection).use { c ->
+            val samples = sequence { while (c.moveToNext()) yield(c.point()) }
+            writeGpx(writer, if (raw) samples else refinedTrack(samples), raw = raw)
+        }
     }
 
     /** A stable latest-day snapshot, even when recording continues during the export. */
-    @Synchronized fun exportReplayDiagnostics(writer: Writer) {
+    fun exportReplayDiagnostics(writer: Writer) = lock.read {
         val day = readableDatabase.rawQuery("SELECT day FROM points ORDER BY time DESC LIMIT 1", null).use {
             if (it.moveToFirst()) it.getString(0) else null
         }
@@ -291,19 +361,19 @@ class FootprintStore(context: Context) : SQLiteOpenHelper(
      * While recording, only what recording no longer writes to may go: no sample of [today]
      * and none of the running trip, nor the running trip itself.
      */
-    @Synchronized fun deletable(selection: TrackSelection, today: String = LocalDate.now().toString()): Boolean {
+    fun deletable(selection: TrackSelection, today: String = LocalDate.now().toString()): Boolean = lock.read {
         val state = state()
         if (!state.requested) return true
         if (selection.session != null && selection.session == state.session) return false
         val (where, args) = where(selection)
         val (written, writtenArgs) = state.session?.let { "(day=? OR session=?)" to arrayOf(today, it) } ?: ("day=?" to arrayOf(today))
-        return readableDatabase.rawQuery(
+        readableDatabase.rawQuery(
             "SELECT EXISTS(SELECT 1 FROM points WHERE ($where) AND $written)", args + writtenArgs,
         ).use { it.moveToFirst(); it.getInt(0) == 0 }
     }
 
     /** Samples are shared: deletion of a day or trip also removes those samples from other views. */
-    @Synchronized fun delete(selection: TrackSelection) {
+    fun delete(selection: TrackSelection): Unit = lock.write {
         check(deletable(selection)) { "Recording still writes to these tracks" }
         val running = state().session
         val (where, args) = where(selection)
@@ -322,6 +392,7 @@ class FootprintStore(context: Context) : SQLiteOpenHelper(
             // A running trip may have no sample yet; it stays.
             db.execSQL("DELETE FROM sessions WHERE id<>? AND id NOT IN (SELECT session FROM points WHERE session IS NOT NULL)", arrayOf<Any>(running ?: ""))
         }
+        cachedDays = null
         _revision.value++
     }
 }

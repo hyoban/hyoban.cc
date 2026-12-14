@@ -1,5 +1,7 @@
 package cc.hyoban.moments.ui.picker
 
+import kotlinx.coroutines.sync.Semaphore
+
 import cc.hyoban.moments.res.*
 import org.jetbrains.compose.resources.StringResource
 import androidx.compose.ui.graphics.ImageBitmap
@@ -274,6 +276,9 @@ class Deletion(private val scope: CoroutineScope, val gone: (Set<String>) -> Uni
     }
 }
 
+/** Caps concurrent thumbnail decodes/fetches during fast flings across dense grids. */
+private val thumbGate = Semaphore(8)
+
 /**
  * [pick]'s thumbnail at [size] pixels, shared by the grid and the viewer: one in memory at once,
  * with no work started for it, as most tiles scrolled to are; else read.
@@ -281,7 +286,14 @@ class Deletion(private val scope: CoroutineScope, val gone: (Set<String>) -> Uni
 @Composable
 fun rememberThumb(pick: Pick, size: Int = 320): State<ImageBitmap?> {
     val state = remember(pick.key, size) { mutableStateOf(pick.cachedThumb(size)) }
-    if (state.value == null) LaunchedEffect(pick.key, size) { state.value = pick.thumbnail(size) }
+    if (state.value == null) LaunchedEffect(pick.key, size) {
+        thumbGate.acquire()
+        try {
+            state.value = pick.cachedThumb(size) ?: pick.thumbnail(size)
+        } finally {
+            thumbGate.release()
+        }
+    }
     return state
 }
 

@@ -23,15 +23,18 @@ import cc.hyoban.moments.ui.viewer.MotionCache
 import cc.hyoban.moments.widget.Widgets
 import java.io.File
 import java.io.Reader
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.maplibre.nativeffi.loadNativeLibrary
 import android.util.Log
 import androidx.sqlite.driver.AndroidSQLiteDriver
@@ -45,7 +48,6 @@ import cc.hyoban.moments.ui.map.FOG_REGIONS_ASSET
 import cc.hyoban.moments.ui.picker.GalleryLocations
 import cc.hyoban.moments.update.Updates
 import java.io.InputStream
-import kotlinx.coroutines.flow.combine
 
 /**
  * The phone's container: what every device shares, and over it what only the phone has, the
@@ -74,18 +76,30 @@ class PhoneContainer private constructor(
 
     override fun openCities(): Reader = appContext.assets.open(FOG_REGIONS_ASSET).bufferedReader()
 
-    val footprintDiagnostics = FootprintDiagnostics(
-        File(context.noBackupFilesDir, "footprint-diagnostics"), scope,
-    )
-    val connectionRules = ConnectionRulesStore(context)
+    /** Completes once the first timeline frame is released (or immediately for non-timeline launches). */
+    private val firstFrame = CompletableDeferred<Unit>()
+
+    fun markFirstFrame() {
+        firstFrame.complete(Unit)
+    }
+
+    /** Waits until the first frame is drawn, bounded so background/widget/headless starts never hang. */
+    suspend fun awaitFirstFrame() {
+        withTimeoutOrNull(800L) { firstFrame.await() }
+    }
+
+    val footprintDiagnostics by lazy {
+        FootprintDiagnostics(File(appContext.noBackupFilesDir, "footprint-diagnostics"), scope)
+    }
+    val connectionRules by lazy { ConnectionRulesStore(appContext) }
     /** The databases backed up to the owner's WebDAV directory, when one is set. */
-    val backup = Backup(context)
+    val backup by lazy { Backup(appContext) }
 
     /** Where the gallery's photos were taken, read once each for 地图's photos and kept on the phone. */
-    val galleryLocations by lazy { GalleryLocations(context) }
+    val galleryLocations by lazy { GalleryLocations(appContext) }
 
     /** The app's own updates, from its GitHub releases. */
-    val updates = Updates(context)
+    val updates by lazy { Updates(appContext) }
 
     override fun openSource(source: String): InputStream =
         appContext.contentResolver.openInputStream(Uri.parse(source)) ?: error("Can't read $source")
@@ -93,50 +107,57 @@ class PhoneContainer private constructor(
     override val masking: Masking get() = PhoneMasking
 
     /** Places by name and around a point, for a new Moment's place. */
-    override val placeSearch = PlaceSearch(BuildConfig.PLACE_SEARCH_URL, tencentKey = { settings.tencentMapKey.value },
-        amapKey = { settings.amapKey.value },
-        tencentFirst = { settings.chinaPlaces.value == CHINA_PLACES_TENCENT },
-        townAt = { placeName(context.applicationContext, it) },
-    )
+    override val placeSearch by lazy {
+        PlaceSearch(
+            BuildConfig.PLACE_SEARCH_URL,
+            tencentKey = { settings.tencentMapKey.value },
+            amapKey = { settings.amapKey.value },
+            tencentFirst = { settings.chinaPlaces.value == CHINA_PLACES_TENCENT },
+            townAt = { placeName(appContext, it) },
+        )
+    }
     /** Where each bill was paid, by the footprints. */
-    val billPlaces = BillPlaces(
-        footprints, placeSearch, repository.places, repository.checkins,
-        checkinsOn = { settings.isOn(Module.CHECKIN) },
-    ) { settings.isOn(Module.FOOTPRINTS) }
+    val billPlaces by lazy {
+        BillPlaces(
+            footprints, placeSearch, repository.places, repository.checkins,
+            checkinsOn = { settings.isOn(Module.CHECKIN) },
+        ) { settings.isOn(Module.FOOTPRINTS) }
+    }
     /** Where shared photos wait for a Moment; copied again into its own store when it is saved. */
     private val sharedDirectory = File(context.cacheDir, "shared")
 
     init {
         scope.launch(Dispatchers.IO) {
-            // Shared photos no draft took within a day are left behind.
-            sharedDirectory.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > DAY_MS }?.forEach(File::delete)
-            // Routes were once kept per trip from the site's trip pages, under routes/.
-            File(appContext.filesDir, "routes").takeIf { it.isDirectory }?.deleteRecursively()
+            // Let repository.load() own SQLite/CPU during cold start, then load the ledger off Main.
+            repository.loaded.first { it }
+            ledger.load()
         }
-        scope.launch { ledger.load() }
         // Bills an import in place of the ledger once gave new ids take the site's back, so what
         // was published isn't published again.
-        scope.launch {
-            ledger.loaded.first { it }
+        scope.launch(Dispatchers.IO) {
             repository.loaded.first { it }
-            val found = ledger.ledger.value.readoptions(repository.siteBills())
+            ledger.loaded.first { it }
+            val siteBills = repository.siteBills()
+            val found = withContext(Dispatchers.Default) { ledger.ledger.value.readoptions(siteBills) }
             if (found.isNotEmpty()) ledger.readopt(found)
         }
         // The widgets show only what the public sees in demo mode, so they are drawn again as it turns.
         scope.launch { snapshotFlow { settings.demo }.drop(1).collect { Widgets.update(appContext) } }
-        // A bill or a span going public, or private again, is a change to publish too.
-        scope.launch {
-            combine(ledger.ledger, footprints.revision) { _, _ -> }.collect {
-                withContext(Dispatchers.IO) { repository.noteOutside() }
-            }
-        }
-        // The videos' disk cache opens its index and database off the main thread, before a
-        // video is first opened, rather than in the frame that opens it.
-        scope.launch(Dispatchers.IO) { MotionCache.of(appContext) }
-        // Load the FFI JNI entry point and its native core off main without opening a runtime.
-        // The old MapView used libmaplibre.so; the Compose runtime packages different library
-        // names, so System.loadLibrary("maplibre") silently did no work after the migration.
+        // A bill going public or private again is a change to publish too (ignore book-switch-only emissions).
         scope.launch(Dispatchers.IO) {
+            repository.loaded.first { it }
+            ledger.ledger
+                .distinctUntilChangedBy { Triple(it.txns, it.gone, it.books) }
+                .collect { repository.noteOutside() }
+        }
+        // Defer non-critical disk/JNI warmups until after the first timeline frame is drawn.
+        scope.launch(Dispatchers.IO) {
+            awaitFirstFrame()
+            // Shared photos no draft took within a day are left behind.
+            sharedDirectory.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > DAY_MS }?.forEach(File::delete)
+            // Routes were once kept per trip from the site's trip pages, under routes/.
+            File(appContext.filesDir, "routes").takeIf { it.isDirectory }?.deleteRecursively()
+            MotionCache.of(appContext)
             runCatching { loadNativeLibrary() }
                 .onFailure { Log.w("MapLibre", "Could not preload the native library", it) }
         }
@@ -156,12 +177,12 @@ class PhoneContainer private constructor(
         val ledger = ledger
         val now = ledger.ledger.value
         // Written since the last publish, a bill goes; else it is put back as the site has it.
-        val written = bills.filter { now.writtenSincePublished(it) }.map { it.txn.id }
-        if (written.isNotEmpty()) ledger.deleteTxns(written)
-        for (change in bills) {
-            if (change.txn.id in written) continue
-            now.reverted(change)?.let { ledger.saveTxn(it) }
+        val written = bills.filter { now.writtenSincePublished(it) }.map { it.txn.id }.toSet()
+        if (written.isNotEmpty()) ledger.deleteTxns(written.toList())
+        val restored = bills.mapNotNull { change ->
+            if (change.txn.id in written) null else now.reverted(change)
         }
+        if (restored.isNotEmpty()) ledger.saveTxns(restored)
     }
 
     /**

@@ -167,10 +167,10 @@ object BackupArchive {
         check(file.renameTo(to)) { "Couldn't move ${file.name} aside" }
     }
 
-    /** A consistent copy of the database at [source], through a connection of its own that only reads. */
+    /** A consistent copy of the database at [source], through a connection of its own. */
     private fun snapshot(source: File, into: File) {
         into.delete()
-        SQLiteDatabase.openDatabase(source.path, null, SQLiteDatabase.OPEN_READONLY).use { database ->
+        SQLiteDatabase.openDatabase(source.path, null, SQLiteDatabase.OPEN_READWRITE).use { database ->
             database.execSQL("VACUUM INTO ?", arrayOf(into.path))
         }
     }

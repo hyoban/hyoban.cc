@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -32,6 +33,7 @@ import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.node.LayoutAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.DirectNavigationEventInput
@@ -304,6 +306,8 @@ internal fun Modifier.backPreview(gesture: BackGesture, id: String): Modifier {
     // The screen's own corners, which the page takes as it moves, so it reads as the screen lifted off.
     val corner = LocalView.current.rootWindowInsets
         ?.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)?.radius?.toFloat()
+    val density = LocalDensity.current
+    val cornerShape = remember(corner, density) { RoundedCornerShape(corner ?: with(density) { 28.dp.toPx() }) }
     return drawWithContent {
         drawContent()
         if (gesture.phase == BackGesture.Phase.Idle || id != gesture.arriving) return@drawWithContent
@@ -321,7 +325,7 @@ internal fun Modifier.backPreview(gesture: BackGesture, id: String): Modifier {
         scaleX = scale
         scaleY = scale
         translationX = x
-        shape = RoundedCornerShape(corner ?: 28.dp.toPx())
+        shape = cornerShape
         clip = true
     }
 }

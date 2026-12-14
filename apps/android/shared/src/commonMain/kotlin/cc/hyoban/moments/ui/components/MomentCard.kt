@@ -7,7 +7,6 @@ import androidx.compose.ui.draw.clip
 import cc.hyoban.moments.ui.theme.tokens
 import cc.hyoban.moments.ui.theme.cardBorder
 import cc.hyoban.moments.ui.design.Spinner
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +24,7 @@ import cc.hyoban.moments.ui.design.LocalContentColor
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.Surface
 import cc.hyoban.moments.ui.design.Text
+import cc.hyoban.moments.ui.design.strokeOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -107,8 +107,7 @@ fun MomentCard(
     if (bubble) return MomentBubble(moment, places, trip, urls, onOpen, modifier, selected, hidePlace, joinedAbove, joinedBelow, attached)
     // The card grows into the Moment's page when opened; shown in the detail pane beside the
     // list, it is [selected], outlined in the accent, the one colour for state.
-    val ring by animateColorAsState(if (selected) tokens.accent else Color.Transparent, AppTheme.motionScheme.fastEffectsSpec(), label = "selected")
-    val outline = Modifier.border(2.dp, ring, AppTheme.shapes.large)
+    val outline = if (selected) Modifier.strokeOutline(2.dp, tokens.accent, AppTheme.shapes.large) else Modifier
     // Held, or right clicked, its menu opens where it was pressed.
     var menu by remember { mutableStateOf<DpOffset?>(null) }
     val density = LocalDensity.current
@@ -139,7 +138,7 @@ fun MomentCard(
         // What goes with it in its card, at its foot, each opening itself.
         val inCard = attached.filter { it.inCard }
         if (inCard.isNotEmpty()) Column(Modifier.padding(top = Space.s)) { inCard.forEach { it.AttachedRow() } }
-        MomentMenu(moment, urls, menu, onDismiss = { menu = null })
+        if (menu != null) MomentMenu(moment, urls, menu, onDismiss = { menu = null })
     }
 }
 
@@ -168,12 +167,11 @@ private fun MomentBubble(
     val settings = LocalSettings.current
     val footRecords = Plugins.registry.on(Points.feet, settings::isOn).mapNotNull { it.footOf(moment) } + attached
     val withBills = footRecords.isNotEmpty()
-    val ring by animateColorAsState(if (selected) tokens.accent else Color.Transparent, AppTheme.motionScheme.fastEffectsSpec(), label = "selected")
     var menu by remember { mutableStateOf<DpOffset?>(null) }
     val density = LocalDensity.current
     // Written into a plan, not lived: no fill and no tail, a dashed hairline in their place.
     val planned = moment.planned == true
-    val plannedLabel = stringResource(Res.string.trip_planned)
+    val plannedLabel = if (planned) stringResource(Res.string.trip_planned) else ""
     // Settled by its owner: the dashed line drawn whole.
     val locked = planned && moment.locked == true
     val shape = remember(joinedAbove, joinedBelow, planned) {
@@ -182,10 +180,11 @@ private fun MomentBubble(
     }
     val tail = TAIL
     val surface = when {
-        locked -> Modifier.clip(shape).border(1.dp, tokens.borderStrong, shape)
-        planned -> Modifier.clip(shape).dashedOutline(shape, tokens.borderStrong)
-        else -> Modifier.clip(shape).background(tokens.fill)
+        locked -> Modifier.strokeOutline(1.dp, tokens.borderStrong, shape)
+        planned -> Modifier.dashedOutline(shape, tokens.borderStrong)
+        else -> Modifier.background(tokens.fill, shape)
     }
+    val selectedOutline = if (selected) Modifier.strokeOutline(2.dp, tokens.accent, shape) else Modifier
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
         // Most of the column, never wider than 420 on a wide screen; with photos always that
         // wide, words alone only as wide as they need. The tail's strip comes on top, at the right.
@@ -194,7 +193,7 @@ private fun MomentBubble(
             onClick = onOpen,
             onLongClick = { at -> menu = with(density) { DpOffset(at.x.toDp(), at.y.toDp()) } },
             onLongClickLabel = stringResource(Res.string.action_more),
-            modifier = width.sharedCard(moment.uid).then(surface).border(2.dp, ring, shape).padding(end = tail)
+            modifier = width.sharedCard(moment.uid).then(surface).then(selectedOutline).padding(end = tail)
                 // The dashed outline shows a planned one; TalkBack says it.
                 .semantics {
                     this.selected = selected
@@ -248,7 +247,7 @@ private fun MomentBubble(
                 // What the meal cost and its linked bills at its foot, each bill opening its bill.
                 if (withBills) BubbleFoot(footRecords, Modifier.padding(top = Space.xs), time = time)
             }
-            MomentMenu(moment, urls, menu, onDismiss = { menu = null })
+                if (menu != null) MomentMenu(moment, urls, menu, onDismiss = { menu = null })
         }
     }
 }

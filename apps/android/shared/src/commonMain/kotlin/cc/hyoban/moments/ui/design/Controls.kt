@@ -1,6 +1,7 @@
 package cc.hyoban.moments.ui.design
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.RepeatMode
@@ -118,10 +119,9 @@ private fun ButtonBase(
         modifier
             .minimumInteractiveComponentSize()
             .heightIn(min = 40.dp)
-            .clip(shape)
-            .background(fill)
+            .background(fill, shape)
             .then(if (border != null) Modifier.border(border, shape) else Modifier)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = null, indication = ShapePressIndication(shape), enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(contentPadding),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -159,7 +159,7 @@ fun TextButton(
 fun FloatingActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    shape: Shape = Corners.full,
+    shape: Shape = CircleShape,
     containerColor: Color = tokens.tx,
     contentColor: Color = tokens.bg,
     elevation: Dp = ShadowElevation,
@@ -248,8 +248,7 @@ private fun Chip(
     Row(
         modifier
             .heightIn(min = ChipDefaults.Height)
-            .clip(Corners.full)
-            .background(container)
+            .background(container, Corners.full)
             .padding(start = if (leadingIcon != null) 10.dp else ChipDefaults.LabelInset, end = if (trailingIcon != null) 10.dp else ChipDefaults.LabelInset),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -345,8 +344,8 @@ private fun RowScope.Segment(on: Boolean, modifier: Modifier, label: @Composable
         Modifier
             .weight(1f)
             .fillMaxHeight()
-            .clip(Corners.full)
-            .then(if (on) Modifier.background(tokens.surface).border(cardBorder(), Corners.full) else Modifier)
+            .clip(CircleShape)
+            .then(if (on) Modifier.background(tokens.surface).strokeOutline(cardBorder(), CircleShape) else Modifier)
             .then(modifier)
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,

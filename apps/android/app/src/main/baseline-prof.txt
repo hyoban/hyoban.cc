@@ -11,3 +11,10 @@ HSPLorg/maplibre/nativeffi/**;->**(**)**
 # The glass tab bar's blur, under every page from the first frame on: library code with no profile of its own.
 Ldev/chrisbanes/haze/**;
 HSPLdev/chrisbanes/haze/**;->**(**)**
+# Hot image loading, continuous shapes, and navigation paths used from the first frames.
+Lcoil3/**;
+HSPLcoil3/**;->**(**)**
+Lcom/kyant/capsule/**;
+HSPLcom/kyant/capsule/**;->**(**)**
+Landroidx/navigation3/**;
+HSPLandroidx/navigation3/**;->**(**)**

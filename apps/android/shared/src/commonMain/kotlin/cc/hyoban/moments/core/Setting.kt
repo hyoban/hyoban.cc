@@ -33,14 +33,16 @@ class Setting(private val prefs: Prefs, private val key: String, val default: St
  * so it stays on this phone. Compose state, as [Setting]'s value is; empty when there is none.
  */
 class Token(private val file: File) {
-    var value: String by mutableStateOf(runCatching { file.readText().trim() }.getOrDefault(""))
-        private set
+    private val state by lazy { mutableStateOf(runCatching { file.readText().trim() }.getOrDefault("")) }
+
+    val value: String get() = state.value
 
     val isSet get() = value.isNotEmpty()
 
     /** Keeps [text], trimmed; blank forgets the token. */
     fun set(text: String) {
-        value = text.trim()
-        if (value.isEmpty()) file.delete() else file.writeText(value)
+        val trimmed = text.trim()
+        state.value = trimmed
+        if (trimmed.isEmpty()) file.delete() else file.writeText(trimmed)
     }
 }

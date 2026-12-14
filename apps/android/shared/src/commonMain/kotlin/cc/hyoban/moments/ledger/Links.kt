@@ -42,22 +42,73 @@ val Txn.span: LongRange get() = minuteOf(time)..minuteOf(maxOf(time, shownTime))
  * out as it is shown, never kept on the bill.
  */
 class AutoLinks(moments: Collection<MomentRecord>, checkins: Collection<Checkin> = emptyList()) {
-    /** Each record's span and uid. */
-    private val spans: List<Pair<LongRange, String>> =
-        moments.mapNotNull { moment -> spanOf(moment.occurredAt, moment.end)?.let { it to moment.uid } } +
-            checkins.mapNotNull { checkin -> spanOf(checkin.at, checkin.end)?.let { it to checkin.uid } }
+    private val starts: LongArray
+    private val ends: LongArray
+    private val prefixMaxEnds: LongArray
+    private val uids: Array<String>
+
+    init {
+        val raw = ArrayList<Pair<LongRange, String>>(moments.size + checkins.size)
+        for (moment in moments) spanOf(moment.occurredAt, moment.end)?.let { raw.add(it to moment.uid) }
+        for (checkin in checkins) spanOf(checkin.at, checkin.end)?.let { raw.add(it to checkin.uid) }
+        raw.sortBy { it.first.first }
+        val n = raw.size
+        starts = LongArray(n)
+        ends = LongArray(n)
+        prefixMaxEnds = LongArray(n)
+        uids = Array(n) { "" }
+        var maxEnd = Long.MIN_VALUE
+        for (i in 0 until n) {
+            val (span, uid) = raw[i]
+            starts[i] = span.first
+            ends[i] = span.last
+            if (span.last > maxEnd) maxEnd = span.last
+            prefixMaxEnds[i] = maxEnd
+            uids[i] = uid
+        }
+    }
 
     /** The entry [txn] goes with, or null when no record's time overlaps it, or more than one's does. */
     fun of(txn: Txn): String? {
+        val n = starts.size
+        if (n == 0) return null
         val bill = txn.span
-        return spans.filter { (span, _) -> span.first <= bill.last && bill.first <= span.last }
-            .singleOrNull()?.second
+        val billStart = bill.first
+        val billEnd = bill.last
+        // Binary search for the rightmost span with starts[i] <= billEnd.
+        var lo = 0
+        var hi = n - 1
+        var right = -1
+        while (lo <= hi) {
+            val mid = (lo + hi) ushr 1
+            if (starts[mid] <= billEnd) {
+                right = mid
+                lo = mid + 1
+            } else {
+                hi = mid - 1
+            }
+        }
+        var found: String? = null
+        var i = right
+        while (i >= 0 && prefixMaxEnds[i] >= billStart) {
+            if (ends[i] >= billStart) {
+                if (found != null) return null
+                found = uids[i]
+            }
+            i--
+        }
+        return found
     }
 }
 
 /** The bills of a Moment: those that go with it among the records [links] knows (it alone, unless given). */
-fun txnsOfMoment(ledger: Ledger, moment: MomentRecord, links: AutoLinks = AutoLinks(listOf(moment))): List<Txn> =
-    ledger.txns.filter { links.of(it) == moment.uid }
+fun txnsOfMoment(ledger: Ledger, moment: MomentRecord, links: AutoLinks = AutoLinks(listOf(moment))): List<Txn> {
+    val span = spanOf(moment.occurredAt, moment.end) ?: return emptyList()
+    return ledger.txns.filter { txn ->
+        val bill = txn.span
+        span.first <= bill.last && bill.first <= span.last && links.of(txn) == moment.uid
+    }
+}
 
 /**
  * The bills on a trip, as the site has them: the public expenses and incomes paid in its span.

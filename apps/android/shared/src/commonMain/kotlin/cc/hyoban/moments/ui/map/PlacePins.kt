@@ -33,6 +33,9 @@ import coil3.compose.asPainter
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.sqrt
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import org.maplibre.compose.map.MissingImageRequest
 import org.maplibre.compose.map.MissingImageResolver
 import org.maplibre.compose.map.ResolvedStyleImage
@@ -134,7 +137,8 @@ internal class PlacePinImages(
             parts.size == 5 && parts[1] == "photo" -> {
                 val color = parseColor(parts[3]) ?: return null
                 val media = data.photos[parts[4]] ?: return null
-                photo(load(media), color, open = parts[2] == "1")
+                val open = parts[2] == "1"
+                photo(load(media, open), color, open = open)
             }
             parts.size == 5 && parts[1] == "balloon" -> {
                 val color = parseColor(parts[3]) ?: return null
@@ -149,7 +153,8 @@ internal class PlacePinImages(
                 val photos = members.mapNotNull { it.photo }.take(3)
                 // Without a photo among them, a pile of balloons' heads, as its places are drawn.
                 val icon = if (photos.isEmpty()) icons[members.first().place.kind.orEmpty()] ?: fallbackIcon else null
-                val prints = photos.map { load(it) }
+                val prints = if (photos.size <= 1) photos.map { load(it, open = false) }
+                else coroutineScope { photos.map { async { load(it, open = false) } }.awaitAll() }
                 stack(prints + List(3 - prints.size) { null }, color, members.sumOf { it.count }, icon)
             }
             else -> null
@@ -158,9 +163,10 @@ internal class PlacePinImages(
 
     private fun parseColor(hex: String) = hex.toUIntOrNull(16)?.let { Color(it.toInt()) }
 
-    /** The photo's still, loaded small; null when it can't be, the frame then in its year's colour. */
-    private suspend fun load(media: MomentMedia): Painter? {
-        val pixels = ceil(with(density) { (PinSize.Photo * PinSize.OpenPhoto).dp.toPx() }).toInt()
+    /** The photo's still, loaded at the pin's own size; null when it can't be, the frame then in its year's colour. */
+    private suspend fun load(media: MomentMedia, open: Boolean): Painter? {
+        val sideDp = if (open) PinSize.Photo * PinSize.OpenPhoto else PinSize.Photo.toFloat()
+        val pixels = ceil(with(density) { sideDp.dp.toPx() }).toInt()
         val image = urls.readStill(context, media, pixels, fill = true) ?: return null
         return image.asPainter(context)
     }

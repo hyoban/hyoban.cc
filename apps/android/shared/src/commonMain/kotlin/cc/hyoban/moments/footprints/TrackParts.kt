@@ -96,9 +96,15 @@ fun trackParts(points: List<TrackPoint>, clues: List<TravelClue> = emptyList()):
     var moveStart = 0
     var i = 0
     while (i < points.size) {
+        val anchor = points[i]
+        val lat0 = anchor.latitude
         var j = i
-        while (j + 1 < points.size && distanceMetres(points[i], points[j + 1]) <= STAY_RADIUS_M) j++
-        val (from, to) = if (points[j].time - points[i].time >= STAY_MIN_MS) stillCore(points, i, j) else i to i
+        while (j + 1 < points.size) {
+            val next = points[j + 1]
+            if (abs(next.latitude - lat0) > 0.0012 || distanceMetres(anchor, next) > STAY_RADIUS_M) break
+            j++
+        }
+        val (from, to) = if (points[j].time - anchor.time >= STAY_MIN_MS) stillCore(points, i, j) else i to i
         if (points[to].time - points[from].time >= STAY_MIN_MS) {
             // The walk in and out stays with the moves, which end and begin where the stay does.
             parts += moves(points.subList(moveStart, from + 1), clues)
@@ -125,15 +131,25 @@ fun trackParts(points: List<TrackPoint>, clues: List<TravelClue> = emptyList()):
  * so. A fix with no trusted speed counts as still.
  */
 private fun stillCore(points: List<TrackPoint>, i: Int, j: Int): Pair<Int, Int> {
-    fun still(k: Int) = (trustedSpeed(points[k]) ?: 0.0) < MOVING_SPEED
-    fun lasting(k: Int, step: Int): Boolean {
-        var end = k
-        while (end + step in i..j && still(end + step)) end += step
-        return abs(points[end].time - points[k].time) >= STILL_MIN_MS
+    // Linear O(W) scan over maximal still runs in [i..j] instead of O(W^2) nested scans.
+    var firstFrom = -1
+    var lastTo = -1
+    var k = i
+    while (k <= j) {
+        if ((trustedSpeed(points[k]) ?: 0.0) >= MOVING_SPEED) {
+            k++
+            continue
+        }
+        val runStart = k
+        while (k + 1 <= j && (trustedSpeed(points[k + 1]) ?: 0.0) < MOVING_SPEED) k++
+        val runEnd = k
+        if (points[runEnd].time - points[runStart].time >= STILL_MIN_MS) {
+            if (firstFrom < 0) firstFrom = runStart
+            lastTo = runEnd
+        }
+        k++
     }
-    val from = (i..j).firstOrNull { still(it) && lasting(it, 1) } ?: return i to i
-    val to = (j downTo from).first { still(it) && (lasting(it, -1) || it == from) }
-    return from to to
+    return if (firstFrom < 0) i to i else firstFrom to lastTo
 }
 
 private class Run(val mode: TravelMode, val from: Int, var to: Int)

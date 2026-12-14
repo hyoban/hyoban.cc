@@ -73,6 +73,9 @@ class Checkins(val all: List<Checkin> = emptyList()) {
         overlapping(time, time, zone).filter { it.place != null }
             .minByOrNull { checkin -> checkin.span!!.let { it.last - it.first } }
 
+    override fun equals(other: Any?): Boolean = this === other || (other is Checkins && all == other.all)
+    override fun hashCode(): Int = all.hashCode()
+
     companion object {
         fun of(entries: Collection<JsonObject>) = Checkins(entries.mapNotNull(::checkinOf).sortedBy { it.at })
     }

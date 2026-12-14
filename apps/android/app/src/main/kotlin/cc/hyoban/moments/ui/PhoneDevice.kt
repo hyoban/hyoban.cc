@@ -11,7 +11,7 @@ import androidx.core.content.ContextCompat
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -174,7 +174,7 @@ class PhoneDevice(private val context: Context) : Device, AutoCloseable {
     override fun TimelineReady(ready: Boolean) {
         ReportDrawnWhen { ready }
         val activity = LocalActivity.current as? MainActivity
-        LaunchedEffect(ready) { if (ready) activity?.showTimeline() }
+        SideEffect { if (ready) activity?.showTimeline() }
     }
 
     override suspend fun moduleChanged(module: Module) = PhonePlugins.applied(context, module)

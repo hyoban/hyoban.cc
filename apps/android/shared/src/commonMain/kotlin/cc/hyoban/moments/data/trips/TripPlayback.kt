@@ -88,6 +88,9 @@ class PlaybackRoute(segments: List<RouteSegment>) {
         return listOf(pointAt(from)) + (first + 1..last).map { points[it] } + pointAt(to)
     }
 
+    private val mercatorX: DoubleArray by lazy { DoubleArray(points.size) { mercator(points[it]).first } }
+    private val mercatorY: DoubleArray by lazy { DoubleArray(points.size) { mercator(points[it]).second } }
+
     /**
      * How far along the line [place] is reached, at or after [after]: where the line comes
      * nearest it, the first time when it passes as near more than once, as a trip back the
@@ -96,18 +99,34 @@ class PlaybackRoute(segments: List<RouteSegment>) {
     fun reach(place: Pair<Double, Double>, after: Double): Double {
         if (points.size < 2) return after
         val target = mercator(place)
-        val candidates = (edgeAt(after) until points.size - 1).map { edge ->
-            val a = mercator(points[edge])
-            val b = mercator(points[edge + 1])
-            val dx = b.first - a.first
-            val dy = b.second - a.second
+        val tx = target.first
+        val ty = target.second
+        val startEdge = edgeAt(after)
+        val mx = mercatorX
+        val my = mercatorY
+        val edgeCount = points.size - 1 - startEdge
+        if (edgeCount <= 0) return after
+        val gaps = DoubleArray(edgeCount)
+        val reached = DoubleArray(edgeCount)
+        var nearest = Double.POSITIVE_INFINITY
+        for (i in 0 until edgeCount) {
+            val edge = startEdge + i
+            val ax = mx[edge]
+            val ay = my[edge]
+            val dx = mx[edge + 1] - ax
+            val dy = my[edge + 1] - ay
             val span = dx * dx + dy * dy
-            val t = if (span == 0.0) 0.0 else (((target.first - a.first) * dx + (target.second - a.second) * dy) / span).coerceIn(0.0, 1.0)
-            val gap = hypot(a.first + dx * t - target.first, a.second + dy * t - target.second)
-            gap to maxOf(along[edge] + (along[edge + 1] - along[edge]) * t, after)
+            val t = if (span == 0.0) 0.0 else (((tx - ax) * dx + (ty - ay) * dy) / span).coerceIn(0.0, 1.0)
+            val gap = hypot(ax + dx * t - tx, ay + dy * t - ty)
+            gaps[i] = gap
+            reached[i] = maxOf(along[edge] + (along[edge + 1] - along[edge]) * t, after)
+            if (gap < nearest) nearest = gap
         }
-        val nearest = candidates.minOf { it.first }
-        return candidates.first { it.first <= nearest + NEAR_ENOUGH }.second
+        val limit = nearest + NEAR_ENOUGH
+        for (i in 0 until edgeCount) {
+            if (gaps[i] <= limit) return reached[i]
+        }
+        return reached[0]
     }
 
     /** How far the trip drove, in kilometres, leaving out what it took a train, a plane or a ferry for. */
@@ -272,9 +291,10 @@ class TripPlayback(
     }
 
     private fun minutes(time: String?): Int? =
-        time?.let { Regex("""^(\d{1,2}):(\d{2})$""").find(it) }?.destructured?.let { (h, m) -> h.toInt() * 60 + m.toInt() }
+        time?.let { CLOCK_RE.find(it) }?.destructured?.let { (h, m) -> h.toInt() * 60 + m.toInt() }
 
     companion object {
+        private val CLOCK_RE = Regex("""^(\d{1,2}):(\d{2})$""")
         private const val DAY_MINUTES = 24 * 60
 
         /** How long a card stays up, its drive there aside; none for the look back, where playback ends. */

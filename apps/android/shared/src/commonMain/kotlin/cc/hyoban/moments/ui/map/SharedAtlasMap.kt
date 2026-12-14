@@ -1,5 +1,8 @@
 package cc.hyoban.moments.ui.map
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -192,7 +195,7 @@ data class AtlasFootprints(
     /** Gaps a vehicle went through unseen, drawn straight and dashed as inferred. */
     val bridges: List<List<TrackPoint>> = emptyList(),
 ) {
-    val points get() = lines.flatMap(AtlasFootprintLine::points) + stays + tail
+    val points: List<TrackPoint> by lazy { lines.flatMap(AtlasFootprintLine::points) + stays + tail }
 }
 
 /**
@@ -203,6 +206,7 @@ data class AtlasFootprints(
 class AtlasMapStateStore {
     private var styleContent by mutableStateOf<(@Composable @MaplibreComposable () -> Unit)?>(null)
     private var mapState: MapState? = null
+    private var lastBaseStyle: BaseStyle? = null
 
     internal fun getOrCreate(
         baseStyle: BaseStyle,
@@ -210,6 +214,7 @@ class AtlasMapStateStore {
     ): MapState {
         mapState?.let { return it }
         styleContent = content
+        lastBaseStyle = baseStyle
         return DefaultMapRuntime.instance.createMapState(
             baseStyle = baseStyle,
             cameraPosition = CameraPosition(center = Position(longitude = 110.0, latitude = 32.0), zoom = 3.0),
@@ -221,13 +226,17 @@ class AtlasMapStateStore {
         content: @Composable @MaplibreComposable () -> Unit,
     ) {
         styleContent = content
-        mapState?.style?.asMutable?.baseStyle = baseStyle
+        if (lastBaseStyle != baseStyle) {
+            lastBaseStyle = baseStyle
+            mapState?.style?.asMutable?.baseStyle = baseStyle
+        }
     }
 
     fun close() {
         mapState?.close()
         mapState = null
         styleContent = null
+        lastBaseStyle = null
     }
 }
 
@@ -367,7 +376,7 @@ internal fun footprintFeatures(lines: List<List<TrackPoint>>, from: Long, to: Lo
     return GeoJsonData.Features(FeatureCollection(features))
 }
 
-private fun routeData(routes: List<MapRoute>) = GeoJsonData.Features(
+internal fun routeData(routes: List<MapRoute>) = GeoJsonData.Features(
     FeatureCollection(
         routes.asReversed().flatMap { route ->
             route.segments.map { segment ->
@@ -418,9 +427,14 @@ private fun stackKey(places: List<MapPlace>, colors: Map<Int, Color>): String {
 }
 
 /** Builds what MapLibre sources need without making the first map composition do the conversion. */
-fun prepareAtlasMapData(places: List<MapPlace>, routes: List<MapRoute>, colors: Map<Int, Color>) = AtlasMapData(
+fun prepareAtlasMapData(
+    places: List<MapPlace>,
+    routes: List<MapRoute>,
+    colors: Map<Int, Color>,
+    preparedRoutes: GeoJsonData.Features? = null,
+) = AtlasMapData(
     places = placeData(places, colors),
-    routes = routeData(routes),
+    routes = preparedRoutes ?: routeData(routes),
     placePositions = places.map { positionOf(it.place.latitude, it.place.longitude) },
     stackKey = stackKey(places, colors),
 )
@@ -624,14 +638,14 @@ fun SharedAtlasMap(
     val cycleGeoJson = remember(footprints.lines) { footprintsOf(AtlasFootprintMode.CYCLE) }
     val walkGeoJson = remember(footprints.lines) { footprintsOf(AtlasFootprintMode.WALK) }
     val bridgeGeoJson = remember(footprints.bridges, footprintSpan) { footprintFeatures(footprints.bridges, footprintSpan.first, footprintSpan.second) }
-    val endGeoJson = remember(footprints) { pointsData(footprints.ends) }
+    val endGeoJson = remember(footprints.ends) { pointsData(footprints.ends) }
     val tailGeoJson = remember(footprints.tail) {
         GeoJsonData.Features(FeatureCollection(listOfNotNull(footprints.tail.takeIf { it.size >= 2 }?.let { tail ->
             Feature(LineString(tail.map { positionOf(it.latitude, it.longitude) }), buildJsonObject { })
         })))
     }
-    val stayGeoJson = remember(footprints) { stayData(footprints.stays) }
-    val allPositions = remember(places, footprints, prepared) {
+    val stayGeoJson = remember(footprints.stays) { stayData(footprints.stays) }
+    val allPositions = remember(places, footprints.points, prepared) {
         (prepared?.placePositions ?: places.map { positionOf(it.place.latitude, it.place.longitude) }) +
             footprints.points.map { positionOf(it.latitude, it.longitude) }
     }
@@ -862,35 +876,46 @@ fun SharedAtlasMap(
             }
         }
 
+        val fogRingFilters = remember(fogLayout) {
+            List(FogRings) { index ->
+                val ids = fogLayout.ids[index]
+                if (ids.isEmpty()) {
+                    feature["id"] eq const("__here-no-fog-region__")
+                } else {
+                    switch(
+                        input = feature["id"],
+                        cases = ids.map { id -> case(id, const(true)) },
+                        fallback = const(false),
+                    )
+                }
+            }
+        }
         Anchor.Below({ it.type == "symbol" }) {
             if (fogSource != null) {
-                for (index in 0 until FogRings) {
-                    val ids = fogLayout.ids[index]
-                    val ringFilter = if (ids.isEmpty()) {
-                        feature["id"] eq const("__here-no-fog-region__")
-                    } else {
-                        switch(
-                            input = feature["id"],
-                            cases = ids.map { id -> case(id, const(true)) },
-                            fallback = const(false),
-                        )
-                    }
+                if (!fogSweeping) {
+                    // Steady state: a single unfiltered FillLayer instead of 24 switch-filtered ring passes.
                     FillLayer(
-                        id = "shared-fog-ring-$index",
+                        id = "shared-fog-steady",
                         source = fogSource,
-                        filter = ringFilter,
                         color = fogColor,
                         colorTransition = instantTransition,
-                        opacity = const(
-                            if (fogSweeping) {
-                                fogRingOpacity(index, fogLayout.even, fogReach.value, fogEntering)
-                            } else {
-                                1f
-                            },
-                        ),
+                        opacity = const(1f),
                         opacityTransition = instantTransition,
                         antialias = const(false),
                     )
+                } else {
+                    for (index in 0 until FogRings) {
+                        FillLayer(
+                            id = "shared-fog-ring-$index",
+                            source = fogSource,
+                            filter = fogRingFilters[index],
+                            color = fogColor,
+                            colorTransition = instantTransition,
+                            opacity = const(fogRingOpacity(index, fogLayout.even, fogReach.value, fogEntering)),
+                            opacityTransition = instantTransition,
+                            antialias = const(false),
+                        )
+                    }
                 }
             }
             water?.takeIf { renderedFog != null }?.let { layer ->
@@ -1065,10 +1090,12 @@ fun SharedAtlasMap(
         retained
     }
 
+    val photosByUid = remember(places) { places.mapNotNull { it.photo }.associateBy { it.uid } }
+    val placesById = remember(places) { places.associateBy { it.id } }
     SideEffect {
         pinImages?.inputs = PinInputs(
-            photos = places.mapNotNull { it.photo }.associateBy { it.uid },
-            places = places.associateBy { it.id },
+            photos = photosByUid,
+            places = placesById,
             colors = colors,
             unknown = unknown,
             leaves = { id -> leaves.read?.invoke(id) },
@@ -1126,11 +1153,12 @@ fun SharedAtlasMap(
             pattern = layer.getProperty("fill-pattern"),
         )
     }
-    LaunchedEffect(state, fogRegions) {
-        snapshotFlow { state.isCameraMoving to state.viewport }.collectLatest { (moving, viewport) ->
-            if (!moving && viewport != null) {
-                fogLayout = fogRingLayout(fogRegions, viewport.cameraPosition.center, viewport.visibleBounds)
-            }
+    // Only compute ring layout off-Main when fog is actively sweeping (steady state uses 1 single FillLayer).
+    LaunchedEffect(state, fogRegions, fogSweeping) {
+        if (!fogSweeping) return@LaunchedEffect
+        val viewport = state.viewport ?: return@LaunchedEffect
+        fogLayout = withContext(Dispatchers.Default) {
+            fogRingLayout(fogRegions, viewport.cameraPosition.center, viewport.visibleBounds)
         }
     }
     // What the map frames: the time's places while one is chosen, else everything on it.

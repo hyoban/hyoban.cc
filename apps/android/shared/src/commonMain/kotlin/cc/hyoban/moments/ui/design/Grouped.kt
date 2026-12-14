@@ -5,9 +5,9 @@ import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -23,6 +23,7 @@ import cc.hyoban.moments.ui.theme.tokens
 @Composable
 @ReadOnlyComposable
 fun groupedShape(index: Int, count: Int): Shape {
+    if (index > 0 && index < count - 1) return RectangleShape
     val corners = AppTheme.shapes.medium
     return corners.copy(
         topStart = if (index == 0) corners.topStart else ZeroCornerSize,
@@ -42,14 +43,24 @@ fun groupedShapes(index: Int, count: Int): ListItemShapes = groupedShape(index, 
 fun Modifier.groupedRow(index: Int, count: Int, inset: Float = 16f): Modifier {
     val shape = groupedShape(index, count)
     val line = tokens.border
-    return clip(shape).background(tokens.surface).drawWithContent {
-        drawContent()
+    val middle = index > 0 && index < count - 1
+    return background(tokens.surface, shape).drawWithCache {
         val stroke = 1.dp.toPx()
-        // The outline at twice the hairline, half of it clipped away by the row's own shape;
-        // the edges shared with the rows above and below left out.
+        val insetPx = inset.dp.toPx()
+        val halfStroke = stroke / 2f
         val top = if (index == 0) 0f else stroke
         val bottom = if (index == count - 1) size.height else size.height - stroke
-        clipRect(top = top, bottom = bottom) { drawOutline(shape.createOutline(size, layoutDirection, this), line, style = Stroke(stroke * 2)) }
-        if (index > 0) drawLine(line, Offset(inset.dp.toPx(), stroke / 2), Offset(size.width, stroke / 2), stroke)
+        val outline = if (middle) null else shape.createOutline(size, layoutDirection, this)
+        val borderStyle = Stroke(stroke)
+        onDrawWithContent {
+            drawContent()
+            if (middle) {
+                drawLine(line, Offset(halfStroke, 0f), Offset(halfStroke, size.height), stroke)
+                drawLine(line, Offset(size.width - halfStroke, 0f), Offset(size.width - halfStroke, size.height), stroke)
+            } else {
+                clipRect(top = top, bottom = bottom) { drawOutline(outline!!, line, style = borderStyle) }
+            }
+            if (index > 0) drawLine(line, Offset(insetPx, halfStroke), Offset(size.width, halfStroke), stroke)
+        }
     }
 }

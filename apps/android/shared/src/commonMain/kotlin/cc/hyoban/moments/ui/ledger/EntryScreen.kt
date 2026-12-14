@@ -710,9 +710,10 @@ private fun AmountField(value: String, onChange: (String) -> Unit, label: String
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CategoryGrid(ledger: Ledger, book: String?, type: CategoryType, selected: String?, onPick: (String?) -> Unit, onAdd: (String?) -> Unit) {
-    val categories = ledger.categories.filter { it.book == book && it.type == type }.sortedByDescending { ledger.categoryUses[it.id] ?: 0 }
-    val tops = categories.filter { it.parent == null }
-    val parents = categories.mapNotNullTo(mutableSetOf()) { it.parent }
+    val (categories, tops, parents) = remember(ledger, book, type) {
+        val cats = ledger.categories.filter { it.book == book && it.type == type }.sortedByDescending { ledger.categoryUses[it.id] ?: 0 }
+        Triple(cats, cats.filter { it.parent == null }, cats.mapNotNullTo(mutableSetOf()) { it.parent })
+    }
     val chosen = selected?.let(ledger.categoriesById::get)
     val top = chosen?.parent ?: chosen?.id
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Space.gutter - Space.xs, vertical = Space.xs)) {

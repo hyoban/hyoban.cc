@@ -114,13 +114,9 @@ object Outgoing {
         return file to type
     }
 
-    /** Blanks where [file] was taken, keeping its name. */
+    /** Blanks where [file] was taken, in place since [file] is already our temporary copy. */
     private fun blank(file: File, video: Boolean, directory: File) {
-        val stripped = Location.stripped(file, video, directory)
-        if (stripped != file && !stripped.renameTo(file)) {
-            stripped.delete()
-            throw IOException("Can't blank the location of ${file.name}")
-        }
+        Location.stripInPlace(file, video)
     }
 
     /** The pictures a computer's files are, by their names' endings: what its file dialog offers and a drop takes. */

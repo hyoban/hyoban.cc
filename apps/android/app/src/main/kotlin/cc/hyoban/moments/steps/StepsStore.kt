@@ -17,10 +17,18 @@ import java.io.File
  * is made on IO.
  */
 class StepsStore(context: Context) : SQLiteOpenHelper(
-    context, File(context.noBackupFilesDir, STEPS_DATABASE).absolutePath, null, 2,
+    context, File(context.noBackupFilesDir, STEPS_DATABASE).absolutePath, null, STEPS_VERSION,
 ), Steps {
     private val _days = MutableStateFlow<Map<String, Long>>(emptyMap())
     override val days = _days.asStateFlow()
+
+    override fun onConfigure(db: SQLiteDatabase) {
+        super.onConfigure(db)
+        db.enableWriteAheadLogging()
+        db.execSQL("PRAGMA synchronous = NORMAL")
+        db.execSQL("PRAGMA cache_size = -4000")
+        db.execSQL("PRAGMA temp_store = MEMORY")
+    }
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE days (day TEXT PRIMARY KEY, steps INTEGER NOT NULL)")
@@ -29,16 +37,29 @@ class StepsStore(context: Context) : SQLiteOpenHelper(
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) createSpans(db)
+        if (oldVersion < 3) db.execSQL(SPANS_END_INDEX)
     }
 
     /** The steps as they were written, a span at a time, for telling a walk in the footprints. */
     private fun createSpans(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE spans (start INTEGER PRIMARY KEY, end INTEGER NOT NULL, steps INTEGER NOT NULL)")
+        db.execSQL(SPANS_END_INDEX)
     }
 
-    @Synchronized override fun spans(from: Long, to: Long): List<StepSpan> = readableDatabase.rawQuery(
-        "SELECT start, end, steps FROM spans WHERE end > ? AND start < ? ORDER BY start", arrayOf(from.toString(), to.toString()),
-    ).use { cursor -> buildList { while (cursor.moveToNext()) add(StepSpan(cursor.getLong(0), cursor.getLong(1), cursor.getLong(2))) } }
+    private var maxSpanDuration: Long? = null
+
+    private fun maxDuration(): Long = maxSpanDuration ?: readableDatabase.rawQuery(
+        "SELECT COALESCE(MAX(end - start), 0) FROM spans", null,
+    ).use { cursor -> (if (cursor.moveToFirst()) cursor.getLong(0).coerceAtLeast(0L) else 0L).also { maxSpanDuration = it } }
+
+    @Synchronized override fun spans(from: Long, to: Long): List<StepSpan> {
+        val maxDur = maxDuration()
+        val lower = if (from > Long.MIN_VALUE + maxDur) from - maxDur else Long.MIN_VALUE
+        return readableDatabase.rawQuery(
+            "SELECT start, end, steps FROM spans WHERE start >= ? AND start < ? AND end > ? ORDER BY start",
+            arrayOf(lower.toString(), to.toString(), from.toString()),
+        ).use { cursor -> buildList { while (cursor.moveToNext()) add(StepSpan(cursor.getLong(0), cursor.getLong(1), cursor.getLong(2))) } }
+    }
 
     /** Whether any of the steps as they were written are kept. */
     @Synchronized fun hasSpans(): Boolean = readableDatabase.rawQuery("SELECT 1 FROM spans LIMIT 1", null).use { it.moveToFirst() }
@@ -50,6 +71,15 @@ class StepsStore(context: Context) : SQLiteOpenHelper(
             read.forEach { span ->
                 insertWithOnConflict("spans", null, ContentValues().apply { put("start", span.start); put("end", span.end); put("steps", span.steps) }, SQLiteDatabase.CONFLICT_REPLACE)
             }
+        }
+        val current = maxSpanDuration
+        if (current != null) {
+            var updated: Long = current
+            for (span in read) {
+                val dur = span.end - span.start
+                if (dur > updated) updated = dur
+            }
+            maxSpanDuration = updated
         }
     }
 
@@ -69,5 +99,10 @@ class StepsStore(context: Context) : SQLiteOpenHelper(
             }
         }
         _days.update { it + read }
+    }
+
+    companion object {
+        internal const val STEPS_VERSION = 3
+        internal const val SPANS_END_INDEX = "CREATE INDEX IF NOT EXISTS spans_end ON spans(end)"
     }
 }

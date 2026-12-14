@@ -170,10 +170,14 @@ fun FootprintsOnMap(
         if (action == "start_trip") withContext(Dispatchers.IO) { store.state().session }?.let { times.setOwn(TimedLayer.TRACK, MapTime.Trip(it)) }
     }
 
-    LaunchedEffect(revision, selection) {
+    val needsTrackData = showTracks || expanded
+    LaunchedEffect(revision, selection, needsTrackData) {
         try {
             view = withContext(Dispatchers.IO) {
                 val state = store.state()
+                if (!needsTrackData) {
+                    return@withContext TrackView(state, store.history(), emptyList(), TrackStats(0.0, 0L), emptyList(), FootprintDrawing(), false)
+                }
                 val (read, unconfirmed) = store.pointsWithTail(selection)
                 // A long time is drawn from every so many points, as the map can draw only so many.
                 val points = if (read.size <= MAX_DRAWN) read else (read.indices step (read.size / MAX_DRAWN + 1)).map { read[it] } + read.last()

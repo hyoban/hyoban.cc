@@ -1,5 +1,7 @@
 package cc.hyoban.moments.ui.ledger
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+
 import cc.hyoban.moments.ui.components.TooltipIconButton
 import cc.hyoban.moments.plugins.ledger
 import cc.hyoban.moments.res.*
@@ -33,6 +35,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -328,17 +331,28 @@ private fun linesOf(
         }
     }
     val sums = summarize(entries, ledger.rates, currency, null, null)
-    val out = mutableListOf<BillLine>()
+    // Pre-aggregate month totals in O(Days) instead of O(Months * Days) string prefix scans.
+    val expenseByMonth = HashMap<String, Long>()
+    for ((d, v) in sums.expenseByDay) {
+        val m = d.toString().substring(0, 7)
+        expenseByMonth[m] = (expenseByMonth[m] ?: 0L) + v
+    }
+    val incomeByMonth = HashMap<String, Long>()
+    for ((d, v) in sums.incomeByDay) {
+        val m = d.toString().substring(0, 7)
+        incomeByMonth[m] = (incomeByMonth[m] ?: 0L) + v
+    }
+    val out = ArrayList<BillLine>(bills.size + costs.size + 32)
     var month: String? = null
     var day: String? = null
     // The costs among the bills by their local time, newest first; one with a day alone ends its day.
     val timed: List<Pair<String, Any>> = (bills.map { it.at to it } + costs.map { it.occurredAt to it }).sortedByDescending { it.first }
     for ((at, item) in timed) {
         val key = at.take(10)
-        if (key.take(7) != month) {
-            month = key.take(7)
-            val days = { map: Map<LocalDate, Long> -> map.filterKeys { it.toString().startsWith(month!!) }.values.sum() }
-            out += BillLine.Month(month!!, days(sums.expenseByDay), days(sums.incomeByDay))
+        val ym = key.take(7)
+        if (ym != month) {
+            month = ym
+            out += BillLine.Month(ym, expenseByMonth[ym] ?: 0L, incomeByMonth[ym] ?: 0L)
         }
         if (key != day) {
             day = key
@@ -372,10 +386,14 @@ fun BillList(
     val lines = remember(ledger, bills, currency, refundsWithExpense, costs) { linesOf(ledger, bills, currency, refundsWithExpense, costs) }
     // Bills of more than one book say which each is in.
     val showBook = remember(bills) { bills.distinctBy { it.book }.size > 1 }
+    @OptIn(ExperimentalFoundationApi::class)
+    val billCache = remember { LazyLayoutCacheWindow(aheadFraction = 0.8f, behindFraction = 0.4f) }
+    @OptIn(ExperimentalFoundationApi::class)
     PageWidth(maxColumns = 1) { columns ->
         LazyColumn(
             Modifier.fillMaxSize(),
             state = state,
+            cacheWindow = billCache,
             contentPadding = PaddingValues(start = columns.margin, top = LocalTopClearance.current, end = columns.margin, bottom = LocalBottomClearance.current + Space.xl),
         ) {
             if (header != null) item(key = "header") { header() }

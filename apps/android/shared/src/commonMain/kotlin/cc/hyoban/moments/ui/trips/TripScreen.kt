@@ -1,5 +1,9 @@
 package cc.hyoban.moments.ui.trips
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.platform.LocalDensity
+import cc.hyoban.moments.ui.theme.Radius
+
 import cc.hyoban.moments.ui.components.TooltipIconButton
 
 import cc.hyoban.moments.res.*
@@ -19,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -206,6 +209,10 @@ fun TripScreen(
                 TooltipIconButton(see, AppIcons.ArrowDown, { scope.launch { feedState.animateScrollToItem(momentsFrom) } }, modifier = Modifier.testTag("see_moments"))
             }
             val list = rememberLazyListState()
+            val density = LocalDensity.current
+            val photoW = with(density) { 188.dp.roundToPx() }
+            val photoH = with(density) { 208.dp.roundToPx() }
+            val photoShape = remember { RoundedCornerShape(Radius.large) }
             LazyRow(
                 Modifier.fillMaxWidth().height(208.dp).testTag("trip_photos"),
                 state = list,
@@ -213,15 +220,17 @@ fun TripScreen(
                 horizontalArrangement = Arrangement.spacedBy(Space.s),
                 flingBehavior = rememberSnapFlingBehavior(list),
             ) {
-                items(photos.size) { index ->
+                items(photos.size, key = { photos[it].second.uid }, contentType = { "photo" }) { index ->
                     val (moment, media) = photos[index]
                     val label = stringResource(Res.string.media_position, stringResource(media.kindLabel()), index + 1, photos.size)
                     MediaStill(
                         media,
                         container.mediaUrls,
-                        Modifier.width(188.dp).fillMaxHeight().clip(AppTheme.shapes.large)
+                        Modifier.width(188.dp).fillMaxHeight().clip(photoShape)
                             .clickable(onClickLabel = stringResource(Res.string.action_open_moment)) { onMoment(moment.uid) }
                             .semantics { contentDescription = label },
+                        widthHintPx = photoW,
+                        heightHintPx = photoH,
                     )
                 }
             }
@@ -256,7 +265,7 @@ fun TripScreen(
         TooltipIconButton(edit, AppIcons.Pen, { onEdit(trip.id) }, modifier = Modifier.testTag("edit_trip"), below = true)
     }
     SubPage(trip.title, onBack, Modifier.background(AppColors.page), actions = actions, centre = if (sideways) { {} } else null) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize()) {
             if (sideways) {
                 // On a phone on its side, the route down the half on the camera's side, edge to edge
                 // and the whole height, and what the trip covered and its Moments scroll beside it (H11).

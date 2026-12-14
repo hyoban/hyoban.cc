@@ -37,6 +37,14 @@ class LedgerStore(private val context: Context) : SQLiteOpenHelper(
     override val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
     override val editor: LedgerEditor get() = this
 
+    override fun onConfigure(db: SQLiteDatabase) {
+        super.onConfigure(db)
+        db.enableWriteAheadLogging()
+        db.execSQL("PRAGMA synchronous = NORMAL")
+        db.execSQL("PRAGMA cache_size = -8000")
+        db.execSQL("PRAGMA temp_store = MEMORY")
+    }
+
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")
         db.execSQL("CREATE TABLE books (id TEXT PRIMARY KEY, name TEXT NOT NULL, currency TEXT NOT NULL, position INTEGER NOT NULL, archived INTEGER NOT NULL, visibility TEXT NOT NULL DEFAULT 'private', public_from TEXT)")
@@ -92,6 +100,9 @@ class LedgerStore(private val context: Context) : SQLiteOpenHelper(
     /** Every book shown, as the app starts each time; one chosen lasts until it closes. */
     @Volatile private var allBooks = true
 
+    /** Exchange rates stay unchanged across bill edits; re-read only when rates are written. */
+    private var cachedRates: Rates? = null
+
     private fun publish() {
         _ledger.value = read()
     }
@@ -111,12 +122,14 @@ class LedgerStore(private val context: Context) : SQLiteOpenHelper(
         val categories = db.rawQuery("SELECT id, book, type, name, parent, position FROM categories ORDER BY position, rowid", null).use { c ->
             buildList { while (c.moveToNext()) add(Category(c.getString(0), c.getString(1), CategoryType.of(c.getString(2)), c.getString(3), c.stringOrNull(4), c.getInt(5))) }
         }
-        val txns = db.rawQuery("SELECT * FROM txns ORDER BY COALESCE(end_time, time) DESC, created DESC", null).use { c -> buildList { while (c.moveToNext()) add(c.txn()) } }
-        val rates = db.rawQuery("SELECT currency, day, per_cny FROM rates", null).use { c ->
+        val txns = db.rawQuery("SELECT $TXN_COLUMNS FROM txns ORDER BY COALESCE(end_time, time) DESC, created DESC", null).use { c ->
+            buildList { while (c.moveToNext()) add(txnFromColumns(c::stringOrNull, c::longOrNull)) }
+        }
+        val rates = cachedRates ?: db.rawQuery("SELECT currency, day, per_cny FROM rates", null).use { c ->
             val out = mutableMapOf<String, TreeMap<LocalDate, Double>>()
             while (c.moveToNext()) out.getOrPut(c.getString(0)) { TreeMap() }[LocalDate.parse(c.getString(1))] = c.getDouble(2)
             Rates(out)
-        }
+        }.also { cachedRates = it }
         val current = db.rawQuery("SELECT value FROM meta WHERE key='book'", null).use { if (it.moveToFirst()) it.getString(0) else null }
         val gone = db.rawQuery("SELECT txn FROM gone", null).use { c ->
             buildList { while (c.moveToNext()) runCatching { GONE_JSON.decodeFromString(Txn.serializer(), c.getString(0)) }.getOrNull()?.let(::add) }
@@ -197,13 +210,21 @@ class LedgerStore(private val context: Context) : SQLiteOpenHelper(
         db.delete("books", "id=?", arrayOf(id))
     }
 
-    override suspend fun setCurrentBook(id: String) = write {
-        allBooks = false
-        it.replace("meta", ContentValues().apply { put("key", "book"); put("value", id) })
+    override suspend fun setCurrentBook(id: String) = withContext(Dispatchers.IO) {
+        synchronized(this@LedgerStore) {
+            allBooks = false
+            writableDatabase.replace("meta", ContentValues().apply { put("key", "book"); put("value", id) })
+            _ledger.value = _ledger.value.copy(currentBook = id, allBooks = false)
+        }
     }
 
     /** Shows every book at once, a new bill still going to the one chosen last. */
-    override suspend fun showAllBooks() = write { allBooks = true }
+    override suspend fun showAllBooks() {
+        synchronized(this@LedgerStore) {
+            allBooks = true
+            _ledger.value = _ledger.value.copy(allBooks = true)
+        }
+    }
 
     override suspend fun saveCategory(category: Category) { write { it.replace("categories", category.values()) } }
 
@@ -233,6 +254,7 @@ class LedgerStore(private val context: Context) : SQLiteOpenHelper(
     }
 
     private fun writeRatesIn(db: SQLiteDatabase, rates: Map<String, Map<LocalDate, Double>>) {
+        cachedRates = null
         rates.forEach { (currency, days) ->
             days.forEach { (day, rate) ->
                 db.replace("rates", null, ContentValues().apply { put("currency", currency); put("day", day.toString()); put("per_cny", rate) })
@@ -303,11 +325,6 @@ private val GONE_JSON = LenientJson
 
 private fun Cursor.stringOrNull(index: Int): String? = if (isNull(index)) null else getString(index)
 private fun Cursor.longOrNull(index: Int): Long? = if (isNull(index)) null else getLong(index)
-
-private fun Cursor.txn(): Txn = txnOf(
-    { name -> stringOrNull(getColumnIndexOrThrow(name)) },
-    { name -> longOrNull(getColumnIndexOrThrow(name)) },
-)
 
 private fun Txn.values() = ContentValues().apply {
     put("id", id); put("book", book); put("kind", kind.value); put("transfer", transfer.value)

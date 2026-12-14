@@ -1,5 +1,7 @@
 package cc.hyoban.moments.ui.ledger
 
+import java.time.LocalDate
+
 import cc.hyoban.moments.ui.design.ConfirmDialog
 import cc.hyoban.moments.ui.components.TooltipIconButton
 import cc.hyoban.moments.plugins.ledger
@@ -86,8 +88,15 @@ fun BillScreen(container: AppContainer, id: String, nav: LedgerNav) {
     var deleting by remember { mutableStateOf(false) }
     val returns = ledger.returns[txn.id].orEmpty()
     val checkins by container.repository.checkins.collectAsStateWithLifecycle()
-    // The Moment or check-in its time overlaps.
-    val link = remember(txn, moments, checkins) { AutoLinks(moments, checkins.all).of(txn) }
+    // The Moment or check-in its time overlaps (pre-filtered to +-1 day to avoid parsing all history).
+    val link = remember(txn, moments, checkins) {
+        val day = LocalDate.parse(txn.dateKey)
+        val lo = day.minusDays(1).toString()
+        val hi = day.plusDays(1).toString()
+        val nearMoments = moments.filter { it.dateKey >= lo && it.dateKey <= hi }
+        val nearCheckins = checkins.all.filter { val d = it.at.take(10); d >= lo && d <= hi }
+        AutoLinks(nearMoments, nearCheckins).of(txn)
+    }
     val moment = link?.let { uid -> moments.firstOrNull { it.uid == uid } }
     val checkin = link?.takeIf { moment == null }?.let { uid -> checkins.all.firstOrNull { it.uid == uid } }
     val openCheckin = LocalCheckinNav.current

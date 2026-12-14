@@ -144,16 +144,17 @@ class MomentsRepository(
                     removedEntries = gone
                 }
                 takeOldMoments(local)
-                showPhone()
                 // What a snackbar was still offering to undo when the app was last closed: done
                 // now, as the snackbar going without its undo would have done it.
                 val (deleting, reverting) = local.readHeld()
-                deleting.forEach(::deleteNow)
-                reverting.forEach(::revertNow)
-                if (deleting.isNotEmpty() || reverting.isNotEmpty()) local.writeHeld(emptySet(), emptySet())
+                if (deleting.isNotEmpty() || reverting.isNotEmpty()) {
+                    showPhone()
+                    deleting.forEach(::deleteNow)
+                    reverting.forEach(::revertNow)
+                    local.writeHeld(emptySet(), emptySet())
+                }
             }
             publishPlaces()
-            showEntries()
             showTrips()
             publish()
             _loaded.value = true
@@ -241,16 +242,15 @@ class MomentsRepository(
             // An entry the site now has as the phone changed it is the site's.
             val settled = changedEntries.filter { (uid, entry) -> copyEntries[uid] == entry }.keys
             if (settled.isNotEmpty()) setChanges(changedEntries - settled)
+            showTrips()
+            // A deletion of an entry the site no longer has is done already.
+            if (removedEntries.any { it !in copyEntries }) setChanges(removed = removedEntries.filterTo(HashSet()) { it in copyEntries })
+            publishPlaces()
+            publish()
         } else if (fetched.database == null && first.database != null) {
             // A copy from before the API said which database it is, kept as of this one.
             copy.apply(emptyList(), fetched.known, database = first.database)
         }
-
-        showTrips()
-        // A deletion of an entry the site no longer has is done already.
-        if (removedEntries.any { it !in copyEntries }) setChanges(removed = removedEntries.filterTo(HashSet()) { it in copyEntries })
-        publishPlaces()
-        publish()
         return first.revision
     }
 
@@ -260,7 +260,7 @@ class MomentsRepository(
             val bill = entry.entryPart("bill") ?: return@mapNotNull null
             val uid = (entry["uid"] as? JsonPrimitive)?.content ?: return@mapNotNull null
             val at = (entry["at"] as? JsonPrimitive)?.content ?: return@mapNotNull null
-            SiteBill(uid, at, bill, momentOf(entry) != null || checkinOf(entry) != null)
+            SiteBill(uid, at, bill, Entries.isMoment(entry) || checkinOf(entry) != null)
         }
     }
 
@@ -270,7 +270,7 @@ class MomentsRepository(
      */
     private fun siteSpots(): Map<String, SiteSpot> = copyEntries.values.mapNotNull { entry ->
         val parts = entry.entryParts ?: return@mapNotNull null
-        if (parts["bill"] == null || momentOf(entry) != null || checkinOf(entry) != null) return@mapNotNull null
+        if (parts["bill"] == null || Entries.isMoment(entry) || checkinOf(entry) != null) return@mapNotNull null
         val uid = (entry["uid"] as? JsonPrimitive)?.content ?: return@mapNotNull null
         val at = (entry["at"] as? JsonPrimitive)?.content ?: return@mapNotNull null
         uid to SiteSpot(at, (entry["place"] as? JsonPrimitive)?.content, (entry["end"] as? JsonPrimitive)?.content)
@@ -278,6 +278,22 @@ class MomentsRepository(
 
     /** The copy's entries, read once, so a sync parses only the rows it brought. */
     private var copyEntries: Map<String, JsonObject> = emptyMap()
+
+    /** Maps each entry uid explicitly included in a collection to that collection's key. */
+    private var includedTripByUid: Map<String, String> = emptyMap()
+
+    private fun indexCollections(collections: Map<String, JsonObject>) {
+        val map = HashMap<String, String>()
+        for ((key, collection) in collections) {
+            val include = Entries.strings(collection, "include")
+            if (include.isEmpty()) continue
+            val exclude = Entries.strings(collection, "exclude").toHashSet()
+            for (uid in include) {
+                if (uid !in exclude && uid !in map) map[uid] = key
+            }
+        }
+        includedTripByUid = map
+    }
 
     /**
      * What the screens are built from, read from the copy: the places, the entries with words
@@ -288,10 +304,12 @@ class MomentsRepository(
         fun objects(table: String) = copy.live(table).mapValues { parse(it.value) }
         copyEntries = objects("entries")
         apiPlaces = copy.live("places").mapValues { Spec.json.decodeFromString(Place.serializer(), it.value) }
+        val collections = objects("collections")
+        indexCollections(collections)
         _records.value = Records(
             copy.revision(),
             copyEntries.filterValues(::isMoreThanMoment),
-            objects("collections"),
+            collections,
             objects("vehicle_months"),
             objects("vehicle_assisted"),
         )
@@ -318,14 +336,16 @@ class MomentsRepository(
         val marksMoved = touched.any { uid -> listOfNotNull(before[uid], copyEntries[uid]).any(Entries::isMark) }
         apiPlaces = merge(apiPlaces, "places") { Spec.json.decodeFromString(Place.serializer(), it) }
         val records = _records.value
+        val collections = merge(records.collections, "collections", ::parse)
+        val collectionsMoved = "collections" in byTable
+        if (collectionsMoved) indexCollections(collections)
         _records.value = Records(
             revision,
             records.entries - touched + touched.mapNotNull { uid -> copyEntries[uid]?.takeIf(::isMoreThanMoment)?.let { uid to it } },
-            merge(records.collections, "collections", ::parse),
+            collections,
             merge(records.vehicleMonths, "vehicle_months", ::parse),
             merge(records.vehicleAssisted, "vehicle_assisted", ::parse),
         )
-        val collectionsMoved = "collections" in byTable
         all = if (collectionsMoved) {
             copyEntries.values.mapNotNull(::momentOf).associateBy { it.uid }
         } else {
@@ -339,15 +359,13 @@ class MomentsRepository(
     /** An entry's Moment if it has words; a Moment a trip takes in from outside its days names that trip, as the spec's entryToMoment has it. */
     private fun momentOf(entry: JsonObject): MomentRecord? {
         val moment = Entries.toMoment(entry) ?: return null
-        val trip = _records.value.collections.entries.firstOrNull { (_, collection) ->
-            moment.uid in Entries.strings(collection, "include") && moment.uid !in Entries.strings(collection, "exclude")
-        }?.key
+        val trip = includedTripByUid[moment.uid]
         return if (moment.trip == trip) moment else moment.copy(trip = trip)
     }
 
     /** The trips, worked out from the collections and their marks. */
     private fun tripsOf(): List<TripRecord> =
-        _records.value.collections.values.map { Entries.toTrip(it, copyEntries.values) }.sortedWith(compareBy({ it.start }, { it.id }))
+        Entries.toTrips(_records.value.collections.values, copyEntries.values).sortedWith(compareBy({ it.start }, { it.id }))
 
     private fun JsonObject.text(key: String) =
         (this[key] as? JsonPrimitive)?.content

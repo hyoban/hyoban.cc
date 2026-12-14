@@ -15,7 +15,11 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.pluralStringResource
@@ -37,9 +41,11 @@ import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.data.trips.isInTrip
 import cc.hyoban.moments.ledger.AutoLinks
 
+private val FILTER_WHITESPACE = Regex("\\s+")
+
 /** The bills [filter] picks, and those matching [query] in their note, category or accounts. */
 fun filterBills(ledger: Ledger, filter: LedgerFilter, query: String, moments: Map<String, MomentRecord>, trips: List<TripRecord>): List<Txn> {
-    val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    val words = query.trim().lowercase().split(FILTER_WHITESPACE).filter { it.isNotEmpty() }
     val categories = filter.category?.let { id -> setOf(id) + ledger.categories.filter { it.parent == id }.map { it.id } }
         ?: filter.categoryName?.let { name -> ledger.categories.filter { ledger.topCategoryName(it.id) == name }.map { it.id }.toSet() }
     // A trip's are its public expenses and incomes, each refund in its expense, as its page counts them.
@@ -76,7 +82,15 @@ fun LedgerListScreen(container: AppContainer, filter: LedgerFilter, nav: LedgerN
     val query = rememberTextFieldState()
     val queryText = query.text.toString()
     val byUid = remember(moments) { moments.associateBy { it.uid } }
-    val bills = remember(ledger, filter, queryText, byUid, trips) { filterBills(ledger, filter, queryText, byUid, trips) }
+    val bills by produceState(
+        initialValue = if (queryText.isBlank()) filterBills(ledger, filter, "", byUid, trips) else emptyList(),
+        key1 = ledger,
+        key2 = filter,
+        key3 = Triple(queryText, byUid, trips),
+    ) {
+        if (queryText.isNotBlank()) delay(120L)
+        value = withContext(Dispatchers.Default) { filterBills(ledger, filter, queryText, byUid, trips) }
+    }
     val currency = filter.book?.let { id -> ledger.books.firstOrNull { it.id == id }?.currency } ?: ledger.book?.currency ?: "CNY"
     val sums = remember(ledger, bills, currency) { spendingOf(ledger, bills, currency) }
     // A trip's Moments with a cost, among its bills by their time, and what they came to apart from them.

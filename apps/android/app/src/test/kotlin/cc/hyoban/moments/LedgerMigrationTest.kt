@@ -1,5 +1,7 @@
 package cc.hyoban.moments
 
+import cc.hyoban.moments.steps.StepsStore
+
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
@@ -39,7 +41,7 @@ class LedgerMigrationTest {
 
     @Test
     fun theUpgradeAddsAnEndEachBillMayHave() {
-        assertEquals(6, LEDGER_VERSION)
+        assertEquals(7, LEDGER_VERSION)
         val db = database(upgrade = true) {
             execSQL(
                 "INSERT INTO txns (id, book, kind, transfer, time, offset, amount, currency, fee, discount, note, tags, reimburse, excluded, created, updated, end_time) " +
@@ -53,7 +55,33 @@ class LedgerMigrationTest {
         // What was there keeps no end; a bill written after ends when it says.
         assertNull(txns.getValue("old").end)
         assertEquals(7_200_000L, txns.getValue("parked").end)
+        // Version 7 indexes are present after upgrading from v5.
+        val indexes = db.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").use { c ->
+            buildSet { while (c.step()) add(c.getText(0)) }
+        }
+        assertEquals(true, "txns_shown" in indexes)
+        assertEquals(true, "txns_related" in indexes)
+        assertEquals(true, "txns_category" in indexes)
         db.close()
+    }
+
+    @Test
+    fun stepsUpgradeAddsSpansEndIndex() {
+        val file = File(Files.createTempDirectory("steps").toFile(), "steps.sqlite")
+        BundledSQLiteDriver().open(file.path).use { db ->
+            db.execSQL("CREATE TABLE days (day TEXT PRIMARY KEY, steps INTEGER NOT NULL)")
+            db.execSQL("CREATE TABLE spans (start INTEGER PRIMARY KEY, end INTEGER NOT NULL, steps INTEGER NOT NULL)")
+            db.execSQL("INSERT INTO spans VALUES (1000, 2000, 50)")
+            db.execSQL(StepsStore.SPANS_END_INDEX)
+            val indexes = db.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").use { c ->
+                buildSet { while (c.step()) add(c.getText(0)) }
+            }
+            assertEquals(true, "spans_end" in indexes)
+            val found = db.prepare("SELECT start, end, steps FROM spans WHERE end > 1500 AND start < 2500").use { c ->
+                c.step() && c.getLong(2) == 50L
+            }
+            assertEquals(true, found)
+        }
     }
 
     @Test

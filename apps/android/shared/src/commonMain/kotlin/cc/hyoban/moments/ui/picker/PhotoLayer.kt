@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -75,21 +76,22 @@ class MergedPlaces(
     private val nearestFootprint = HashMap<Long, TimedPlace?>()
     private var footprintRevision: Long? = null
 
-    override val spots: List<Spot>?
-        get() {
-            val placed = placed
-            val zone = ZoneId.systemDefault()
-            // Each its day where its source says when it was taken, for the photos' time.
-            val read = all.mapIndexedNotNull { i, places ->
-                val taken = places.taken
-                places.spots?.let { own ->
-                    own.map { spot ->
-                        spot.copy(from = i, day = spot.day ?: taken?.get(spot.id)?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toEpochDay() })
-                    } + placed.getOrNull(i).orEmpty()
-                }
+    private val spotsState = derivedStateOf {
+        val placed = placed
+        val zone = ZoneId.systemDefault()
+        // Each its day where its source says when it was taken, for the photos' time.
+        val read = all.mapIndexedNotNull { i, places ->
+            val taken = places.taken
+            places.spots?.let { own ->
+                own.map { spot ->
+                    spot.copy(from = i, day = spot.day ?: taken?.get(spot.id)?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toEpochDay() })
+                } + placed.getOrNull(i).orEmpty()
             }
-            return if (read.isEmpty()) null else read.flatten()
         }
+        if (read.isEmpty()) null else read.flatten()
+    }
+
+    override val spots: List<Spot>? get() = spotsState.value
 
     override val failed: (@Composable () -> Unit)? get() = null
 

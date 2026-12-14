@@ -5,6 +5,7 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.FocusInteraction
@@ -20,8 +21,14 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
@@ -139,12 +146,47 @@ fun AppTheme(typography: Typography, shapes: Shapes, motionScheme: MotionScheme,
  * colour over it, faint, coming and going quickly; no ripple.
  */
 object PressIndication : IndicationNodeFactory {
-    override fun create(interactionSource: InteractionSource): DelegatableNode = PressNode(interactionSource)
+    override fun create(interactionSource: InteractionSource): DelegatableNode = PressNode(interactionSource, null)
     override fun equals(other: Any?): Boolean = other === this
     override fun hashCode(): Int = 1
 }
 
-private class PressNode(private val source: InteractionSource) : Modifier.Node(), DrawModifierNode, CompositionLocalConsumerModifierNode {
+/**
+ * Draws a stroke along [shape]'s outline directly on GPU via `drawWithCache` without triggering
+ * Compose 1.13's `BorderLogic` CPU `ImageBitmap` allocation + GPU texture upload for `Outline.Generic`.
+ */
+fun Modifier.strokeOutline(width: Dp, color: Color, shape: Shape): Modifier =
+    if (color.alpha <= 0f || width <= 0.dp) this
+    else drawWithCache {
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val stroke = Stroke(width.toPx())
+        onDrawWithContent {
+            drawContent()
+            drawOutline(outline, color, style = stroke)
+        }
+    }
+
+/** Brush overload of [strokeOutline], matching [Modifier.border(BorderStroke, Shape)]. */
+fun Modifier.strokeOutline(border: BorderStroke, shape: Shape): Modifier =
+    if (border.width <= 0.dp) this
+    else drawWithCache {
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val stroke = Stroke(border.width.toPx())
+        onDrawWithContent {
+            drawContent()
+            drawOutline(outline, border.brush, style = stroke)
+        }
+    }
+
+/**
+ * [PressIndication] drawn into [shape]'s outline only while pressed, so non-media surfaces can
+ * skip per-frame software path clipping and still show a shaped press wash.
+ */
+data class ShapePressIndication(val shape: Shape) : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode = PressNode(interactionSource, shape)
+}
+
+private class PressNode(private val source: InteractionSource, private val shape: Shape?) : Modifier.Node(), DrawModifierNode, CompositionLocalConsumerModifierNode {
     private val alpha = Animatable(0f)
 
     override fun onAttach() {
@@ -175,7 +217,11 @@ private class PressNode(private val source: InteractionSource) : Modifier.Node()
     override fun ContentDrawScope.draw() {
         drawContent()
         val a = alpha.value
-        if (a > 0f) drawRect(currentValueOf(LocalContentColor).copy(alpha = a))
+        if (a > 0f) {
+            val color = currentValueOf(LocalContentColor).copy(alpha = a)
+            if (shape != null) drawOutline(shape.createOutline(size, layoutDirection, this), color)
+            else drawRect(color)
+        }
     }
 }
 

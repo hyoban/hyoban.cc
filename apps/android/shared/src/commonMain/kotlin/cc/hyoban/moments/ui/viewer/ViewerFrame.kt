@@ -213,26 +213,29 @@ fun ViewerFrame(
         // The bottom bar's too: upright with the bars up, the photo is centred between them rather
         // than under them; with the bars put away by a tap it has the whole screen again.
         var bottomBarHeight by remember { mutableStateOf(0.dp) }
-        val barsUp by animateFloatAsState(if (chrome && !inPip && !sideways) 1f else 0f, AppTheme.motionScheme.defaultSpatialSpec(), label = "bars")
+        val barsUpAnim = animateFloatAsState(if (chrome && !inPip && !sideways) 1f else 0f, AppTheme.motionScheme.defaultSpatialSpec(), label = "bars")
         val backdrop = Color.Black
         Box(Modifier.fillMaxSize().drawBehind { drawRect(backdrop.copy(alpha = 1f - progress())) })
         HorizontalPager(
             pager,
             Modifier.fillMaxSize()
-                .padding(
-                    top = if (sideways) 0.dp else barHeight * maxOf(barsUp, if (info == null) 0f else opened),
-                    bottom = if (sideways) 0.dp else (if (info == null) 0.dp else panelHeight * opened) + bottomBarHeight * barsUp * (1f - opened),
-                    end = if (sideways && info != null) panelWidth * opened else 0.dp,
-                )
-                // The drag moves and shrinks the photo in layout, not just in drawing, so
-                // where it is when let go is where its flight back into its tile starts.
+                // Read barsUp and panel.position inside layout phase so bar-toggle and info-sheet
+                // drags never recompose ViewerFrame or HorizontalPager on every animation frame.
                 .layout { measurable, constraints ->
+                    val pPos = panel.position
+                    val opened = if (pPos.isNaN() || panelTravel <= 0f) 0f else (1f - pPos / panelTravel).coerceIn(0f, 1f)
+                    val bars = barsUpAnim.value
+                    val topPad = if (sideways) 0 else (barHeight.toPx() * maxOf(bars, if (info == null) 0f else opened)).roundToInt()
+                    val bottomPad = if (sideways) 0 else ((if (info == null) 0f else panelHeight.toPx() * opened) + bottomBarHeight.toPx() * bars * (1f - opened)).roundToInt()
+                    val endPad = if (sideways && info != null) (panelWidth.toPx() * opened).roundToInt() else 0
+                    val availW = (constraints.maxWidth - endPad).coerceAtLeast(0)
+                    val availH = (constraints.maxHeight - topPad - bottomPad).coerceAtLeast(0)
                     val scale = 1f - 0.2f * progress()
-                    val width = (constraints.maxWidth * scale).roundToInt()
-                    val height = (constraints.maxHeight * scale).roundToInt()
+                    val width = (availW * scale).roundToInt()
+                    val height = (availH * scale).roundToInt()
                     val placeable = measurable.measure(Constraints.fixed(width, height))
                     layout(constraints.maxWidth, constraints.maxHeight) {
-                        placeable.place((constraints.maxWidth - width) / 2, (constraints.maxHeight - height) / 2 + drag.roundToInt())
+                        placeable.place((availW - width) / 2, topPad + (availH - height) / 2 + drag.roundToInt())
                     }
                 }
                 .draggable(

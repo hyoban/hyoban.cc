@@ -53,12 +53,13 @@ object TravelCache {
     /** Keeps what a router answered of the way [from] [to] [by] a mode. */
     suspend fun keep(from: Fix, to: Fix, by: Routers.By, travel: Routers.Travel?) {
         load()
-        val json = synchronized(kept) {
+        val snapshot = synchronized(kept) {
             kept[key(from, to, by)] = travel
-            JsonObject(kept.mapValues { (_, it) -> it?.let { JsonArray(listOf(JsonPrimitive(it.seconds), JsonPrimitive(it.metres))) } ?: JsonNull })
+            kept.toMap()
         }
         val at = file ?: return
         withContext(Dispatchers.IO) {
+            val json = JsonObject(snapshot.mapValues { (_, it) -> it?.let { JsonArray(listOf(JsonPrimitive(it.seconds), JsonPrimitive(it.metres))) } ?: JsonNull })
             runCatching {
                 at.parentFile?.mkdirs()
                 val next = File(at.parentFile, at.name + ".tmp")

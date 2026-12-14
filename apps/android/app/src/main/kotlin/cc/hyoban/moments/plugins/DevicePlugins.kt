@@ -101,7 +101,9 @@ internal object AutoBillPlugin : Plugin, SettingsGroup, SideKeyActions, StartWor
     }
 
     /** The notification channels its notifications used to come in go. */
-    override fun started(context: Context, container: PhoneContainer) = AutoBill.retireChannels(context)
+    override fun started(context: Context, container: PhoneContainer) {
+        container.scope.launch(Dispatchers.IO) { AutoBill.retireChannels(context) }
+    }
 }
 
 /**
@@ -171,8 +173,9 @@ internal object BackupPlugin : Plugin, SettingsGroup, StartWork, MeRowItem, Phon
         screen<BackupSettings> { GroupsScreen(pages.container, SettingsPage.BACKUP, onBack = pages.back) }
     }
 
-    override fun started(context: Context, container: PhoneContainer) =
-        BackupWorker.schedule(context.applicationContext, container.backup, replace = false)
+    override fun started(context: Context, container: PhoneContainer) {
+        container.scope.launch(Dispatchers.IO) { BackupWorker.schedule(context.applicationContext, container.backup, replace = false) }
+    }
 }
 
 /**
@@ -215,8 +218,9 @@ internal object UpdatePlugin : Plugin, SettingsGroup, StartWork, MeRowItem, Phon
         screen<UpdateSettings> { GroupsScreen(pages.container, SettingsPage.UPDATES, onBack = pages.back) }
     }
 
-    override fun started(context: Context, container: PhoneContainer) =
-        UpdateWorker.schedule(context.applicationContext, container.updates.auto)
+    override fun started(context: Context, container: PhoneContainer) {
+        container.scope.launch(Dispatchers.IO) { UpdateWorker.schedule(context.applicationContext, container.updates.auto) }
+    }
 }
 
 /** The phone's gallery in 相册, 选照片 and 地图's photos, and 相簿 on 我 while it may be read. */
@@ -277,7 +281,9 @@ internal object SideKeyPlugin : Plugin, MeRowItem, PhonePageSet, StartWork {
         screen<SideKeySettings> { SideKeySettingsScreen(onBack = pages.back) }
     }
 
-    override fun started(context: Context, container: PhoneContainer) = SideKeys.initialize(context, container)
+    override fun started(context: Context, container: PhoneContainer) {
+        if (SideKeys.supported) container.scope.launch(Dispatchers.IO) { SideKeys.initialize(context, container) }
+    }
 }
 
 /**
@@ -345,10 +351,17 @@ internal object SharePlugin : Plugin, MeRowItem {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         var albums by remember { mutableStateOf<ShareAlbums?>(null) }
-        val refresh: () -> Unit = { scope.launch { albums = runCatching { shareAlbums(context) }.getOrNull() } }
-        // Back from 准备图文 or the gallery, the albums may have changed.
-        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh() }
-        val delete = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { refresh() }
+        var lastChecked by remember { mutableStateOf(0L) }
+        val refresh: (Boolean) -> Unit = { force ->
+            val now = System.currentTimeMillis()
+            if (force || now - lastChecked >= 30_000L) {
+                lastChecked = now
+                scope.launch { albums = runCatching { shareAlbums(context) }.getOrNull() }
+            }
+        }
+        // Back from 准备图文 or the gallery, the albums may have changed; throttled on tab switches.
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh(false) }
+        val delete = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { refresh(true) }
         val shown = albums?.takeIf { it.uris.isNotEmpty() } ?: return null
         return SettingsRow.Action(
             AppIcons.Photos, stringResource(Res.string.share_albums_clean), "settings_share_albums",
@@ -382,9 +395,16 @@ internal object CachePlugin : Plugin, MeRowItem {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         var size by remember { mutableStateOf<Long?>(null) }
+        var lastChecked by remember { mutableStateOf(0L) }
         var clearing by remember { mutableStateOf(false) }
-        // Back on 我, what was looked at since may have filled it again.
-        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { scope.launch { size = Caches.size(context) } }
+        // Back on 我, what was looked at since may have filled it again; throttled on tab switches.
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+            val now = System.currentTimeMillis()
+            if (size == null || now - lastChecked >= 30_000L) {
+                lastChecked = now
+                scope.launch { size = Caches.size(context) }
+            }
+        }
         return SettingsRow.Action(
             AppIcons.Trash, stringResource(Res.string.cache_clear), "settings_cache",
             trailing = size?.let { fileSize(it) },

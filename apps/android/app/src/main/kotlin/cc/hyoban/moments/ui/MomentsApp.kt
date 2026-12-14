@@ -117,6 +117,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.togetherWith
@@ -133,6 +138,7 @@ import androidx.navigation3.scene.rememberNavigationEventState
 import androidx.navigation3.scene.rememberSceneState
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
+import cc.hyoban.moments.data.trips.TripSuggestion
 import cc.hyoban.moments.PhoneContainer
 import cc.hyoban.moments.MainActivity
 import cc.hyoban.moments.plugins.AppLink
@@ -674,12 +680,29 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                         val atlasHidden = remember { Modifier.fillMaxSize().clearAndSetSemantics {} }
                         // Read by the map only where it needs it: a tab change composes none of it again.
                         val atlasActive by rememberUpdatedState(atlasShown)
+                        val mapOverlay = remember(nav, checkinNav) {
+                            MapOverlayActions(
+                                navigate = { nav.navigate(it) },
+                                writeAt = { nav.navigate(opened(NewMoment(stay = it.encoded))) },
+                                openStop = checkinNav,
+                            )
+                        }
+                        val mapPlay: (String) -> Unit = remember(nav) { { nav.navigate(TripPlay(it)) } }
+                        val mapSearch: () -> Unit = remember(nav) { { nav.navigate(Search) } }
+                        val mapFocused: () -> Unit = remember { { mapFocus = null } }
+                        val mapWrite: () -> Unit = remember(nav) { { nav.navigate(opened(NewMoment())) } }
+                        val mapSuggestedTrip: (TripSuggestion) -> Unit = remember(nav) {
+                            { nav.navigate(TripEdit(start = it.startAt, end = it.endAt, title = it.name, from = it.from, to = it.to)) }
+                        }
+                        val mapActiveLambda: () -> Boolean = remember { { atlasActive } }
                         if (atlasMounted) {
                             // What the tabs cover of it, as a tab's page in navigation below keeps, with a
                             // page over it too: the map is the map tab's page. With what it is given the
                             // same as pages come and go, the map, covered, is left as it is rather than
                             // composed again under locals that changed.
+                            val atlasLifecycle = rememberTabLifecycleOwner(visible = atlasShown)
                             CompositionLocalProvider(
+                                LocalLifecycleOwner provides atlasLifecycle,
                                 LocalNavAnimatedScope provides atlasAnimatedScope,
                                 LocalBottomClearance provides tabClearance,
                             ) {
@@ -693,18 +716,14 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                                         onMoment = openMoment,
                                         onPlace = openPlace,
                                         onTrip = openTrip,
-                                        onPlay = { nav.navigate(TripPlay(it)) },
-                                        onSearch = { nav.navigate(Search) },
+                                        onPlay = mapPlay,
+                                        onSearch = mapSearch,
                                         focus = mapFocus,
-                                        onFocused = { mapFocus = null },
-                                        overlay = MapOverlayActions(
-                                            navigate = { nav.navigate(it) },
-                                            writeAt = { nav.navigate(opened(NewMoment(stay = it.encoded))) },
-                                            openStop = checkinNav,
-                                        ),
-                                        onWrite = { nav.navigate(opened(NewMoment())) },
-                                        onSuggestedTrip = { nav.navigate(TripEdit(start = it.startAt, end = it.endAt, title = it.name, from = it.from, to = it.to)) },
-                                        active = { atlasActive },
+                                        onFocused = mapFocused,
+                                        overlay = mapOverlay,
+                                        onWrite = mapWrite,
+                                        onSuggestedTrip = mapSuggestedTrip,
+                                        active = mapActiveLambda,
                                     )
                                 }
                             }
@@ -713,10 +732,8 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                         // the map never shows through while such a page slides in or out. Pages
                         // pushed on the atlas do not: they need it underneath their shared-card transition.
                         val owner = stack.asReversed().firstNotNullOfOrNull { e -> tabRouteOf(e, e === stack.first()) }
-                        // While the map slides in or out beside another tab's page, the cover goes with that page.
-                        val besideMap = tabSlide.from.takeIf { tabSlide.to == Atlas } ?: tabSlide.to.takeIf { tabSlide.from == Atlas }
-                        if (atlasMounted && owner != null && (owner != Atlas || besideMap != null)) {
-                            Box(Modifier.fillMaxSize().graphicsLayer { translationX = tabSlide.offset(besideMap, size.width) }.background(AppColors.page))
+                        if (atlasMounted && owner != null) {
+                            AtlasCover(owner = owner, tabSlide = tabSlide)
                         }
                         // The other tabs' pages, kept composed once opened: a tab change shows one
                         // rather than building it again. Navigation holds only their places.
@@ -911,7 +928,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
                         val saveableHolder = rememberSaveableStateHolder()
                         val saveablePages = remember(saveableHolder) { SaveableStateHolderNavEntryDecorator<Page>(saveableHolder) }
                         val viewModels = rememberViewModelStoreNavEntryDecorator<Page>()
-                        val decorators = listOf(saveablePages, viewModels)
+                        val decorators = remember(saveablePages, viewModels) { listOf(saveablePages, viewModels) }
                         val provider: (Page) -> NavEntry<Page> = remember(graph) { { page -> graph.entryOf(page) } }
                         var shownEntries: List<NavEntry<Page>> = emptyList()
                         nav.stacks.toList().forEach { (tab, pages) ->
@@ -1357,6 +1374,53 @@ private val LocalKeptTabs = staticCompositionLocalOf<KeptTabs?> { null }
  * out. Only [active], the tab on top, has back.
  */
 @Composable
+private fun AtlasCover(owner: Any, tabSlide: TabSlide) {
+    // Isolated in its own scope so tabSlide.from/to updates never recompose the root MomentsApp.
+    val besideMap = tabSlide.from.takeIf { tabSlide.to == Atlas } ?: tabSlide.to.takeIf { tabSlide.from == Atlas }
+    if (owner != Atlas || besideMap != null) {
+        Box(Modifier.fillMaxSize().graphicsLayer { translationX = tabSlide.offset(besideMap, size.width) }.background(AppColors.page))
+    }
+}
+
+@Composable
+private fun rememberTabLifecycleOwner(visible: Boolean): LifecycleOwner {
+    val parent = LocalLifecycleOwner.current
+    val owner = remember {
+        object : LifecycleOwner {
+            val registry = LifecycleRegistry(this)
+            override val lifecycle: Lifecycle get() = registry
+        }
+    }
+    fun sync() {
+        val parentState = parent.lifecycle.currentState
+        val target = when {
+            parentState == Lifecycle.State.DESTROYED -> Lifecycle.State.DESTROYED
+            // Cap hidden kept tabs at STARTED (not CREATED) so collectAsStateWithLifecycle stays
+            // subscribed without teardown/re-subscribe churn while ON_RESUME effects pause.
+            !visible -> minOf(parentState, Lifecycle.State.STARTED)
+            else -> parentState
+        }
+        if (owner.registry.currentState != target) {
+            owner.registry.currentState = target
+        }
+    }
+    DisposableEffect(parent, visible) {
+        sync()
+        val observer = LifecycleEventObserver { _, _ -> sync() }
+        parent.lifecycle.addObserver(observer)
+        onDispose { parent.lifecycle.removeObserver(observer) }
+    }
+    DisposableEffect(owner) {
+        onDispose {
+            if (owner.registry.currentState != Lifecycle.State.DESTROYED) {
+                owner.registry.currentState = Lifecycle.State.DESTROYED
+            }
+        }
+    }
+    return owner
+}
+
+@Composable
 private fun KeptTabsLayer(kept: KeptTabs, shown: Any?, active: Any?, clearance: Dp, slide: TabSlide) {
     val routes = kept.order.toList()
     Layout(
@@ -1367,11 +1431,14 @@ private fun KeptTabsLayer(kept: KeptTabs, shown: Any?, active: Any?, clearance: 
                         val tab = kept.byRoute[route]
                         val page = tab?.page
                         val content = tab?.content
+                        val visible = route == shown || route == slide.from || route == slide.to
+                        val tabLifecycle = rememberTabLifecycleOwner(visible)
                         // Back for the tab on top only: the pages out of sight, or under a pushed
                         // page, keep what they would take back for, muted by a dispatcher of their own.
                         val back = rememberNavigationEventDispatcherOwner(enabled = route == active)
                         if (tab != null && page != null && content != null) {
                             CompositionLocalProvider(
+                                LocalLifecycleOwner provides tabLifecycle,
                                 LocalTabRoot provides route.takeIf { r -> Tab.entries.none { it.route == r } },
                                 LocalNavAnimatedScope provides tab.scope,
                                 LocalBottomClearance provides clearance,
@@ -1386,13 +1453,16 @@ private fun KeptTabsLayer(kept: KeptTabs, shown: Any?, active: Any?, clearance: 
         },
         modifier = Modifier.fillMaxSize(),
     ) { measurables, constraints ->
-        // The tab shown, and while the tabs slide, the pages moving, each where the slide has it.
-        val placed = routes.indices.filter { routes[it] == shown || routes[it] == slide.from || routes[it] == slide.to }
-            .map { it to measurables[it].measure(constraints) }
+        // Keep every kept tab's measure cache warm (O(1) when constraints match) so returning to a
+        // tab never triggers a full double-pass lookahead re-measure on Frame 0, while only placing
+        // the visible/sliding tabs so hidden tabs draw nothing, take no touches and stay out of a11y.
+        val measured = measurables.map { it.measure(constraints) }
         layout(constraints.maxWidth, constraints.maxHeight) {
-            placed.forEach { (index, placeable) ->
-                // Moved as it is drawn, frame by frame, with nothing laid out again.
-                placeable.placeWithLayer(0, 0) { translationX = slide.offset(routes[index], size.width) }
+            routes.forEachIndexed { index, route ->
+                if (route == shown || route == slide.from || route == slide.to) {
+                    // Moved as it is drawn, frame by frame, with nothing laid out again.
+                    measured[index].placeWithLayer(0, 0) { translationX = slide.offset(route, size.width) }
+                }
             }
         }
     }

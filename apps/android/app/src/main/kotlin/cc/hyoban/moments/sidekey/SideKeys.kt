@@ -125,7 +125,7 @@ internal object SideKeys {
     }
 
     fun initialize(base: Context, container: PhoneContainer) {
-        if (::app.isInitialized) return
+        if (!supported || ::app.isInitialized) return
         app = base.applicationContext
         scope = CoroutineScope(container.scope.coroutineContext + SupervisorJob(container.scope.coroutineContext.job))
         prefs = app.getSharedPreferences("side-key", Context.MODE_PRIVATE)

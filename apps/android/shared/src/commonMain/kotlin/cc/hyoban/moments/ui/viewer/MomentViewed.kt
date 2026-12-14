@@ -1,5 +1,8 @@
 package cc.hyoban.moments.ui.viewer
 
+import coil3.request.CachePolicy
+import coil3.size.Precision
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -95,9 +98,11 @@ class MomentViewed(
         val url = container.mediaUrls.still(media, if (whole) screen * WHOLE else screen)
         var attempt by remember(media.uid) { mutableIntStateOf(0) }
         var failing by remember(media.uid) { mutableStateOf(false) }
-        val request = remember(url, attempt) {
+        val request = remember(url, attempt, whole) {
             url?.let {
                 ImageRequest.Builder(context).data(it).memoryCacheKey(it)
+                    // Avoid stuffing a 12-48 MP zoomed original into Coil's memory cache.
+                    .apply { if (whole) memoryCachePolicy(CachePolicy.DISABLED) }
                     .listener(onError = { _, _ -> failing = true }, onSuccess = { _, _ -> failing = false })
                     .build()
             }
@@ -141,7 +146,14 @@ class MomentViewed(
             reading.scope.launch { nas?.linkedAhead(link) }
         } else {
             container.mediaUrls.still(media, reading.screen)?.let { url ->
-                SingletonImageLoader.get(reading.context).enqueue(ImageRequest.Builder(reading.context).data(url).memoryCacheKey(url).build())
+                SingletonImageLoader.get(reading.context).enqueue(
+                    ImageRequest.Builder(reading.context)
+                        .data(url)
+                        .memoryCacheKey(url)
+                        .size(reading.screen.coerceAtLeast(1), reading.screen.coerceAtLeast(1))
+                        .precision(Precision.INEXACT)
+                        .build(),
+                )
             }
         }
     }

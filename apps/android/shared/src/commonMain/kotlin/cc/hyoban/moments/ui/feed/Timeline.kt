@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.design.AppTheme
+import cc.hyoban.moments.ui.design.ShapePressIndication
 import cc.hyoban.moments.ui.design.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,7 +28,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,7 +51,6 @@ import cc.hyoban.moments.ui.format.formatTime
 import cc.hyoban.moments.ui.format.daysBetween
 import cc.hyoban.moments.ui.format.formatDate
 import java.time.LocalDate
-import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -167,8 +167,7 @@ fun PageRow(
     Row(
         modifier
             .bleed(Space.s)
-            .clip(AppTheme.shapes.medium)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(interactionSource = null, indication = ShapePressIndication(AppTheme.shapes.medium), onClick = onClick) else Modifier)
             .heightIn(min = 48.dp)
             .padding(horizontal = Space.s, vertical = Space.s),
         verticalAlignment = Alignment.CenterVertically,
@@ -201,8 +200,16 @@ fun PageRow(
 }
 
 /** When an ISO date and time was, in epoch milliseconds; one written without an offset is read in this device's zone. */
-internal fun instantOf(at: String): Long? = runCatching { OffsetDateTime.parse(at).toInstant().toEpochMilli() }.getOrNull()
-    ?: runCatching { LocalDateTime.parse(at).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }.getOrNull()
+internal fun instantOf(at: String): Long? {
+    if (at.length <= 10) return null
+    val hasOffset = at.endsWith('Z') || at.endsWith('z') ||
+        (at.length > 16 && (at.indexOf('+', 10) > 0 || at.indexOf('-', 10) > 0))
+    return if (hasOffset) {
+        runCatching { OffsetDateTime.parse(at).toInstant().toEpochMilli() }.getOrNull()
+    } else {
+        runCatching { LocalDateTime.parse(at).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }.getOrNull()
+    }
+}
 
 /** Out past its edges by [by] each side, so a list row's own inset lines its content up with what is around it. */
 private fun Modifier.bleed(by: Dp): Modifier = layout { measurable, constraints ->
@@ -221,8 +228,7 @@ fun TripBanner(trip: TripRecord, count: Int, onClick: () -> Unit, modifier: Modi
     Row(
         modifier
             .fillMaxWidth()
-            .clip(AppTheme.shapes.medium)
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = null, indication = ShapePressIndication(AppTheme.shapes.medium), onClick = onClick)
             .padding(vertical = Space.m)
             .testTag("trip_${trip.id}"),
         verticalAlignment = Alignment.CenterVertically,
@@ -316,25 +322,29 @@ class DayTrack(
         /** [points] of one day, oldest first, thinned to about [budget] samples, every break and each stretch's ends kept. */
         fun of(points: List<TrackPoint>, budget: Int = 600): DayTrack? {
             if (points.size < 2) return null
-            val stride = maxOf(1, ceil(points.size.toDouble() / budget).toInt())
-            val kept = ArrayList<Int>()
+            val n = points.size
+            val stride = maxOf(1, ceil(n.toDouble() / budget).toInt())
+            val kept = ArrayList<Int>(minOf(n, budget + 32))
             var metres = 0.0
             var moving = 0L
-            val metresAt = DoubleArray(points.size)
-            val movingAt = LongArray(points.size)
-            val joinedAt = BooleanArray(points.size)
-            points.forEachIndexed { index, point ->
-                val prev = points.getOrNull(index - 1)
-                val linked = prev != null && connected(prev, point)
+            val metresAt = DoubleArray(n)
+            val movingAt = LongArray(n)
+            val joinedAt = BooleanArray(n)
+            // Compute each edge's connectivity once instead of twice per consecutive pair.
+            for (i in 1 until n) {
+                joinedAt[i] = connected(points[i - 1], points[i])
+            }
+            for (index in 0 until n) {
+                val linked = joinedAt[index]
                 if (linked) {
-                    metres += distanceMetres(prev!!, point)
+                    val prev = points[index - 1]
+                    val point = points[index]
+                    metres += distanceMetres(prev, point)
                     moving += point.time - prev.time
                 }
                 metresAt[index] = metres
                 movingAt[index] = moving
-                joinedAt[index] = linked
-                val next = points.getOrNull(index + 1)
-                val ends = !linked || next == null || !connected(point, next)
+                val ends = !linked || index == n - 1 || !joinedAt[index + 1]
                 if (ends || index % stride == 0) kept += index
             }
             if (metres < MIN_TRACK_METRES) return null
@@ -487,7 +497,7 @@ fun rememberTimelineTracks(container: AppContainer): TimelineTracks {
 }
 
 /** How many of the newest days with footprints are read before the timeline first shows. */
-private const val PRELOADED_DAYS = 7
+private const val PRELOADED_DAYS = 2
 
 /** A piece of a day's footprints as a row between its records: the line itself where a bill's icon goes, when it set off, how far it went and for how long it moved; tapped for the day. */
 @Composable
@@ -516,31 +526,49 @@ fun trackTime(piece: TrackPiece): String =
 /** The day's line, where a bill's icon goes, drawn in an icon's stroke. */
 @Composable
 fun TrackGlyph(stretches: List<List<Pair<Double, Double>>>, modifier: Modifier, color: Color) {
-    Canvas(modifier) {
-        val all = stretches.flatten()
-        // Longitude shrunk by the latitude, so the line keeps the shape it has on a map.
-        val scaleX = cos(Math.toRadians(all.sumOf { it.second } / all.size))
-        val minX = all.minOf { it.first } * scaleX
-        val maxX = all.maxOf { it.first } * scaleX
-        val minY = all.minOf { it.second }
-        val maxY = all.maxOf { it.second }
-        val stroke = 2.dp.toPx()
-        val box = size.minDimension - stroke
-        val span = maxOf(maxX - minX, maxY - minY).takeIf { it > 0 } ?: 1.0
-        val offsetX = (size.width - (maxX - minX) / span * box) / 2
-        val offsetY = (size.height - (maxY - minY) / span * box) / 2
-        stretches.forEach { stretch ->
-            val path = Path()
-            stretch.forEachIndexed { index, (lon, lat) ->
-                val x = (offsetX + (lon * scaleX - minX) / span * box).toFloat()
-                val y = (offsetY + (maxY - lat) / span * box).toFloat()
-                if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    Box(
+        modifier.drawWithCache {
+            var count = 0
+            var latSum = 0.0
+            var minY = Double.POSITIVE_INFINITY
+            var maxY = Double.NEGATIVE_INFINITY
+            for (stretch in stretches) {
+                for ((_, lat) in stretch) {
+                    count++
+                    latSum += lat
+                    if (lat < minY) minY = lat
+                    if (lat > maxY) maxY = lat
+                }
             }
-            drawPath(
-                path,
-                color,
-                style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round),
-            )
-        }
-    }
+            if (count == 0) return@drawWithCache onDrawBehind { }
+            // Longitude shrunk by the latitude, so the line keeps the shape it has on a map.
+            val scaleX = cos(Math.toRadians(latSum / count))
+            var minX = Double.POSITIVE_INFINITY
+            var maxX = Double.NEGATIVE_INFINITY
+            for (stretch in stretches) {
+                for ((lon, _) in stretch) {
+                    val x = lon * scaleX
+                    if (x < minX) minX = x
+                    if (x > maxX) maxX = x
+                }
+            }
+            val strokePx = 2.dp.toPx()
+            val box = size.minDimension - strokePx
+            val span = maxOf(maxX - minX, maxY - minY).takeIf { it > 0 } ?: 1.0
+            val offsetX = (size.width - (maxX - minX) / span * box) / 2
+            val offsetY = (size.height - (maxY - minY) / span * box) / 2
+            val path = Path()
+            for (stretch in stretches) {
+                stretch.forEachIndexed { index, (lon, lat) ->
+                    val x = (offsetX + (lon * scaleX - minX) / span * box).toFloat()
+                    val y = (offsetY + (maxY - lat) / span * box).toFloat()
+                    if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+            }
+            val style = Stroke(strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            onDrawBehind {
+                drawPath(path, color, style = style)
+            }
+        },
+    )
 }

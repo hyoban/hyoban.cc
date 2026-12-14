@@ -1,5 +1,7 @@
 package cc.hyoban.moments.ui.footprints
 
+import androidx.compose.runtime.remember
+
 import cc.hyoban.moments.plugins.footprints
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -64,9 +66,20 @@ fun FootprintDaysScreen(container: AppContainer, subtitle: String?, onDay: (Stri
             }
             return@SubPage
         }
-        // How far each day went, worked out once for the summary at the top.
-        val distances by produceState(emptyMap<String, Double>(), days, revision) {
-            value = withContext(Dispatchers.IO) { days.associateWith { dayDistance(container, it) } }
+        // Retain computed past days across live GPS revision ticks; only recompute today + unread days.
+        val cache = remember { LinkedHashMap<String, Double>() }
+        val distances by produceState(initialValue = cache.toMap(), key1 = days, key2 = revision) {
+            val today = LocalDate.now().toString()
+            val pending = days.filter { it == today || it !in cache }
+            if (pending.isEmpty()) {
+                value = cache.toMap()
+                return@produceState
+            }
+            for (batch in pending.chunked(12)) {
+                val read = withContext(Dispatchers.IO) { batch.associateWith { dayDistance(container, it) } }
+                cache.putAll(read)
+                value = cache.toMap()
+            }
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = LocalTopClearance.current, bottom = Space.xl)) {
             item(key = "summary") { Summary(distances) }

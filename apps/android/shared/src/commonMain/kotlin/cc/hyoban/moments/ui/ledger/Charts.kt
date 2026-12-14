@@ -176,16 +176,15 @@ private fun Axis(labels: List<String>, count: Int) {
 }
 
 /** A bar between [top] and [bottom], its data end rounded, at the bottom when it [falls], and square on the baseline. */
-private fun DrawScope.bar(color: Color, left: Float, top: Float, width: Float, bottom: Float, round: Boolean, falls: Boolean = false) {
+private fun DrawScope.bar(color: Color, left: Float, top: Float, width: Float, bottom: Float, round: Boolean, falls: Boolean = false, scratch: Path = Path()) {
     if (bottom - top <= 0f) return
     val corner = CornerRadius(if (round) min(4.dp.toPx(), min(width / 2, bottom - top)) else 0f)
-    val path = Path().apply {
-        addRoundRect(
-            if (falls) RoundRect(left, top, left + width, bottom, bottomLeftCornerRadius = corner, bottomRightCornerRadius = corner)
-            else RoundRect(left, top, left + width, bottom, topLeftCornerRadius = corner, topRightCornerRadius = corner),
-        )
-    }
-    drawPath(path, color)
+    scratch.rewind()
+    scratch.addRoundRect(
+        if (falls) RoundRect(left, top, left + width, bottom, bottomLeftCornerRadius = corner, bottomRightCornerRadius = corner)
+        else RoundRect(left, top, left + width, bottom, topLeftCornerRadius = corner, topRightCornerRadius = corner),
+    )
+    drawPath(scratch, color)
 }
 
 /**
@@ -211,9 +210,12 @@ fun BarChart(
     val select by rememberUpdatedState(onSelect)
     val picked by rememberUpdatedState(selected)
     val haptics = rememberHaptics()
-    val max = (if (stacked) (0 until count).maxOf { i -> series.sumOf { it[i].coerceAtLeast(0) } } else series.maxOf { s -> s.maxOf { it } }).coerceAtLeast(1)
-    // More back than spent, a refund's, falls below the baseline rather than vanishing.
-    val min = if (stacked) 0 else series.minOf { s -> s.minOf { it } }.coerceAtMost(0)
+    val barPath = remember { Path() }
+    val (max, min) = remember(series, stacked, count) {
+        val hi = (if (stacked) (0 until count).maxOf { i -> series.sumOf { it[i].coerceAtLeast(0) } } else series.maxOf { s -> s.maxOf { it } }).coerceAtLeast(1)
+        val lo = if (stacked) 0 else series.minOf { s -> s.minOf { it } }.coerceAtMost(0)
+        hi to lo
+    }
     Column(modifier) {
         Canvas(
             Modifier.fillMaxWidth().height(height)
@@ -242,15 +244,15 @@ fun BarChart(
                         val value = values[i].coerceAtLeast(0)
                         if (value == 0L) return@forEachIndexed
                         val h = value * scale * reveal.value
-                        bar(colors[s].copy(alpha = alpha), left, top - h + if (s == last) 0f else gap, width, top, s == last)
+                        bar(colors[s].copy(alpha = alpha), left, top - h + if (s == last) 0f else gap, width, top, s == last, scratch = barPath)
                         top -= h
                     }
                 } else {
                     series.forEachIndexed { s, values ->
                         val h = values[i] * scale * reveal.value
                         val x = left + s * (width + gap)
-                        if (h >= 0) bar(colors[s].copy(alpha = alpha), x, bottom - h, width, bottom, true)
-                        else bar(colors[s].copy(alpha = alpha), x, bottom, width, bottom - h, true, falls = true)
+                        if (h >= 0) bar(colors[s].copy(alpha = alpha), x, bottom - h, width, bottom, true, scratch = barPath)
+                        else bar(colors[s].copy(alpha = alpha), x, bottom, width, bottom - h, true, falls = true, scratch = barPath)
                     }
                 }
             }
@@ -285,10 +287,14 @@ fun LineChart(
     val select by rememberUpdatedState(onSelect)
     val picked by rememberUpdatedState(selected)
     val haptics = rememberHaptics()
-    val values = lines.flatten()
-    val top = values.max().coerceAtLeast(if (zeroBased) 1 else values.max())
-    val low = if (zeroBased) min(0, values.min()) else values.min()
-    val span = (top - low).coerceAtLeast(1).toFloat()
+    val (low, span) = remember(lines, zeroBased) {
+        val values = lines.flatten()
+        val hi = values.max().coerceAtLeast(if (zeroBased) 1 else values.max())
+        val lo = if (zeroBased) min(0, values.min()) else values.min()
+        lo to (hi - lo).coerceAtLeast(1).toFloat()
+    }
+    val linePath = remember { Path() }
+    val washPath = remember { Path() }
     Column(modifier) {
         Canvas(
             Modifier.fillMaxWidth().height(120.dp)
@@ -312,20 +318,18 @@ fun LineChart(
                 lines.indices.reversed().forEach { index ->
                     val line = lines[index]
                     if (line.isEmpty()) return@forEach
-                    val path = Path().apply {
-                        moveTo(x(0), y(line[0]))
-                        for (i in 1 until line.size) lineTo(x(i), y(line[i]))
-                    }
+                    linePath.rewind()
+                    linePath.moveTo(x(0), y(line[0]))
+                    for (i in 1 until line.size) linePath.lineTo(x(i), y(line[i]))
                     if (area && index == 0) {
-                        val wash = Path().apply {
-                            addPath(path)
-                            lineTo(x(line.size - 1), size.height)
-                            lineTo(x(0), size.height)
-                            close()
-                        }
-                        drawPath(wash, colors[0].copy(alpha = 0.1f))
+                        washPath.rewind()
+                        washPath.addPath(linePath)
+                        washPath.lineTo(x(line.size - 1), size.height)
+                        washPath.lineTo(x(0), size.height)
+                        washPath.close()
+                        drawPath(washPath, colors[0].copy(alpha = 0.1f))
                     }
-                    drawPath(path, colors[index], style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    drawPath(linePath, colors[index], style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                 }
             }
             val mark = picked ?: lines[0].lastIndex.takeIf { it >= 0 && reveal.value == 1f }
@@ -445,12 +449,13 @@ fun MonthHeatmap(month: LocalDate, byDay: Map<LocalDate, Long>, currency: String
                             val cents = byDay[date] ?: 0
                             val step = level(cents)
                             val description = listOfNotNull(formatDate(date.toString(), today = date), moneyOrNull(cents, currency)).joinToString(" ")
-                            val cell = Modifier.fillMaxSize().clip(AppTheme.shapes.medium)
+                            val cellShape = AppTheme.shapes.medium
                             Box(
                                 if (step == 0) {
-                                    cell.clearAndSetSemantics { contentDescription = description }
+                                    Modifier.fillMaxSize().clearAndSetSemantics { contentDescription = description }
                                 } else {
-                                    cell.background(primary.copy(alpha = LEVEL_ALPHA[step]))
+                                    Modifier.fillMaxSize()
+                                        .background(primary.copy(alpha = LEVEL_ALPHA[step]), cellShape)
                                         .clickable { onDay(date) }
                                         .clearAndSetSemantics {
                                             contentDescription = description
@@ -494,7 +499,19 @@ fun YearHeatmap(year: Int, byDay: Map<LocalDate, Long>, selected: LocalDate?, on
     val labelColor = tokens.tx2
     val measurer = rememberTextMeasurer()
     val labelStyle = AppTheme.typography.caption
-    val level = remember(byDay) { levelsOf(byDay.filterKeys { it.year == year }.values) }
+    val level = remember(year, byDay) { levelsOf(byDay.filterKeys { it.year == year }.values) }
+    // Precompute month lengths, per-day steps, and the 4 quarter labels outside the Canvas draw loop.
+    val monthLengths = remember(year) { IntArray(12) { YearMonth.of(year, it + 1).lengthOfMonth() } }
+    val steps = remember(year, byDay, level) {
+        Array(12) { m ->
+            val ym = YearMonth.of(year, m + 1)
+            IntArray(ym.lengthOfMonth()) { d -> level(byDay[ym.atDay(d + 1)] ?: 0) }
+        }
+    }
+    val quarterLabels = remember(labelStyle, labelColor) {
+        val style = labelStyle.copy(color = labelColor)
+        listOf(1, 4, 7, 10).map { m -> m to measurer.measure("$m", style) }
+    }
     val select by rememberUpdatedState(onSelect)
     val picked by rememberUpdatedState(selected)
     val haptics = rememberHaptics()
@@ -520,19 +537,21 @@ fun YearHeatmap(year: Int, byDay: Map<LocalDate, Long>, selected: LocalDate?, on
         val cellHeight = size.height / 12f
         val gap = 2.dp.toPx()
         val radius = CornerRadius(2.dp.toPx())
-        for (month in 1..12) {
-            val ym = YearMonth.of(year, month)
-            if (month % 3 == 1) {
-                val text = measurer.measure("$month", labelStyle.copy(color = labelColor))
-                drawText(text, topLeft = Offset(0f, (month - 1) * cellHeight + (cellHeight - text.size.height) / 2))
-            }
-            for (day in 1..ym.lengthOfMonth()) {
-                val date = ym.atDay(day)
-                val step = level(byDay[date] ?: 0)
-                val topLeft = Offset(left + (day - 1) * cellWidth + gap / 2, (month - 1) * cellHeight + gap / 2)
-                val cell = Size(cellWidth - gap, cellHeight - gap)
+        val cell = Size(cellWidth - gap, cellHeight - gap)
+        val pickedStroke = Stroke(1.5.dp.toPx())
+        val pickedMonth = if (picked?.year == year) picked!!.monthValue - 1 else -1
+        val pickedDay = if (pickedMonth >= 0) picked!!.dayOfMonth - 1 else -1
+        for ((month, text) in quarterLabels) {
+            drawText(text, topLeft = Offset(0f, (month - 1) * cellHeight + (cellHeight - text.size.height) / 2))
+        }
+        for (m in 0 until 12) {
+            val rowSteps = steps[m]
+            val y = m * cellHeight + gap / 2
+            for (d in 0 until monthLengths[m]) {
+                val step = rowSteps[d]
+                val topLeft = Offset(left + d * cellWidth + gap / 2, y)
                 drawRoundRect(if (step == 0) empty else primary.copy(alpha = LEVEL_ALPHA[step]), topLeft, cell, radius)
-                if (date == picked) drawRoundRect(ink, topLeft, cell, radius, style = Stroke(1.5.dp.toPx()))
+                if (m == pickedMonth && d == pickedDay) drawRoundRect(ink, topLeft, cell, radius, style = pickedStroke)
             }
         }
     }

@@ -78,8 +78,8 @@ class PlanChats(private val file: File, private val scope: CoroutineScope) {
         writing = scope.launch {
             delay(SETTLE_MS)
             val all = synchronized(open) { kept().toMutableMap().apply { open.forEach { (trip, chat) -> put(trip, chatJson(chat)) } } }
-            val text = JsonObject(all).toString()
             withContext(Dispatchers.IO) {
+                val text = JsonObject(all).toString()
                 file.parentFile?.mkdirs()
                 val temporary = File(file.parentFile, "${file.name}.tmp")
                 temporary.writeText(text)

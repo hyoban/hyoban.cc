@@ -10,10 +10,9 @@ import java.io.File
  * disk, originals and live clips brought down, and the rest worth keeping ([keptData]).
  */
 internal class NasCache(cacheDir: File) {
-    /** The thumbnails read lately, the least lately used going first past [THUMBS]. */
-    private val thumbs = object : LinkedHashMap<String, ImageBitmap>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>) = size > THUMBS
-    }
+    /** The thumbnails read lately, byte-bounded to [MAX_THUMB_BYTES] so large 1440px stills can't bloat RAM. */
+    private val thumbs = LinkedHashMap<String, ImageBitmap>(64, 0.75f, true)
+    private var thumbBytes = 0L
 
     /** Thumbnails kept on disk, from one visit to the next. */
     val keptThumbs = MediaCache.nas(cacheDir, originals = false)
@@ -25,11 +24,24 @@ internal class NasCache(cacheDir: File) {
     fun thumb(key: String): ImageBitmap? = synchronized(thumbs) { thumbs[key] }
 
     fun keepThumb(key: String, bitmap: ImageBitmap) {
-        synchronized(thumbs) { thumbs[key] = bitmap }
+        val added = bitmap.width.toLong() * bitmap.height * 4L
+        synchronized(thumbs) {
+            thumbs.put(key, bitmap)?.let { old -> thumbBytes -= old.width.toLong() * old.height * 4L }
+            thumbBytes += added
+            val iter = thumbs.entries.iterator()
+            while (thumbBytes > MAX_THUMB_BYTES && iter.hasNext()) {
+                val eldest = iter.next().value
+                thumbBytes -= eldest.width.toLong() * eldest.height * 4L
+                iter.remove()
+            }
+        }
     }
 
     fun clearThumbs() {
-        synchronized(thumbs) { thumbs.clear() }
+        synchronized(thumbs) {
+            thumbs.clear()
+            thumbBytes = 0L
+        }
     }
 
     /** Originals fetched to be zoomed into, kept for adding and for the next visit. */
@@ -59,6 +71,6 @@ internal class NasCache(cacheDir: File) {
     fun fetchLockOf(key: String): Mutex? = synchronized(fetching) { fetching[key] }
 
     companion object {
-        private const val THUMBS = 400
+        private const val MAX_THUMB_BYTES = 24L * 1024 * 1024
     }
 }

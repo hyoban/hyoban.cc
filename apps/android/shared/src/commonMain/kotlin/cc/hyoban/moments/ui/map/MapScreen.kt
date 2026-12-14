@@ -1,5 +1,7 @@
 package cc.hyoban.moments.ui.map
 
+import cc.hyoban.moments.data.trips.tripOf
+
 import cc.hyoban.moments.data.trips.momentsOf
 import cc.hyoban.moments.data.trips.isInTrip
 import cc.hyoban.moments.data.trips.epochOf
@@ -333,8 +335,10 @@ private fun MapContent(
     LaunchedEffect(settings.mapFog) {
         if (settings.mapFog) readRegions()
     }
-    val fog = remember(fogRegions, kept.fogPlaces) {
-        fogRegions?.let { regions ->
+    val fog by produceState<FogOfWar?>(null, fogRegions, kept.fogPlaces, settings.mapFog) {
+        if (!settings.mapFog) return@produceState
+        val regions = fogRegions ?: return@produceState
+        value = withContext(Dispatchers.Default) {
             buildFogOfWar(regions, kept.fogPlaces.map { it.place.longitude to it.place.latitude }, kept.fogPlaces.map { it.count })
         }
     }
@@ -743,14 +747,16 @@ private fun PlaceSheet(
                 modifier = Modifier.testTag("navigate"),
             )
         }
+        // Its Moments and the modules' stops (its check-ins) as one, newest first, each its own row.
+        val records = remember(here, stops) {
+            (here.map { epochOf(it.occurredAt) to (it as Any) } + stops.map { epochOf(it.at) to (it as Any) })
+                .sortedByDescending { it.first }.map { it.second }
+        }
         LazyColumn(
             Modifier.weight(1f),
             contentPadding = PaddingValues(top = Space.l, bottom = Space.l + bottom),
         ) {
-            // Its Moments and the modules' stops (its check-ins) as one, newest first, each its own row.
-            val records = (here.map { epochOf(it.occurredAt) to (it as Any) } + stops.map { epochOf(it.at) to (it as Any) })
-                .sortedByDescending { it.first }.map { it.second }
-            items(records, key = { (it as? MomentRecord)?.uid ?: (it as MapStop).key }) { record ->
+            items(records, key = { (it as? MomentRecord)?.uid ?: (it as MapStop).key }, contentType = { it::class }) { record ->
                 if (record is MapStop) {
                     record.Row(Modifier.padding(horizontal = Space.gutter))
                     return@items
@@ -890,14 +896,32 @@ private fun TripsSheet(
                 }
             }
         }
+        val sortedTrips = remember(trips) { trips.sortedByDescending { it.start } }
+        val tripCovers = remember(sortedTrips, moments) {
+            val byUid = moments.associateBy { it.uid }
+            val byTrip = HashMap<String, MomentMedia>(sortedTrips.size)
+            for (trip in sortedTrips) {
+                val explicit = trip.covers.firstNotNullOfOrNull { cover ->
+                    byUid[cover.moment]?.media?.firstOrNull { it.uid == cover.media }
+                }
+                if (explicit != null) byTrip[trip.id] = explicit
+            }
+            if (byTrip.size < sortedTrips.size) {
+                for (moment in moments) {
+                    val media = moment.media.firstOrNull { it.utility != true } ?: continue
+                    val tid = tripOf(moment, sortedTrips)?.id ?: continue
+                    if (tid !in byTrip) byTrip[tid] = media
+                }
+            }
+            byTrip
+        }
         LazyColumn(
             Modifier.weight(1f).graphicsLayer { alpha = shown() },
             contentPadding = PaddingValues(top = Space.xs, bottom = Space.l + bottom),
         ) {
-            items(trips.sortedByDescending { it.start }, key = { it.id }) { trip ->
-                val covers = remember(trip, moments) { coversOf(trip, moments, trips, limit = 1) }
+            items(sortedTrips, key = { it.id }, contentType = { "trip" }) { trip ->
                 TripRow(
-                    trip, covers.firstOrNull(), tripColor(trip, colors), kilometres[trip.id], urls,
+                    trip, tripCovers[trip.id], tripColor(trip, colors), kilometres[trip.id], urls,
                     coverSize = if (inCard) 56 else 64,
                     modifier = Modifier.fillMaxWidth().clickable(enabled = open) { onTrip(trip.id) }
                         .padding(horizontal = if (inCard) Space.m else Space.gutter, vertical = Space.s).testTag("trip_${trip.id}"),
@@ -906,10 +930,10 @@ private fun TripsSheet(
             // Below the trips, after a hairline when there are any; added below them as they're
             // worked out, so the list keeps its place.
             if (suggestions.isNotEmpty()) {
-                if (trips.isNotEmpty()) item(key = "suggested_rule") {
+                if (trips.isNotEmpty()) item(key = "suggested_rule", contentType = "divider") {
                     Box(Modifier.padding(horizontal = if (inCard) Space.m else Space.gutter, vertical = Space.s).fillMaxWidth().height(1.dp).background(dividerColor()))
                 }
-                item(key = "suggested") {
+                item(key = "suggested", contentType = "header") {
                     Column(
                         Modifier.fillMaxWidth().padding(horizontal = if (inCard) Space.l else Space.gutter).padding(top = Space.s, bottom = Space.xs),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -917,7 +941,7 @@ private fun TripsSheet(
                         Text(stringResource(Res.string.trips_suggested), style = AppTheme.typography.label, color = tokens.tx2, modifier = Modifier.semantics { heading() })
                     }
                 }
-                items(suggestions, key = { "suggested_${it.key}" }) { suggestion ->
+                items(suggestions, key = { "suggested_${it.key}" }, contentType = { "suggestion" }) { suggestion ->
                     SuggestionRow(
                         suggestion,
                         coverSize = if (inCard) 56 else 64,

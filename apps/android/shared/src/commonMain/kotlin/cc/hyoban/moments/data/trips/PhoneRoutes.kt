@@ -211,19 +211,28 @@ class PhoneRoutes(
         _lines.value = kept
     }
 
-    /** Routes the legs not kept yet, one at a time, keeping each as it comes. */
+    /** Routes the legs not kept yet, one at a time, batching disk saves instead of rewriting per leg. */
     suspend fun fill(legs: Collection<LegRequest>) = filling.withLock {
-        for (leg in legs.distinctBy { it.key }) {
-            if (leg.key in _lines.value && leg.key !in coarse) continue
-            val line = try {
-                route(leg) ?: emptyList()
-            } catch (_: IOException) {
-                continue
+        var unsaved = 0
+        try {
+            for (leg in legs.distinctBy { it.key }) {
+                if (leg.key in _lines.value && leg.key !in coarse) continue
+                val line = try {
+                    route(leg) ?: emptyList()
+                } catch (_: IOException) {
+                    continue
+                }
+                _lines.value = _lines.value + (leg.key to line)
+                coarse = coarse - leg.key
+                unsaved++
+                if (unsaved >= 5) {
+                    save()
+                    unsaved = 0
+                }
+                delay(pause)
             }
-            _lines.value = _lines.value + (leg.key to line)
-            coarse = coarse - leg.key
-            save()
-            delay(pause)
+        } finally {
+            if (unsaved > 0) save()
         }
     }
 

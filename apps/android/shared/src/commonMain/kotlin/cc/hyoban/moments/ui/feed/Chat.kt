@@ -2,7 +2,6 @@ package cc.hyoban.moments.ui.feed
 
 import cc.hyoban.moments.res.*
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -31,13 +30,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.geometry.Size
 import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.ui.design.AppIcons
+import cc.hyoban.moments.ui.design.ShapePressIndication
+import cc.hyoban.moments.ui.design.strokeOutline
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.design.Text
@@ -188,14 +188,14 @@ data class PlannedBubbleShape(private val joinedAbove: Boolean, private val join
 }
 
 /** A hairline of [color], dashed, along [shape]'s outline: what a planned bubble has for its fill. */
-fun Modifier.dashedOutline(shape: Shape, color: Color): Modifier = drawBehind {
+fun Modifier.dashedOutline(shape: Shape, color: Color): Modifier = drawWithCache {
     val width = 1.dp.toPx()
     val dash = 4.dp.toPx()
-    drawOutline(
-        shape.createOutline(size, layoutDirection, this),
-        color,
-        style = Stroke(width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash / 1.5f))),
-    )
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val style = Stroke(width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash / 1.5f)))
+    onDrawBehind {
+        drawOutline(outline, color, style = style)
+    }
 }
 
 /** The corners of a sent bubble's body, inside its tail's strip: what its photos and its press are clipped to. */
@@ -267,7 +267,7 @@ fun DateCapsule(day: String, onClick: (() -> Unit)?, modifier: Modifier = Modifi
         Box(
             Modifier
                 .heightIn(min = 48.dp)
-                .then(if (onClick != null) Modifier.clip(AppTheme.shapes.medium).clickable(onClickLabel = stringResource(Res.string.label_whole_day), onClick = onClick) else Modifier)
+                .then(if (onClick != null) Modifier.clickable(interactionSource = null, indication = ShapePressIndication(AppTheme.shapes.medium), onClickLabel = stringResource(Res.string.label_whole_day), onClick = onClick) else Modifier)
                 .semantics(mergeDescendants = true) {
                     heading()
                     contentDescription = listOfNotNull(note, formatDay(day), description.takeIf { it.isNotBlank() }).joinToString(" ")
@@ -311,13 +311,12 @@ fun RecordsBubble(
         // As wide as three quarters of the column, or the whole of it with the font set large;
         // a single record only as wide as it needs. Never wider than 420 on a wide screen. The
         // tail's strip comes on top, at the left.
-        val shape = BubbleShape(sent = false, joinedAbove = false, joinedBelow = false)
+        val shape = remember { BubbleShape(sent = false, joinedAbove = false, joinedBelow = false) }
         Column(
             Modifier
                 .bubbleWidth(fill = !single) { column -> minOf(if (large) column - TAIL else column * 0.86f, 420.dp) }
-                .clip(shape)
-                .border(cardBorder(), shape)
-                .then(if (open != null) Modifier.clickable(onClick = open) else Modifier)
+                .strokeOutline(cardBorder(), shape)
+                .then(if (open != null) Modifier.clickable(interactionSource = null, indication = ShapePressIndication(shape), onClick = open) else Modifier)
                 .padding(start = TAIL)
                 .padding(horizontal = Space.m, vertical = Space.xs)
                 .testTag("records_${lines.first().key}"),
@@ -464,12 +463,11 @@ fun WayRow(
 @Composable
 fun WayBubble(modifier: Modifier = Modifier, row: @Composable () -> Unit) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopStart) {
-        val shape = BubbleShape(sent = false, joinedAbove = false, joinedBelow = false)
+        val shape = remember { BubbleShape(sent = false, joinedAbove = false, joinedBelow = false) }
         Column(
             Modifier
                 .bubbleWidth(fill = false) { column -> minOf(column * 0.86f, 420.dp) }
-                .clip(shape)
-                .border(cardBorder(), shape)
+                .strokeOutline(cardBorder(), shape)
                 .padding(start = TAIL)
                 .padding(horizontal = Space.m, vertical = Space.xs),
         ) { row() }

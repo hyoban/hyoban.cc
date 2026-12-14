@@ -194,7 +194,7 @@ abstract class AppContainer(
     val shown: StateFlow<Shown> =
         combine(repository.moments, repository.trips, snapshotFlow { settings.demo }) { moments, trips, demo ->
             shown(moments, trips, demo, repository::isTripPrivate)
-        }.stateIn(scope, SharingStarted.Eagerly, shown(repository.moments.value, repository.trips.value, settings.demo, repository::isTripPrivate))
+        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, shown(repository.moments.value, repository.trips.value, settings.demo, repository::isTripPrivate))
     val shownMoments: StateFlow<List<MomentRecord>> = shown.map { it.moments }.stateIn(scope, SharingStarted.Eagerly, shown.value.moments)
     /** Of [shownMoments], those that happened (`Shown.lived`): the map and trips' pages show plans too, nothing else does. */
     val livedMoments: StateFlow<List<MomentRecord>> = shown.map { it.lived }.stateIn(scope, SharingStarted.Eagerly, shown.value.lived)
@@ -295,40 +295,53 @@ abstract class AppContainer(
         // The timeline's footprints read beside the records, so it opens with both.
         readTimelineTracks(this, scope)
         // The trips' footprints, read again as they change, while the module is on: at most
-        // every few seconds, as a recording adds to them that often.
+        // every few seconds, as a recording adds to them that often. Wait for the local copy to
+        // load first so this doesn't contend with the timeline's splash track read.
         scope.launch {
+            repository.loaded.first { it }
             val reader = FootprintRoutes(footprints)
+            var lastRevision = -1L
             @OptIn(FlowPreview::class)
             combine(
                 repository.trips,
                 footprints.revision.sample(ROUTE_SETTLE_MS),
                 snapshotFlow { settings.isOn(Module.FOOTPRINTS) },
-            ) { trips, _, on -> trips.takeIf { on } }
-                .map { trips ->
-                    if (trips == null) emptyMap()
-                    // A change while nothing is recording is an import or a deletion, which may reach any trip.
-                    else reader.routes(trips, fresh = !footprints.state().recording)
+            ) { trips, rev, on -> if (on) trips to rev else null }
+                .map { input ->
+                    if (input == null) emptyMap()
+                    else {
+                        val (trips, rev) = input
+                        val footprintsChanged = lastRevision != -1L && rev != lastRevision
+                        lastRevision = rev
+                        // Only wipe historical trip cache when footprints changed while not recording (import/delete).
+                        reader.routes(trips, fresh = footprintsChanged && !footprints.state().recording)
+                    }
                 }
                 .flowOn(Dispatchers.IO)
                 .collect { footprintRoutes.value = it }
         }
         // The legs of the trips the API hasn't routed are routed here, once they settle, and the rides no trip draws.
         scope.launch {
+            repository.loaded.first { it }
             @OptIn(FlowPreview::class)
             phoneLegs.debounce(ROUTE_SETTLE_MS).collectLatest { legs ->
                 phoneRoutes.fill(legs.values.flatten().mapNotNull { requestOf(it) })
             }
         }
         scope.launch {
+            repository.loaded.first { it }
             @OptIn(FlowPreview::class)
             looseRides.debounce(ROUTE_SETTLE_MS).collectLatest { rides ->
                 phoneRoutes.fill(rides.flatMap { it.legs }.mapNotNull { requestOf(it) })
             }
         }
         scope.launch {
-            repository.load()
-            routes.load()
-            phoneRoutes.load()
+            // Prioritize repository.load() alone so cold-start timeline gets uncontended SQLite + CPU.
+            withContext(Dispatchers.IO) { repository.load() }
+            val routesJob = async(Dispatchers.IO) { routes.load() }
+            val phoneRoutesJob = async(Dispatchers.IO) { phoneRoutes.load() }
+            routesJob.await()
+            phoneRoutesJob.await()
             refreshAll()
         }
     }

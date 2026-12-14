@@ -44,10 +44,18 @@ fun isInTrip(trip: TripRecord, at: String): Boolean {
     val day = at.take(10)
     if (day < trip.start || day > trip.end) return false
     if (at.length <= 10) return true
+    val checkStart = day == trip.start && trip.startAt != null
+    val checkEnd = day == trip.end && trip.endAt != null
+    if (!checkStart && !checkEnd) return true
     val time = runCatching { OffsetDateTime.parse(at).toInstant() }.getOrNull() ?: return true
-    val instant = { stamp: String? -> stamp?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() } }
-    instant(trip.startAt)?.let { if (day == trip.start && time < it) return false }
-    instant(trip.endAt)?.let { if (day == trip.end && time > it) return false }
+    if (checkStart) {
+        val start = runCatching { OffsetDateTime.parse(trip.startAt!!).toInstant() }.getOrNull()
+        if (start != null && time < start) return false
+    }
+    if (checkEnd) {
+        val end = runCatching { OffsetDateTime.parse(trip.endAt!!).toInstant() }.getOrNull()
+        if (end != null && time > end) return false
+    }
     return true
 }
 
@@ -106,8 +114,12 @@ fun stopsOf(trip: TripRecord, moments: List<MomentRecord>, trips: List<TripRecor
 
 /** The photos to show for a trip: its chosen covers, else its Moments' first showcase media. */
 fun coversOf(trip: TripRecord, moments: List<MomentRecord>, trips: List<TripRecord>, limit: Int = 3): List<MomentMedia> {
-    val byUid = moments.associateBy { it.uid }
-    val chosen = trip.covers.mapNotNull { cover -> byUid[cover.moment]?.media?.firstOrNull { it.uid == cover.media } }
+    val chosen = if (trip.covers.isEmpty()) {
+        emptyList()
+    } else {
+        val byUid = moments.associateBy { it.uid }
+        trip.covers.mapNotNull { cover -> byUid[cover.moment]?.media?.firstOrNull { it.uid == cover.media } }
+    }
 
     return chosen.ifEmpty { momentsOf(trip, moments, trips).mapNotNull { moment -> moment.media.firstOrNull { it.showcase } } }.take(limit)
 }

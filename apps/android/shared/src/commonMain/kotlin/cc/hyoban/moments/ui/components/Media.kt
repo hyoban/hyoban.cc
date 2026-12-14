@@ -1,5 +1,7 @@
 package cc.hyoban.moments.ui.components
 
+import coil3.request.CachePolicy
+
 import cc.hyoban.moments.res.*
 import org.jetbrains.compose.resources.StringResource
 import cc.hyoban.moments.ui.design.AppIcons
@@ -18,6 +20,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.platform.LocalWindowInfo
+import cc.hyoban.moments.ui.theme.Radius
 import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.Text
@@ -92,6 +97,9 @@ fun MediaStill(
     detail: Float = 1f,
     /** Drawn over it when it couldn't be fetched, with a way to try again; none leaves the placeholder. */
     failed: (@Composable BoxScope.(retry: () -> Unit) -> Unit)? = null,
+    /** Known pixel dimensions when available ahead of layout, avoiding BoxWithConstraints subcomposition in lists. */
+    widthHintPx: Int = 0,
+    heightHintPx: Int = 0,
 ) {
     val context = LocalPlatformContext.current
     // A new request each time it is tried again, as Coil doesn't keep a failure to give back.
@@ -105,22 +113,23 @@ fun MediaStill(
     // The placeholder is Coil's, not a fill under the still: it fades out as the still fades
     // in, so a loaded photo is painted once rather than over a colour no one sees.
     val fill = remember(placeholder) { ColorPainter(placeholder) }
+    val reduced = LocalReducedMotion.current
 
-    BoxWithConstraints(modifier) {
-        widest[0] = maxOf(widest[0], with(LocalDensity.current) { (maxWidth * detail).roundToPx() })
+    @Composable
+    fun BoxScope.StillImage(widthPx: Int, heightPx: Int) {
+        widest[0] = maxOf(widest[0], widthPx)
         val url = urls.still(media, widest[0])
-        val height = if (constraints.hasBoundedHeight) constraints.maxHeight else widest[0]
-        // A still fades in over its placeholder, unless the phone has animations removed.
-        val reduced = LocalReducedMotion.current
-        val request = remember(url, placeholderUrl, reduced, attempt) {
+        val targetW = widest[0].coerceAtLeast(1)
+        val targetH = heightPx.coerceAtLeast(1)
+        val request = remember(url, placeholderUrl, reduced, attempt, targetW, targetH, widthHintPx) {
             ImageRequest.Builder(context)
                 .data(url)
                 .memoryCacheKey(url)
                 // Its size known before it is laid out, a still already in memory draws in
                 // the first frame, which a photo opening out of its tile needs.
-                .size(widest[0].coerceAtLeast(1), height.coerceAtLeast(1))
-                .precision(Precision.INEXACT)
-                .crossfade(!reduced)
+                .size(targetW, targetH)
+                .precision(if (widthHintPx > 0) Precision.EXACT else Precision.INEXACT)
+                .crossfade(!reduced && (widthHintPx <= 0 || widthHintPx >= 240))
                 // The same file too: the copy in memory was decoded for a smaller size than this, so
                 // it is read again, and stands in meanwhile.
                 .apply { if (placeholderUrl != null) placeholderMemoryCacheKey(placeholderUrl) }
@@ -142,6 +151,18 @@ fun MediaStill(
             modifier = Modifier.fillMaxSize(),
         )
         if (failing && failed != null) failed { failing = false; attempt++ }
+    }
+
+    if (widthHintPx > 0) {
+        Box(modifier) {
+            StillImage((widthHintPx * detail).roundToInt(), if (heightHintPx > 0) heightHintPx else (widthHintPx * detail).roundToInt())
+        }
+    } else {
+        BoxWithConstraints(modifier) {
+            val w = with(LocalDensity.current) { (maxWidth * detail).roundToPx() }
+            val h = if (constraints.hasBoundedHeight) constraints.maxHeight else w
+            StillImage(w, h)
+        }
     }
 }
 
@@ -238,6 +259,8 @@ fun MediaTile(
     position: Pair<Int, Int>? = null,
     onClick: (() -> Unit)? = null,
     videoAsLabel: Boolean = false,
+    widthHintPx: Int = 0,
+    heightHintPx: Int = 0,
 ) {
     // Read as one thing to open: what it is, where it is among the rest, and what it shows,
     // rather than an unnamed button with "play" or "live" somewhere inside it.
@@ -258,7 +281,7 @@ fun MediaTile(
             },
         ),
     ) {
-        MediaStill(media, urls, Modifier.fillMaxSize())
+        MediaStill(media, urls, Modifier.fillMaxSize(), widthHintPx = widthHintPx, heightHintPx = heightHintPx)
         when (media.type) {
             MediaType.VIDEO -> if (videoAsLabel) MediaBadge(BadgeKind.Video(), Modifier.align(Alignment.BottomStart).padding(Space.s)) else PlayBadge(Modifier.align(Alignment.Center))
             MediaType.LIVE_PHOTO -> MediaBadge(BadgeKind.Live, Modifier.align(liveBadgeAlignment).padding(Space.s))
@@ -283,9 +306,22 @@ fun PlayBadge(modifier: Modifier = Modifier) {
  * them with [fill] (a map's pin) or fitted inside them, its pixels readable for drawing it again
  * elsewhere (a widget, a pin, the picker's tiles). Null when it can't be had.
  */
-suspend fun MediaUrls.readStill(context: coil3.PlatformContext, media: MomentMedia, width: Int, height: Int = width, fill: Boolean = false): coil3.Image? {
+suspend fun MediaUrls.readStill(
+    context: coil3.PlatformContext,
+    media: MomentMedia,
+    width: Int,
+    height: Int = width,
+    fill: Boolean = false,
+    cacheInMemory: Boolean = true,
+): coil3.Image? {
     val url = still(media, width) ?: return null
-    val request = ImageRequest.Builder(context).data(url).size(width, height).scale(if (fill) Scale.FILL else Scale.FIT).readable().build()
+    val request = ImageRequest.Builder(context)
+        .data(url)
+        .size(width, height)
+        .scale(if (fill) Scale.FILL else Scale.FIT)
+        .apply { if (!cacheInMemory) memoryCachePolicy(CachePolicy.DISABLED) }
+        .readable()
+        .build()
     return (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image
 }
 
@@ -348,7 +384,10 @@ fun MediaMosaic(
     onOpen: ((Int) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val tile = @Composable { index: Int, tileModifier: Modifier ->
+    val density = LocalDensity.current
+    val windowWidth = LocalWindowInfo.current.containerSize.width
+    val maxBubblePx = minOf((windowWidth * 0.88f).roundToInt(), with(density) { 420.dp.roundToPx() }).coerceAtLeast(1)
+    val tile = @Composable { index: Int, tileModifier: Modifier, widthPx: Int, heightPx: Int ->
         MediaTile(
             media[index],
             urls,
@@ -356,6 +395,8 @@ fun MediaMosaic(
             position = index to media.size,
             onClick = onOpen?.let { open -> { open(index) } },
             videoAsLabel = true,
+            widthHintPx = widthPx,
+            heightHintPx = heightPx,
         )
     }
 
@@ -363,18 +404,24 @@ fun MediaMosaic(
     val most = LocalMediaMaxHeight.current
     when (media.size) {
         0 -> Unit
-        1 -> tile(0, modifier.fillMaxWidth().aspectAtMost(shapeOf(media[0]).coerceIn(0.8f, 1.8f), most))
+        1 -> {
+            val aspect = shapeOf(media[0]).coerceIn(0.8f, 1.8f)
+            tile(0, modifier.fillMaxWidth().aspectAtMost(aspect, most), maxBubblePx, (maxBubblePx / aspect).roundToInt())
+        }
         2 -> Row(modifier.fillMaxWidth().aspectAtMost(2f, most), horizontalArrangement = Arrangement.spacedBy(GAP)) {
-            tile(0, Modifier.weight(1f).fillMaxHeight())
-            tile(1, Modifier.weight(1f).fillMaxHeight())
+            val half = (maxBubblePx / 2).coerceAtLeast(1)
+            tile(0, Modifier.weight(1f).fillMaxHeight(), half, half)
+            tile(1, Modifier.weight(1f).fillMaxHeight(), half, half)
         }
         // Three and more: one large and two beside it; past three, the last says how many more.
         else -> Row(modifier.fillMaxWidth().aspectAtMost(1.5f, most), horizontalArrangement = Arrangement.spacedBy(GAP)) {
-            tile(0, Modifier.weight(2f).fillMaxHeight())
+            val bigW = (maxBubblePx * 2 / 3).coerceAtLeast(1)
+            val smallW = (maxBubblePx / 3).coerceAtLeast(1)
+            tile(0, Modifier.weight(2f).fillMaxHeight(), bigW, bigW)
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(GAP)) {
-                tile(1, Modifier.weight(1f).fillMaxWidth())
+                tile(1, Modifier.weight(1f).fillMaxWidth(), smallW, smallW)
                 Box(Modifier.weight(1f).fillMaxWidth().clip(TILE)) {
-                    tile(2, Modifier.fillMaxSize())
+                    tile(2, Modifier.fillMaxSize(), smallW, smallW)
                     if (media.size > 3) {
                         val more = pluralStringResource(Res.plurals.media_more, media.size - 3, media.size - 3)
                         val view = stringResource(Res.string.action_view)
@@ -406,5 +453,6 @@ fun shapeOf(media: MomentMedia): Float = (media.width ?: 4).toFloat() / (media.h
 /** A small rounded still, for rows and covers. */
 @Composable
 fun Thumbnail(media: MomentMedia, urls: MediaUrls, size: Int, modifier: Modifier = Modifier) {
-    MediaStill(media, urls, modifier.size(size.dp).clip(AppTheme.shapes.medium))
+    val px = with(LocalDensity.current) { size.dp.roundToPx() }
+    MediaStill(media, urls, modifier.size(size.dp).clip(RoundedCornerShape(Radius.medium)), widthHintPx = px, heightHintPx = px)
 }

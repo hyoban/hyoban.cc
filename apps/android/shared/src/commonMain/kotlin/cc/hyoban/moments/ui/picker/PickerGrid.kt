@@ -186,7 +186,8 @@ fun Grid(
     val settleSpec = AppTheme.motionScheme.defaultSpatialSpec<Float>()
     val pinch = remember { Pinch() }
     // Taking a new count, the photos are put straight in their places rather than moved there.
-    val placement = if (pinch.relayout) null else spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)
+    val placementSpec = remember { spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold) }
+    val placement = if (pinch.relayout) null else placementSpec
     // As other gallery apps do, the grid is only scaled while the fingers are down, and takes
     // the next count (one step at most) once they lift: in the same frame it is laid out anew,
     // scrolled so the photo under the fingers stays there (at its top it stays at its top), and
@@ -252,26 +253,34 @@ fun Grid(
     val pinchModifier = remember { Modifier.pinchGesture({ onPinchStart(it) }, { onPinch(it) }, { onPinchEnd() }) }
     // Held, a photo is chosen, and dragged on, every photo from it to the one under the finger,
     // in the order the grid shows them, as the system's gallery does.
-    val flat by rememberUpdatedState(groups.flatMap { it.second })
+    val flatList = remember(groups) { groups.flatMap { it.second } }
+    val flatIndex = remember(flatList) {
+        HashMap<String, Int>(flatList.size * 2).apply {
+            flatList.forEachIndexed { idx, pick -> put(pick.key, idx) }
+        }
+    }
+    val flat by rememberUpdatedState(flatList)
+    val indexByKey by rememberUpdatedState(flatIndex)
     val hold by rememberUpdatedState(onHold)
     val holdOver by rememberUpdatedState(onHoldOver)
-    val pickAt: (Offset) -> Pick? = { at ->
+    val pickAt: (Offset) -> Int = { at ->
         state.layoutInfo.visibleItemsInfo.firstOrNull { item ->
             at.x >= item.offset.x && at.x < item.offset.x + item.size.width && at.y >= item.offset.y && at.y < item.offset.y + item.size.height
-        }?.key?.let { key -> flat.firstOrNull { it.key == key } }
+        }?.key?.let { key -> indexByKey[key] } ?: -1
     }
     val holdModifier = remember {
         var anchor = -1
         Modifier.holdGesture(
             onStart = { at ->
-                val pick = pickAt(at)?.takeIf { hold != null && byMonthNow.value.not() }
-                anchor = pick?.let { flat.indexOf(it) } ?: -1
+                val idx = if (hold != null && !byMonthNow.value) pickAt(at) else -1
+                val pick = flat.getOrNull(idx)
+                anchor = if (pick != null) idx else -1
                 if (pick != null) { haptics.lift(); hold?.invoke(pick) }
                 pick != null
             },
             onDrag = { at ->
-                val over = pickAt(at)?.let { flat.indexOf(it) }?.takeIf { it >= 0 }
-                if (over != null && anchor >= 0) holdOver?.invoke(flat.subList(minOf(anchor, over), maxOf(anchor, over) + 1))
+                val over = pickAt(at)
+                if (over >= 0 && anchor >= 0) holdOver?.invoke(flat.subList(minOf(anchor, over), maxOf(anchor, over) + 1))
             },
         )
     }
@@ -298,14 +307,14 @@ fun Grid(
             horizontalArrangement = Arrangement.spacedBy(hairline),
             verticalArrangement = Arrangement.spacedBy(hairline),
         ) {
-            if (limited != null) item(key = "limited", span = { GridItemSpan(maxLineSpan) }) { limited() }
-            if (shown.isEmpty() && empty) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+            if (limited != null) item(key = "limited", contentType = "limited", span = { GridItemSpan(maxLineSpan) }) { limited() }
+            if (shown.isEmpty() && empty) item(key = "empty", contentType = "empty", span = { GridItemSpan(maxLineSpan) }) {
                 if (emptyContent != null) emptyContent()
                 else Text(stringResource(Res.string.picker_empty), style = AppTheme.typography.body, color = tokens.tx3, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(top = Space.xl * 3))
             }
             groups.forEach { (group, picks) ->
-                item(key = "group-$group", span = { GridItemSpan(maxLineSpan) }) {
+                item(key = "group-$group", contentType = "header", span = { GridItemSpan(maxLineSpan) }) {
                     Text(
                         when (group) {
                             null -> stringResource(Res.string.camera_no_date)
@@ -317,7 +326,7 @@ fun Grid(
                         modifier = Modifier.animateItem(placementSpec = placement).padding(start = Space.gutter, top = Space.l, bottom = Space.xs),
                     )
                 }
-                items(picks, key = { it.key }) { pick ->
+                items(picks, key = { it.key }, contentType = { "pick" }) { pick ->
                     val index = order[pick.key] ?: -1
                     val thumb by rememberThumb(pick)
                     val corner = pick.badge()
@@ -327,7 +336,9 @@ fun Grid(
                     // The fill and the thumbnail drawn by the tile itself, cropped to it: one node, no
                     // layer of its own unless it is set back.
                     Box(
-                        Modifier.animateItem(placementSpec = placement).aspectRatio(1f)
+                        Modifier
+                            .then(if (placement != null) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = placement) else Modifier)
+                            .aspectRatio(1f)
                             .drawThumb(thumb, fill, if (setBack) 0.38f else 1f)
                             .then(if (index >= 0) Modifier.border(3.dp, tokens.accent) else Modifier)
                             .semantics { contentDescription = label; selected = index >= 0 }

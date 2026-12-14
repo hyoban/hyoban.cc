@@ -39,7 +39,7 @@ class TrackRefiner(private val trace: ((TrackDecision) -> Unit)? = null) {
     }
     private var anchor: TrackPoint? = null
     private var previous: TrackPoint? = null
-    private val pending = mutableListOf<TrackPoint>()
+    private val pending = ArrayDeque<TrackPoint>(MAX_PENDING + 2)
     private var part = 0L
 
     private fun report(reason: String, point: TrackPoint, vararg fields: Pair<String, Any?>) {
@@ -116,7 +116,7 @@ class TrackRefiner(private val trace: ((TrackDecision) -> Unit)? = null) {
 
         val candidate = pending.lastOrNull()
         if (candidate != null) {
-            val before = pending.getOrNull(pending.lastIndex - 1) ?: start
+            val before = if (pending.size >= 2) pending[pending.size - 2] else start
             val direct = distanceMetres(before, point)
             val via = distanceMetres(before, candidate) + distanceMetres(candidate, point)
             // A sharp return through an uncertain point is a spike, unless measured speed supports it.
@@ -127,46 +127,70 @@ class TrackRefiner(private val trace: ((TrackDecision) -> Unit)? = null) {
             val excursion = candidate.accuracy > 15 && !supported &&
                 via > max(60.0, direct * 3) && distanceMetres(before, candidate) > 2 * candidate.accuracy
             if (!plausibleMovement(before, candidate) || excursion) {
-                report("suspect_candidate", candidate, "previous_fix_ms" to before.time,
+                if (trace != null) report("suspect_candidate", candidate, "previous_fix_ms" to before.time,
                     "distance_m" to distanceMetres(before, candidate), "allowed_distance_m" to movementAllowanceMetres(before, candidate),
                     "return_distance_m" to direct, "via_distance_m" to via, "excursion" to excursion)
                 val returned = direct <= max(10.0, before.accuracy + point.accuracy)
                 if (plausibleMovement(before, point) && (excursion || returned)) {
-                    report("spike_rejected", candidate, "confirmation_fix_ms" to point.time)
-                    pending.removeAt(pending.lastIndex)
+                    if (trace != null) report("spike_rejected", candidate, "confirmation_fix_ms" to point.time)
+                    pending.removeLast()
                 } else if (plausibleMovement(candidate, point)) {
                     // Sustained relocation is a new segment, never a line across the missing path.
                     val output = restart(candidate, "confirmed_relocation")
-                    pending += point
-                    report("pending", point, "cause" to "after_relocation")
+                    pending.addLast(point)
+                    if (trace != null) report("pending", point, "cause" to "after_relocation")
                     return output
                 } else {
                     return restart(point, "unresolved_jump")
                 }
             }
         }
-        pending += point
-        val path = listOf(start) + pending
+        pending.addLast(point)
         val distance = distanceMetres(start, point)
-        val travelled = path.zipWithNext().sumOf { (a, b) -> distanceMetres(a, b) }
+        var travelled = 0.0
+        var prevPt: TrackPoint = start
+        for (i in 0 until pending.size) {
+            val cur = pending[i]
+            travelled += distanceMetres(prevPt, cur)
+            prevPt = cur
+        }
         val threshold = max(MIN_DISPLACEMENT_M, UNCERTAINTY_SCALE * sqrt(start.accuracy * start.accuracy + point.accuracy * point.accuracy))
         val moving = distance >= threshold && distance >= travelled * MIN_PATH_CONSISTENCY
-        val plausible = if (pending.size >= 2 && moving) path.zipWithNext().all { (a, b) -> plausibleMovement(a, b) } else null
-        report("window", point, "anchor_fix_ms" to start.time, "displacement_m" to distance,
+        val plausible = if (pending.size >= 2 && moving) {
+            var ok = true
+            var p: TrackPoint = start
+            for (i in 0 until pending.size) {
+                val cur = pending[i]
+                if (!plausibleMovement(p, cur)) {
+                    ok = false
+                    break
+                }
+                p = cur
+            }
+            ok
+        } else {
+            null
+        }
+        if (trace != null) report("window", point, "anchor_fix_ms" to start.time, "displacement_m" to distance,
             "threshold_m" to threshold, "path_m" to travelled, "moving" to moving,
             "plausible" to plausible, "pending_count" to pending.size)
         if (pending.size >= 2 && moving && plausible == true) {
-            val confirmed = pending.dropLast(1)
-            if (trace != null) confirmed.forEach { report("confirmed", it, "confirmation_fix_ms" to point.time) }
-            anchor = confirmed.last()
+            val confirmedCount = pending.size - 1
+            val confirmed = ArrayList<TrackPoint>(confirmedCount)
+            for (i in 0 until confirmedCount) {
+                val item = pending[i]
+                if (trace != null) report("confirmed", item, "confirmation_fix_ms" to point.time)
+                confirmed.add(displayed(item))
+            }
+            anchor = pending[confirmedCount - 1]
             pending.clear()
-            pending += point
-            return confirmed.map(::displayed)
+            pending.addLast(point)
+            return confirmed
         }
         // Bound both time and memory even when providers deliver bursts. The anchor stays put while still.
         while (pending.size > MAX_PENDING || (pending.size > 1 && point.time - pending.first().time > WINDOW_MS)) {
-            report("pending_discarded", pending.first(), "cause" to if (pending.size > MAX_PENDING) "window_capacity" else "window_expired")
-            pending.removeAt(0)
+            if (trace != null) report("pending_discarded", pending.first(), "cause" to if (pending.size > MAX_PENDING) "window_capacity" else "window_expired")
+            pending.removeFirst()
         }
         return emptyList()
     }

@@ -93,7 +93,8 @@ fun MediaViewerFrame(
     if (items.isEmpty()) return
     val device = LocalDevice.current
     val motions = remember(device, inDialog) { ViewerMotions(device, inDialog) }
-    LaunchedEffect(items.map { it.key }) { motions.keepOnly(items.mapTo(HashSet()) { it.key }) }
+    val itemKeys = remember(items) { items.map { it.key } }
+    LaunchedEffect(itemKeys) { motions.keepOnly(itemKeys.toHashSet()) }
     val shown = items[pager.currentPage.coerceIn(0, items.lastIndex)]
     val context = LocalPlatformContext.current
     val screen = LocalWindowInfo.current.containerSize.let { maxOf(it.width, it.height) }

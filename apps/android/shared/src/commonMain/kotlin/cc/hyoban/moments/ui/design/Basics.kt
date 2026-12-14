@@ -267,9 +267,9 @@ fun Modifier.softShadow(elevation: Dp, shape: Shape): Modifier =
 
 private fun Modifier.surface(shape: Shape, color: Color, border: BorderStroke?, shadow: Dp): Modifier =
     softShadow(shadow, shape)
-        .then(if (border != null) Modifier.border(border, shape) else Modifier)
         .background(color, shape)
         .clip(shape)
+        .then(if (border != null) Modifier.strokeOutline(border, shape) else Modifier)
 
 /** A card: a [Surface] whose content is a column, tapped as a whole with [onClick]. */
 @Composable

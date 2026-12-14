@@ -107,11 +107,19 @@ fun lunarDayName(day: LunarDay): String {
 @Composable
 fun OccasionsScreen(container: AppContainer, onBack: () -> Unit, open: String? = null, lunar: Lunar = ChineseLunar) {
     val entries by container.repository.entries.collectAsStateWithLifecycle()
-    val today = LocalDate.now()
-    val all = remember(entries) { Occasions.of(entries.values, today, lunar) }
+    val today = remember { LocalDate.now() }
+    val all = remember(entries, today) { Occasions.of(entries.values, today, lunar) }
     var editing by remember(open) { mutableStateOf(all.firstOrNull { it.uid == open }) }
     var adding by rememberSaveable { mutableStateOf(false) }
-    val (coming, passed) = all.partition { it.next(today, lunar) != null }
+    val (coming, passed) = remember(all, today, lunar) {
+        val up = ArrayList<Pair<Occasion, LocalDate>>()
+        val past = ArrayList<Occasion>()
+        for (o in all) {
+            val d = o.next(today, lunar)
+            if (d != null) up.add(o to d) else past.add(o)
+        }
+        up to past
+    }
     // 添加纪念日 floats over the tab (its plugin's [NewOccasion]), else stays in the bar.
     val floats = LocalTabRoot.current != null
     SubPage(
@@ -131,8 +139,7 @@ fun OccasionsScreen(container: AppContainer, onBack: () -> Unit, open: String? =
             }
             if (coming.isNotEmpty()) {
                 PageCaption(stringResource(Res.string.occasions_coming))
-                coming.forEach { occasion ->
-                    val day = occasion.next(today, lunar)!!
+                coming.forEach { (occasion, day) ->
                     OccasionRow(occasionLabel(occasion, day), occasionWhen(occasion, day, today, lunar), occasionDistance(today, day), occasion.uid) { editing = occasion }
                 }
             }

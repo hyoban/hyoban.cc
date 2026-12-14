@@ -42,9 +42,9 @@ data class LocalItem(
     val bytes: Long?,
     val width: Int?,
     val height: Int?,
+    val day: LocalDate = Instant.ofEpochMilli(taken).atZone(ZoneId.systemDefault()).toLocalDate(),
 ) {
     val key get() = "local/$id"
-    val day: LocalDate get() = Instant.ofEpochMilli(taken).atZone(ZoneId.systemDefault()).toLocalDate()
 }
 
 /** An album of the gallery: its photos' folder, as the gallery groups them. */
@@ -125,16 +125,18 @@ object LocalMedia {
         return context.contentResolver.query(uri, columns, null, null, null)?.use { c ->
             fun long(i: Int) = if (c.isNull(i)) null else c.getLong(i)
             fun int(i: Int) = if (c.isNull(i)) null else c.getInt(i).takeIf { it > 0 }
+            val zone = ZoneId.systemDefault()
             buildList(c.count) {
                 while (c.moveToNext()) {
                     val id = c.getLong(0)
                     val turned = c.getInt(11).let { it == 90 || it == 270 }
                     val w = int(9)
                     val h = int(10)
+                    val taken = long(1)?.takeIf { it > 0 } ?: ((long(2) ?: 0L) * 1000)
                     add(LocalItem(
                         id = id,
                         uri = ContentUris.withAppendedId(uri, id),
-                        taken = long(1)?.takeIf { it > 0 } ?: ((long(2) ?: 0L) * 1000),
+                        taken = taken,
                         mime = c.getString(3),
                         video = video,
                         duration = long(4),
@@ -144,10 +146,43 @@ object LocalMedia {
                         bytes = long(8),
                         width = if (turned) h else w,
                         height = if (turned) w else h,
+                        day = Instant.ofEpochMilli(taken).atZone(zone).toLocalDate(),
                     ))
                 }
             }
         }
+    }
+
+    @Volatile private var cachedAlbumSummaries: Pair<Long, List<LocalAlbum>>? = null
+
+    /**
+     * Lightweight album summary reading only BUCKET_ID + BUCKET_DISPLAY_NAME with a 30s TTL cache,
+     * so visiting 我 never allocates tens of thousands of LocalItem rows just to count hidden albums.
+     */
+    fun albumSummaries(context: Context): List<LocalAlbum> {
+        if (access(context) == GalleryAccess.NONE) return emptyList()
+        val now = System.currentTimeMillis()
+        cachedAlbumSummaries?.let { (at, list) -> if (now - at < 30_000L) return list }
+        val cols = arrayOf(MediaStore.MediaColumns.BUCKET_ID, MediaStore.MediaColumns.BUCKET_DISPLAY_NAME)
+        val counts = LinkedHashMap<Long, Pair<String, Int>>()
+        fun scan(uri: Uri) {
+            runCatching {
+                context.contentResolver.query(uri, cols, null, null, null)?.use { c ->
+                    while (c.moveToNext()) {
+                        if (c.isNull(0)) continue
+                        val id = c.getLong(0)
+                        val name = c.getString(1).orEmpty().ifEmpty { id.toString() }
+                        val prev = counts[id]
+                        counts[id] = if (prev == null) name to 1 else prev.first to (prev.second + 1)
+                    }
+                }
+            }
+        }
+        scan(images)
+        scan(videos)
+        return counts.entries.map { (id, v) -> LocalAlbum(id, v.first, v.second) }
+            .sortedByDescending { it.count }
+            .also { cachedAlbumSummaries = now to it }
     }
 
     /**

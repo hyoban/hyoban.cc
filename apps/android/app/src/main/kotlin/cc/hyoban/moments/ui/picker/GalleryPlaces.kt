@@ -2,6 +2,7 @@ package cc.hyoban.moments.ui.picker
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -10,15 +11,17 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.exifinterface.media.ExifInterface
 import cc.hyoban.moments.core.logWarning
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.io.File
-import java.time.Instant
-import java.time.ZoneId
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.coroutineScope
 
@@ -50,13 +53,23 @@ class GalleryLocations(context: Context) {
         withContext(Dispatchers.IO) {
             val known = known ?: load().also { known = it }
             val missing = items.filter { !it.video && known[it.id]?.first != (it.bytes ?: -1L) }
+            val sem = Semaphore(4)
             missing.chunked(PAGE).forEach { page ->
-                val lines = StringBuilder()
-                page.forEach { item ->
-                    val at = runCatching {
-                        context.contentResolver.openInputStream(LocalMedia.forMoment(context, item.uri))?.use { ExifInterface(it).latLong }
-                    }.onFailure { logWarning("Moments", "gallery: a photo's place not read", it) }.getOrNull()
-                        ?.takeIf { it[0] != 0.0 || it[1] != 0.0 }?.let { it[0] to it[1] }
+                val results = coroutineScope {
+                    page.map { item ->
+                        async(Dispatchers.IO) {
+                            sem.withPermit {
+                                val at = runCatching {
+                                    context.contentResolver.openInputStream(LocalMedia.forMoment(context, item.uri))?.use { ExifInterface(it).latLong }
+                                }.onFailure { logWarning("Moments", "gallery: a photo's place not read", it) }.getOrNull()
+                                    ?.takeIf { it[0] != 0.0 || it[1] != 0.0 }?.let { it[0] to it[1] }
+                                item to at
+                            }
+                        }
+                    }.awaitAll()
+                }
+                val lines = StringBuilder(results.size * 32)
+                for ((item, at) in results) {
                     known[item.id] = (item.bytes ?: -1L) to at
                     lines.append(item.id).append('\t').append(item.bytes ?: -1L).append('\t')
                         .append(at?.first ?: "").append('\t').append(at?.second ?: "").append('\n')
@@ -101,21 +114,26 @@ internal class GalleryPlaces(private val gallery: GallerySource, private val loc
     private var read by mutableStateOf<Set<Long>>(emptySet())
     private var openedIds by mutableStateOf<List<Spot>?>(null)
 
-    override val spots: List<Spot>
-        get() {
-            val located = located
-            return gallery.items.mapNotNull { item ->
-                located[item.id]?.let { (lat, lng) ->
-                    Instant.ofEpochMilli(item.taken).atZone(ZoneId.systemDefault()).toLocalDate().let { day -> Spot(item.id, lat, lng, day.year, day = day.toEpochDay()) }
-                }
+    private val itemsByIdState = derivedStateOf { gallery.items.associateBy { it.id } }
+
+    private val spotsState = derivedStateOf {
+        val located = located
+        gallery.items.mapNotNull { item ->
+            located[item.id]?.let { (lat, lng) ->
+                val day = item.day
+                Spot(item.id, lat, lng, day.year, day = day.toEpochDay())
             }
         }
+    }
 
-    override val taken: Map<Long, Long>
-        get() {
-            val read = read
-            return gallery.items.filter { !it.video && it.id in read }.associate { it.id to it.taken }
-        }
+    private val takenState = derivedStateOf {
+        val read = read
+        gallery.items.filter { !it.video && it.id in read }.associate { it.id to it.taken }
+    }
+
+    override val spots: List<Spot> get() = spotsState.value
+
+    override val taken: Map<Long, Long> get() = takenState.value
 
     override val failed: (@Composable () -> Unit)? get() = null
 
@@ -131,7 +149,7 @@ internal class GalleryPlaces(private val gallery: GallerySource, private val loc
     }
 
     override suspend fun thumbnail(spot: Spot): ImageBitmap? =
-        gallery.items.firstOrNull { it.id == spot.id }?.let { GalleryPick(it, gallery).thumbnail(160) }
+        itemsByIdState.value[spot.id]?.let { GalleryPick(it, gallery).thumbnail(160) }
 
     override val opened get() = openedIds
 

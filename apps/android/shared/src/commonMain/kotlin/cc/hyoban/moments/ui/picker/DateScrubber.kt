@@ -70,8 +70,9 @@ fun BoxScope.DateScrubber(state: LazyGridState, bottom: Dp, label: (Int) -> Stri
             shown = false
         }
     }
-    val alpha by animateFloatAsState(if (shown && long) 1f else 0f, AppTheme.motionScheme.fastEffectsSpec(), label = "scrubber")
-    if (alpha == 0f) return
+    val alpha = animateFloatAsState(if (shown && long) 1f else 0f, AppTheme.motionScheme.fastEffectsSpec(), label = "scrubber")
+    val visible by remember { derivedStateOf { (shown && long) || alpha.value > 0.001f } }
+    if (!visible) return
 
     val haptics = rememberHaptics()
     val words by rememberUpdatedState(label)
@@ -80,7 +81,7 @@ fun BoxScope.DateScrubber(state: LazyGridState, bottom: Dp, label: (Int) -> Stri
     var track by remember { mutableIntStateOf(0) }
     val room = (track - handle).coerceAtLeast(1f)
     // How far through the grid is, by its first item among those that can come first.
-    val scrolled by remember(state) {
+    val scrolledState = remember(state) {
         derivedStateOf {
             val info = state.layoutInfo
             val last = (info.totalItemsCount - info.visibleItemsInfo.size).coerceAtLeast(1)
@@ -89,19 +90,21 @@ fun BoxScope.DateScrubber(state: LazyGridState, bottom: Dp, label: (Int) -> Stri
     }
     var dragged by remember { mutableFloatStateOf(0f) }
     var reached by remember { mutableIntStateOf(0) }
-    val fraction = if (dragging) dragged else scrolled
 
     Box(
         Modifier.fillMaxSize().padding(top = LocalTopClearance.current, bottom = bottom).onSizeChanged { track = it.height }
-            .graphicsLayer { this.alpha = alpha },
+            .graphicsLayer { this.alpha = alpha.value },
     ) {
         Box(
-            Modifier.align(Alignment.TopEnd).offset { IntOffset(0, (fraction * room).roundToInt()) }.size(48.dp)
+            Modifier.align(Alignment.TopEnd).offset {
+                val fraction = if (dragging) dragged else scrolledState.value
+                IntOffset(0, (fraction * room).roundToInt())
+            }.size(48.dp)
                 .pointerInput(state) {
                     var month: String? = null
                     detectVerticalDragGestures(
                         onDragStart = {
-                            dragged = scrolled
+                            dragged = scrolledState.value
                             reached = state.firstVisibleItemIndex
                             month = words(reached)
                             dragging = true
@@ -136,10 +139,12 @@ fun BoxScope.DateScrubber(state: LazyGridState, bottom: Dp, label: (Int) -> Stri
                 val stroke = 2.dp.toPx()
                 val half = 4.dp.toPx()
                 val middle = size.width / 2
-                listOf(15.dp.toPx() to -1f, size.height - 15.dp.toPx() to 1f).forEach { (tip, way) ->
-                    drawLine(ink, Offset(middle - half, tip - way * half), Offset(middle, tip), stroke, StrokeCap.Round)
-                    drawLine(ink, Offset(middle + half, tip - way * half), Offset(middle, tip), stroke, StrokeCap.Round)
-                }
+                val topTip = 15.dp.toPx()
+                val bottomTip = size.height - topTip
+                drawLine(ink, Offset(middle - half, topTip + half), Offset(middle, topTip), stroke, StrokeCap.Round)
+                drawLine(ink, Offset(middle + half, topTip + half), Offset(middle, topTip), stroke, StrokeCap.Round)
+                drawLine(ink, Offset(middle - half, bottomTip - half), Offset(middle, bottomTip), stroke, StrokeCap.Round)
+                drawLine(ink, Offset(middle + half, bottomTip - half), Offset(middle, bottomTip), stroke, StrokeCap.Round)
             }
         }
         val month = if (dragging) label(reached) else null
@@ -148,7 +153,10 @@ fun BoxScope.DateScrubber(state: LazyGridState, bottom: Dp, label: (Int) -> Stri
             style = AppTheme.typography.label.strong,
             color = tokens.bg,
             modifier = Modifier.align(Alignment.TopEnd)
-                .offset { IntOffset(-with(density) { 44.dp.roundToPx() }, (fraction * room + handle / 2 - with(density) { 16.dp.toPx() }).roundToInt()) }
+                .offset {
+                    val fraction = if (dragging) dragged else scrolledState.value
+                    IntOffset(-with(density) { 44.dp.roundToPx() }, (fraction * room + handle / 2 - with(density) { 16.dp.toPx() }).roundToInt())
+                }
                 .background(tokens.tx, CircleShape).padding(horizontal = Space.m, vertical = 6.dp),
         )
     }
