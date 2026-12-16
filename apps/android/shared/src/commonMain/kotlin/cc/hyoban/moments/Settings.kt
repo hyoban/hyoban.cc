@@ -74,6 +74,9 @@ class Settings(private val prefs: Prefs, secrets: File) {
         get() = prefs.getBoolean("onboarded", false) || connected
         set(value) = prefs.edit { putBoolean("onboarded", value) }
 
+    /** Whether 时间线 reads down from the newest, opening at its top, rather than from the first day down to today. */
+    var timelineNewestFirst: Boolean by prefs.boolean("timeline_newest_first", true)
+
     /** Whether the map is under its fog of war, every city not been to veiled. */
     var mapFog: Boolean by prefs.boolean("map_fog", false)
 

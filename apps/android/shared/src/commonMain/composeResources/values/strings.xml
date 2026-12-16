@@ -1731,6 +1731,9 @@
     <string name="permission_gallery_secondary">不用，用系统的选择器</string>
     <string name="settings_general">通用</string>
     <string name="settings_demo_note">金额只剩符号，私有的东西不出现</string>
+    <string name="timeline_direction">时间线方向</string>
+    <string name="timeline_newest_bottom">最新的在底部</string>
+    <string name="timeline_newest_top">最新的在顶部</string>
     <string name="settings_start">启动时</string>
     <string name="settings_start_timeline">时间线</string>
     <string name="settings_start_map">地图</string>

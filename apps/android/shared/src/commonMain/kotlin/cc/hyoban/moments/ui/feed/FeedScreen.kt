@@ -22,6 +22,7 @@ import cc.hyoban.moments.ui.theme.SurfaceLevel
 import cc.hyoban.moments.ui.theme.ShadowElevation
 import cc.hyoban.moments.ui.theme.cardBorder
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.key
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.clickable
@@ -157,9 +158,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The timeline tab: every Moment the site shows and those written on the phone, newest first,
- * month by month, with the ledger's bills among them and a banner where each trip begins; its
- * button records a Moment or a bill. Pull down to bring them up to date.
+ * The timeline tab: every Moment the site shows and those written on the phone, from today down
+ * or, as the owner chose (`Settings.timelineNewestFirst`), from the first day down to today, with the
+ * ledger's bills among them and a banner where each trip begins. Pull down to bring them up to date.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -196,15 +197,18 @@ fun FeedScreen(
     val publishable = container.canPublish && pending.size > 0
     // What happened: a plan shows on the map and in its trip alone.
     val moments by container.livedMoments.collectAsStateWithLifecycle()
+    val newestFirst = LocalSettings.current.timelineNewestFirst
     // On a computer, the arrows go from one Moment to the next in the pane beside the list, and
     // Return opens the one chosen as its page (D01).
     cc.hyoban.moments.ui.components.OnDesktopKey(enabled = twoPane && LocalDesktop.current) { event ->
         if (event.type != KeyEventType.KeyDown || event.isMetaPressed) return@OnDesktopKey false
         val index = moments.indexOfFirst { it.uid == chosen }
+        // The Moments come newest first; down the list is the next newer one, or the next older
+        // where it reads from the newest. With none chosen, the first key takes the newest.
+        val down = if (newestFirst) 1 else -1
         when (event.key) {
-            // The list reads from the oldest down, so down is the next newer one.
-            Key.DirectionDown -> { (if (index < 0) moments.firstOrNull() else moments.getOrNull(index - 1))?.let { chosen = it.uid }; true }
-            Key.DirectionUp -> { moments.getOrNull(index + 1)?.let { chosen = it.uid }; true }
+            Key.DirectionDown -> { (if (index < 0) moments.firstOrNull() else moments.getOrNull(index + down))?.let { chosen = it.uid }; true }
+            Key.DirectionUp -> { (if (index < 0) moments.firstOrNull() else moments.getOrNull(index - down))?.let { chosen = it.uid }; true }
             Key.Enter -> chosen?.let { onMoment(it); true } ?: false
             else -> false
         }
@@ -214,11 +218,11 @@ fun FeedScreen(
     val loaded by container.repository.loaded.collectAsStateWithLifecycle()
     val tracks = rememberTimelineTracks(container)
     // Whether the conversation has been taken to today, which it is only after its first layout.
-    var atEnd by remember { mutableStateOf(false) }
+    var atNewest by remember { mutableStateOf(false) }
     // The app counts as started once the Moments on the phone are read and the timeline stands at
     // today, as the system measures a start to the screen people came for. The splash stays up
     // until then, so the first frame drawn isn't the first day, jumping to today after it.
-    LocalDevice.current.TimelineReady(loaded && tracks.ready && (atEnd || moments.isEmpty()))
+    LocalDevice.current.TimelineReady(loaded && tracks.ready && (atNewest || moments.isEmpty()))
     val syncing by container.repository.syncing.collectAsStateWithLifecycle()
     val pull = rememberPulledRefresh(container)
     ShowRefreshErrors(container)
@@ -227,14 +231,15 @@ fun FeedScreen(
     val bills = rememberTimelineRecords(container, shown, TimeFilter())
     val ledgerNav = LocalLedgerNav.current
     // Start directly at the tail so the chronological timeline opens at today on Frame 1 without
-    // laying out the oldest day first and jumping twice before releasing the splash.
-    val feedState = rememberLazyListState(initialFirstVisibleItemIndex = 100_000)
+    // laying out the oldest day first and jumping twice before releasing the splash. Turned the
+    // other way, it starts over at today.
+    val feedState = key(newestFirst) { rememberLazyListState(initialFirstVisibleItemIndex = if (newestFirst) 0 else 100_000) }
     val feedCache = remember { LazyLayoutCacheWindow(aheadFraction = 0.6f, behindFraction = 0.35f) }
     val gridState = rememberLazyStaggeredGridState()
     // The header over the views folds away as they are read back to older days and opens again as
     // they head to today, or as the tab tapped again takes them back to today. How far it is folded is kept, so a page
     // made again (the theme switched) doesn't open it mid-list.
-    val headerScroll = rememberSaveable(saver = HeaderScroll.Saver) { HeaderScroll() }
+    val headerScroll = rememberSaveable(newestFirst, saver = HeaderScroll.saver(newestFirst)) { HeaderScroll(newestFirst) }
     // Opening out with the list as it goes back to its top, on the same spring.
     val headerSpec = AppTheme.motionScheme.defaultSpatialSpec<Float>()
     OnTabReselect(Feed) { animate(headerScroll.offset, 0f, animationSpec = headerSpec) { value, _ -> headerScroll.offset = value } }
@@ -244,18 +249,19 @@ fun FeedScreen(
     val rowIn = expandVertically(rowMotion.defaultSpatialSpec()) + fadeIn(rowMotion.defaultEffectsSpec())
     val rowOut = shrinkVertically(rowMotion.defaultSpatialSpec()) + fadeOut(rowMotion.defaultEffectsSpec())
     // The tabs fold away down the screen as the timeline is read back to older days, the finger
-    // going down, and come back as it heads to today again, or when it is left.
+    // going down (up, where the newest is at the top), and come back as it heads to today again, or when it is left.
     val tabsHidden = LocalTabsHidden.current
     DisposableEffect(tabsHidden) { onDispose { tabsHidden.value = false } }
     // Taken back to today without a finger, the tabs come back with it.
     OnTabReselect(Feed) { tabsHidden.value = false }
-    val tabsFold = remember(tabsHidden) {
+    val tabsFold = remember(tabsHidden, newestFirst) {
         object : NestedScrollConnection {
             // Seen before the header and the list take any of it, so the tabs follow the finger
             // whichever of them moves.
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (available.y > TABS_FOLD_STEP) tabsHidden.value = true
-                else if (available.y < -TABS_FOLD_STEP) tabsHidden.value = false
+                val older = if (newestFirst) -available.y else available.y
+                if (older > TABS_FOLD_STEP) tabsHidden.value = true
+                else if (older < -TABS_FOLD_STEP) tabsHidden.value = false
                 return Offset.Zero
             }
         }
@@ -344,7 +350,7 @@ fun FeedScreen(
                                     trips,
                                     nextDayOnly = true,
                                 )
-                                MomentFeed(
+                                key(newestFirst) { MomentFeed(
                                     shown,
                                     places,
                                     trips,
@@ -361,12 +367,12 @@ fun FeedScreen(
                                     onTrip = onTrip,
                                     tracks = tracks,
                                     chat = true,
-                                    // Read as a conversation, from the first day down to today, opening at today.
-                                    chronological = true,
-                                    fromEnd = true,
-                                    onAtEnd = { atEnd = true },
+                                    // Read as a conversation, from the first day down to today or from today down, opening at today.
+                                    chronological = !newestFirst,
+                                    fromEnd = !newestFirst,
+                                    onAtNewest = { atNewest = true },
                                     legs = legLines,
-                                )
+                                ) }
                             }
                         }
                     }
@@ -437,21 +443,21 @@ fun FeedScreen(
 private val LIST_PANE_WIDTH = 360.dp
 
 /**
- * How far the header over the Moments has folded away, as the views under it scroll: it goes
- * first as they scroll up, and comes back only once the view is at its top and pulled further,
- * as an app bar that exits until collapsed does.
+ * How far the header over the Moments has folded away, as the views under it scroll: it goes as
+ * they are read back to older days and comes back as they head to today, which is at the top
+ * where they read [newestFirst], else at the bottom.
  */
-class HeaderScroll {
+class HeaderScroll(private val newestFirst: Boolean) {
     var height by mutableFloatStateOf(0f)
     var offset by mutableFloatStateOf(0f)
 
     val connection = object : NestedScrollConnection {
-        // Folding away as the list is read back to older days, the finger going down, and coming
-        // back as soon as it heads to today again, wherever it is, as the floating tabs do. What
-        // it takes is its own change in height, so the list makes up the rest and what is under
-        // the finger keeps with it either way.
+        // Folding away as the list is read back to older days, the finger going down (up, where
+        // the newest is at the top), and coming back as soon as it heads to today again, wherever
+        // it is, as the floating tabs do. What it takes is its own change in height, so the list
+        // makes up the rest and what is under the finger keeps with it either way.
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset =
-            Offset(0f, move(-available.y))
+            Offset(0f, move(if (newestFirst) available.y else -available.y))
     }
 
     /** Moves it by [delta] within its height, saying how much of that it took. */
@@ -463,7 +469,7 @@ class HeaderScroll {
     }
 
     companion object {
-        val Saver = androidx.compose.runtime.saveable.Saver<HeaderScroll, Float>(save = { it.offset }, restore = { HeaderScroll().apply { offset = it } })
+        fun saver(newestFirst: Boolean) = androidx.compose.runtime.saveable.Saver<HeaderScroll, Float>(save = { it.offset }, restore = { HeaderScroll(newestFirst).apply { offset = it } })
     }
 }
 

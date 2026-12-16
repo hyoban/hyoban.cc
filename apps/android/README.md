@@ -42,6 +42,8 @@ Pages each have a `moments://` link; see `routeOf` in `ui/MomentsApp.kt`.
   modules are on, and **我**) and goes to it; tapped again there, held, or slid up, it opens
   the menu of those pages. A tab's page slides in from its side; back on another tab returns to
   时间线. Wide windows and landscape phones move the tabs to the side, away from the camera cutout.
+  时间线 opens at today at its top, each day from its latest; 时间线方向 (我, or the Mac's 通用; kept on
+  the device) turns it around, reading down to today and opening at its end. Trips always read from their first day.
 - **我** (`ui/settings/MeScreen.kt`) lists what is kept on the phone, then its settings in groups:
   记录, 连接 (站点与同步, 备份, 服务), 本机, 存储 and 关于. Rows come from plugins
   (`PhonePoints.meRows`, by `MeGroup`); 备份, 服务 and 更新 are pages of the plugins' groups

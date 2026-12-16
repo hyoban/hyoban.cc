@@ -10,7 +10,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import cc.hyoban.moments.Settings
+import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.theme.Space
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -145,6 +148,14 @@ sealed interface SettingsRow {
         val removeTag: String? = null,
     ) : SettingsRow
 }
+
+/** Which way 时间线 reads: its newest at the top, or at the bottom. */
+@Composable
+fun timelineDirectionRow(settings: Settings): SettingsRow = SettingsRow.Choice(
+    AppIcons.Timeline, stringResource(Res.string.timeline_direction), "timeline_direction",
+    listOf("top" to stringResource(Res.string.timeline_newest_top), "bottom" to stringResource(Res.string.timeline_newest_bottom)),
+    if (settings.timelineNewestFirst) "top" else "bottom",
+) { settings.timelineNewestFirst = it == "top" }
 
 /** Whether rows are drawn on the page itself (我) rather than in a group's card: a page row's chevron is then in the third grey. */
 private val LocalOnPage = staticCompositionLocalOf { false }

@@ -6,6 +6,8 @@
 
 ### 变化
 
+- 时间线改成最新的在顶部，打开就停在顶上的今天，一天之内也从晚到早；想要原来的样子，在「我」的「时间线方向」里选最新的在底部。
+
 - 苏州的地铁出行沿轨道画出来，换乘也算在内，不再是一条直线；起点或终点离地铁站超过 1.5 公里，
   或者不在苏州的线网里，还是直线。
 - 选了地点、加了美食或花费就能保存，不用再补文字或照片。
@@ -20,6 +22,9 @@
 ---
 
 ### Changed
+
+- The timeline now has its newest at the top: it opens at today, each day from its latest to its
+  earliest. For the way it was, choose Newest at the bottom under Timeline direction in Me.
 
 - A metro ride in Suzhou is drawn along its tracks, changes of line included, rather than as
   a straight line; one that starts or ends over 1.5 km from a station, or outside Suzhou's

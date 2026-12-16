@@ -107,8 +107,8 @@ fun SettingsPanes(
 }
 
 /**
- * 通用: what isn't any one thing's, on a desktop or a Pad: demo mode, where the window opens, and
- * what the app is.
+ * 通用: what isn't any one thing's, on a desktop or a Pad: demo mode, which way the timeline reads,
+ * where the window opens, and what the app is.
  */
 @Composable
 fun GeneralSettingsScreen(container: AppContainer, onBack: () -> Unit, about: String?) {
@@ -131,6 +131,7 @@ fun GeneralSettingsScreen(container: AppContainer, onBack: () -> Unit, about: St
                                 settings.demo,
                                 supporting = stringResource(Res.string.settings_demo_note) + "　⌘⇧D",
                             ) { settings.changeDemo(!settings.demo) },
+                            timelineDirectionRow(settings),
                         ),
                     ),
                 )

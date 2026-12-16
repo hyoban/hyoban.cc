@@ -122,6 +122,7 @@ fun MeScreen(container: PhoneContainer, routes: MeRoutes) {
                 onClick = routes.services,
             ) else null,
         ),
+        MeGroup.DEVICE to listOf(0 to timelineDirectionRow(container.settings)),
     )
     val brought = Plugins.registry.all(PhonePoints.meRows).groupBy { it.group }
     val groups = MeGroup.entries.associateWith { group ->

@@ -169,8 +169,9 @@ fun MomentFeed(
     /** Every Moment, for a trip's banner to count all of its own, on a page that shows only some. */
     allMoments: List<MomentRecord> = moments,
     /**
-     * The single column as a conversation: each day its date in a capsule, then read from its
-     * morning, Moments as bubbles from the right and the records between them from the left.
+     * The single column as a conversation: each day its date in a capsule, then Moments as bubbles
+     * from the right and the records between them from the left, read from its morning if
+     * [chronological], else from its latest, staying at its top as records arrive while it is read there.
      */
     chat: Boolean = false,
     /** The days from the first, as a trip's are read, rather than newest first. */
@@ -180,8 +181,8 @@ fun MomentFeed(
      * it there as records arrive while it is read there; the tab tapped again goes back to it.
      */
     fromEnd: Boolean = false,
-    /** Called once a [fromEnd] list has first been taken to its end, so the page can wait to be shown until then. */
-    onAtEnd: () -> Unit = {},
+    /** Called once a conversation stands at its newest, so the page can wait to be shown until then. */
+    onAtNewest: () -> Unit = {},
     /** The ways between the conversation's stops: in the footprints' lines before a stop, else a bubble of their own. */
     legs: LegLines? = null,
     leading: FeedLeading.() -> Unit = {},
@@ -220,7 +221,7 @@ fun MomentFeed(
             val computed = dayItems(byDay[day].orEmpty(), bills.loose[day].orEmpty(), bills.anchors[day].orEmpty(), oldestFirst = oldestFirst || chat, day = day, track = track)
             val trip = tripBannerByDay[day]
             val begins = trip?.takeIf { chat && chronological && day == it.start }?.startAt?.let(::instantOf)
-            val chatList = if (chat) chatItems(computed, breakAt = begins) else emptyList()
+            val chatList = if (chat) chatItems(computed, breakAt = begins).let { if (chronological) it else newestFirst(it) } else emptyList()
             dayItemCache[day] = Triple(track, computed, chatList)
             computed to chatList
         }
@@ -285,10 +286,10 @@ fun MomentFeed(
                 item(key = "end", contentType = "end", span = StaggeredGridItemSpan.FullLine) { Spacer(Modifier) }
             }
         } else {
+            val currentOnAtNewest by rememberUpdatedState(onAtNewest)
             if (fromEnd) {
                 // At its end until it is scrolled away from, and again once scrolled back to it.
                 var atEnd by rememberSaveable { mutableStateOf(true) }
-                val currentOnAtEnd by rememberUpdatedState(onAtEnd)
                 fun target() = state.layoutInfo.totalItemsCount - 1
                 LaunchedEffect(state) {
                     launch {
@@ -300,7 +301,7 @@ fun MomentFeed(
                     snapshotFlow { state.layoutInfo.totalItemsCount }.collect { count ->
                         if (count == 0) return@collect
                         if (atEnd) state.showEnd(target(), animated = false)
-                        currentOnAtEnd()
+                        currentOnAtNewest()
                     }
                 }
                 OnTabReselect(tab) {
@@ -308,6 +309,21 @@ fun MomentFeed(
                     atEnd = true
                 }
             } else {
+                if (chat && !chronological) {
+                    // At its top until it is scrolled away from: a new day's rows go in above the one
+                    // the list holds on to, which would leave them out of sight.
+                    var atTop by rememberSaveable { mutableStateOf(true) }
+                    LaunchedEffect(state) {
+                        launch {
+                            snapshotFlow { state.isScrollInProgress }.drop(1).filter { !it }.collect { atTop = !state.canScrollBackward }
+                        }
+                        snapshotFlow { state.layoutInfo.totalItemsCount }.collect { count ->
+                            if (count == 0) return@collect
+                            if (atTop && !state.isScrollInProgress) state.scrollToItem(0)
+                            currentOnAtNewest()
+                        }
+                    }
+                }
                 OnTabReselect(tab) { state.animateScrollToItem(0) }
             }
             LazyColumn(
@@ -321,9 +337,15 @@ fun MomentFeed(
                 timeline.forEach { (day, dayMoments, itemsAndChats) ->
                     val (dayItems, cachedChats) = itemsAndChats
                     // A day's footprints read from the phone as the day comes into view, then cut among its records.
-                    if (tracks.unread(day)) item(key = "trackread-$day", contentType = "trackread") {
-                        LaunchedEffect(day, tracks) { tracks.load(day) }
+                    val readTrack = {
+                        if (tracks.unread(day)) item(key = "trackread-$day", contentType = "trackread") {
+                            LaunchedEffect(day, tracks) { tracks.load(day) }
+                        }
                     }
+                    // Under the day's capsule where the conversation reads from the newest, so the list's
+                    // first row is never this one, which comes and goes and has no height to scroll to.
+                    val readUnderHead = chat && !chronological
+                    if (!readUnderHead) readTrack()
                     // Right under a month's header or a trip's banner, a day needs less room above it; so
                     // does the conversation's first day, right under the page's own top.
                     var headed = chat && day == timeline.first().first
@@ -364,6 +386,7 @@ fun MomentFeed(
                                 description = pluralStringResource(Res.plurals.count_moments, dayMoments.size, dayMoments.size),
                             )
                         }
+                        if (readUnderHead) readTrack()
                         val all = cachedChats
                         val lastChat = all.lastOrNull()?.key
                         // The trip's banner among the day's bubbles, before the first from when it began.
@@ -376,17 +399,21 @@ fun MomentFeed(
                                 fun sent(at: ChatItem) = at !is ChatItem.Records
                                 val joinedAbove = index > 0 && sent(chats[index - 1]) == sent(item)
                                 val joinedBelow = index < chats.lastIndex && sent(chats[index + 1]) == sent(item)
-                                // The way to a stop: told in the footprints' lines just before it, else a bubble of its own over it.
+                                // The way to a stop: told in the footprints' lines just before it, else a bubble of its
+                                // own between it and what came before, over it or, read from the latest, under it.
+                                val later = if (chronological) 1 else -1
                                 val tracked = { at: ChatItem? -> at is ChatItem.Records && at.lines.any { it is RecordLine.Track } }
-                                val alone = legs?.takeIf { item !is ChatItem.Records && it.has(item.key) && !tracked(chats.getOrNull(index - 1)) }
+                                fun aloneAt(at: Int) = legs?.takeIf { chats[at] !is ChatItem.Records && it.has(chats[at].key) && !tracked(chats.getOrNull(at - later)) }
+                                val alone = aloneAt(index)
+                                val wayAbove = if (chronological) alone != null else index > 0 && aloneAt(index - 1) != null
                                 val itemModifier = Modifier.animateItem().padding(
                                     start = Space.xs,
                                     end = Space.xs,
-                                    top = if (index == 0) 0.dp else if (joinedAbove && alone == null) Space.xs else Space.m,
+                                    top = if (index == 0) 0.dp else if (joinedAbove && !wayAbove) Space.xs else Space.m,
                                     bottom = if (item.key == lastChat) Space.s else 0.dp,
                                 )
                                 Column(itemModifier.fillMaxWidth()) {
-                                if (alone != null) Box(Modifier.padding(bottom = Space.m)) { alone.Alone(item.key) }
+                                if (alone != null && chronological) Box(Modifier.padding(bottom = Space.m)) { alone.Alone(item.key) }
                                 val itemModifier = Modifier
                                 when (item) {
                                     // Where a trip's banner marks its days, the bubbles within them needn't name it.
@@ -406,7 +433,7 @@ fun MomentFeed(
                                     is ChatItem.Anchor -> item.anchor.Bubble(joinedAbove, joinedBelow, itemModifier, bills.attached[item.anchor.uid].orEmpty())
                                     is ChatItem.Records -> {
                                         // Its footprints' lines say how the way to the stop after them was gone.
-                                        val next = chats.getOrNull(index + 1)?.key
+                                        val next = chats.getOrNull(index + later)?.key
                                         val openDay = onDay?.let { { it(day) } }
                                         RecordsBubble(
                                             item.lines,
@@ -416,6 +443,7 @@ fun MomentFeed(
                                         )
                                     }
                                 }
+                                if (alone != null && !chronological) Box(Modifier.padding(top = Space.m)) { alone.Alone(item.key) }
                                 }
                             }
                         }

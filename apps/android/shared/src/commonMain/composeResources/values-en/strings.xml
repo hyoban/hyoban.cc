@@ -1738,6 +1738,9 @@
     <string name="permission_gallery_secondary">No, use the system’s picker</string>
     <string name="settings_general">General</string>
     <string name="settings_demo_note">Amounts show only their symbol; private things are hidden</string>
+    <string name="timeline_direction">Timeline direction</string>
+    <string name="timeline_newest_bottom">Newest at the bottom</string>
+    <string name="timeline_newest_top">Newest at the top</string>
     <string name="settings_start">On launch</string>
     <string name="settings_start_timeline">Timeline</string>
     <string name="settings_start_map">Map</string>

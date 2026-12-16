@@ -85,9 +85,8 @@ sealed interface ChatItem {
         override val key get() = anchor.key
     }
 
-    data class Records(val lines: List<RecordLine>) : ChatItem {
-        override val key get() = "records-${lines.first().key}"
-    }
+    /** Keyed by its earliest line whichever way it reads, so a record added to it leaves it the same bubble. */
+    data class Records(val lines: List<RecordLine>, override val key: String = "records-${lines.first().key}") : ChatItem
 }
 
 /** One line of a records bubble. */
@@ -137,6 +136,10 @@ fun chatItems(items: List<DayItem>, breakAt: Long? = null): List<ChatItem> {
     flush()
     return out
 }
+
+/** A day's conversation read the other way, from its latest to its morning, the lines within each records bubble too. */
+fun newestFirst(chats: List<ChatItem>): List<ChatItem> =
+    chats.asReversed().map { if (it is ChatItem.Records) it.copy(lines = it.lines.asReversed()) else it }
 
 /** When a line of a records bubble was, in epoch milliseconds; a device or a subscription has no time. */
 private fun RecordLine.at(): Long? = when (this) {

@@ -10,6 +10,7 @@ import cc.hyoban.moments.ui.feed.ChatItem
 import cc.hyoban.moments.ui.feed.DayItem
 import cc.hyoban.moments.ui.feed.at
 import cc.hyoban.moments.ui.feed.chatItems
+import cc.hyoban.moments.ui.feed.newestFirst
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import cc.hyoban.moments.data.spec.MomentRecord
@@ -28,6 +29,16 @@ class ChatItemsTest {
         )
         assertEquals(listOf("records-bill-a", "checkin-s", "records-bill-c"), items.map { it.key })
         assertEquals(2, (items[0] as ChatItem.Records).lines.size)
+    }
+
+    @Test
+    fun `a day read from its latest turns its bubbles and their lines around, each bubble keeping its key as it grows`() {
+        val stop = Checkin("s", "2023-11-14T23:00:00Z", "Cafe")
+        val day = { last: List<DayItem> -> newestFirst(chatItems(bills(bill("a", 0)) + DayItem.Anchor(CheckinAnchor(stop)) + last)) }
+        val items = day(bills(bill("b", 300), bill("c", 400)))
+        assertEquals(listOf("records-bill-b", "checkin-s", "records-bill-a"), items.map { it.key })
+        assertEquals(listOf("bill-c", "bill-b"), (items[0] as ChatItem.Records).lines.map { it.key })
+        assertEquals("records-bill-b", day(bills(bill("b", 300), bill("c", 400), bill("d", 500)))[0].key)
     }
 
     @Test
