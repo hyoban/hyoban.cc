@@ -97,18 +97,25 @@ internal object SideKeys {
     /** A child of the app container's scope, set by [initialize] before anything is launched. */
     private lateinit var scope: CoroutineScope
     private val mutex = Mutex()
-    private val handler = Handler(Looper.getMainLooper())
+    private val handler by lazy { Handler(Looper.getMainLooper()) }
     private val configState = MutableStateFlow(SideKeyConfig())
     val config = configState.asStateFlow()
     private val runtime = MutableStateFlow(SideKeyState())
     val state = runtime.asStateFlow()
-    private var accessible = false
+    @Volatile private var accessible = false
+    /**
+     * Set once [initialize] has what the rest needs. It runs off the main thread after the first
+     * frame, while the system connects the accessibility service as soon as the process starts.
+     */
+    @Volatile private var ready = false
     private var remote: IKeyBridge? = null
     private var connection: ServiceConnection? = null
     private var generation = 0
     private var failed = false
-    private val args = Shizuku.UserServiceArgs(ComponentName(BuildConfig.APPLICATION_ID, KeyBridge::class.java.name))
-        .daemon(false).processNameSuffix("sidekey").tag("side-key").version(1)
+    private val args by lazy {
+        Shizuku.UserServiceArgs(ComponentName(BuildConfig.APPLICATION_ID, KeyBridge::class.java.name))
+            .daemon(false).processNameSuffix("sidekey").tag("side-key").version(1)
+    }
     private val detector = GestureDetector(::execute)
     private val torch by lazy { SideKeyTorch(app) }
     private val tick = Runnable {
@@ -137,6 +144,7 @@ internal object SideKeys {
         detector.doubleMs = configState.value.doubleMs.toLong()
         detector.longMs = configState.value.longMs.toLong()
         prefs.registerOnSharedPreferenceChangeListener(preferenceListener)
+        ready = true
         Shizuku.addBinderReceivedListenerSticky { scope.launch { reconcile() } }
         Shizuku.addBinderDeadListener { scope.launch { reconcile() } }
         scope.launch { reconcile() }
@@ -158,11 +166,12 @@ internal object SideKeys {
 
     private fun appScenes(): Set<String> = prefs.getStringSet("scenes", emptySet()).orEmpty().toSet()
 
-    fun refresh() { scope.launch { reconcile() } }
+    /** Nothing before [initialize] is done, which ends by reconciling itself. */
+    fun refresh() { if (ready) scope.launch { reconcile() } }
 
     fun accessibilityChanged(connected: Boolean) {
         accessible = connected
-        scope.launch { reconcile() }
+        refresh()
     }
 
     fun setEnabled(enabled: Boolean) {
