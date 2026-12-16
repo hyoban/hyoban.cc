@@ -14,6 +14,7 @@ import cc.hyoban.moments.ui.Things
 /** The things' page in the tab bar's menu, which the car's page shares. */
 internal object ThingsPhone : Plugin, MenuTabItem {
     override val module = Module.THINGS
+    override val key = module.key
     override val route: Any = Things()
     override val type = Things::class
     override val label = Res.string.me_things

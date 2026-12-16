@@ -58,6 +58,9 @@ object PhonePoints {
 
 /** A row of the tab bar's menu: a module's page, shown as a tab while [shown]. */
 interface MenuTabItem {
+    /** What it is kept by as the menu page last chosen (`Settings.lastMenuTab`): never changed once shipped, nor taken from a class's name, which the release renames. */
+    val key: String
+
     /** The page it opens, and the type that page's route has, by which the shown page is told to be its. */
     val route: Any
     val type: KClass<*>

@@ -92,4 +92,13 @@ class GlassTabBarTest {
             Plugins.registry.all(PhonePoints.menuTabs).map { it.type },
         )
     }
+
+    /** A phone keeps the page last chosen by these: renaming one sends it back to 我. */
+    @Test fun `the menu's pages keep the keys they are remembered by`() {
+        Plugins.install(PhonePlugins.all)
+        assertEquals(
+            listOf("ledger", "things", "occasions", "transit"),
+            Plugins.registry.all(PhonePoints.menuTabs).map { it.key },
+        )
+    }
 }

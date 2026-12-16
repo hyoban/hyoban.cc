@@ -13,6 +13,7 @@ import cc.hyoban.moments.ui.occasions.OccasionsScreen
 
 internal object OccasionsPhone : Plugin, PhonePageSet, MenuTabItem {
     override val module = Module.OCCASIONS
+    override val key = module.key
     override val route: Any = Occasions()
     override val type = Occasions::class
     override val label = Res.string.occasions_title

@@ -140,6 +140,7 @@ import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import cc.hyoban.moments.data.trips.TripSuggestion
 import cc.hyoban.moments.PhoneContainer
+import cc.hyoban.moments.MENU_TAB_ME
 import cc.hyoban.moments.MainActivity
 import cc.hyoban.moments.plugins.AppLink
 import cc.hyoban.moments.plugins.Plugins
@@ -996,17 +997,20 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
             val waiting = if (pending.size == 0) null else pluralStringResource(Res.plurals.count_changes, pending.size, pending.size)
             val menuPages = buildList {
                 menuTabs.forEach { item ->
-                    if (item.shown(container)) add(item.route to BarSlot(item.type.simpleName.orEmpty().lowercase(), stringResource(item.label), item.icon, item.icon))
+                    if (item.shown(container)) add(item.route to BarSlot(item.key, stringResource(item.label), item.icon, item.icon))
                 }
-                add(Tab.ME.route to BarSlot("me", stringResource(Tab.ME.label), Tab.ME.icon, Tab.ME.selectedIcon, waiting))
+                add(Tab.ME.route to BarSlot(MENU_TAB_ME, stringResource(Tab.ME.label), Tab.ME.icon, Tab.ME.selectedIcon, waiting))
             }
             // A module turned off takes its kept page with it.
             val keptRoutes = remember(menuPages.map { it.first }) { setOf<Any>(Feed, Album, Preferences) + menuPages.map { it.first } }
             LaunchedEffect(keptRoutes) { keptTabs.retain(keptRoutes) }
             val currentMenu = menuPages.indexOfFirst { it.first == current }
-            var lastMenu by rememberSaveable { mutableStateOf("me") }
-            LaunchedEffect(currentMenu) { if (currentMenu >= 0) lastMenu = menuPages[currentMenu].second.key }
-            val shownMenu = if (currentMenu >= 0) currentMenu else menuPages.indexOfFirst { it.second.key == lastMenu }.takeIf { it >= 0 } ?: menuPages.lastIndex
+            // Kept on the phone, so the slot is the same when the app is opened again. While the
+            // page kept isn't in the menu, 我 stands in for it.
+            val settings = container.settings
+            val currentMenuKey = menuPages.getOrNull(currentMenu)?.second?.key
+            LaunchedEffect(currentMenuKey) { if (currentMenuKey != null && currentMenuKey != settings.lastMenuTab) settings.lastMenuTab = currentMenuKey }
+            val shownMenu = if (currentMenu >= 0) currentMenu else menuPages.indexOfFirst { it.second.key == settings.lastMenuTab }.takeIf { it >= 0 } ?: menuPages.lastIndex
             // Kept as the same lists while they are equal, so the bar skips when the app is composed again.
             val barSlots = rememberStable(
                 slotTabs.map { BarSlot(it.name.lowercase(), stringResource(it.label), it.icon, it.selectedIcon) } +
@@ -1019,7 +1023,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
             val onReselect: (Int) -> Unit = { index -> slotTabs.getOrNull(index)?.let { tabReselects.tryEmit(it.route) } }
             val onPick: (Int) -> Unit = { row ->
                 val (route, slot) = menuPages[row]
-                lastMenu = slot.key
+                settings.lastMenuTab = slot.key
                 if (route == current) tabReselects.tryEmit(route) else slideTo(route)
             }
             glassBar.menuLeft = !railLeft

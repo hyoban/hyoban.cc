@@ -37,6 +37,7 @@ val PhoneContainer.ledger: LedgerStore
 
 internal object LedgerPhone : Plugin, PhonePageSet, MenuTabItem {
     override val module = Module.LEDGER
+    override val key = module.key
     override val route: Any = LedgerHome(0)
     override val type = LedgerHome::class
     override val label = Res.string.me_ledger

@@ -17,6 +17,7 @@ import cc.hyoban.moments.ui.PageBuilder
 /** 出行's page in the tab bar's menu, after 纪念日. */
 internal object TransitPhone : Plugin, PhonePageSet, MenuTabItem {
     override val module = Module.TRANSIT
+    override val key = module.key
     override val route: Any = Rides
     override val type = Rides::class
     override val label = Res.string.module_transit

@@ -15,6 +15,9 @@ import java.io.File
 const val CHINA_PLACES_AMAP = "amap"
 const val CHINA_PLACES_TENCENT = "tencent"
 
+/** 我, as [Settings.lastMenuTab] keeps it; the modules' pages are kept by their own keys. */
+const val MENU_TAB_ME = "me"
+
 /** Every book at once, among the ledger's choices kept by book. */
 private const val ALL_BOOKS = "all"
 
@@ -79,6 +82,9 @@ class Settings(private val prefs: Prefs, secrets: File) {
 
     /** Whether 时间线 reads down from the newest, opening at its top, rather than from the first day down to today. */
     var timelineNewestFirst: Boolean by prefs.boolean("timeline_newest_first", true)
+
+    /** The page the tab bar's last slot shows, the one last chosen from its menu, by its key. */
+    var lastMenuTab: String by prefs.string("last_menu_tab", MENU_TAB_ME)
 
     /** Whether the map is under its fog of war, every city not been to veiled. */
     var mapFog: Boolean by prefs.boolean("map_fog", false)
