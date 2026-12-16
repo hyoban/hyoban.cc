@@ -14,17 +14,18 @@ const val UNCATEGORIZED_EXPENSE = "@uncategorized_expense"
 /** What picks the incomes without a category. */
 const val UNCATEGORIZED_INCOME = "@uncategorized_income"
 
-/** What picks the expenses [largeExpenses] finds. */
-const val LARGE_EXPENSES = "@large"
+/** What picks the expenses spread over days. */
+const val SPREAD_EXPENSES = "@spread"
 
 enum class Flow { EXPENSE, INCOME }
 
 /**
  * What one bill adds to the books' sums, in its own currency, on [date]: a refund takes from its
  * expense's category on the expense's day up to what was spent, and what it brings back beyond
- * that is earned on its own day.
+ * that is earned on its own day. With [spread], it falls on those days instead, evenly, as the
+ * statistics count it ([spreadEntries]).
  */
-data class Entry(val txn: Txn, val flow: Flow, val category: String?, val amount: Long, val date: LocalDate = txn.date) {
+data class Entry(val txn: Txn, val flow: Flow, val category: String?, val amount: Long, val date: LocalDate = txn.date, val spread: Spread? = null) {
     /** The expense this adds to or takes from: a refund's, or the bill itself. */
     val expenseId: String get() = txn.related?.takeIf { txn.kind == TxnKind.REFUND } ?: txn.id
 }
@@ -71,6 +72,22 @@ fun entriesOf(ledger: Ledger): List<Entry> {
     return out
 }
 
+/** The days [txn] is spread over: an expense's own, or for a refund its expense's. */
+fun Ledger.spreadOf(txn: Txn, today: LocalDate = LocalDate.now()): Spread? =
+    (txn.related?.takeIf { txn.kind == TxnKind.REFUND }?.let(txnsById::get) ?: txn).spreadOn(today)
+
+/**
+ * The ledger's entries as the statistics count them: an expense spread over days, with what its
+ * refunds took from it, on those days through [today] rather than all on its own.
+ */
+fun spreadEntries(ledger: Ledger, today: LocalDate): List<Entry> {
+    if (ledger.txns.none { it.spreadFrom != null }) return ledger.entries
+    return ledger.entries.map { entry ->
+        val spread = if (entry.flow == Flow.EXPENSE) ledger.spreadOf(entry.txn, today) else null
+        if (spread == null) entry else entry.copy(date = spread.from, spread = spread.copy(until = today))
+    }
+}
+
 /**
  * What a bill does to each account it touches, in that account's currency: paid from, paid
  * into, or for a transfer, out of one and into the other, its fee out of and its discount
@@ -110,12 +127,12 @@ fun balancesOf(ledger: Ledger): Map<String, Long> {
 
 /**
  * The bills summed under [category] when it is none of the owner's: a transfer's fee or discount,
- * no category at all, as spending or earning, or the large expenses; null for a category of theirs.
+ * no category at all, as spending or earning, or the spread expenses; null for a category of theirs.
  */
 fun billsUnder(ledger: Ledger, category: String?): Set<String>? {
     val counts: (Entry) -> Boolean = when (category) {
         FEE_CATEGORY, DISCOUNT_CATEGORY -> { entry -> entry.category == category }
-        LARGE_EXPENSES -> return largeExpenses(ledger)
+        SPREAD_EXPENSES -> return ledger.txns.filter { ledger.spreadOf(it) != null }.mapTo(HashSet()) { it.id }
         UNCATEGORIZED_EXPENSE -> { entry -> entry.category == null && entry.flow == Flow.EXPENSE }
         UNCATEGORIZED_INCOME -> { entry -> entry.category == null && entry.flow == Flow.INCOME }
         else -> return null
@@ -160,15 +177,21 @@ fun summarize(
     val incomeDays = mutableMapOf<LocalDate, Long>()
     for (entry in entries) {
         val date = entry.date
-        if (start != null && date < start) continue
-        if (end != null && date >= end) continue
-        val value = rates.convert(entry.amount, entry.txn.currency, currency, entry.txn.date) ?: entry.amount.also { unconverted++ }
+        val spread = entry.spread
+        if (spread == null) {
+            if (start != null && date < start) continue
+            if (end != null && date >= end) continue
+        } else if (spread.until < date || start != null && spread.to < start || end != null && date >= end) continue
+        val whole = rates.convert(entry.amount, entry.txn.currency, currency, entry.txn.date) ?: entry.amount.also { unconverted++ }
+        // Converted whole, then shared out, so the days add up to it.
+        val value = spread?.share(whole, start, end) ?: whole
         val top = if (entry.category?.startsWith("@") == true) entry.category else topOf(entry.category)
         when (entry.flow) {
             Flow.EXPENSE -> {
                 expense += value
                 expenseBy[top] = (expenseBy[top] ?: 0) + value
-                expenseDays[date] = (expenseDays[date] ?: 0) + value
+                if (spread == null) expenseDays[date] = (expenseDays[date] ?: 0) + value
+                else spread.eachDay(whole, start, end) { day, cents -> expenseDays[day] = (expenseDays[day] ?: 0) + cents }
             }
             Flow.INCOME -> {
                 income += value
@@ -188,16 +211,26 @@ fun summarize(
     )
 }
 
-/** The net of what [txns] spent and earned, in [currency]: what a trip, a place or a day cost. */
-fun spendingOf(ledger: Ledger, txns: Collection<Txn>, currency: String): Summary {
+/**
+ * The net of what [txns] spent and earned, in [currency]: what a trip, a place or a day cost; or of
+ * [from], the ledger's entries counted another way, from [start] up to [end].
+ */
+fun spendingOf(
+    ledger: Ledger,
+    txns: Collection<Txn>,
+    currency: String,
+    from: List<Entry> = ledger.entries,
+    start: LocalDate? = null,
+    end: LocalDate? = null,
+): Summary {
     val ids = txns.map { it.id }.toSet()
     // A refund counts with its expense, wherever either was written: one of theirs written
     // elsewhere counts here, and one written here for an expense elsewhere counts there.
-    val entries = ledger.entries.filter { entry ->
+    val entries = from.filter { entry ->
         val expense = entry.txn.related?.takeIf { entry.txn.kind == TxnKind.REFUND && it in ledger.txnsById }
         (expense ?: entry.txn.id) in ids
     }
-    return summarize(entries, ledger.rates, currency, null, null, ledger::topCategory)
+    return summarize(entries, ledger.rates, currency, start, end, ledger::topCategory)
 }
 
 /** The net assets, what is held and what is owed, in [currency] at the latest rates. */

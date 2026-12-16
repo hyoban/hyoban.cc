@@ -335,6 +335,7 @@ private fun Txn.values() = ContentValues().apply {
     put("related", related); put("reimburse", reimburse.value); put("excluded", if (excluded) 1 else 0)
     put("moment", carrier); put("place", place); put("created", createdAt); put("updated", updatedAt)
     put("visibility", visibility); put("published", published); put("end_time", end)
+    put("spread_from", spreadFrom); put("spread_to", spreadTo)
 }
 
 private fun Account.values() = ContentValues().apply {

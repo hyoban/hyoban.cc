@@ -349,7 +349,7 @@ fun MomentsApp(container: PhoneContainer, pages: List<Any> = listOf(Feed)) {
             },
             account = { nav.goTo(LedgerAccount(it)) },
             editAccount = { nav.navigate(LedgerAccountEdit(it)) },
-            list = { f -> nav.navigate(LedgerList(f.title, f.book, f.account, f.category, f.categoryName, f.trip, f.place, f.day, f.period, f.search)) },
+            list = { f -> nav.navigate(LedgerList(f.title, f.book, f.account, f.category, f.categoryName, f.trip, f.place, f.day, f.period, f.search, f.spread, f.openSpread)) },
             moment = { nav.goTo(Moment(it)) },
             place = { nav.goTo(PlaceMoments(it)) },
             trip = { nav.goTo(Trip(it)) },

@@ -88,7 +88,7 @@ internal object LedgerPhone : Plugin, PhonePageSet, MenuTabItem {
         screen<LedgerList> { route ->
             LedgerListScreen(
                 container,
-                LedgerFilter(route.title, route.book, route.account, route.category, route.categoryName, route.trip, route.place, route.day, route.period, route.search),
+                LedgerFilter(route.title, route.book, route.account, route.category, route.categoryName, route.trip, route.place, route.day, route.period, route.search, route.spread, route.openSpread),
                 ledgerNav,
             )
         }

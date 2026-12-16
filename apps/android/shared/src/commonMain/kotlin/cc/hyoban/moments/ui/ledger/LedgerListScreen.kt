@@ -34,6 +34,8 @@ import cc.hyoban.moments.ledger.TxnKind
 import cc.hyoban.moments.ledger.billsUnder
 import cc.hyoban.moments.ledger.placeOfTxn
 import cc.hyoban.moments.ledger.spendingOf
+import cc.hyoban.moments.ledger.spreadEntries
+import cc.hyoban.moments.ledger.spreadOf
 import cc.hyoban.moments.ledger.txnsOfTrip
 import cc.hyoban.moments.ui.theme.tokens
 import cc.hyoban.moments.ui.components.SubPage
@@ -41,11 +43,13 @@ import cc.hyoban.moments.ui.format.formatDay
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.data.trips.isInTrip
 import cc.hyoban.moments.ledger.AutoLinks
+import java.time.LocalDate
 
 private val FILTER_WHITESPACE = Regex("\\s+")
 
 /** The bills [filter] picks, and those matching [query] in their note, category or accounts. */
-fun filterBills(ledger: Ledger, filter: LedgerFilter, query: String, moments: Map<String, MomentRecord>, trips: List<TripRecord>): List<Txn> {
+fun filterBills(ledger: Ledger, filter: LedgerFilter, query: String, moments: Map<String, MomentRecord>, trips: List<TripRecord>, today: LocalDate = LocalDate.now()): List<Txn> {
+    val stretch = filter.stretch
     val words = query.trim().lowercase().split(FILTER_WHITESPACE).filter { it.isNotEmpty() }
     val special = billsUnder(ledger, filter.category)
     val categories = filter.category?.takeIf { special == null }?.let { id -> setOf(id) + ledger.categories.filter { it.parent == id }.map { it.id } }
@@ -60,8 +64,9 @@ fun filterBills(ledger: Ledger, filter: LedgerFilter, query: String, moments: Ma
             (categories == null || txn.category in categories) &&
             (ofTrip == null || txn.id in ofTrip) &&
             (filter.place == null || (txn.kind != TxnKind.TRANSFER && placeOfTxn(txn, moments, links!!) == filter.place)) &&
-            (filter.day == null || txn.dateKey == filter.day) &&
-            filter.period.let { it == null || txn.dateKey.startsWith(it) } &&
+            (filter.openSpread || ledger.spreadOf(txn, today)?.open != true) &&
+            (stretch == null || (if (filter.spread) ledger.spreadOf(txn, today) else null)?.copy(until = today)?.overlaps(stretch.first, stretch.second)
+                ?: (txn.date >= stretch.first && txn.date < stretch.second)) &&
             (words.isEmpty() || words.all { word ->
                 txn.note.lowercase().contains(word) ||
                     ledger.categoryPath(txn.category)?.lowercase()?.contains(word) == true ||
@@ -95,7 +100,19 @@ fun LedgerListScreen(container: AppContainer, filter: LedgerFilter, nav: LedgerN
         value = withContext(Dispatchers.Default) { filterBills(ledger, filter, queryText, byUid, trips) }
     }
     val currency = filter.book?.let { id -> ledger.books.firstOrNull { it.id == id }?.currency } ?: ledger.book?.currency ?: "CNY"
-    val sums = remember(ledger, bills, currency) { spendingOf(ledger, bills, currency) }
+    val today = LocalDate.now()
+    // From the statistics, spread expenses count for what falls on the days it is of, as the sums there did.
+    val counted = remember(ledger, filter.spread, today) { if (filter.spread) spreadEntries(ledger, today) else ledger.entries }
+    val sums = remember(ledger, counted, bills, currency) {
+        if (filter.spread) spendingOf(ledger, bills, currency, counted, filter.stretch?.first, filter.stretch?.second) else spendingOf(ledger, bills, currency)
+    }
+    val shares = remember(counted, filter) {
+        val out = HashMap<String, Long>()
+        for (entry in counted) entry.spread?.let { out.merge(entry.expenseId, it.share(entry.amount, filter.stretch?.first, filter.stretch?.second), Long::plus) }
+        out
+    }.mapValues { (id, cents) ->
+        stringResource(if (filter.stretch == null) Res.string.ledger_spread_so_far else Res.string.ledger_spread_share, money(cents, ledger.txnsById[id]?.currency ?: currency))
+    }
     // A trip's Moments with a cost, among its bills by their time, and what they came to apart from them.
     val costs = remember(moments, trips, filter) {
         filter.trip?.let { id -> trips.firstOrNull { it.id == id } }?.let { trip ->
@@ -110,7 +127,7 @@ fun LedgerListScreen(container: AppContainer, filter: LedgerFilter, nav: LedgerN
         ?: stringResource(Res.string.action_search)
 
     SubPage(title, nav.back, subtitle = pluralStringResource(Res.plurals.ledger_count_bills, bills.size, bills.size)) {
-        BillList(ledger, bills, currency, nav, refundsWithExpense = filter.trip != null, costs = costs, header = {
+        BillList(ledger, bills, currency, nav, refundsWithExpense = filter.trip != null, costs = costs, shares = shares, header = {
             Column(Modifier.padding(horizontal = Space.gutter, vertical = Space.s)) {
                 if (filter.search) {
                     OutlinedTextField(

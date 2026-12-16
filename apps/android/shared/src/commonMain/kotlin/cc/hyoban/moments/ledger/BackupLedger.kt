@@ -51,9 +51,10 @@ fun SQLiteConnection.readLedger(): Ledger {
     val categories = prepare("SELECT id, book, type, name, parent, position FROM categories ORDER BY position, rowid").use { c ->
         buildList { while (c.step()) add(Category(c.getText(0), c.getText(1), CategoryType.of(c.getText(2)), c.getText(3), c.textOrNull(4), c.getLong(5).toInt())) }
     }
-    // A backup from before bills could end has no end_time.
-    val ends = prepare("SELECT COUNT(*) FROM pragma_table_info('txns') WHERE name = 'end_time'").use { it.step(); it.getLong(0) > 0 }
-    val selected = if (ends) TXN_COLUMNS else TXN_COLUMNS.replace("end_time", "NULL AS end_time")
+    // A backup from before bills could end or be spread has no such columns.
+    val has = prepare("SELECT name FROM pragma_table_info('txns')").use { c -> buildSet { while (c.step()) add(c.getText(0)) } }
+    val ends = "end_time" in has
+    val selected = TXN_COLUMNS.split(", ").joinToString { if (it in has) it else "NULL AS $it" }
     val txns = prepare("SELECT $selected FROM txns ORDER BY ${if (ends) "COALESCE(end_time, time)" else "time"} DESC, created DESC").use { c ->
         buildList {
             while (c.step()) add(txnFromColumns(c::textOrNull, c::longOrNull))

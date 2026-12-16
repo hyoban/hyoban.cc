@@ -169,9 +169,16 @@ it into its own entry, shown in 发布更改 as 单独发布 with nothing to tak
   (a year or all) over the months that are over, the first bill's own counted whole, so the month under
   way never pulls it down. 同期 is the stretch before as far in as today (a year's by the date), and all
   of it once the stretch is over; a year the ledger began after its January is not compared with. Bills dated after today count in the sums, not in either.
-  A large expense (`largeExpenses`: one over three times all that was spent, in every book, in the median
-  of the months within six of its own; a car) stays in the sums and the calendar but out of the
-  averages, comparisons and other charts, until 计入大额 counts it.
+- **分摊** (`Txn.spread`, the `spread_from` and `spread_to` columns added at the store's eighth
+  version) is the days an expense is for: a year's insurance, a car's years. Without a
+  `spread_to` (至今) it is for every day up to today, so each day's share shrinks as days go by
+  and past periods' sums with it. What has a last day always counts; what has none is counted or
+  left out, the calendar included, by 计入至今分摊, kept for each book (on) and for 全部账本 (off) apart
+  (`Settings.countsOpenSpread`). 统计 alone counts it, net of its refunds, evenly on each of those
+  days up to today (`spreadEntries`), so a premium paid early stays in its own year; its
+  calendar, the bills, accounts, trips and widgets keep it whole on the day it was paid. A list
+  opened from 统计 (`LedgerFilter.spread`) holds the bills with a share in its days, summed by
+  that share. It is never published.
 - Exchange rates are the ECB's, bundled in `assets/ledger-rates.json` and refreshed from
   Frankfurter on request.
 

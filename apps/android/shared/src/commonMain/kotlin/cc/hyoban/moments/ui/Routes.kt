@@ -249,4 +249,6 @@ data class LedgerList(
     val day: String? = null,
     val period: String? = null,
     val search: Boolean = false,
+    val spread: Boolean = false,
+    val openSpread: Boolean = true,
 )

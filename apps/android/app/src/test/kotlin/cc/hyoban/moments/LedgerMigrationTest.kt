@@ -7,10 +7,12 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import cc.hyoban.moments.ledger.readLedger
 import cc.hyoban.moments.ledger.LEDGER_VERSION
+import cc.hyoban.moments.ledger.Spread
 import cc.hyoban.moments.ledger.TXNS_TABLE
 import cc.hyoban.moments.ledger.TXNS_UPGRADES
 import java.io.File
 import java.nio.file.Files
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -41,7 +43,7 @@ class LedgerMigrationTest {
 
     @Test
     fun theUpgradeAddsAnEndEachBillMayHave() {
-        assertEquals(7, LEDGER_VERSION)
+        assertEquals(8, LEDGER_VERSION)
         val db = database(upgrade = true) {
             execSQL(
                 "INSERT INTO txns (id, book, kind, transfer, time, offset, amount, currency, fee, discount, note, tags, reimburse, excluded, created, updated, end_time) " +
@@ -55,6 +57,10 @@ class LedgerMigrationTest {
         // What was there keeps no end; a bill written after ends when it says.
         assertNull(txns.getValue("old").end)
         assertEquals(7_200_000L, txns.getValue("parked").end)
+        // Nor is an old bill spread; one written since is over the days it says.
+        assertNull(txns.getValue("old").spreadOn())
+        db.execSQL("UPDATE txns SET spread_from = '2026-03-10', spread_to = '2027-03-09' WHERE id = 'parked'")
+        assertEquals(Spread(LocalDate.of(2026, 3, 10), LocalDate.of(2027, 3, 9)), db.readLedger().txnsById.getValue("parked").spreadOn())
         // Version 7 indexes are present after upgrading from v5.
         val indexes = db.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").use { c ->
             buildSet { while (c.step()) add(c.getText(0)) }

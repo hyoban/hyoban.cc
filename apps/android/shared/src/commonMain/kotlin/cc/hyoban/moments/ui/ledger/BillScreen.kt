@@ -59,7 +59,9 @@ import cc.hyoban.moments.ledger.Reimburse
 import cc.hyoban.moments.ledger.TxnKind
 import cc.hyoban.moments.ui.components.PageWidth
 import cc.hyoban.moments.ui.components.SubPage
+import cc.hyoban.moments.ui.format.formatDate
 import cc.hyoban.moments.ui.format.formatDay
+import cc.hyoban.moments.ui.format.formatRange
 import cc.hyoban.moments.ui.settings.SegmentedGroup
 import cc.hyoban.moments.ui.settings.segmentColors
 import cc.hyoban.moments.ui.theme.Space
@@ -214,6 +216,12 @@ fun BillScreen(container: AppContainer, id: String, nav: LedgerNav) {
                                     trailing = if (txn.splits.isNotEmpty()) money(split.amount, txn.currency)
                                     else txn.accountAmount?.let { money(it, account.currency) }) { nav.account(account.id) }
                             }
+                        }
+                    }
+                    txn.spreadOn()?.let { spread ->
+                        add { shapes ->
+                            InfoRow(shapes, AppIcons.Calendar, stringResource(Res.string.ledger_spread), if (txn.spreadTo == null) formatDate(spread.from.toString()) + " – " + stringResource(Res.string.ledger_spread_now) else formatRange(spread.from.toString(), spread.to.toString()),
+                                trailing = spread.monthly(txn.amount - ledger.refunded(txn))?.let { stringResource(Res.string.ledger_spread_monthly, money(it, txn.currency)) })
                         }
                     }
                     if (txn.note.isNotBlank()) add { shapes -> InfoRow(shapes, AppIcons.Notes, stringResource(Res.string.ledger_note), txn.note, lines = 6) }

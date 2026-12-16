@@ -15,6 +15,9 @@ import java.io.File
 const val CHINA_PLACES_AMAP = "amap"
 const val CHINA_PLACES_TENCENT = "tencent"
 
+/** Every book at once, among the ledger's choices kept by book. */
+private const val ALL_BOOKS = "all"
+
 /**
  * Where the app reads from, kept on the device: the small settings in [prefs], and what must not
  * leave it (the token, the keys) each in a file of its own under [secrets], which backups leave out.
@@ -172,6 +175,20 @@ class Settings(private val prefs: Prefs, secrets: File) {
      * coming back mark out the map's 可能的旅程.
      */
     var homes: Set<String> by prefs.stringSet("home_places")
+
+    /** The books, or `all` for every book at once, whose statistics count open spreads other than as they start. */
+    private var openSpreadFlipped: Set<String> by prefs.stringSet("ledger_open_spread_flipped")
+
+    /**
+     * Whether the statistics of [book], or of every book (null), count the expenses spread up to
+     * today (a car): one book's do until told not to, every book's together only once told to.
+     */
+    fun countsOpenSpread(book: String?): Boolean = (book != null) != ((book ?: ALL_BOOKS) in openSpreadFlipped)
+
+    fun changeOpenSpread(book: String?, on: Boolean) {
+        val key = book ?: ALL_BOOKS
+        openSpreadFlipped = if (on == (book != null)) openSpreadFlipped - key else openSpreadFlipped + key
+    }
 
     /**
      * Demo mode, for opening the app with others looking on: the ledger's amounts, its accounts'

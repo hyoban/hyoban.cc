@@ -465,7 +465,7 @@ object ICostImport {
      * What a read in place of the whole ledger, [read] against none of it, keeps of [existing]
      * so nothing said on the phone is lost: a book of the same name keeps its id and who sees its
      * bills; a bill found to be one there (as [settle] finds them) keeps its id, its own say on
-     * who sees it, what of it the site has and the Moment and place it belongs to, so what was published stays published.
+     * who sees it, the days it is spread over, what of it the site has and the Moment and place it belongs to, so what was published stays published.
      */
     fun keeping(read: Result, existing: Ledger): Result {
         val byName = existing.books.associateBy { it.name }
@@ -490,6 +490,8 @@ object ICostImport {
                 carrier = old.carrier,
                 place = txn.place ?: old.place,
                 createdAt = old.createdAt,
+                spreadFrom = old.spreadFrom,
+                spreadTo = old.spreadTo,
             )
             kept.copy(related = kept.related?.let(::idOf))
         }

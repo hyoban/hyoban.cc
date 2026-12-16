@@ -12,7 +12,9 @@ import cc.hyoban.moments.ledger.Flow
 import cc.hyoban.moments.ledger.UNCATEGORIZED_EXPENSE
 import cc.hyoban.moments.ledger.UNCATEGORIZED_INCOME
 import cc.hyoban.moments.ledger.comparedUntil
-import cc.hyoban.moments.ledger.largeExpenses
+import cc.hyoban.moments.ledger.Spread
+import cc.hyoban.moments.ledger.Summary
+import cc.hyoban.moments.ledger.spreadEntries
 import cc.hyoban.moments.ledger.monthlyAverage
 import cc.hyoban.moments.ledger.ICostBackup
 import cc.hyoban.moments.ledger.ICostImport
@@ -315,6 +317,85 @@ class LedgerTest {
         assertEquals(LocalDate.of(2025, 1, 1), year(LocalDate.of(2025, 1, 1), LocalDate.of(2026, 3, 1)))
     }
 
+    @Test fun aSpreadExpenseCountsOnTheDaysItIsFor() {
+        fun at(date: LocalDate) = date.atTime(12, 0).toInstant(java.time.ZoneOffset.ofHours(8)).toEpochMilli()
+        val bought = LocalDate.of(2025, 3, 10)
+        // Renewed before the year is over, each for its own year.
+        val first = Txn("first", "car", TxnKind.EXPENSE, at(bought), 480, 365_01, "CNY", spreadFrom = "2025-03-10", spreadTo = "2026-03-09")
+        val renewed = Txn("renewed", "car", TxnKind.EXPENSE, at(LocalDate.of(2026, 2, 20)), 480, 730_00, "CNY", spreadFrom = "2026-03-10", spreadTo = "2027-03-09")
+        val wash = Txn("wash", "car", TxnKind.EXPENSE, at(LocalDate.of(2026, 2, 21)), 480, 30_00, "CNY")
+        val ledger = Ledger(listOf(Book("car", "车")), emptyList(), emptyList(), listOf(wash, renewed, first), rates)
+        fun sums(today: LocalDate, start: LocalDate?, end: LocalDate?) = summarize(spreadEntries(ledger, today), rates, "CNY", start, end)
+        val later = LocalDate.of(2030, 1, 1)
+
+        val year = sums(later, bought, bought.plusYears(1))
+        assertEquals(365_01L + 30_00, year.expense)
+        assertEquals(year.expense, year.expenseByDay.values.sum())
+        assertEquals(365, year.expenseByDay.size)
+        assertEquals(730_00L, sums(later, bought.plusYears(1), bought.plusYears(2)).expense)
+        // The calendar years add up to what was paid, to the cent.
+        assertEquals(365_01L + 730_00 + 30_00, (2025..2027).sumOf { sums(later, LocalDate.of(it, 1, 1), LocalDate.of(it + 1, 1, 1)).expense })
+        // Only up to today, over all time too, and nothing of one that has not begun.
+        assertEquals(10_00L, sums(bought.plusDays(9), null, null).expense - 30_00)
+        // The bills themselves stay whole on their days.
+        assertEquals(730_00L + 30_00, summarize(ledger.entries, rates, "CNY", LocalDate.of(2026, 2, 1), LocalDate.of(2026, 3, 1)).expense)
+
+        val listed = { period: String, spread: Boolean ->
+            filterBills(ledger, LedgerFilter(period = period, spread = spread), "", emptyMap(), emptyList(), later).map { it.id }
+        }
+        assertEquals(listOf("wash", "renewed"), listed("2026-02", false))
+        assertEquals(listOf("wash", "first"), listed("2026-02", true))
+        assertEquals(listOf("renewed", "first"), listed("2026-03", true))
+        assertEquals(listOf("renewed"), listed("2027", true))
+    }
+
+    @Test fun aRefundIsSpreadWithItsExpense() {
+        val day = LocalDate.of(2025, 1, 1)
+        fun at(date: LocalDate) = date.atTime(12, 0).toInstant(java.time.ZoneOffset.ofHours(8)).toEpochMilli()
+        val car = Txn("car", "car", TxnKind.EXPENSE, at(day), 480, 100_01, "CNY", spreadFrom = "2025-01-01", spreadTo = "2026-12-31")
+        val sold = Txn("sold", "car", TxnKind.REFUND, at(LocalDate.of(2026, 12, 31)), 480, 40_00, "CNY", related = "car")
+        fun expense(txns: List<Txn>, start: LocalDate?, end: LocalDate?): Summary {
+            val ledger = Ledger(listOf(Book("car", "车")), emptyList(), emptyList(), txns, rates)
+            return summarize(spreadEntries(ledger, LocalDate.of(2030, 1, 1)), rates, "CNY", start, end)
+        }
+        assertEquals(60_01L, expense(listOf(sold, car), null, null).expense)
+        assertEquals(30_00L, expense(listOf(sold, car), day, day.plusYears(1)).expense)
+        // Returned whole, nothing is left of it on any day.
+        assertTrue(expense(listOf(sold.copy(amount = 100_01), car), null, null).expenseByDay.values.all { it == 0L })
+    }
+
+    @Test fun anExpenseSpreadUpToTodayIsSharedByTheDaysSoFar() {
+        val bought = LocalDate.of(2025, 1, 1)
+        val car = Txn("car", "car", TxnKind.EXPENSE, bought.atTime(12, 0).toInstant(java.time.ZoneOffset.ofHours(8)).toEpochMilli(), 480, 730_00, "CNY", spreadFrom = "2025-01-01")
+        val ledger = Ledger(listOf(Book("car", "车")), emptyList(), emptyList(), listOf(car), rates)
+        fun first(today: LocalDate) = summarize(spreadEntries(ledger, today), rates, "CNY", bought, bought.plusYears(1)).expense
+        fun all(today: LocalDate) = summarize(spreadEntries(ledger, today), rates, "CNY", null, null).expense
+        // All of it counts whatever the day, each day's share less as the days go on.
+        assertEquals(730_00L, first(LocalDate.of(2025, 6, 30)))
+        assertEquals(365_00L, first(LocalDate.of(2026, 12, 31)))
+        assertEquals(730_00L, all(LocalDate.of(2026, 12, 31)))
+        // Told apart from one with days of its own, the statistics and their lists can leave it out.
+        val insurance = car.copy(id = "insurance", spreadTo = "2025-12-31")
+        val both = ledger.copy(txns = listOf(car, insurance))
+        val later = LocalDate.of(2026, 12, 31)
+        assertEquals(listOf(true, false), spreadEntries(both, later).sortedBy { it.txn.id }.map { it.spread?.open })
+        val listed = { open: Boolean ->
+            filterBills(both, LedgerFilter(period = "2025", spread = true, openSpread = open), "", emptyMap(), emptyList(), later).map { it.id }
+        }
+        assertEquals(listOf("car", "insurance"), listed(true))
+        assertEquals(listOf("insurance"), listed(false))
+        // Nothing before it begins.
+        assertEquals(0L, all(LocalDate.of(2024, 12, 31)))
+    }
+
+    @Test fun whatASpreadExpenseComesToAMonth() {
+        val start = LocalDate.of(2025, 3, 10)
+        assertEquals(100_00L, Spread(start, start.plusYears(1).minusDays(1)).monthly(1200_00))
+        assertEquals(1666_66L, Spread(start, start.plusYears(10).minusDays(1)).monthly(200_000_00))
+        assertEquals(304_38L, Spread(start, start.plusDays(99)).monthly(1000_00))
+        assertEquals(null, Spread(start, start.plusDays(9)).monthly(1000_00))
+    }
+
     @Test fun listsTheBillsOfNoCategoryAndOfFeesAlone() {
         val category = Category("food", "book", CategoryType.EXPENSE, "三餐")
         val txns = listOf(
@@ -331,25 +412,6 @@ class LedgerTest {
         assertEquals(listOf("moved"), ids(FEE_CATEGORY))
         assertEquals(emptyList<String>(), ids(DISCOUNT_CATEGORY))
         assertEquals(listOf("meal"), ids("food"))
-    }
-
-    @Test fun anExpenseOfMonthsOfSpendingIsLarge() {
-        val zone = ZoneId.systemDefault()
-        fun spent(id: String, date: LocalDate, cents: Long, book: String = "book") =
-            Txn(id, book, TxnKind.EXPENSE, date.atTime(12, 0).atZone(zone).toInstant().toEpochMilli(), 480, cents, "CNY")
-        val start = LocalDate.of(2025, 1, 10)
-        val months = (0L until 12).map { spent("m$it", start.plusMonths(it), 1000) }
-        fun largeOf(txns: List<Txn>, today: LocalDate = LocalDate.of(2026, 1, 15)) =
-            largeExpenses(Ledger(listOf(Book("book", "账本"), Book("car", "车")), emptyList(), emptyList(), txns.sortedByDescending { it.time }, rates), today)
-        val car = spent("car", start.plusDays(1), 50000, book = "car")
-        // Three months' worth is not yet one, nor is what was refunded.
-        val rent = spent("rent", start.plusMonths(5), 3000)
-        val back = spent("back", start.plusMonths(6), 49000).copy(kind = TxnKind.REFUND, related = "returned")
-        assertEquals(setOf("car"), largeOf(months + car + rent))
-        assertEquals(setOf("car"), largeOf(months + car + spent("returned", start.plusMonths(6), 50000) + back))
-        // Too few months to know a usual one.
-        assertEquals(emptySet<String>(), largeOf(months.take(5) + car))
-        assertEquals(emptySet<String>(), largeOf(months + car, today = LocalDate.of(2025, 6, 20)))
     }
 
     @Test fun netAssetsAreTakenBackMonthByMonth() {

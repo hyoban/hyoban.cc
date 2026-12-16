@@ -755,10 +755,6 @@
     <string name="ledger_no_expense">这段时间没有支出</string>
     <string name="ledger_no_income">这段时间没有收入</string>
     <string name="ledger_daily_average">日均支出 %1$s</string>
-    <string name="ledger_large">大额支出</string>
-    <string name="ledger_count_large">计入大额</string>
-    <string name="ledger_count_large_before">计入上期的大额</string>
-    <string name="ledger_without_large">不含大额</string>
     <string name="ledger_monthly_average">月均支出 %1$s</string>
     <string name="ledger_average_month">月均 %1$s</string>
     <string name="ledger_vs_last_month_more">比上月同期多 %1$s</string>
@@ -829,6 +825,21 @@
     <string name="ledger_record_reimbursement">记报销入账</string>
     <string name="ledger_end_time">结束</string>
     <string name="ledger_error_end">结束时间要晚于开始时间</string>
+    <string name="ledger_spread">分摊</string>
+    <string name="ledger_spread_until">分摊至 %1$s</string>
+    <string name="ledger_spread_now">至今</string>
+    <string name="ledger_spread_until_now">分摊至今</string>
+    <string name="ledger_spread_first">开始</string>
+    <string name="ledger_spread_last">结束</string>
+    <string name="ledger_spread_monthly">合每月 %1$s</string>
+    <string name="ledger_spread_included">含分摊 %1$s</string>
+    <string name="ledger_count_open_spread">计入至今分摊</string>
+    <string name="ledger_spread_left">待摊 %1$s</string>
+    <string name="ledger_spread_share">本期分摊 %1$s</string>
+    <string name="ledger_spread_so_far">已分摊 %1$s</string>
+    <plurals name="ledger_spread_years">
+        <item quantity="other">%1$d 年</item>
+    </plurals>
     <string name="ledger_error_amount">请输入金额</string>
     <string name="ledger_error_transfer">请选择转出或转入账户</string>
     <string name="ledger_error_account">请选择账户</string>

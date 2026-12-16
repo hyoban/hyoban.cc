@@ -95,6 +95,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -114,6 +115,7 @@ import cc.hyoban.moments.ledger.CategoryType
 import cc.hyoban.moments.ledger.Ledger
 import cc.hyoban.moments.ledger.Reimburse
 import cc.hyoban.moments.ledger.Split
+import cc.hyoban.moments.ledger.Spread
 import cc.hyoban.moments.ledger.TransferType
 import cc.hyoban.moments.ledger.Txn
 import cc.hyoban.moments.ledger.TxnKind
@@ -125,6 +127,8 @@ import cc.hyoban.moments.ui.components.PageWidth
 import cc.hyoban.moments.ui.components.SubPage
 import cc.hyoban.moments.ui.components.windowHeight
 import cc.hyoban.moments.ui.compose.TimeDialog
+import cc.hyoban.moments.ui.design.DateDialog
+import cc.hyoban.moments.ui.format.formatDate
 import cc.hyoban.moments.ui.format.formatDay
 import cc.hyoban.moments.ui.rememberShowMessage
 import cc.hyoban.moments.ui.settings.SegmentedGroup
@@ -273,10 +277,15 @@ class BillDraft(
     place: String?,
     visibility: String? = null,
     end: String? = null,
+    spreadFrom: String? = null,
+    spreadTo: String? = null,
 ) {
     var kind by mutableStateOf(kind)
     /** When what it paid for ended, as [time] is written, or null. */
     var end by mutableStateOf(end)
+    /** The first and last day an expense is spread over, `yyyy-MM-dd`; no last day is up to today, no first not at all. */
+    var spreadFrom by mutableStateOf(spreadFrom)
+    var spreadTo by mutableStateOf(spreadTo)
     /** Public or private by this bill's own say; null follows its book. */
     var visibility by mutableStateOf(visibility)
     var transfer by mutableStateOf(transfer)
@@ -303,6 +312,7 @@ class BillDraft(
     var timeOpen by mutableStateOf(false)
     var endOpen by mutableStateOf(false)
     var discountOpen by mutableStateOf(false)
+    var spreadOpen by mutableStateOf(false)
 
     val splitList: List<Pair<String, String>>
         get() = splits.lines().mapNotNull { line ->
@@ -375,6 +385,8 @@ class BillDraft(
             published = original?.published,
             // Ended, at the bill's own offset, as an entry's end; a transfer doesn't.
             end = ends?.takeIf { kind != TxnKind.TRANSFER }?.toInstant()?.toEpochMilli(),
+            spreadFrom = spreadFrom.takeIf { kind == TxnKind.EXPENSE },
+            spreadTo = spreadTo.takeIf { kind == TxnKind.EXPENSE },
         )
     }
 
@@ -387,7 +399,7 @@ class BillDraft(
                 listOf(
                     it.kind.name, it.transfer.name, it.book, it.amount, it.currency, it.category, it.account, it.splitting, it.splits,
                     it.toAccount, it.toAmount, it.fee, it.discount, it.time, it.note, it.reimburse.name, it.excluded,
-                    it.place, it.visibility, it.end,
+                    it.place, it.visibility, it.end, it.spreadFrom, it.spreadTo,
                 )
             },
             restore = {
@@ -396,6 +408,7 @@ class BillDraft(
                     it[5] as String?, it[6] as String?, it[7] as Boolean, it[8] as String, it[9] as String?, it[10] as String, it[11] as String,
                     it[12] as String, it[13] as String, it[14] as String, Reimburse.valueOf(it[15] as String), it[16] as Boolean,
                     it[17] as String?, it.getOrNull(18) as String?, it.getOrNull(19) as String?,
+                    it.getOrNull(20) as String?, it.getOrNull(21) as String?,
                 )
             },
         )
@@ -439,6 +452,8 @@ fun rememberBillDraft(ledger: Ledger, original: Txn?, related: Txn?, moment: Mom
             place = original?.place ?: moment?.places?.firstOrNull(),
             visibility = original?.visibility,
             end = original?.endAt ?: args.end?.let { OffsetDateTime.ofInstant(Instant.ofEpochMilli(it), zone).withNano(0) }?.toString(),
+            spreadFrom = original?.spreadFrom,
+            spreadTo = original?.spreadTo,
         )
     }
 
@@ -586,6 +601,13 @@ fun BillFields(
             dismissButton = { TextButton(onClick = { discountOpen = false }) { Text(stringResource(Res.string.action_cancel)) } },
         )
     }
+    if (draft.spreadOpen) {
+        SpreadDialog(draft.spreadFrom, draft.spreadTo, at.toLocalDate(), cents, shownCurrency, onDismiss = { draft.spreadOpen = false }) { from, to ->
+            draft.spreadFrom = from.toString()
+            draft.spreadTo = to?.toString()
+            draft.spreadOpen = false
+        }
+    }
     if (timeOpen) {
         TimeDialog(at, onDismiss = { timeOpen = false }) { picked ->
             draft.time = picked.toString()
@@ -651,6 +673,84 @@ fun BillFields(
             }
         }
     }
+}
+
+/** The lengths offered for spreading an expense, in years. */
+private val SPREAD_YEARS = listOf(1, 3, 5, 10)
+
+/**
+ * The days an expense is spread over: a year, three, five or ten from the day it starts ([paid]
+ * until set), up to today for as long as it goes on (no last day), or any first and last day, and what
+ * it comes to a month.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SpreadDialog(from: String?, to: String?, paid: LocalDate, cents: Long?, currency: String, onDismiss: () -> Unit, onPick: (LocalDate, LocalDate?) -> Unit) {
+    var first by rememberSaveable { mutableStateOf(from ?: paid.toString()) }
+    // Null while it goes on up to today.
+    var last by rememberSaveable { mutableStateOf(if (from != null) to else paid.plusYears(1).minusDays(1).toString()) }
+    // Which end's day is being picked, in a calendar that takes the dialog's place meanwhile.
+    var picking by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val start = LocalDate.parse(first)
+    val end = last?.let(LocalDate::parse)
+    val today = LocalDate.now()
+    val years = SPREAD_YEARS.firstOrNull { start.plusYears(it.toLong()).minusDays(1) == end }
+    picking?.let { starting ->
+        DateDialog(if (starting) start else end ?: maxOf(start, today), stringResource(if (starting) Res.string.ledger_spread_first else Res.string.ledger_spread_last), onDismiss = { picking = null }) { day ->
+            if (starting) {
+                first = day.toString()
+                // A length chosen stays that long from its new start.
+                if (years != null) last = day.plusYears(years.toLong()).minusDays(1).toString()
+            } else {
+                last = day.toString()
+            }
+            picking = null
+        }
+        return
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.ledger_spread)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                    SPREAD_YEARS.forEach { count ->
+                        FilterChip(
+                            selected = years == count,
+                            onClick = { last = start.plusYears(count.toLong()).minusDays(1).toString() },
+                            label = { Text(pluralStringResource(Res.plurals.ledger_spread_years, count, count)) },
+                            modifier = Modifier.testTag("spread_years_$count"),
+                        )
+                    }
+                    FilterChip(
+                        selected = end == null,
+                        onClick = { last = null },
+                        label = { Text(stringResource(Res.string.ledger_spread_now)) },
+                        modifier = Modifier.testTag("spread_now"),
+                    )
+                }
+                listOf(true to start, false to end).forEach { (starting, day) ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(if (starting) Res.string.ledger_spread_first else Res.string.ledger_spread_last), modifier = Modifier.weight(1f))
+                        TextButton(onClick = { picking = starting }, modifier = Modifier.testTag(if (starting) "spread_from" else "spread_to")) {
+                            Text(day?.let { formatDate(it.toString()) } ?: stringResource(Res.string.ledger_spread_now))
+                        }
+                    }
+                }
+                cents?.takeIf { it > 0 }?.let { Spread(start, end ?: today) }?.takeIf { it.from <= it.to }?.monthly(cents)?.let { monthly ->
+                    Text(
+                        stringResource(Res.string.ledger_spread_monthly, formatMoney(monthly, currency)),
+                        style = AppTheme.typography.body,
+                        color = tokens.tx2,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onPick(start, end) }, enabled = end == null || start <= end, modifier = Modifier.testTag("spread_confirm")) { Text(stringResource(Res.string.action_confirm)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
+    )
 }
 
 enum class Sheet { Account, From, To, Split, Book, Place }
@@ -851,6 +951,14 @@ private fun BillOptions(container: AppContainer, ledger: Ledger, draft: BillDraf
                 stringResource(Res.string.ledger_discount), AppIcons.Tag, "discount",
                 onClear = { draft.discount = "" },
             ) { draft.discountOpen = true }
+        }
+        if (kind == TxnKind.EXPENSE) {
+            // The days it pays for, a year's insurance or a car's years, which the statistics spread it over.
+            LinkChip(
+                draft.spreadFrom?.let { spreadText(draft.spreadTo) },
+                stringResource(Res.string.ledger_spread), AppIcons.Calendar, "spread",
+                onClear = { draft.spreadFrom = null; draft.spreadTo = null },
+            ) { draft.spreadOpen = true }
         }
         if (kind != TxnKind.TRANSFER && fixedKind == null) {
             ToggleChip(draft.splitting, stringResource(Res.string.ledger_split), "split") {

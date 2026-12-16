@@ -359,6 +359,8 @@ fun updated(over: Txn, written: Txn): Txn {
         visibility = over.visibility,
         discount = over.discount,
         discountAccount = over.discountAccount,
+        spreadFrom = over.spreadFrom,
+        spreadTo = over.spreadTo,
     )
 }
 

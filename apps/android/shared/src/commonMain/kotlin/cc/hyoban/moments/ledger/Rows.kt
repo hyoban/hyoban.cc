@@ -6,7 +6,7 @@ package cc.hyoban.moments.ledger
 /** The columns of `txns` a bill is read from. */
 const val TXN_COLUMNS = "id, book, kind, transfer, time, offset, amount, currency, category, account, account_amount, splits, " +
     "to_account, to_amount, fee, fee_account, discount, discount_account, note, related, reimburse, excluded, moment, place, " +
-    "created, updated, visibility, published, end_time"
+    "created, updated, visibility, published, end_time, spread_from, spread_to"
 
 /** The bills' table as it was made at the store's fifth version; [TXNS_UPGRADES] bring it up to now. */
 const val TXNS_TABLE = "CREATE TABLE txns (id TEXT PRIMARY KEY, book TEXT NOT NULL, kind TEXT NOT NULL, transfer TEXT NOT NULL, time INTEGER NOT NULL, offset INTEGER NOT NULL, " +
@@ -23,6 +23,9 @@ val TXNS_UPGRADES: List<Pair<Int, String>> = listOf(
     7 to "CREATE INDEX IF NOT EXISTS txns_shown ON txns(COALESCE(end_time, time) DESC, created DESC)",
     7 to "CREATE INDEX IF NOT EXISTS txns_related ON txns(related) WHERE related IS NOT NULL",
     7 to "CREATE INDEX IF NOT EXISTS txns_category ON txns(category) WHERE category IS NOT NULL",
+    // An expense can be spread over the days it is for: a year's insurance, a car.
+    8 to "ALTER TABLE txns ADD COLUMN spread_from TEXT",
+    8 to "ALTER TABLE txns ADD COLUMN spread_to TEXT",
 )
 
 /** The store's version: the fifth, or the highest version in [TXNS_UPGRADES]. */
@@ -59,6 +62,8 @@ fun txnFromColumns(s: (Int) -> String?, l: (Int) -> Long?): Txn = Txn(
     visibility = s(26),
     published = s(27),
     end = l(28),
+    spreadFrom = s(29),
+    spreadTo = s(30),
 )
 
 /** A bill from its row, each column read by name as text ([s]) or a whole number ([l]). */
@@ -92,6 +97,8 @@ fun txnOf(s: (String) -> String?, l: (String) -> Long?): Txn = Txn(
     visibility = s("visibility"),
     published = s("published"),
     end = l("end_time"),
+    spreadFrom = s("spread_from"),
+    spreadTo = s("spread_to"),
 )
 
 /** Splits as `account\tcents` lines. */

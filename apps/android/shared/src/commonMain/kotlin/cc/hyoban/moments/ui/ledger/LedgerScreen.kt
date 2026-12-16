@@ -382,6 +382,8 @@ fun BillList(
     refundsWithExpense: Boolean = false,
     /** Moments whose costs go among the bills by their time, opening the Moment. */
     costs: List<MomentRecord> = emptyList(),
+    /** What each spread expense says it counts for here, by its id, in place of until when it is spread. */
+    shares: Map<String, String> = emptyMap(),
 ) {
     val lines = remember(ledger, bills, currency, refundsWithExpense, costs) { linesOf(ledger, bills, currency, refundsWithExpense, costs) }
     // Bills of more than one book say which each is in.
@@ -412,7 +414,7 @@ fun BillList(
                     )
                     // A row pads itself 16dp each side; the rest of the margin goes outside it, so its
                     // icon and amount sit on the margin, the header's figures above the icon.
-                    is BillLine.Bill -> TxnRow(line.txn, ledger, onClick = { nav.bill(line.txn.id) }, modifier = Modifier.padding(horizontal = Space.gutter - 16.dp), showBook = showBook)
+                    is BillLine.Bill -> TxnRow(line.txn, ledger, onClick = { nav.bill(line.txn.id) }, modifier = Modifier.padding(horizontal = Space.gutter - 16.dp), showBook = showBook, spreadShare = shares[line.txn.id])
                     is BillLine.Cost -> CostRow(line.moment, onClick = { nav.moment(line.moment.uid) }, modifier = Modifier.padding(horizontal = Space.gutter - 16.dp))
                 }
             }

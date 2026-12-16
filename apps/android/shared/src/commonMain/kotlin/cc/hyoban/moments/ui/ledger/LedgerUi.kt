@@ -54,7 +54,9 @@ import cc.hyoban.moments.ledger.TxnKind
 import cc.hyoban.moments.data.money.currencySymbol
 import cc.hyoban.moments.data.money.formatMoney
 import cc.hyoban.moments.ui.LocalSettings
+import cc.hyoban.moments.ui.format.formatDate
 import cc.hyoban.moments.ui.format.formatDay
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.CompositionLocalProvider
@@ -113,7 +115,19 @@ data class LedgerFilter(
     /** `YYYY-MM` or `YYYY`. */
     val period: String? = null,
     val search: Boolean = false,
-)
+    /** Counted as the statistics do: a spread expense is in each [day] or [period] it is spread over, for its share. */
+    val spread: Boolean = false,
+    /** With the expenses spread up to today, which the statistics may leave out. */
+    val openSpread: Boolean = true,
+) {
+    /** The days of [day] or [period], the last not included; null for all time. */
+    val stretch: Pair<LocalDate, LocalDate>? get() = when {
+        day != null -> LocalDate.parse(day).let { it to it.plusDays(1) }
+        period?.length == 4 -> LocalDate.of(period.toInt(), 1, 1).let { it to it.plusYears(1) }
+        period != null -> LocalDate.parse("$period-01").let { it to it.plusMonths(1) }
+        else -> null
+    }
+}
 
 val LocalLedgerNav = staticCompositionLocalOf<LedgerNav?> { null }
 
@@ -169,6 +183,27 @@ fun RefundTag(txn: Txn, ledger: Ledger, modifier: Modifier = Modifier) {
         modifier = modifier.padding(top = Space.xs).background(tokens.fill, Corners.full).padding(horizontal = Space.s),
     )
 }
+
+/** 分摊至 2027年3月9日, a tag under an expense spread over days, or what [share] of it a list counts; nothing for another. */
+@Composable
+fun SpreadTag(txn: Txn, share: String?, modifier: Modifier = Modifier) {
+    Text(
+        share ?: spreadText(txn) ?: return,
+        style = AppTheme.typography.caption,
+        color = tokens.tx2,
+        maxLines = 1,
+        modifier = modifier.padding(top = Space.xs).background(tokens.fill, Corners.full).padding(horizontal = Space.s),
+    )
+}
+
+/** Until when an expense is spread; null for one that isn't. */
+@Composable
+fun spreadText(txn: Txn): String? = if (txn.kind == TxnKind.EXPENSE && txn.spreadFrom != null) spreadText(txn.spreadTo) else null
+
+/** 分摊至 2027年3月9日, or 分摊至今 with no last day ([to]). */
+@Composable
+fun spreadText(to: String?): String =
+    if (to == null) stringResource(Res.string.ledger_spread_until_now) else stringResource(Res.string.ledger_spread_until, formatDate(to))
 
 /** Whether a bill brings money in, as its amount is signed. */
 val Txn.incoming: Boolean get() = kind == TxnKind.INCOME || kind == TxnKind.REFUND || kind == TxnKind.REIMBURSEMENT
@@ -460,9 +495,9 @@ fun txnSupporting(txn: Txn, ledger: Ledger, showDate: Boolean = false, withTime:
  * of several books are listed), so every row stands as tall as the next.
  */
 @Composable
-fun TxnRow(txn: Txn, ledger: Ledger, onClick: () -> Unit, modifier: Modifier = Modifier, showDate: Boolean = false, showBook: Boolean = false) {
+fun TxnRow(txn: Txn, ledger: Ledger, onClick: () -> Unit, modifier: Modifier = Modifier, showDate: Boolean = false, showBook: Boolean = false, spreadShare: String? = null) {
     if (LocalDesktop.current) {
-        DesktopTxnRow(txn, ledger, onClick, modifier, showDate, showBook)
+        DesktopTxnRow(txn, ledger, onClick, modifier, showDate, showBook, spreadShare)
         return
     }
     ListItem(
@@ -471,6 +506,7 @@ fun TxnRow(txn: Txn, ledger: Ledger, onClick: () -> Unit, modifier: Modifier = M
             Column {
                 Text(txnSupporting(txn, ledger, showDate, withTime = false, place = footprintPlace(txn)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 RefundTag(txn, ledger)
+                SpreadTag(txn, spreadShare)
             }
         },
         leadingContent = { LeadingIcon(txnIcon(txn, ledger)) },
@@ -500,7 +536,7 @@ fun Modifier.clickableRow(onClick: () -> Unit): Modifier = clickable(onClick = o
  * its account, and its amount at the end in tabular figures, 40 tall.
  */
 @Composable
-private fun DesktopTxnRow(txn: Txn, ledger: Ledger, onClick: () -> Unit, modifier: Modifier, showDate: Boolean, showBook: Boolean) {
+private fun DesktopTxnRow(txn: Txn, ledger: Ledger, onClick: () -> Unit, modifier: Modifier, showDate: Boolean, showBook: Boolean, spreadShare: String?) {
     Row(
         modifier.fillMaxWidth().heightIn(min = 40.dp).clickableRow(onClick).padding(horizontal = 12.dp).testTag("bill_${txn.id}"),
         verticalAlignment = Alignment.CenterVertically,
@@ -517,7 +553,7 @@ private fun DesktopTxnRow(txn: Txn, ledger: Ledger, onClick: () -> Unit, modifie
             Icon(txnIcon(txn, ledger), contentDescription = null)
         }
         Text(
-            listOfNotNull(txnTitle(txn, ledger), txn.note.lineSequence().firstOrNull()?.takeIf { it.isNotBlank() }).joinToString("\u3000"),
+            listOfNotNull(txnTitle(txn, ledger), txn.note.lineSequence().firstOrNull()?.takeIf { it.isNotBlank() }, spreadShare ?: spreadText(txn)).joinToString("\u3000"),
             style = AppTheme.typography.body,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

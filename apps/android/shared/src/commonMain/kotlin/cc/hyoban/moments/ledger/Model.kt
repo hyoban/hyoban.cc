@@ -4,11 +4,13 @@ import cc.hyoban.moments.data.money.COMMON_CURRENCIES
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.Period
 import java.time.ZoneOffset
 import kotlin.math.abs
 import kotlin.math.roundToLong
 import kotlinx.serialization.Serializable
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 // The ledger: books of bills over accounts in their own currencies, kept on this phone alone.
 // Amounts are whole cents (a hundredth of the currency's unit, whatever its minor unit), always
@@ -191,7 +193,17 @@ data class Txn(
     val published: String? = null,
     /** When what it paid for ended, in epoch milliseconds, at its [offsetMinutes] (a parking, a stay, a ride), as an entry's `end`; null for a moment. */
     val end: Long? = null,
+    /** The first and last day, `yyyy-MM-dd`, an expense pays for (a year's insurance, a car): the statistics spread it evenly over them. Without a last day it is spread up to today, whichever day that is; without a first, it counts on its own day. */
+    val spreadFrom: String? = null,
+    val spreadTo: String? = null,
 ) {
+    /** The days an expense is spread over as of [today], or null; one with no last day is, until it begins, over its first alone. */
+    fun spreadOn(today: LocalDate = LocalDate.now()): Spread? {
+        if (kind != TxnKind.EXPENSE || spreadFrom == null) return null
+        val from = LocalDate.parse(spreadFrom)
+        return Spread(from, spreadTo?.let(LocalDate::parse) ?: maxOf(from, today), open = spreadTo == null).takeIf { it.from <= it.to }
+    }
+
     /** When it is shown and counted everywhere: when it ended, if it did, else when it was ([time]). */
     val shownTime: Long get() = end ?: time
     /** [shownTime] at its offset: what lists, days, sums and timelines place it by. */
@@ -206,6 +218,42 @@ data class Txn(
 
     /** The accounts it pays from or into, each with its share in the bill's currency. */
     val payers: List<Split> get() = if (splits.isNotEmpty()) splits else listOfNotNull(account?.let { Split(it, amount) })
+}
+
+/** The days an expense is for, [from] through [to], of which those through [until] are counted; [open] with no last day of its own, [to] being today. */
+data class Spread(val from: LocalDate, val to: LocalDate, val until: LocalDate = to, val open: Boolean = false) {
+    val days: Long get() = ChronoUnit.DAYS.between(from, to) + 1
+
+    /** What of [amount] falls on the days from [start] up to but not including [end], open at either end that is null. */
+    fun share(amount: Long, start: LocalDate?, end: LocalDate?): Long {
+        val first = maxOf(from, start ?: from)
+        val last = minOf(minOf(to, until).plusDays(1), end ?: LocalDate.MAX)
+        return if (first >= last) 0 else upTo(amount, last) - upTo(amount, first)
+    }
+
+    /** Each counted day from [start] up to [end] with its share of [amount], which add up to the cent. */
+    inline fun eachDay(amount: Long, start: LocalDate?, end: LocalDate?, take: (LocalDate, Long) -> Unit) {
+        var day = maxOf(from, start ?: from)
+        val last = minOf(minOf(to, until).plusDays(1), end ?: LocalDate.MAX)
+        while (day < last) {
+            val next = day.plusDays(1)
+            take(day, upTo(amount, next) - upTo(amount, day))
+            day = next
+        }
+    }
+
+    /** Whether any counted day is from [start] up to [end]. */
+    fun overlaps(start: LocalDate, end: LocalDate): Boolean = from < end && minOf(to, until) >= start
+
+    /** What [amount] comes to a month: by whole months where the days are, else by a month's usual length; null for less than one. */
+    fun monthly(amount: Long): Long? {
+        val length = Period.between(from, to.plusDays(1))
+        val months = length.toTotalMonths()
+        return if (months == 0L) null else if (length.days == 0) amount / months else (amount * 365.25 / 12 / days).roundToLong()
+    }
+
+    /** What of [amount] falls before [day]: rounded towards none, so a refund's shares undo its expense's exactly. */
+    fun upTo(amount: Long, day: LocalDate): Long = amount * ChronoUnit.DAYS.between(from, day) / days
 }
 
 /** Everything in the ledger, as the store last read it. */

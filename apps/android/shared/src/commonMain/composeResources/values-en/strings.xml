@@ -783,10 +783,6 @@
     <string name="ledger_no_expense">No expenses in this period</string>
     <string name="ledger_no_income">No income in this period</string>
     <string name="ledger_daily_average">%1$s a day</string>
-    <string name="ledger_large">Large expenses</string>
-    <string name="ledger_count_large">Count large</string>
-    <string name="ledger_count_large_before">Count the last one's large</string>
-    <string name="ledger_without_large">large ones left out</string>
     <string name="ledger_monthly_average">%1$s a month</string>
     <string name="ledger_average_month">%1$s a month on average</string>
     <string name="ledger_vs_last_month_more">%1$s more than last month so far</string>
@@ -860,6 +856,22 @@
     <string name="ledger_record_reimbursement">Record reimbursement</string>
     <string name="ledger_end_time">Until</string>
     <string name="ledger_error_end">The end must come after the start</string>
+    <string name="ledger_spread">Spread</string>
+    <string name="ledger_spread_until">Spread to %1$s</string>
+    <string name="ledger_spread_now">Today</string>
+    <string name="ledger_spread_until_now">Spread to today</string>
+    <string name="ledger_spread_first">From</string>
+    <string name="ledger_spread_last">To</string>
+    <string name="ledger_spread_monthly">%1$s a month</string>
+    <string name="ledger_spread_included">%1$s of it spread</string>
+    <string name="ledger_count_open_spread">Count what is spread to today</string>
+    <string name="ledger_spread_left">%1$s still to spread</string>
+    <string name="ledger_spread_share">%1$s of it here</string>
+    <string name="ledger_spread_so_far">%1$s spread so far</string>
+    <plurals name="ledger_spread_years">
+        <item quantity="one">%1$d year</item>
+        <item quantity="other">%1$d years</item>
+    </plurals>
     <string name="ledger_error_amount">Enter an amount</string>
     <string name="ledger_error_transfer">Choose an account to transfer from or to</string>
     <string name="ledger_error_account">Choose an account</string>
