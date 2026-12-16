@@ -183,10 +183,14 @@ object Entries {
 
     /**
      * A bill's part as it may leave the phone: what is public of it alone, the amount in the
-     * currency's unit, its kind, category and note, and what its refunds brought back when they
-     * did; never its account, book or balance.
+     * currency's unit, its kind, category and note, what its refunds brought back when they
+     * did, and the first and last day it is spread over (no last for up to today); never its
+     * account, book or balance.
      */
-    fun billPart(kind: String, amount: Double, currency: String, category: String?, note: String?, refunded: Double = 0.0): JsonObject = buildJsonObject {
+    fun billPart(
+        kind: String, amount: Double, currency: String, category: String?, note: String?, refunded: Double = 0.0,
+        spreadFrom: String? = null, spreadTo: String? = null,
+    ): JsonObject = buildJsonObject {
         put("v", 1)
         put("visibility", Visibility.PUBLIC.value)
         put("kind", kind)
@@ -195,6 +199,10 @@ object Entries {
         category?.takeIf { it.isNotBlank() }?.let { put("category", it) }
         note?.takeIf { it.isNotBlank() }?.let { put("note", it) }
         if (refunded > 0) put("refunded", refunded)
+        if (spreadFrom != null) {
+            put("spreadFrom", spreadFrom)
+            spreadTo?.let { put("spreadTo", it) }
+        }
     }
 
     /**

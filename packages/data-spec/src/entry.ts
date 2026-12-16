@@ -116,8 +116,9 @@ export function foodToCost(food: z.output<typeof foodPartSchema>): CostPart {
 }
 
 /**
- * A bill from the ledger. Only `kind`, `amount`, `currency`, `category`, `note` and `refunded`
- * leave the phone, and the site leaves the note out (`readBills` in apps/web).
+ * A bill from the ledger. Only `kind`, `amount`, `currency`, `category`, `note`, `refunded`,
+ * `spreadFrom` and `spreadTo` leave the phone, and the site leaves the note out (`readBills` in
+ * apps/web).
  */
 export const billPartSchema = z.looseObject({
   ...partBase,
@@ -133,6 +134,13 @@ export const billPartSchema = z.looseObject({
    * paid, and what it cost is `amount` less this, wherever it is counted.
    */
   refunded: price.optional(),
+  /**
+   * The first and last day an expense is for (分摊: a year's insurance, a car), both included:
+   * statistics count it evenly on each of them, and everything else whole on the day it was paid.
+   * Without a last day it is for every day up to today; without a first it isn't spread.
+   */
+  spreadFrom: dateKey.optional(),
+  spreadTo: dateKey.optional(),
   /** The ledger's own ids, never published. */
   book: z.string().optional(),
   account: z.string().optional(),
@@ -419,7 +427,16 @@ export const plugins = {
     id: 'bill',
     version: 1,
     defaultVisibility: 'private',
-    publicFields: ['kind', 'amount', 'currency', 'category', 'note', 'refunded'],
+    publicFields: [
+      'kind',
+      'amount',
+      'currency',
+      'category',
+      'note',
+      'refunded',
+      'spreadFrom',
+      'spreadTo',
+    ],
     staysOnDevice: true,
   }),
   charge: definePlugin({

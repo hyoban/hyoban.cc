@@ -296,6 +296,31 @@ class OutsideTest {
     }
 
     @Test
+    fun `an expense publishes the days it is spread over, and clearing the change gives back the site's`() {
+        val plain = txn.copy(published = ledger(txn, public = true).publicPart(txn).toString())
+        val yearly = plain.copy(spreadFrom = "2026-12-01", spreadTo = "2027-11-30")
+        val here = ledger(yearly, public = true)
+        val change = here.pendingBills().single()
+        assertEquals("2026-12-01", change.part!!["spreadFrom"]!!.jsonPrimitive.content)
+        assertEquals("2027-11-30", change.part!!["spreadTo"]!!.jsonPrimitive.content)
+        assertNull(change.before!!.spreadFrom)
+        assertEquals("2027-11-30", change.after!!.spreadTo)
+        assertNull(here.reverted(change)!!.spreadFrom)
+        // Up to today, it has no last day to say.
+        val open = plain.copy(spreadFrom = "2026-12-01")
+        val part = ledger(open, public = true).publicPart(open)!!
+        assertEquals("2026-12-01", part["spreadFrom"]!!.jsonPrimitive.content)
+        assertNull(part["spreadTo"])
+        // Published so, it waits for nothing, and a day changed here comes back.
+        val published = yearly.copy(published = change.part.toString())
+        assertTrue(ledger(published, public = true).pendingBills().isEmpty())
+        val moved = ledger(published.copy(spreadTo = null), public = true)
+        assertEquals("2027-11-30", moved.reverted(moved.pendingBills().single())!!.spreadTo)
+        val income = txn.copy(kind = TxnKind.INCOME, spreadFrom = "2026-12-01")
+        assertNull(ledger(income, public = true).publicPart(income)!!["spreadFrom"])
+    }
+
+    @Test
     fun `a trip's or a day's spending counts a refund with its expense, wherever either was written`() {
         val refund = Txn(id = "R1", book = "B", kind = TxnKind.REFUND, time = time + 86_400_000, offsetMinutes = 480, amount = 500, currency = "CNY", related = txn.id)
         val books = ledger(txn, refund)

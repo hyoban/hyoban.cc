@@ -9,6 +9,7 @@ import {
   getExpensesBetween,
   pairChargePayments,
   readVehicleExpenses,
+  spreadExpenses,
   type VehicleExpense,
 } from './vehicle-costs.ts'
 
@@ -44,7 +45,59 @@ test('the car’s costs are the public bills in its categories, oldest first', (
       refunded: 2.8,
       subcategory: '快充',
     },
+    {
+      amount: 3650,
+      at: '2026-04-05T10:00:00+08:00',
+      category: 'insurance',
+      spread: { from: '2026-04-10', to: '2027-04-09' },
+    },
   ])
+})
+
+describe('spreadExpenses', () => {
+  const fen = (expenses: VehicleExpense[]) =>
+    expenses.reduce((total, expense) => total + getExpenseFen(expense), 0)
+  const inYear = (expenses: VehicleExpense[], year: number) =>
+    expenses.filter((expense) => expense.at.startsWith(`${year}-`))
+
+  test('counts an expense evenly on the days it is for, adding up to the fen', () => {
+    const premium = line('2025-11-20T10:00+08:00', 1000, 'insurance', {
+      refunded: 100,
+      spread: { from: '2025-12-01', to: '2026-11-30' },
+    })
+    const days = spreadExpenses([premium], '2027-01-01')
+
+    expect(days).toHaveLength(365)
+    expect(days[0]).toEqual({ amount: 2.46, at: '2025-12-01', category: 'insurance' })
+    expect(days.at(-1)!.at).toBe('2026-11-30')
+    expect(fen(days)).toBe(90_000)
+    expect(fen(inYear(days, 2025)) + fen(inYear(days, 2026))).toBe(90_000)
+  })
+
+  test('counts no day after today', () => {
+    const premium = line('2026-01-01T10:00+08:00', 365, 'insurance', {
+      spread: { from: '2026-01-01', to: '2026-12-31' },
+    })
+
+    expect(fen(spreadExpenses([premium], '2026-01-10'))).toBe(1000)
+    expect(spreadExpenses([premium], '2025-12-31')).toEqual([])
+  })
+
+  test('spreads one with no last day whole over the days up to today', () => {
+    const car = line('2025-12-30T10:00+08:00', 400, 'purchase', { spread: { from: '2025-12-31' } })
+
+    expect(inYear(spreadExpenses([car], '2026-01-03'), 2025)).toEqual([
+      { amount: 100, at: '2025-12-31', category: 'purchase' },
+    ])
+    expect(fen(spreadExpenses([car], '2026-01-07'))).toBe(40_000)
+    expect(spreadExpenses([car], '2025-12-30')).toEqual([])
+  })
+
+  test('leaves the rest whole on the day they were paid', () => {
+    const toll = line('2026-05-01T00:10+08:00', 13.5, 'toll', { refunded: 1 })
+
+    expect(spreadExpenses([toll], '2026-05-01')).toEqual([toll])
+  })
 })
 
 test('an expense costs what was paid less what came back, in exact fen', () => {

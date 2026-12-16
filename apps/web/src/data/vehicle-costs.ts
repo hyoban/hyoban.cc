@@ -4,7 +4,9 @@ import { getDataRoot, readBills } from './store.ts'
 
 // The site's view of what the car cost, from the ledger's public bills in its categories:
 // what each line finally cost, what a stretch of days cost by category, and what fast
-// charging cost a kWh, by pairing each DC session with the payment made for it. Amounts are
+// charging cost a kWh, by pairing each DC session with the payment made for it. The year
+// review counts an expense spread over days (a year's insurance, the car) on each of them, as
+// the app's statistics do (`spreadEntries` in Accounting.kt); change both together. Amounts are
 // summed in fen, so yuan with two decimals add up exactly.
 
 export type ExpenseCategory =
@@ -29,6 +31,8 @@ export interface VehicleExpense {
   subcategory?: string
   /** What its refunds brought back of `amount`. */
   refunded?: number
+  /** The first and last day it is for, both included; without a last, every day up to today. */
+  spread?: { from: string; to?: string }
 }
 
 /** The ledger's top-level categories that are the car's, and what each is here. */
@@ -101,6 +105,14 @@ export function readVehicleExpenses(root = getDataRoot()): VehicleExpense[] {
                 category,
                 ...(subcategory ? { subcategory } : {}),
                 ...(bill.refunded ? { refunded: bill.refunded } : {}),
+                ...(bill.spreadFrom
+                  ? {
+                      spread: {
+                        from: bill.spreadFrom,
+                        ...(bill.spreadTo ? { to: bill.spreadTo } : {}),
+                      },
+                    }
+                  : {}),
               },
             ]
           : []
@@ -116,6 +128,38 @@ const toFen = (yuan: number) => Math.round(yuan * 100)
 /** What an expense cost in fen: what was paid less what came back for it. */
 export function getExpenseFen(expense: VehicleExpense) {
   return toFen(expense.amount) - toFen(expense.refunded ?? 0)
+}
+
+const DAY_MS = 86_400_000
+
+/**
+ * The expenses with each one spread over days as a line for every one of them through `today`,
+ * holding that day's share of what it finally cost; the rest stay whole on the day they were
+ * paid. The shares of all its days add up to it to the fen.
+ */
+export function spreadExpenses(
+  expenses: readonly VehicleExpense[],
+  today: string,
+): VehicleExpense[] {
+  return expenses.flatMap((expense) => {
+    const { refunded = 0, spread, ...paid } = expense
+    if (!spread) return [expense]
+    const first = Date.parse(spread.from)
+    const last = Date.parse(spread.to ?? (spread.from > today ? spread.from : today))
+    if (last < first) return [expense]
+
+    const days = Math.round((last - first) / DAY_MS) + 1
+    const counted = Math.min(days, Math.round((Date.parse(today) - first) / DAY_MS) + 1)
+    // What falls before a day, rounded down for the payment and its refunds apart, as the app does.
+    const before = (day: number) =>
+      Math.floor((toFen(expense.amount) * day) / days) - Math.floor((toFen(refunded) * day) / days)
+
+    return Array.from({ length: Math.max(counted, 0) }, (_, day) => ({
+      ...paid,
+      amount: (before(day + 1) - before(day)) / 100,
+      at: new Date(first + day * DAY_MS).toISOString().slice(0, 10),
+    }))
+  })
 }
 
 export interface CostBreakdown {

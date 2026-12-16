@@ -321,6 +321,8 @@ test('a private bill stays on the phone, a public one goes', () => {
         visibility: 'public',
         amount: 9,
         currency: 'CNY',
+        spreadFrom: '2026-04-10',
+        spreadTo: '2027-04-09',
         account: 'wechat',
         book: 'daily',
       },
@@ -333,6 +335,8 @@ test('a private bill stays on the phone, a public one goes', () => {
     kind: 'expense',
     amount: 9,
     currency: 'CNY',
+    spreadFrom: '2026-04-10',
+    spreadTo: '2027-04-09',
   })
   assert.deepEqual(getUploadEntry(whole).parts.cost, whole.parts.cost)
 })

@@ -178,7 +178,7 @@ it into its own entry, shown in 发布更改 as 单独发布 with nothing to tak
   days up to today (`spreadEntries`), so a premium paid early stays in its own year; its
   calendar, the bills, accounts, trips and widgets keep it whole on the day it was paid. A list
   opened from 统计 (`LedgerFilter.spread`) holds the bills with a share in its days, summed by
-  that share. It is never published.
+  that share. A public expense publishes it as `spreadFrom` and `spreadTo`, for the site's car costs.
 - Exchange rates are the ECB's, bundled in `assets/ledger-rates.json` and refreshed from
   Frankfurter on request.
 

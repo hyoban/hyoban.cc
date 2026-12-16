@@ -52,6 +52,18 @@ test('the site reads the public bills alone, down to their public fields, notes 
       uid: '01KNE2A9C0R4T6V8X0Z2B4D6F8',
       at: '2026-04-05T09:30:00+08:00',
     },
+    {
+      v: 1,
+      visibility: 'public',
+      kind: 'expense',
+      amount: 3650,
+      currency: 'CNY',
+      category: '车险',
+      spreadFrom: '2026-04-10',
+      spreadTo: '2027-04-09',
+      uid: '01KNE40G00D2F4H6K8M0P2R4T6',
+      at: '2026-04-05T10:00:00+08:00',
+    },
   ])
 })
 

@@ -26,7 +26,7 @@ export interface CarSummary {
   span: { start: string; end: string } | undefined
   /** Every charge, oldest first. */
   charges: VehicleCharge[]
-  /** The car's public bills, oldest first. */
+  /** The car's public bills, oldest first, each whole on the day it was paid. */
   expenses: VehicleExpense[]
   /** Each fast charge paired with its payment over the whole ledger, oldest first. */
   chargePayments: ChargePayment[]

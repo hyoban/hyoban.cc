@@ -1,0 +1,19 @@
+{
+  "uid": "01KNE40G00D2F4H6K8M0P2R4T6",
+  "at": "2026-04-05T10:00:00+08:00",
+  "parts": {
+    "bill": {
+      "v": 1,
+      "visibility": "public",
+      "kind": "expense",
+      "amount": 3650,
+      "currency": "CNY",
+      "category": "车险",
+      "note": "续保",
+      "spreadFrom": "2026-04-10",
+      "spreadTo": "2027-04-09"
+    }
+  },
+  "createdAt": "2026-04-05T10:00:00+08:00",
+  "updatedAt": "2026-04-05T10:00:00+08:00"
+}

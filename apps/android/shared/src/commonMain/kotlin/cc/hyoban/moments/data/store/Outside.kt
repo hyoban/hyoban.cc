@@ -76,7 +76,8 @@ fun Ledger.isPublic(txn: Txn): Boolean =
 
 /**
  * What of a bill the site may have: an expense's or an income's amount, kind, category and note,
- * when it is public, and what an expense's refunds brought back of it. A refund goes out only so, with
+ * when it is public, and for an expense what its refunds brought back of it and the days it is
+ * spread over. A refund goes out only so, with
  * its expense: public as that is, unless it says private itself.
  */
 fun Ledger.publicPart(txn: Txn): JsonObject? {
@@ -86,7 +87,10 @@ fun Ledger.publicPart(txn: Txn): JsonObject? {
         .sumOf { it.amount }
         // What comes back beyond what was spent is earned, as the books count it, and stays here.
         .coerceAtMost(txn.amount)
-    return Entries.billPart(txn.kind.value, txn.amount / 100.0, txn.currency, categoryLabel(txn), txn.note, refunded / 100.0)
+    return Entries.billPart(
+        txn.kind.value, txn.amount / 100.0, txn.currency, categoryLabel(txn), txn.note, refunded / 100.0,
+        txn.spreadFrom.takeIf { txn.kind == TxnKind.EXPENSE }, txn.spreadTo,
+    )
 }
 
 /** A bill's category as it is shown, its parent before it: `餐饮 › 零食`. */
@@ -150,7 +154,7 @@ fun BillChange.undo(): String? = when {
 /**
  * The bill that takes [change] back, as the site has it, or null when nothing can: a deleted one
  * as it was kept, one going public or private as [undo] says, and a public one changed here with
- * what the site shows of it again (kind, amount, currency, category and note) and, moved, its
+ * what the site has of it again (kind, amount, currency, category, note and spread) and, moved, its
  * time, end and place there. What its refunds returned, and what the site never had (its account, a
  * split), stay as they are.
  */
@@ -174,6 +178,8 @@ fun Ledger.reverted(change: BillChange, now: Long = System.currentTimeMillis()):
         currency = currency,
         category = category,
         note = text("note").orEmpty(),
+        spreadFrom = text("spreadFrom"),
+        spreadTo = text("spreadTo"),
         // Paid in another currency, what it took of the account follows the amount at the day's rate.
         accountAmount = if (amount == txn.amount && currency == txn.currency) txn.accountAmount
             else payer?.takeIf { it != currency }?.let { rates.convert(amount, currency, it, txn.date) },

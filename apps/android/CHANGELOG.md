@@ -2,6 +2,20 @@
 
 更新说明，最新在上，每版先中文后英文。Release notes, newest first, Chinese then English.
 
+## 未发布
+
+### 变化
+
+- 公开的支出会把「分摊」的起止日期也发布到网站，年度回顾的用车花费按天计入所属的年份。设过分摊的公开账单会重新出现在「发布更改」里，发布一次即可。
+
+---
+
+### Changed
+
+- A public expense now publishes the days it is spread over, so the site's year review counts what
+  the car cost in the years it is for. Public bills already spread show up in Publish changes again;
+  publish them once.
+
 ## 1.2.0
 
 ### 新增

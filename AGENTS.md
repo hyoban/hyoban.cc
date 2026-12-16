@@ -127,7 +127,12 @@ in `apps/android`, also read [its guide](apps/android/AGENTS.md).
 - A book can make its bills public from a given date (by bill date); each bill can
   override that. A public bill publishes only its kind, amount, currency, category and
   note, never its account or balance. An expense also publishes what its refunds returned
-  (`refunded`). The site never shows a bill's note.
+  (`refunded`) and the days it is spread over (分摊: `spreadFrom`, and `spreadTo` unless it runs
+  to today). The site never shows a bill's note.
+- Only statistics count a spread expense on its days, the same on both: the app's 统计 and the
+  site's car costs in the year review (`spreadExpenses`). Bills, calendars and trips keep it whole
+  on the day it was paid. The review keeps buying the car out of 用车花费 and shows it with its
+  share apart (含购车分摊).
 - Refunds are published only through their expense: public with it unless marked private.
   Everywhere, a refund is shown and counted with its expense, which shows its net cost
   with the original amount struck through.

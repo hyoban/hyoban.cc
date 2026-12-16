@@ -32,6 +32,7 @@ import cc.hyoban.moments.ui.design.Text
 import cc.hyoban.moments.ui.design.groupedRow
 import cc.hyoban.moments.ui.format.formatDate
 import cc.hyoban.moments.ui.format.formatDay
+import cc.hyoban.moments.ui.format.formatRange
 import cc.hyoban.moments.ui.ledger.money
 import cc.hyoban.moments.ui.settings.Caption
 import cc.hyoban.moments.ui.publish.SwipeToRevert
@@ -49,7 +50,7 @@ import java.time.OffsetDateTime
 
 /**
  * A bill's part on 发布更改: it has no entry's lines, as the ledger publishes its bills itself and
- * [billSection]'s rows mark what changed of each, its category, amount, refunds, note, time and place.
+ * [billSection]'s rows mark what changed of each, its category, amount, refunds, spread, note, time and place.
  */
 internal object BillDiff : PartDiff {
     override val part = LedgerPlugin.BILL_PART
@@ -75,13 +76,16 @@ val BillChange.group: BillGroup
         else -> BillGroup.CHANGED
     }
 
-/** A bill's public part as the site has it, or as it will: its kind, amount and refunded in cents, currency, category and note. */
-data class BillFace(val kind: String?, val cents: Long?, val currency: String?, val category: String?, val note: String?, val refunded: Long = 0) {
+/** A bill's public part as the site has it, or as it will: its kind, amount and refunded in cents, currency, category, note and the days it is spread over. */
+data class BillFace(
+    val kind: String?, val cents: Long?, val currency: String?, val category: String?, val note: String?, val refunded: Long = 0,
+    val spreadFrom: String? = null, val spreadTo: String? = null,
+) {
     companion object {
         fun of(part: JsonObject?): BillFace? = part?.let {
             fun text(key: String) = (it[key] as? JsonPrimitive)?.content?.takeIf(String::isNotBlank)
             fun cents(key: String) = text(key)?.toDoubleOrNull()?.let { amount -> (amount * 100).roundToLong() }
-            BillFace(text("kind"), cents("amount"), text("currency"), text("category"), text("note"), cents("refunded") ?: 0)
+            BillFace(text("kind"), cents("amount"), text("currency"), text("category"), text("note"), cents("refunded") ?: 0, text("spreadFrom"), text("spreadTo"))
         }
 
         fun of(published: String?): BillFace? = published?.let { runCatching { of(Json.parseToJsonElement(it).jsonObject) }.getOrNull() }
@@ -240,6 +244,16 @@ private fun BillRow(change: BillChange, onRevert: (() -> Unit)?, onOpen: (() -> 
     val placeLine = site?.takeIf { it.place != txn.place }?.let {
         marked(it.place?.let(placeName) ?: it.place, txn.place?.let(placeName) ?: txn.place)
     }
+    @Composable
+    fun spread(face: BillFace?) = face?.spreadFrom?.let { from ->
+        val days = face.spreadTo?.let { formatRange(from, it) } ?: "${formatDate(from)} – ${stringResource(Res.string.ledger_spread_now)}"
+        "${stringResource(Res.string.ledger_spread)} $days"
+    }
+    val spreadLine = when {
+        group == BillGroup.OFF -> null
+        before != null -> marked(spread(before), spread(after))
+        else -> spread(after)?.let(::AnnotatedString)
+    }
     Row(
         Modifier.fillMaxWidth().then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier)
             .padding(start = Space.l, top = Space.m, bottom = Space.m, end = if (onRevert != null) Space.xs else Space.l)
@@ -283,6 +297,10 @@ private fun BillRow(change: BillChange, onRevert: (() -> Unit)?, onOpen: (() -> 
                             if (placeLine != null && placeLine.isNotEmpty()) {
                                 append("  ")
                                 append(placeLine)
+                            }
+                            if (spreadLine != null && spreadLine.isNotEmpty()) {
+                                append("  ")
+                                append(spreadLine)
                             }
                             if (note != null && note.isNotEmpty()) {
                                 append("  ")

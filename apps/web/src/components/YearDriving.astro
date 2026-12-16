@@ -14,6 +14,7 @@ import {
   getChargePrice,
   getCostBreakdown,
   getExpenseFen,
+  spreadExpenses,
 } from '@/data/vehicle-costs'
 import { getActiveDateKeys, getMomentPath, getMoments } from '@/moments'
 
@@ -25,8 +26,9 @@ import { getActiveDateKeys, getMomentPath, getMoments } from '@/moments'
 // and the hours the charges started on the clock face the review's rhythm is drawn on
 // (src/components/YearClock.astro), fast ones over those at home. Then the car's public bills
 // (src/data/vehicle-costs.ts): what the year spent on the car besides buying it, by kind, and
-// a kilometre's running cost; and on a life's page, what owning it has cost from the first
-// payment on.
+// a kilometre's running cost, what is spread over days (insurance) counted on those of the year;
+// when buying it is spread too, what the year comes to with its share; and on a life's page, what
+// owning it has cost from the first payment on, whole as it was paid.
 
 interface Props {
   /** The year, or none for every year the car's records reach into. */
@@ -67,10 +69,22 @@ const hours = Array.from({ length: 24 }, (_, hour) => {
 const busiestHour = hours.reduce((best, hour) => (hour.total > best.total ? hour : best))
 
 const formatNumber = (value: number) => value.toLocaleString('zh-CN', { maximumFractionDigits: 0 })
-const expenses = car.expenses.filter((expense) => inYear(expense.at))
+const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date())
+const expenses = spreadExpenses(car.expenses, today).filter((expense) => inYear(expense.at))
 const nonPurchase = expenses.filter((expense) => expense.category !== 'purchase')
 const spending = getCostBreakdown(nonPurchase)
 const running = getCostBreakdown(expenses, RUNNING_CATEGORIES)
+// The year's share of buying the car, apart, as it shrinks with every day while it is spread up to
+// today; a life's page has it whole in what owning it cost.
+const purchaseShare =
+  year === undefined
+    ? 0
+    : spreadExpenses(
+        car.expenses.filter((expense) => expense.category === 'purchase' && expense.spread),
+        today,
+      )
+        .filter((expense) => inYear(expense.at))
+        .reduce((total, expense) => total + getExpenseFen(expense), 0)
 // Paired over the whole ledger, so a session late on Dec 31 keeps its payment after midnight.
 const fastPrice = getChargePrice(car.chargePayments.filter(({ charge }) => inYear(charge.startedAt)))
 // The slow charges are all at home, at its off-peak rate; with the fast ones that were paid
@@ -208,6 +222,15 @@ const spendingTiles: Tile[] = [
   { label: '用车花费', value: formatFen(spending.total), note: '不含购车' },
   ...(distance > 0 && running.total > 0
     ? [{ label: '开一公里', value: formatRate(running.total / 100 / (distance / 1000)), note: '不含保险' }]
+    : []),
+  ...(purchaseShare > 0
+    ? [
+        {
+          label: '含购车分摊',
+          value: formatFen(spending.total + purchaseShare),
+          note: `购车 ${formatFen(purchaseShare)}`,
+        },
+      ]
     : []),
 ]
 ---
