@@ -103,6 +103,7 @@ data class LedgerFilter(
     val title: String? = null,
     val book: String? = null,
     val account: String? = null,
+    /** A category by id, or one [billsUnder] knows. */
     val category: String? = null,
     /** A first-level category by name, in whichever book. */
     val categoryName: String? = null,

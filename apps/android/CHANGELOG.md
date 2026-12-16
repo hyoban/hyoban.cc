@@ -6,6 +6,8 @@
 
 ### 变化
 
+- 记账统计按年和全部时显示月均支出（只算过完的月份），「每月」图上有月均线；每个分类写出比上月或去年同期多花少花了多少。
+- 买车这样的大额支出（单笔超过平常一个月总支出的 3 倍）不再把统计带偏：总额照常，均值、对比和图表默认不含它，点「计入大额」可以算进来。
 - 时间线改成最新的在顶部，打开就停在顶上的今天，一天之内也从晚到早；想要原来的样子，在「我」的「时间线方向」里选最新的在底部。
 
 - 苏州的地铁出行沿轨道画出来，换乘也算在内，不再是一条直线；起点或终点离地铁站超过 1.5 公里，
@@ -16,6 +18,11 @@
 - 地图上的地点挨得更近才会叠成一堆，离得远的不再被并进去。
 - 美食和花费的金额、人均都精确到分，分享文案里的人均也不再取整到元。
 
+### 修复
+
+- 记账统计里点「未分类」只列出没有分类的账单，不再是这段时间的全部；手续费和优惠也能点开。
+- 与上月、去年同期比较时不再漏掉月底几天；日均从第一笔账单算起，不算今天以后的账单；去年没从 1 月记起时不再和它比较。
+
 ### 需要留意
 
 - 账本与步数数据库新增了查询索引并升级版本号，装过本版本后不能直接降级回旧版 APK。
@@ -24,6 +31,12 @@
 
 ### Changed
 
+- The ledger's statistics show what an average month came to over a year or all time, counting only the
+  months that are over, with a line for it on the By month chart; each category says how much more
+  or less it is than by this time last month or year.
+- A large expense such as a car (over three times a usual month's whole spending) no longer skews the
+  ledger's statistics: the sums keep it, while averages, comparisons and charts leave it out until
+  you tap Count large.
 - The timeline now has its newest at the top: it opens at today, each day from its latest to its
   earliest. For the way it was, choose Newest at the bottom under Timeline direction in Me.
 
@@ -39,6 +52,14 @@
   longer taken into it.
 - What a meal or a cost came to and each one's share are shown to the cent, the share no longer
   rounded to the yuan in what is shared.
+
+### Fixed
+
+- Tapping Uncategorized in the ledger's statistics lists only the bills without a category, not every
+  bill of the time; fees and discounts open too.
+- Comparisons with last month or year no longer miss a month's last days, and the daily average
+  counts from the first bill and leaves out bills dated after today. A last year the ledger began
+  after its January is no longer compared with.
 
 ### Mind
 

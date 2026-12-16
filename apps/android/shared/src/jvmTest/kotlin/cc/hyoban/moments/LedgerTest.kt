@@ -3,9 +3,17 @@ package cc.hyoban.moments
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import cc.hyoban.moments.ledger.Account
 import cc.hyoban.moments.ledger.AccountKind
+import cc.hyoban.moments.ledger.Book
 import cc.hyoban.moments.ledger.Category
 import cc.hyoban.moments.ledger.CategoryType
+import cc.hyoban.moments.ledger.DISCOUNT_CATEGORY
+import cc.hyoban.moments.ledger.FEE_CATEGORY
 import cc.hyoban.moments.ledger.Flow
+import cc.hyoban.moments.ledger.UNCATEGORIZED_EXPENSE
+import cc.hyoban.moments.ledger.UNCATEGORIZED_INCOME
+import cc.hyoban.moments.ledger.comparedUntil
+import cc.hyoban.moments.ledger.largeExpenses
+import cc.hyoban.moments.ledger.monthlyAverage
 import cc.hyoban.moments.ledger.ICostBackup
 import cc.hyoban.moments.ledger.ICostImport
 import cc.hyoban.moments.ledger.ICostRow
@@ -35,6 +43,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import cc.hyoban.moments.ui.ledger.LedgerFilter
+import cc.hyoban.moments.ui.ledger.filterBills
 import cc.hyoban.moments.ui.ledger.parseAmount
 import cc.hyoban.moments.ui.ledger.typeKey
 import java.time.LocalDateTime
@@ -275,6 +285,71 @@ class LedgerTest {
         val days = mapOf(LocalDate.of(2025, 1, 6) to 100L, LocalDate.of(2025, 1, 7) to 30L)
         val averages = weekdayAverages(days, LocalDate.of(2025, 1, 6), LocalDate.of(2025, 1, 20))
         assertEquals(listOf(50L, 15L, 0L, 0L, 0L, 0L, 0L), averages)
+    }
+
+    @Test fun monthlyAveragesCountWholeMonthsFromTheFirstBill() {
+        val first = LocalDate.of(2025, 6, 20)
+        val year = LocalDate.of(2025, 1, 1)
+        val days = mapOf(first to 100L, LocalDate.of(2025, 7, 1) to 200L, LocalDate.of(2025, 8, 31) to 300L, LocalDate.of(2025, 9, 2) to 9000L)
+        val average = { today: LocalDate -> monthlyAverage(days, first, year, year.plusYears(1), today) }
+        assertEquals(200L, average(LocalDate.of(2025, 9, 15)))
+        assertEquals(null, average(LocalDate.of(2025, 6, 30)))
+        // The whole year once it is over, its months with nothing too.
+        assertEquals(9600L / 7, average(LocalDate.of(2026, 2, 1)))
+        assertEquals(9600L / 7, monthlyAverage(days, first, null, null, LocalDate.of(2026, 1, 1)))
+        assertEquals(null, monthlyAverage(days, first, year.plusYears(1), year.plusYears(2), LocalDate.of(2026, 1, 10)))
+    }
+
+    @Test fun aStretchOverIsComparedWithAllOfTheLast() {
+        fun month(start: LocalDate, today: LocalDate) = comparedUntil(start.minusMonths(1), start, start.plusMonths(1), today)
+        fun year(start: LocalDate, today: LocalDate) = comparedUntil(start.minusYears(1), start, start.plusYears(1), today)
+        val february = LocalDate.of(2025, 2, 1)
+        val march = LocalDate.of(2025, 3, 1)
+        assertEquals(february, month(february, LocalDate.of(2025, 5, 1)))
+        assertEquals(february, month(february, LocalDate.of(2025, 2, 28)))
+        assertEquals(LocalDate.of(2025, 1, 11), month(february, LocalDate.of(2025, 2, 10)))
+        assertEquals(march, month(march, LocalDate.of(2025, 3, 30)))
+        assertEquals(null, month(march, LocalDate.of(2025, 2, 28)))
+        // After a leap day, the same date a year before.
+        assertEquals(LocalDate.of(2024, 12, 16), year(LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 15)))
+        assertEquals(LocalDate.of(2025, 1, 1), year(LocalDate.of(2025, 1, 1), LocalDate.of(2026, 3, 1)))
+    }
+
+    @Test fun listsTheBillsOfNoCategoryAndOfFeesAlone() {
+        val category = Category("food", "book", CategoryType.EXPENSE, "三餐")
+        val txns = listOf(
+            Txn("spent", "book", TxnKind.EXPENSE, 4, 480, 100, "CNY"),
+            Txn("earned", "book", TxnKind.INCOME, 3, 480, 100, "CNY"),
+            Txn("meal", "book", TxnKind.EXPENSE, 2, 480, 100, "CNY", category = "food"),
+            Txn("moved", "book", TxnKind.TRANSFER, 1, 480, 100, "CNY", fee = 5),
+            Txn("free", "book", TxnKind.TRANSFER, 0, 480, 100, "CNY"),
+        )
+        val ledger = Ledger(listOf(Book("book", "账本")), emptyList(), listOf(category), txns, rates)
+        val ids = { of: String -> filterBills(ledger, LedgerFilter(category = of), "", emptyMap(), emptyList()).map { it.id } }
+        assertEquals(listOf("spent"), ids(UNCATEGORIZED_EXPENSE))
+        assertEquals(listOf("earned"), ids(UNCATEGORIZED_INCOME))
+        assertEquals(listOf("moved"), ids(FEE_CATEGORY))
+        assertEquals(emptyList<String>(), ids(DISCOUNT_CATEGORY))
+        assertEquals(listOf("meal"), ids("food"))
+    }
+
+    @Test fun anExpenseOfMonthsOfSpendingIsLarge() {
+        val zone = ZoneId.systemDefault()
+        fun spent(id: String, date: LocalDate, cents: Long, book: String = "book") =
+            Txn(id, book, TxnKind.EXPENSE, date.atTime(12, 0).atZone(zone).toInstant().toEpochMilli(), 480, cents, "CNY")
+        val start = LocalDate.of(2025, 1, 10)
+        val months = (0L until 12).map { spent("m$it", start.plusMonths(it), 1000) }
+        fun largeOf(txns: List<Txn>, today: LocalDate = LocalDate.of(2026, 1, 15)) =
+            largeExpenses(Ledger(listOf(Book("book", "账本"), Book("car", "车")), emptyList(), emptyList(), txns.sortedByDescending { it.time }, rates), today)
+        val car = spent("car", start.plusDays(1), 50000, book = "car")
+        // Three months' worth is not yet one, nor is what was refunded.
+        val rent = spent("rent", start.plusMonths(5), 3000)
+        val back = spent("back", start.plusMonths(6), 49000).copy(kind = TxnKind.REFUND, related = "returned")
+        assertEquals(setOf("car"), largeOf(months + car + rent))
+        assertEquals(setOf("car"), largeOf(months + car + spent("returned", start.plusMonths(6), 50000) + back))
+        // Too few months to know a usual one.
+        assertEquals(emptySet<String>(), largeOf(months.take(5) + car))
+        assertEquals(emptySet<String>(), largeOf(months + car, today = LocalDate.of(2025, 6, 20)))
     }
 
     @Test fun netAssetsAreTakenBackMonthByMonth() {

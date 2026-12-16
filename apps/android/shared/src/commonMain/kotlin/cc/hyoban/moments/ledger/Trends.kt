@@ -2,6 +2,7 @@ package cc.hyoban.moments.ledger
 
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 
 // What the statistics' charts plot beyond a summary's sums: running totals, the weekdays'
 // averages and the net assets at the end of each month.
@@ -34,6 +35,72 @@ fun weekdayAverages(byDay: Map<LocalDate, Long>, start: LocalDate, end: LocalDat
         counts[index]++
     }
     return (0 until 7).map { if (counts[it] == 0) 0 else sums[it] / counts[it] }
+}
+
+/** How many of a usual month's whole spending one expense comes to before it is a large one. */
+private const val LARGE_MONTHS = 3
+
+/** How many months either side of an expense's say what a usual month is, and how many of them it takes. */
+private const val USUAL_MONTHS_AROUND = 6L
+private const val USUAL_MONTHS_LEAST = 6
+
+/**
+ * The expenses, by id, so large that the averages and charts would speak of them alone (a car): what
+ * one cost after its refunds is over [LARGE_MONTHS] times all that was spent in the median month
+ * around it. Every book says what a month is, so that one with few bills doesn't call them all
+ * large, and only months over by [today] with any spending do.
+ */
+fun largeExpenses(ledger: Ledger, today: LocalDate = LocalDate.now()): Set<String> {
+    val currency = ledger.book?.currency ?: "CNY"
+    val costs = HashMap<String, Long>()
+    val monthOf = HashMap<String, YearMonth>()
+    val byMonth = HashMap<YearMonth, Long>()
+    for (entry in ledger.entries) {
+        if (entry.flow != Flow.EXPENSE) continue
+        val cents = ledger.rates.convert(entry.amount, entry.txn.currency, currency, entry.txn.date) ?: entry.amount
+        val month = YearMonth.from(entry.date)
+        costs.merge(entry.expenseId, cents, Long::plus)
+        monthOf[entry.expenseId] = month
+        byMonth.merge(month, cents, Long::plus)
+    }
+    val current = YearMonth.from(today)
+    val usual = HashMap<YearMonth, Long?>()
+    return costs.filterTo(HashMap()) { (id, cents) ->
+        val month = monthOf.getValue(id)
+        val median = usual.getOrPut(month) {
+            (-USUAL_MONTHS_AROUND..USUAL_MONTHS_AROUND).map { month.plusMonths(it) }
+                .filter { it < current }.mapNotNull { byMonth[it] }.filter { it > 0 }.sorted()
+                .takeIf { it.size >= USUAL_MONTHS_LEAST }?.let { it[it.size / 2] }
+        }
+        median != null && cents > median * LARGE_MONTHS
+    }.keys
+}
+
+/**
+ * What [byDay] came to in an average month from [start] up to [end], counting only the months over
+ * by [today] and none before that of [first], the first bill's day; null before one is over.
+ */
+fun monthlyAverage(byDay: Map<LocalDate, Long>, first: LocalDate, start: LocalDate?, end: LocalDate?, today: LocalDate): Long? {
+    val from = maxOf(first, start ?: first).withDayOfMonth(1)
+    val until = minOf(today, end ?: today).withDayOfMonth(1)
+    val months = ChronoUnit.MONTHS.between(from, until)
+    if (months <= 0) return null
+    return byDay.entries.sumOf { (day, cents) -> if (day >= from && day < until) cents else 0L } / months
+}
+
+/**
+ * Up to which day (not included) the stretch from [previousStart] to [previousEnd] is compared with
+ * the one after it, up to [end]: all of it once that one is over, else as far in as [today] is, by
+ * the date for a year and the day for a month. Null before that one starts.
+ */
+fun comparedUntil(previousStart: LocalDate, previousEnd: LocalDate, end: LocalDate, today: LocalDate): LocalDate? {
+    val tomorrow = today.plusDays(1)
+    return when {
+        today < previousEnd -> null
+        tomorrow >= end -> previousEnd
+        previousStart.plusYears(1) == previousEnd -> today.minusYears(1).plusDays(1)
+        else -> minOf(previousEnd, previousStart.plusDays(ChronoUnit.DAYS.between(previousEnd, tomorrow)))
+    }
 }
 
 /** Whole totals of [byDay] by month of [year], January first. */

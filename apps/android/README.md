@@ -165,6 +165,13 @@ it into its own entry, shown in 发布更改 as 单独发布 with nothing to tak
   nothing is saved until the sheet or the form is.
 - **侧键** (`sidekey/`) remaps the OPPO Find X10 Pro Max's side key (`SideKeys.supported`)
   through a Shizuku UserService. No gesture is bound by default.
+- **统计** averages spending from the first bill's day, up to today: 日均 over the days so far, 月均
+  (a year or all) over the months that are over, the first bill's own counted whole, so the month under
+  way never pulls it down. 同期 is the stretch before as far in as today (a year's by the date), and all
+  of it once the stretch is over; a year the ledger began after its January is not compared with. Bills dated after today count in the sums, not in either.
+  A large expense (`largeExpenses`: one over three times all that was spent, in every book, in the median
+  of the months within six of its own; a car) stays in the sums and the calendar but out of the
+  averages, comparisons and other charts, until 计入大额 counts it.
 - Exchange rates are the ECB's, bundled in `assets/ledger-rates.json` and refreshed from
   Frankfurter on request.
 

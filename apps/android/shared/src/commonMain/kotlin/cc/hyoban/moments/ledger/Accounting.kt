@@ -8,6 +8,15 @@ const val FEE_CATEGORY = "@fee"
 /** The category a transfer's discount is summed under, as an income. */
 const val DISCOUNT_CATEGORY = "@discount"
 
+/** What picks the expenses without a category, among the categories a list of bills is of. */
+const val UNCATEGORIZED_EXPENSE = "@uncategorized_expense"
+
+/** What picks the incomes without a category. */
+const val UNCATEGORIZED_INCOME = "@uncategorized_income"
+
+/** What picks the expenses [largeExpenses] finds. */
+const val LARGE_EXPENSES = "@large"
+
 enum class Flow { EXPENSE, INCOME }
 
 /**
@@ -15,7 +24,10 @@ enum class Flow { EXPENSE, INCOME }
  * expense's category on the expense's day up to what was spent, and what it brings back beyond
  * that is earned on its own day.
  */
-data class Entry(val txn: Txn, val flow: Flow, val category: String?, val amount: Long, val date: LocalDate = txn.date)
+data class Entry(val txn: Txn, val flow: Flow, val category: String?, val amount: Long, val date: LocalDate = txn.date) {
+    /** The expense this adds to or takes from: a refund's, or the bill itself. */
+    val expenseId: String get() = txn.related?.takeIf { txn.kind == TxnKind.REFUND } ?: txn.id
+}
 
 fun entriesOf(ledger: Ledger): List<Entry> {
     val out = mutableListOf<Entry>()
@@ -96,6 +108,21 @@ fun balancesOf(ledger: Ledger): Map<String, Long> {
     return out
 }
 
+/**
+ * The bills summed under [category] when it is none of the owner's: a transfer's fee or discount,
+ * no category at all, as spending or earning, or the large expenses; null for a category of theirs.
+ */
+fun billsUnder(ledger: Ledger, category: String?): Set<String>? {
+    val counts: (Entry) -> Boolean = when (category) {
+        FEE_CATEGORY, DISCOUNT_CATEGORY -> { entry -> entry.category == category }
+        LARGE_EXPENSES -> return largeExpenses(ledger)
+        UNCATEGORIZED_EXPENSE -> { entry -> entry.category == null && entry.flow == Flow.EXPENSE }
+        UNCATEGORIZED_INCOME -> { entry -> entry.category == null && entry.flow == Flow.INCOME }
+        else -> return null
+    }
+    return ledger.entries.filter(counts).mapTo(HashSet()) { it.txn.id }
+}
+
 /** The sums of one book over a stretch of days, in [currency]. */
 data class Summary(
     val expense: Long,
@@ -113,8 +140,8 @@ data class Summary(
 }
 
 /**
- * The sums of [entries] from [start] up to but not including [end] (all of them when either
- * is null) in [currency], those of first-level categories by [topOf].
+ * The sums of [entries] from [start] up to but not including [end] (open at either end
+ * that is null) in [currency], those of first-level categories by [topOf].
  */
 fun summarize(
     entries: List<Entry>,

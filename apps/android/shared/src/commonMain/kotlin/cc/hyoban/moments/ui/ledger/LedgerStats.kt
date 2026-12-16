@@ -32,6 +32,7 @@ import cc.hyoban.moments.ui.design.LinearProgressIndicator
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.SegmentedListItem
 import cc.hyoban.moments.ui.design.Text
+import cc.hyoban.moments.ui.design.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -77,6 +78,13 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import cc.hyoban.moments.ledger.Entry
+import cc.hyoban.moments.ledger.Flow
+import cc.hyoban.moments.ledger.LARGE_EXPENSES
+import cc.hyoban.moments.ledger.largeExpenses
+import cc.hyoban.moments.ledger.UNCATEGORIZED_EXPENSE
+import cc.hyoban.moments.ledger.UNCATEGORIZED_INCOME
+import cc.hyoban.moments.ledger.comparedUntil
+import cc.hyoban.moments.ledger.monthlyAverage
 import cc.hyoban.moments.ui.theme.isLargeFont
 import java.time.DayOfWeek
 
@@ -104,17 +112,19 @@ private fun line(vararg pieces: String?) = pieces.filterNotNull().joinToString("
 
 /**
  * The book's sums over a month, a year or all of it, stepped through with arrows: what was
- * spent, earned and left, a day's average and how it compares with the stretch before; then
+ * spent, earned and left, an average month's and day's, and how it compares with the stretch before; then
  * charts of spending or earning: by day, month or year, its running total beside the last
  * stretch's, a calendar of its days, the weekdays' averages, its categories as a ring and
- * a list, and over a year or more, earning against spending and the categories by month.
- * A mark tapped reads out its value, and its bills are a button away.
+ * a list, each against the stretch before, and over a year or more, earning against spending and the categories by month.
+ * A mark tapped reads out its value, and its bills are a button away. Large expenses (a car) are left
+ * out of all but the sums and the calendar, whose steps are quartiles, until asked to be counted.
  */
 @Composable
 fun StatsView(ledger: Ledger, books: Set<String>, currency: String, nav: LedgerNav, byName: Boolean = false) {
     var span by rememberSaveable { mutableIntStateOf(0) }
     var anchorDay by rememberSaveable { mutableLongStateOf(LocalDate.now().withDayOfMonth(1).toEpochDay()) }
     var income by rememberSaveable { mutableStateOf(false) }
+    var withLarge by rememberSaveable { mutableStateOf(false) }
     val mode = Span.entries[span]
     val anchor = LocalDate.ofEpochDay(anchorDay)
     val today = LocalDate.now()
@@ -132,8 +142,16 @@ fun StatsView(ledger: Ledger, books: Set<String>, currency: String, nav: LedgerN
     // Across books, a category is summed with those of the same name in the others.
     val topOf: (String?) -> String? = if (byName) ledger::topCategoryName else ledger::topCategory
     val summary = remember(entries, start, end, currency, byName) { summarize(entries, ledger.rates, currency, start, end, topOf) }
-    val previous = remember(entries, previousStart, currency, byName) {
-        previousStart?.let { summarize(entries, ledger.rates, currency, it, previousEnd, topOf) }
+    val large = remember(ledger, entries, today) {
+        val ids = largeExpenses(ledger, today)
+        entries.filter { it.flow == Flow.EXPENSE && it.expenseId in ids }
+    }
+    val counted = remember(entries, large, withLarge) { if (withLarge || large.isEmpty()) entries else entries - large.toSet() }
+    val shown = remember(summary, counted) { if (counted === entries) summary else summarize(counted, ledger.rates, currency, start, end, topOf) }
+    val largeSpent = remember(large, start, end, currency) { summarize(large, ledger.rates, currency, start, end).expense }
+    val largeBefore = remember(large, previousStart, currency) { previousStart?.let { summarize(large, ledger.rates, currency, it, previousEnd).expense } ?: 0 }
+    val previous = remember(counted, previousStart, currency, byName) {
+        previousStart?.let { summarize(counted, ledger.rates, currency, it, previousEnd, topOf) }
     }
     val firstDay = remember(entries) { entries.minOfOrNull { it.date } }
     val book = books.singleOrNull()
@@ -147,9 +165,17 @@ fun StatsView(ledger: Ledger, books: Set<String>, currency: String, nav: LedgerN
         Span.YEAR -> anchor.year.toString()
         Span.ALL -> stringResource(Res.string.ledger_span_all)
     }
-    // The days of the stretch so far: none for one still to come, up to today for this one.
-    val rangeStart = start ?: firstDay
+    // The days of the stretch so far, from the first bill's: none for one still to come, up to today for this one.
+    val rangeStart = firstDay?.let { if (start != null && start > it) start else it }
     val rangeEnd = (end ?: today.plusDays(1)).let { if (it > today) today.plusDays(1) else it }
+    // What a bill written for a day still to come adds is left out of the averages and comparisons.
+    val soFar = remember(counted, start, rangeEnd, currency, byName) { summarize(counted, ledger.rates, currency, start, rangeEnd, topOf) }
+    // Against the stretch before over as long, so a month under way meets the last one's same days.
+    // One the ledger began partway through, after its first month, is no measure of this one.
+    val comparedEnd = previousStart?.takeIf { firstDay != null && firstDay < it.plusMonths(1) }?.let { comparedUntil(it, previousEnd!!, end!!, today) }
+    val before = remember(counted, previousStart, comparedEnd, currency, byName) {
+        comparedEnd?.let { summarize(counted, ledger.rates, currency, previousStart, it, topOf) }
+    }
     val elapsed = if (rangeStart == null || rangeStart >= rangeEnd) 0 else ChronoUnit.DAYS.between(rangeStart, rangeEnd).toInt()
     val listBills = { title: String?, day: LocalDate?, of: String? -> nav.list(LedgerFilter(title = title, book = book, day = day?.toString(), period = of)) }
 
@@ -167,24 +193,52 @@ fun StatsView(ledger: Ledger, books: Set<String>, currency: String, nav: LedgerN
                 onPrevious = { anchorDay = (if (mode == Span.MONTH) anchor.minusMonths(1) else anchor.minusYears(1)).toEpochDay() },
                 onNext = { anchorDay = (if (mode == Span.MONTH) anchor.plusMonths(1) else anchor.plusYears(1)).toEpochDay() },
             )
-            // Against the stretch before over as many days, so a month under way meets the last one's same days.
-            val compared = previous?.let { before ->
-                val until = previousStart!!.plusDays(elapsed.toLong())
-                before.expenseByDay.filterKeys { it < until }.values.sum()
+            val averageMonth = { byDay: Map<LocalDate, Long> -> if (mode == Span.MONTH) null else firstDay?.let { monthlyAverage(byDay, it, start, end, today) } }
+            Totals(
+                summary,
+                currency,
+                spent = soFar.expense,
+                monthly = averageMonth(shown.expenseByDay),
+                daily = if (elapsed > 0) soFar.expense / elapsed else null,
+                compared = before?.expense,
+                yearly = mode == Span.YEAR,
+            )
+            if (largeSpent > 0 || largeBefore > 0) {
+                Row(
+                    Modifier.padding(horizontal = Space.gutter).padding(bottom = Space.s),
+                    horizontalArrangement = Arrangement.spacedBy(Space.s),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val name = stringResource(Res.string.ledger_large)
+                    FilterChip(
+                        selected = withLarge,
+                        onClick = { withLarge = !withLarge },
+                        label = {
+                            // Only the stretch compared with has one: left out of the comparison, with no sum of this one's to say.
+                            Text(if (largeSpent > 0) line(stringResource(Res.string.ledger_count_large), money(largeSpent, currency)) else stringResource(Res.string.ledger_count_large_before))
+                        },
+                        modifier = Modifier.testTag("count_large"),
+                    )
+                    if (largeSpent > 0) {
+                        TextButton(onClick = { nav.list(LedgerFilter(title = name, book = book, category = LARGE_EXPENSES, period = period)) }) {
+                            Text(stringResource(Res.string.ledger_open_bills))
+                        }
+                    }
+                }
             }
-            Totals(summary, currency, average = if (elapsed > 0) summary.expense / elapsed else null, compared = compared, yearly = mode == Span.YEAR)
             if (mode != Span.ALL || firstDay != null) {
                 if (mode != Span.MONTH && (summary.expense > 0 || summary.income > 0)) {
-                    IncomeAgainstExpense(summary, mode == Span.YEAR, anchor.year, firstDay?.year ?: today.year, today.year, currency) { label, of -> listBills(label, null, of) }
+                    IncomeAgainstExpense(shown, largeSpent > 0 && !withLarge, mode == Span.YEAR, anchor.year, firstDay?.year ?: today.year, today.year, currency) { label, of -> listBills(label, null, of) }
                 }
             }
             Row(Modifier.padding(horizontal = Space.gutter, vertical = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                 FilterChip(selected = !income, onClick = { income = false }, label = { Text(stringResource(Res.string.ledger_kind_expense)) })
                 FilterChip(selected = income, onClick = { income = true }, label = { Text(stringResource(Res.string.ledger_kind_income)) })
             }
-            val byDay = if (income) summary.incomeByDay else summary.expenseByDay
-            val byCategory = if (income) summary.incomeByCategory else summary.expenseByCategory
-            if (byDay.values.none { it > 0 }) {
+            val allByDay = if (income) summary.incomeByDay else summary.expenseByDay
+            val byDay = if (income) shown.incomeByDay else shown.expenseByDay
+            val byCategory = if (income) shown.incomeByCategory else shown.expenseByCategory
+            if (allByDay.values.none { it > 0 }) {
                 Text(
                     stringResource(if (income) Res.string.ledger_no_income else Res.string.ledger_no_expense),
                     style = AppTheme.typography.body,
@@ -194,18 +248,18 @@ fun StatsView(ledger: Ledger, books: Set<String>, currency: String, nav: LedgerN
                 )
                 return@Column
             }
-            val flowKey = Triple(mode, anchorDay, income)
-            Trend(mode, byDay, start, firstDay?.year ?: today.year, today.year, currency, flowKey) { label, day, of -> listBills(label, day, of) }
+            val flowKey = listOf(mode, anchorDay, income, withLarge)
+            Trend(mode, byDay, start, firstDay?.year ?: today.year, today.year, averageMonth(byDay).takeIf { mode == Span.YEAR }, currency, flowKey) { label, day, of -> listBills(label, day, of) }
             if (mode != Span.ALL && start!! <= today) {
-                val before = previous?.let { if (income) it.incomeByDay else it.expenseByDay }.orEmpty()
-                RunningTotal(mode, byDay, before, start, end!!, previousStart!!, previousEnd!!, today, currency, flowKey)
+                val last = previous?.let { if (income) it.incomeByDay else it.expenseByDay }.orEmpty()
+                RunningTotal(mode, byDay, last, start, end!!, previousStart!!, previousEnd!!, today, currency, flowKey)
             }
             when (mode) {
                 Span.MONTH -> ChartCard(
                     stringResource(Res.string.ledger_chart_calendar),
-                    byDay.count { it.value > 0 }.let { days -> pluralStringResource(if (income) Res.plurals.ledger_days_with_income else Res.plurals.ledger_days_with_expense, days, days) },
-                ) { MonthHeatmap(start!!, byDay, currency) { listBills(null, it, null) } }
-                Span.YEAR -> YearCalendar(anchor.year, byDay, income, currency, flowKey) { listBills(null, it, null) }
+                    allByDay.count { it.value > 0 }.let { days -> pluralStringResource(if (income) Res.plurals.ledger_days_with_income else Res.plurals.ledger_days_with_expense, days, days) },
+                ) { MonthHeatmap(start!!, allByDay, currency) { listBills(null, it, null) } }
+                Span.YEAR -> YearCalendar(anchor.year, allByDay, income, currency, flowKey) { listBills(null, it, null) }
                 Span.ALL -> Unit
             }
             if (rangeStart != null && elapsed > 0) Weekdays(byDay, rangeStart, end ?: rangeEnd, today, currency, flowKey)
@@ -215,7 +269,10 @@ fun StatsView(ledger: Ledger, books: Set<String>, currency: String, nav: LedgerN
             val other = otherColor()
             val colorOf = { category: String? -> ranked.indexOf(category).let { if (it < 0) other else palette[it] } }
             val total = byCategory.sumOf { it.second.coerceAtLeast(0) }.coerceAtLeast(1)
-            Categories(ledger, byCategory, ranked, colorOf, total, if (income) summary.income else summary.expense, income, currency, flowKey)
+            Categories(ledger, byCategory, ranked, colorOf, total, if (income) shown.income else shown.expense, income, currency, flowKey)
+            val now = (if (income) soFar.incomeByCategory else soFar.expenseByCategory).toMap()
+            // Nothing the stretch before is nothing to compare with, rather than every category up by all of it.
+            val then = before?.let { if (income) it.incomeByCategory else it.expenseByCategory }?.takeIf { it.isNotEmpty() }?.toMap()
             SegmentedGroup(
                 stringResource(if (income) Res.string.ledger_income_by_category else Res.string.ledger_expense_by_category),
                 if (summary.unconverted > 0) stringResource(Res.string.ledger_unconverted_note) else null,
@@ -223,21 +280,26 @@ fun StatsView(ledger: Ledger, books: Set<String>, currency: String, nav: LedgerN
                     { shapes ->
                         val share = cents.toFloat() / total
                         val name = categoryName(ledger, category)
+                        val change = then?.let { (now[category] ?: 0) - (it[category] ?: 0) }?.takeIf { it != 0L }?.let {
+                            stringResource(
+                                if (mode == Span.YEAR) Res.string.ledger_category_vs_last_year else Res.string.ledger_category_vs_last_month,
+                                signedMoney(abs(it), currency, it > 0),
+                            )
+                        }
                         SegmentedListItem(
                             onClick = {
-                                if (category?.startsWith("@") != true) {
-                                    nav.list(
-                                        if (byName) LedgerFilter(title = name, categoryName = category, period = period)
-                                        else LedgerFilter(title = name, book = book, category = category, period = period),
-                                    )
-                                }
+                                val uncategorized = if (income) UNCATEGORIZED_INCOME else UNCATEGORIZED_EXPENSE
+                                nav.list(
+                                    if (byName && category != null && !category.startsWith("@")) LedgerFilter(title = name, categoryName = category, period = period)
+                                    else LedgerFilter(title = name, book = book, category = category ?: uncategorized, period = period),
+                                )
                             },
                             shapes = shapes,
                             colors = segmentColors(),
                             leadingContent = { LeadingIcon(categoryIcon(category?.let { if (it.startsWith("@")) it else ledger.categoriesById[it]?.name ?: it })) },
                             supportingContent = {
                                 Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                                    Text(percent(share.toDouble()))
+                                    Text(line(percent(share.toDouble()), change))
                                     LinearProgressIndicator(
                                         progress = { share },
                                         color = colorOf(category),
@@ -253,7 +315,7 @@ fun StatsView(ledger: Ledger, books: Set<String>, currency: String, nav: LedgerN
                 },
             )
             if (mode != Span.MONTH) {
-                CategoriesOverTime(ledger, entries, mode == Span.YEAR, anchor.year, firstDay?.year ?: today.year, today.year, income, ranked, colorOf, currency, topOf, flowKey)
+                CategoriesOverTime(ledger, counted, mode == Span.YEAR, anchor.year, firstDay?.year ?: today.year, today.year, income, ranked, colorOf, currency, topOf, flowKey)
             }
         }
     }
@@ -298,10 +360,11 @@ private fun PeriodRow(label: String, mode: Span, onMode: (Span) -> Unit, onPrevi
 
 /**
  * What was spent, earned and left, three figures straight on the page, each in figures over
- * its caption, then a day's average and how it compares: no box round them.
+ * its caption, then an average month's and day's and how what was [spent] so far compares: no
+ * box round them.
  */
 @Composable
-private fun Totals(summary: Summary, currency: String, average: Long?, compared: Long?, yearly: Boolean) {
+private fun Totals(summary: Summary, currency: String, spent: Long, monthly: Long?, daily: Long?, compared: Long?, yearly: Boolean) {
     run {
         Column(Modifier.fillMaxWidth().padding(horizontal = Space.gutter + Space.xs, vertical = Space.m), verticalArrangement = Arrangement.spacedBy(Space.m)) {
             val figures = listOf(
@@ -329,22 +392,23 @@ private fun Totals(summary: Summary, currency: String, average: Long?, compared:
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.l)) { figures.forEach { figure(it, Modifier.weight(1f)) } }
             }
             // Only between two spends: refunds outweighing a stretch's spending would read as more than all of it less.
-    val change = compared?.takeIf { it > 0 && summary.expense >= 0 && summary.expense != it }?.let { before ->
-                val share = percent(abs(summary.expense - before).toDouble() / before)
+            val change = compared?.takeIf { it > 0 && spent >= 0 && spent != it }?.let { before ->
+                val share = percent(abs(spent - before).toDouble() / before)
                 stringResource(
                     when {
-                        summary.expense > before && yearly -> Res.string.ledger_vs_last_year_more
-                        summary.expense > before -> Res.string.ledger_vs_last_month_more
+                        spent > before && yearly -> Res.string.ledger_vs_last_year_more
+                        spent > before -> Res.string.ledger_vs_last_month_more
                         yearly -> Res.string.ledger_vs_last_year_less
                         else -> Res.string.ledger_vs_last_month_less
                     },
                     share,
                 )
             }
-            val average = average?.takeIf { summary.expense > 0 }?.let { stringResource(Res.string.ledger_daily_average, money(it, currency)) }
-            if (average != null || change != null) {
-                Text(line(average, change), style = AppTheme.typography.body, color = tokens.tx2)
-            }
+            val month = monthly?.takeIf { it > 0 }?.let { stringResource(Res.string.ledger_monthly_average, money(it, currency)) }
+            val day = daily?.takeIf { it > 0 }?.let { stringResource(Res.string.ledger_daily_average, money(it, currency)) }
+            // Both averages fill a line, so how it compares takes the next.
+            val lines = if (month != null) listOf(line(month, day), line(change)) else listOf(line(day, change))
+            lines.filter { it.isNotEmpty() }.forEach { Text(it, style = AppTheme.typography.body, color = tokens.tx2) }
         }
     }
 }
@@ -354,7 +418,7 @@ private fun slotLabel(yearly: Boolean, first: Int, index: Int): String = if (yea
 
 /** Earning against spending by month of a year or by year, and what share of earning was left. */
 @Composable
-private fun IncomeAgainstExpense(summary: Summary, yearly: Boolean, year: Int, first: Int, last: Int, currency: String, onOpen: (String, String) -> Unit) {
+private fun IncomeAgainstExpense(summary: Summary, withoutLarge: Boolean, yearly: Boolean, year: Int, first: Int, last: Int, currency: String, onOpen: (String, String) -> Unit) {
     var picked by remember(yearly, year, summary) { mutableStateOf<Int?>(null) }
     val expense = if (yearly) byMonth(summary.expenseByDay, year) else byYear(summary.expenseByDay, first, last)
     val income = if (yearly) byMonth(summary.incomeByDay, year) else byYear(summary.incomeByDay, first, last)
@@ -363,7 +427,7 @@ private fun IncomeAgainstExpense(summary: Summary, yearly: Boolean, year: Int, f
     val incomeLabel = stringResource(Res.string.ledger_kind_income)
     val readout = picked?.let { i ->
         line(slotLabel(yearly, first, i), stringResource(Res.string.ledger_expense_short, money(expense[i], currency)), stringResource(Res.string.ledger_income_short, money(income[i], currency)))
-    } ?: if (summary.income > 0) stringResource(Res.string.ledger_savings_rate, percent(summary.balance.toDouble() / summary.income)) else stringResource(Res.string.ledger_expense_short, money(summary.expense, currency))
+    } ?: if (summary.income > 0) line(stringResource(Res.string.ledger_savings_rate, percent(summary.balance.toDouble() / summary.income)), stringResource(Res.string.ledger_without_large).takeIf { withoutLarge }) else stringResource(Res.string.ledger_expense_short, money(summary.expense, currency))
     val description = stringResource(Res.string.ledger_income_expense_description, money(summary.expense, currency), money(summary.income, currency))
     ChartCard(
         stringResource(Res.string.ledger_chart_income_expense),
@@ -382,7 +446,7 @@ private fun IncomeAgainstExpense(summary: Summary, yearly: Boolean, year: Int, f
     }
 }
 
-/** Spending or earning by day of a month, by month of a year or by year, a tap reading one out. */
+/** Spending or earning by day of a month, by month of a year or by year, a tap reading one out, with the [average] month's across a year. */
 @Composable
 private fun Trend(
     mode: Span,
@@ -390,6 +454,7 @@ private fun Trend(
     start: LocalDate?,
     first: Int,
     last: Int,
+    average: Long?,
     currency: String,
     key: Any,
     onOpen: (String?, LocalDate?, String?) -> Unit,
@@ -409,8 +474,12 @@ private fun Trend(
         }
     }
     val peak = values.indices.maxBy { values[it] }
-    val readout = picked?.let { line(label(it), money(values[it], currency)) }
-        ?: stringResource(Res.string.ledger_peak, label(peak), money(values[peak], currency))
+    val averageLabel = average?.let { stringResource(Res.string.ledger_average_month, money(it, currency)) }
+    val readout = line(
+        picked?.let { line(label(it), money(values[it], currency)) }
+            ?: stringResource(Res.string.ledger_peak, label(peak), money(values[peak], currency)),
+        averageLabel,
+    )
     val axis = when (mode) {
         Span.MONTH -> listOf("1", "${values.size / 2 + 1}", "${values.size}")
         Span.YEAR -> listOf(formatMonthOnly(1), formatMonthOnly(6), formatMonthOnly(12))
@@ -442,7 +511,8 @@ private fun Trend(
             axis,
             picked,
             { picked = it },
-            stringResource(Res.string.ledger_chart_description, money(values[peak], currency)),
+            line(stringResource(Res.string.ledger_chart_description, money(values[peak], currency)), averageLabel),
+            reference = average,
         )
     }
 }

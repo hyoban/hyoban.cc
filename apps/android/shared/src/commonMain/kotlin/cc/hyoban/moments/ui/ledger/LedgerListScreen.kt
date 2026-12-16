@@ -31,6 +31,7 @@ import cc.hyoban.moments.data.spec.TripRecord
 import cc.hyoban.moments.ledger.Ledger
 import cc.hyoban.moments.ledger.Txn
 import cc.hyoban.moments.ledger.TxnKind
+import cc.hyoban.moments.ledger.billsUnder
 import cc.hyoban.moments.ledger.placeOfTxn
 import cc.hyoban.moments.ledger.spendingOf
 import cc.hyoban.moments.ledger.txnsOfTrip
@@ -46,7 +47,8 @@ private val FILTER_WHITESPACE = Regex("\\s+")
 /** The bills [filter] picks, and those matching [query] in their note, category or accounts. */
 fun filterBills(ledger: Ledger, filter: LedgerFilter, query: String, moments: Map<String, MomentRecord>, trips: List<TripRecord>): List<Txn> {
     val words = query.trim().lowercase().split(FILTER_WHITESPACE).filter { it.isNotEmpty() }
-    val categories = filter.category?.let { id -> setOf(id) + ledger.categories.filter { it.parent == id }.map { it.id } }
+    val special = billsUnder(ledger, filter.category)
+    val categories = filter.category?.takeIf { special == null }?.let { id -> setOf(id) + ledger.categories.filter { it.parent == id }.map { it.id } }
         ?: filter.categoryName?.let { name -> ledger.categories.filter { ledger.topCategoryName(it.id) == name }.map { it.id }.toSet() }
     // A trip's are its public expenses and incomes, each refund in its expense, as its page counts them.
     val ofTrip = filter.trip?.let { id -> trips.firstOrNull { it.id == id }?.let { trip -> txnsOfTrip(ledger, trip).mapTo(HashSet()) { it.id } }.orEmpty() }
@@ -54,6 +56,7 @@ fun filterBills(ledger: Ledger, filter: LedgerFilter, query: String, moments: Ma
     return ledger.txns.filter { txn ->
         (filter.book == null || txn.book == filter.book) &&
             (filter.account == null || txn.payers.any { it.account == filter.account } || txn.toAccount == filter.account) &&
+            (special == null || txn.id in special) &&
             (categories == null || txn.category in categories) &&
             (ofTrip == null || txn.id in ofTrip) &&
             (filter.place == null || (txn.kind != TxnKind.TRANSFER && placeOfTxn(txn, moments, links!!) == filter.place)) &&

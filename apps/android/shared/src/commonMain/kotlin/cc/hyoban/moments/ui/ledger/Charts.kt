@@ -43,6 +43,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -189,7 +190,8 @@ private fun DrawScope.bar(color: Color, left: Float, top: Float, width: Float, b
 
 /**
  * Columns from one baseline, a column a slot: [series] side by side in each slot, or one on
- * another when [stacked]. A tap picks a slot, and again lets it go; the others fade back.
+ * another when [stacked]; with a [reference], an average, a dashed line across at it. A tap
+ * picks a slot, and again lets it go; the others fade back.
  */
 @Composable
 fun BarChart(
@@ -202,11 +204,13 @@ fun BarChart(
     modifier: Modifier = Modifier,
     stacked: Boolean = false,
     height: Dp = 120.dp,
+    reference: Long? = null,
 ) {
     val count = series.firstOrNull()?.size ?: 0
     if (count == 0) return
     val reveal = rememberReveal(series)
     val base = tokens.border
+    val referenceColor = tokens.tx2
     val select by rememberUpdatedState(onSelect)
     val picked by rememberUpdatedState(selected)
     val haptics = rememberHaptics()
@@ -257,6 +261,11 @@ fun BarChart(
                 }
             }
             drawLine(base, Offset(0f, bottom), Offset(size.width, bottom), strokeWidth = 1.dp.toPx())
+            if (reference != null) {
+                val y = bottom - reference * scale
+                val dash = 3.dp.toPx()
+                drawLine(referenceColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash)))
+            }
         }
         Axis(axis, count)
     }
