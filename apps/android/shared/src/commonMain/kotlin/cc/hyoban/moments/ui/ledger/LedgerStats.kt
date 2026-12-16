@@ -272,7 +272,7 @@ fun StatsView(ledger: Ledger, books: Set<String>, currency: String, nav: LedgerN
             Trend(mode, byDay, start, firstDay?.year ?: today.year, today.year, averageMonth(byDay).takeIf { mode == Span.YEAR }, currency, flowKey) { label, day, of -> listBills(label, day, of) }
             if (mode != Span.ALL && start!! <= today) {
                 val last = previous?.let { if (income) it.incomeByDay else it.expenseByDay }.orEmpty()
-                RunningTotal(mode, byDay, last, start, end!!, previousStart!!, previousEnd!!, today, currency, flowKey)
+                RunningTotal(mode, byDay, last, start, end!!, previousStart!!, previousEnd!!, today, income, currency, flowKey)
             }
             when (mode) {
                 Span.MONTH -> ChartCard(
@@ -436,7 +436,7 @@ private fun Totals(summary: Summary, currency: String, spent: Long, monthly: Lon
 /** A month of a year, or a year, as an axis or a readout names it. */
 private fun slotLabel(yearly: Boolean, first: Int, index: Int): String = if (yearly) formatMonthOnly(index + 1) else "${first + index}"
 
-/** Earning against spending by month of a year or by year, and what share of earning was left. */
+/** Earning against spending by month of a year or by year, and what share of earning was left, if any was. */
 @Composable
 private fun IncomeAgainstExpense(summary: Summary, yearly: Boolean, year: Int, first: Int, last: Int, currency: String, onOpen: (String, String) -> Unit) {
     var picked by remember(yearly, year, summary) { mutableStateOf<Int?>(null) }
@@ -447,7 +447,14 @@ private fun IncomeAgainstExpense(summary: Summary, yearly: Boolean, year: Int, f
     val incomeLabel = stringResource(Res.string.ledger_kind_income)
     val readout = picked?.let { i ->
         line(slotLabel(yearly, first, i), stringResource(Res.string.ledger_expense_short, money(expense[i], currency)), stringResource(Res.string.ledger_income_short, money(income[i], currency)))
-    } ?: if (summary.income > 0) stringResource(Res.string.ledger_savings_rate, percent(summary.balance.toDouble() / summary.income)) else stringResource(Res.string.ledger_expense_short, money(summary.expense, currency))
+    } ?: when {
+        // Only a share of earning that was left: a book that mostly spends would read as thousands of percent below nothing.
+        summary.income > 0 && summary.balance in 0..summary.income -> stringResource(Res.string.ledger_savings_rate, percent(summary.balance.toDouble() / summary.income))
+        else -> line(
+            stringResource(Res.string.ledger_expense_short, money(summary.expense, currency)),
+            if (summary.income > 0) stringResource(Res.string.ledger_income_short, money(summary.income, currency)) else null,
+        )
+    }
     val description = stringResource(Res.string.ledger_income_expense_description, money(summary.expense, currency), money(summary.income, currency))
     ChartCard(
         stringResource(Res.string.ledger_chart_income_expense),
@@ -537,7 +544,7 @@ private fun Trend(
     }
 }
 
-/** The running total through the month or year, over the last one's as far as it went. */
+/** The running total through the month or year, over the last one's, the legend giving what each had come to by the day read out. */
 @Composable
 private fun RunningTotal(
     mode: Span,
@@ -548,6 +555,7 @@ private fun RunningTotal(
     previousStart: LocalDate,
     previousEnd: LocalDate,
     today: LocalDate,
+    income: Boolean,
     currency: String,
     key: Any,
 ) {
@@ -561,16 +569,14 @@ private fun RunningTotal(
     val lastName = name(previousStart)
     val at = picked ?: current.lastIndex
     val dayName = if (monthly) stringResource(Res.string.ledger_day_of_month, at + 1) else formatDate(start.plusDays(at.toLong()).toString(), today = start)
-    val readout = line(
-        dayName,
-        current.getOrNull(at)?.let { "$thisName ${money(it, currency)}" },
-        last.getOrNull(at)?.let { "$lastName ${money(it, currency)}" },
-    )
+    val readout = stringResource(Res.string.ledger_up_to, dayName)
+    val thisLabel = listOfNotNull(thisName, current.getOrNull(at)?.let { money(it, currency) }).joinToString(" ")
+    val lastLabel = last.getOrNull(at)?.let { "${stringResource(Res.string.ledger_same_time, lastName)} ${money(it, currency)}" } ?: lastName
     val colors = listOf(tokens.accent, otherColor())
     ChartCard(
-        stringResource(Res.string.ledger_chart_running_total),
+        stringResource(if (income) Res.string.ledger_chart_running_income else Res.string.ledger_chart_running_expense),
         readout,
-        legend = listOf(thisName to colors[0], lastName to colors[1]),
+        legend = listOf(thisLabel to colors[0], lastLabel to colors[1]),
     ) {
         LineChart(
             listOf(current, last),
@@ -579,7 +585,7 @@ private fun RunningTotal(
             if (monthly) listOf("1", "$length") else listOf(formatMonthOnly(1), formatMonthOnly(12)),
             picked,
             { picked = it },
-            stringResource(Res.string.ledger_running_total_description, thisName, money(current.lastOrNull() ?: 0, currency), lastName, money(last.lastOrNull() ?: 0, currency)),
+            stringResource(Res.string.ledger_running_total_description, readout, thisLabel, lastLabel),
         )
     }
 }

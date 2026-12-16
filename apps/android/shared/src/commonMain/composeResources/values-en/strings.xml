@@ -798,9 +798,12 @@
     <string name="ledger_chart_by_month">By month</string>
     <string name="ledger_chart_by_year">By year</string>
     <string name="ledger_peak">Highest %1$s %2$s</string>
-    <string name="ledger_chart_running_total">Running total</string>
+    <string name="ledger_chart_running_expense">Total spent</string>
+    <string name="ledger_chart_running_income">Total earned</string>
+    <string name="ledger_up_to">Through %1$s</string>
+    <string name="ledger_same_time">%1$s by then</string>
     <string name="ledger_day_of_month">Day %1$d</string>
-    <string name="ledger_running_total_description">Line chart, %1$s total %2$s, %3$s total %4$s</string>
+    <string name="ledger_running_total_description">Line chart, %1$s, %2$s, %3$s</string>
     <string name="ledger_chart_calendar">Calendar</string>
     <plurals name="ledger_days_with_expense">
         <item quantity="one">Spent on %1$d day</item>

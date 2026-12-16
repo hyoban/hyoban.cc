@@ -7,6 +7,8 @@
 ### 变化
 
 - 记账统计按年和全部时显示月均支出（只算过完的月份），「每月」图上有月均线；每个分类写出比上月或去年同期多花少花了多少。
+- 记账统计的「累计」图改叫「累计支出」或「累计收入」，写明截至哪天，今年（本月）和去年（上月）同期的金额各自标在图例上。
+- 记账统计的「收支对比」只在有结余时显示结余率，支出超过收入时改为写出两者的金额。
 - 支出可以设「分摊」：车险摊到一年，车款摊到十年，或者一直摊到今天（「至今」），记账统计按天平均算进它管的每一天，提前续保也不会让一年里出现两次车险；
   账单、账户余额和资产仍是付款当天的全额。摊到今天的（车款）在「全部账本」的统计里默认不计入，点「计入至今分摊」可以算进来；单个账本默认计入。
 - 时间线改成最新的在顶部，打开就停在顶上的今天，一天之内也从晚到早；想要原来的样子，在「我」的「时间线方向」里选最新的在底部。
@@ -37,6 +39,10 @@
 - The ledger's statistics show what an average month came to over a year or all time, counting only the
   months that are over, with a line for it on the By month chart; each category says how much more
   or less it is than by this time last month or year.
+- The statistics' Running total chart is now Total spent or Total earned: it says up to which day, and
+  the legend gives what this year or month and the one before had each come to by then.
+- The statistics' Income and expenses chart gives a savings rate only when something was left; when more
+  was spent than earned, it gives the two amounts instead.
 - An expense can be spread over the days it is for, such as a year's insurance or a car over ten, or
   every day up to today: the ledger's statistics count it evenly on each of them, so renewing early
   no longer puts two premiums in one year. Bills, balances and assets keep it whole on the day it

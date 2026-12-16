@@ -770,9 +770,12 @@
     <string name="ledger_chart_by_month">每月</string>
     <string name="ledger_chart_by_year">每年</string>
     <string name="ledger_peak">最高 %1$s %2$s</string>
-    <string name="ledger_chart_running_total">累计</string>
+    <string name="ledger_chart_running_expense">累计支出</string>
+    <string name="ledger_chart_running_income">累计收入</string>
+    <string name="ledger_up_to">截至 %1$s</string>
+    <string name="ledger_same_time">%1$s 同期</string>
     <string name="ledger_day_of_month">%1$d日</string>
-    <string name="ledger_running_total_description">折线图，%1$s累计 %2$s，%3$s累计 %4$s</string>
+    <string name="ledger_running_total_description">折线图，%1$s，%2$s，%3$s</string>
     <string name="ledger_chart_calendar">日历</string>
     <plurals name="ledger_days_with_expense">
         <item quantity="other">%1$d 天有支出</item>
