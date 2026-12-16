@@ -239,8 +239,9 @@ private fun BarPage(
     val insets = TopBarWindowInsets.add(WindowInsets(left = rail.left + margin, right = rail.right + margin))
     // No hairline under the bar: the page runs up under the status bar and the circles, its list
     // starting [LocalTopClearance] down under its title, and once something has gone up under the
-    // circles, its title as the bar folds included, the scroll edge softens it. What stays under
-    // the circles with them, [accessory], lies over the page as they do, the edge reaching past it.
+    // circles, its title as the bar folds included, the page's colour covers it there, so the small
+    // title reads clear, and the scroll edge softens it only below. What stays under the circles
+    // with them, [accessory], lies over the page as they do, the edge reaching past it.
     val scrolled by remember(scroll) {
         derivedStateOf { scroll.state.overlappedFraction > 0.01f || scroll.state.collapsedFraction > 0.01f }
     }
@@ -292,7 +293,12 @@ private fun BarPage(
                 if (showBlur) {
                     Modifier.fillMaxWidth().height(row + below + Space.l)
                         .graphicsLayer { alpha = fade.value }
-                        .edgeBlur(haze, top = true)
+                        .edgeBlur(haze, top = true, solid = {
+                            // Over [accessory]'s row only as the large title, which stands there
+                            // while the bar is open, has faded out.
+                            val folded = if (startsSmall) 1f else ((scroll.state.collapsedFraction - 0.5f) * 2f).coerceIn(0f, 1f)
+                            with(density) { row.toPx() + below.toPx() * folded }
+                        })
                 } else {
                     Modifier
                 },

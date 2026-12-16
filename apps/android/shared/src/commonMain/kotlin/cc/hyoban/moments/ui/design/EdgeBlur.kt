@@ -20,10 +20,12 @@ import dev.chrisbanes.haze.HazeState
 /**
  * Draws behind this the page under it, which [source] marks with `hazeSource`, softened most at
  * its top edge if [top], else at its bottom, and not at all at the other; [veil] is how much of
- * the page's colour lies over it at that edge.
+ * the page's colour lies over it at that edge. What has words of its own over the page, the top
+ * bar's title, gives how far down they reach, in pixels, as [solid]: the page's colour is whole
+ * that far, so nothing shows through them, and thins only below.
  */
 @Composable
-fun Modifier.edgeBlur(source: HazeState, top: Boolean, veil: Float = EDGE_VEIL): Modifier {
+fun Modifier.edgeBlur(source: HazeState, top: Boolean, veil: Float = EDGE_VEIL, solid: (() -> Float)? = null): Modifier {
     val page = tokens.bg
     // Smooth multi-stop scroll-edge veil: keeps status-bar/bottom-bar legibility identical while
     // avoiding 2 per-frame progressive RuntimeShader blur passes and preventing HazeInputSharing.Auto
@@ -34,7 +36,10 @@ fun Modifier.edgeBlur(source: HazeState, top: Boolean, veil: Float = EDGE_VEIL):
     val clear = page.copy(alpha = 0f)
     val status = if (top) WindowInsets.statusBars.getTop(LocalDensity.current).toFloat() else 0f
     return drawWithCache {
-        val brush = if (top) {
+        val brush = if (solid != null) {
+            val hold = if (size.height > 0f) (solid() / size.height).coerceIn(0f, 1f) else 0f
+            Brush.verticalGradient(0f to page, hold to page, 1f to clear)
+        } else if (top) {
             val hold = if (size.height > 0f) (status / size.height).coerceIn(0f, 0.85f) else 0f
             val midStop = (hold + (1f - hold) * 0.45f).coerceIn(hold, 0.99f)
             Brush.verticalGradient(0f to edge, hold to edge, midStop to mid, 1f to clear)

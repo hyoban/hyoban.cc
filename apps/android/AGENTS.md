@@ -237,9 +237,10 @@ passed on a copy.
   `SubPage` and `TabPage` runs under its bar with `TopBarLargeTitle` in the page's layer, padding
   by `LocalTopClearance`; a control that stays under the circles is its `accessory`. Scroll
   edges use `edgeBlur` (Haze progressive blur over a `hazeSource` that draws the page colour),
-  or blur only the text. `TitleMenu` switches between sibling pages; `subtitleAction` puts a
-  control over the subtitle's figures. Floating controls over photos or maps are
-  `FloatingButton`.
+  or blur only the text; the top bar's own rows are the page's whole colour (`solid`), the
+  edge thinning only below them, so nothing shows through the title. `TitleMenu` switches
+  between sibling pages; `subtitleAction` puts a control over the subtitle's figures. Floating
+  controls over photos or maps are `FloatingButton`.
 - Continuous corners are paths, clipped by a software mask every frame. Where content keeps
   clear of the corners, draw the shape behind it (`background(colour, shape)`, `sheetSurface`
   for sheets) instead of clipping. Clipping also hit-tests against the path, which drops taps

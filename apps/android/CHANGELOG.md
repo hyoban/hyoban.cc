@@ -17,6 +17,7 @@
 - 旅程和出行的路线画得更细，放大到街道也贴着路走；沿足迹画的旅程也一样。
 - 地图上的地点挨得更近才会叠成一堆，离得远的不再被并进去。
 - 美食和花费的金额、人均都精确到分，分享文案里的人均也不再取整到元。
+- 页面上滑后，标题栏后面不再透出滚过去的内容，标题和副标题更好读。
 
 ### 修复
 
@@ -52,6 +53,8 @@
   longer taken into it.
 - What a meal or a cost came to and each one's share are shown to the cent, the share no longer
   rounded to the yuan in what is shared.
+- What scrolls up under a page's title bar no longer shows through it, so its title and subtitle
+  read clearly.
 
 ### Fixed
 
