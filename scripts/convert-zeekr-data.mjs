@@ -23,7 +23,7 @@ const inputs = await Promise.all(
     return { ...input, bytes }
   }),
 )
-// Git keeps only the sources: the records converted from them live in the API, and data/zeekr
+// The sources stay on this Mac and the records converted from them live in the API: data/zeekr
 // holds the copy `vp run data:export` wrote, or this conversion before it is pushed. --check
 // compares that copy with a fresh conversion, so after an export it checks the API's.
 const { files, validation } = convertZeekrCaptures(inputs)

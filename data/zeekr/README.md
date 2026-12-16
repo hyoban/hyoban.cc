@@ -3,9 +3,10 @@
 Vehicle statistics captured from the owner's Zeekr app. Schemas live in
 `packages/data-spec/src/vehicle.ts`.
 
-- Git keeps only the redacted sources (`sources/`), their registry (`imports.json`) and this
-  README. The months, assisted-driving observations and captures converted from them live in
-  the API's D1; `vp run data:export` writes them here, and git leaves them out.
+- Git keeps only this README. The months, assisted-driving observations and captures live in the
+  API's D1; `vp run data:export` writes them here.
+- The redacted sources they are converted from (`sources/`) and their registry (`imports.json`)
+  are only on the Mac that captured them. Each conversion reads all of them, so keep them.
 - Only an import changes the statistics; nothing edits them by hand, the app included.
 - What the car cost isn't here: the site reads the ledger's public bills in the car's
   categories (`apps/web/src/data/vehicle-costs.ts`).
@@ -13,27 +14,26 @@ Vehicle statistics captured from the owner's Zeekr app. Schemas live in
 ## Public and private data
 
 The owner explicitly chose to publish full usage statistics, including daily
-records and exact charging times. Public sources exclude account identifiers,
+records and exact charging times. Redacted sources exclude account identifiers,
 phone numbers, vehicle location and nickname, avatar/image URLs, report-access
 links, internal screen identifiers, and vehicle-state pages.
 
 `sources/` contains **redacted statistical projections**, not byte-identical
 original phone captures. Every retained statistical value is unchanged. Hashes and
-JSON Pointers in normalized records refer to these public sources. Capture metadata
+JSON Pointers in normalized records refer to these sources. Capture metadata
 marks them with `raw.redacted: true`.
 
 Unmodified originals and reusable share links remain locally under the
 Git-ignored `.private/zeekr/` directory with owner-only access. Exported workbooks,
 debug dumps and former validation reports also remain in that private backup.
-A fresh clone can reproduce the public dataset from `sources/` without private files or the
-phone, and check the API's copy against it.
+A fresh clone has no sources, so it can read the statistics but not import or check them.
 
 ## Layout
 
 ```text
 data/zeekr/
-├─ sources/                        redacted statistical source captures (git)
-├─ imports.json                    source files, device ids, timezone and SHA-256 (git)
+├─ sources/                        redacted statistical source captures (local)
+├─ imports.json                    source files, device ids, timezone and SHA-256 (local)
 ├─ captures/<sha256>.json          source references and capture times
 ├─ months/zeekr-007gt/YYYY-MM.json  monthly records
 ├─ assisted-driving/zeekr-007gt/    cumulative observations
@@ -60,21 +60,11 @@ daily/session sums stay separate.
 
 ## Known source discrepancies
 
-`zeekr:convert` writes the current coverage and check counts to `model-validation.json`. The app provided no
-2025 charging details. These differences are the app's own and are kept as they are:
-
-| Month | Daily energy sum | Monthly report total |
-| --- | ---: | ---: |
-| December 2025 | 212.6 kWh | 212.3 kWh |
-| January 2026 | 139.7 kWh | 139.5 kWh |
-| February 2026 | 351.1 kWh | 350.7 kWh |
-
-April contains two identical DC charging rows on April 12 at 08:36, each 22.6 kWh
-and 9 minutes. Both are retained. The trip report and charging page also disagree
-on charge counts in January, February, April, May and June 2026.
-
-November 6, 2025 uses legacy `ecy` for 24.8 kWh while other days use dynamic/static
-fields. The total is preserved without inventing a split.
+`zeekr:convert` writes the current coverage, check counts and every difference to
+`model-validation.json`. Some months' daily energy sums to a few tenths of a kWh more than the
+report, the trip report and charging page can disagree on charge counts, and a charging row can
+appear twice. These are the app's own and are kept as they are. A day with only the legacy `ecy`
+energy keeps its total without an invented split.
 
 ## Prepare, convert and verify
 
@@ -98,7 +88,7 @@ months keep both rows as captured; `zeekr:entries` makes one entry naming both. 
 with the same start and different figures stop it.
 
 Run `vp run data:export` before preparing, and afterwards send the new and changed entries
-and statistics with `vp run data:push <the files>`; commit the new source and `imports.json`.
+and statistics with `vp run data:push <the files>`.
 
 Preparation only retains known statistical fields and screen text; unexpected text
 inside retained fields causes an error. Conversion and checking refuse unredacted

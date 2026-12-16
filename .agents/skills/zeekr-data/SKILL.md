@@ -41,7 +41,8 @@ vp run zeekr:entries --write
 ```
 
 Push every record this wrote (months, assisted-driving, captures, entries) with
-`vp run data:push`; git keeps only the new source and `imports.json`.
+`vp run data:push`. Nothing goes in git: the sources and `imports.json` stay on this Mac, and
+later conversions need all of them, so don't delete them.
 
 - The projection keeps daily statistics and exact charging times, as the owner
   authorized, and drops identities, location, account images, report links and vehicle

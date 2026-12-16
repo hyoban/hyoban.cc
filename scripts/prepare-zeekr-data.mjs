@@ -18,7 +18,13 @@ await mkdir(join(root, 'sources'), { recursive: true })
 await writeFile(join(root, file) + '.tmp', text)
 await rename(join(root, file) + '.tmp', join(root, file))
 const registry = join(root, 'imports.json')
-const imports = JSON.parse(await readFile(registry, 'utf8'))
+// Git keeps neither the sources nor their registry, so the first capture starts one.
+const imports = JSON.parse(
+  await readFile(registry, 'utf8').catch((error) => {
+    if (error.code === 'ENOENT') return '[]'
+    throw error
+  }),
+)
 const record = {
   file,
   deviceId,

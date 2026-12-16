@@ -1,21 +1,20 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { test } from 'vite-plus/test'
 
+import { captures } from './zeekr-fixtures.mjs'
 import { assertPublicZeekrCapture, redactZeekrCapture } from './zeekr-privacy.mjs'
 
-const directory = new URL('../../data/zeekr/', import.meta.url)
-const entries = JSON.parse(readFileSync(new URL('imports.json', directory), 'utf8'))
-const sources = entries.map((entry) =>
-  JSON.parse(readFileSync(new URL(entry.file, directory), 'utf8')),
-)
+const { history, current } = captures
 
-test('every committed source is explicitly redacted and contains only public statistical fields', () => {
-  for (const source of sources) assert.doesNotThrow(() => assertPublicZeekrCapture(source))
+test('a redacted capture stays as it is and passes', () => {
+  for (const source of [history, current]) {
+    assert.doesNotThrow(() => assertPublicZeekrCapture(source))
+    assert.deepEqual(redactZeekrCapture(source), source)
+  }
 })
 
 test('removes identities, access links, vehicle state and unrelated phone pages', () => {
-  const raw = structuredClone(sources[0])
+  const raw = structuredClone(history)
   raw.car = { location: 'private address', name: 'private name' }
   raw.energy = { battery_percent: 70 }
   raw.trips.months[0].share_url = 'https://example.test/?key=secret'
@@ -36,8 +35,8 @@ test('removes identities, access links, vehicle state and unrelated phone pages'
   for (const key of ['userPhone', 'avatar', 'carPicUrl', 'vin'])
     assert.equal(clean.trips.months[0].share_data[key], undefined)
   assert.deepEqual(clean.raw_screens, [{ sequence: 2, raw_text: ['行程统计', '3516', 'km'] }])
-  assert.deepEqual(clean.trips.months[0].daily, sources[0].trips.months[0].daily)
-  assert.deepEqual(clean.charging, sources[0].charging)
+  assert.deepEqual(clean.trips.months[0].daily, history.trips.months[0].daily)
+  assert.deepEqual(clean.charging, history.charging)
   assert.throws(() => assertPublicZeekrCapture(raw), /non-public/)
 })
 
@@ -48,14 +47,14 @@ test('rejects credentials or free-form identity text inserted into statistical f
     '13800138000',
     'private address',
   ]) {
-    const raw = structuredClone(sources[0])
+    const raw = structuredClone(history)
     raw.trips.months[0].share_data.yearMonth = value
     assert.throws(() => redactZeekrCapture(raw), /text/)
   }
 })
 
 test('does not accept unredacted files even when their numbers are valid', () => {
-  const raw = structuredClone(sources[1])
+  const raw = structuredClone(current)
   delete raw.redacted
   assert.throws(() => assertPublicZeekrCapture(raw), /explicitly redacted/)
 })

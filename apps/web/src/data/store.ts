@@ -33,7 +33,7 @@ import {
 
 // Reads the recording app's records for the site's build and for the scripts: the build's
 // from the API's snapshot (see api-data.ts), the scripts' from `data/`, where
-// `pnpm data:export` writes the same snapshot and git keeps only the car's records.
+// `pnpm data:export` writes the same snapshot and git keeps none of them.
 // Everything is validated on the way in.
 //
 // The records are entries and collections (`entries/`, `collections/`); Moments and trips

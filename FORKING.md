@@ -42,9 +42,8 @@ elsewhere.
   their sizes (`vp run posts:variants`).
 - **Site images** in R2 under `site/`: `avatar-64.png`, `avatar-80.webp` and
   `avatar-cropped.png`.
-- **The car**: `data/zeekr/` holds the original's redacted car captures, the only records in
-  git. Delete its `sources/` and empty `imports.json`. Without car records the site leaves out
-  the car, its 3D model and its driving statistics; the code stays. What the car cost comes from public bills whose top-level
+- **The car**: git has no car records, and without them the site leaves out the car, its 3D
+  model and its driving statistics; the code stays. What the car cost comes from public bills whose top-level
   categories `apps/web/src/data/vehicle-costs.ts` names (充电, 停车, 过路费…).
 - **Records**: Moments, places and trips live only in your API's D1. Start empty, write them
   from the Android app, or import an exported `data/` ([data.md](docs/data.md)).

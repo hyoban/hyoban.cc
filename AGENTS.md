@@ -89,8 +89,9 @@ in `apps/android`, also read [its guide](apps/android/AGENTS.md).
 ### Where records live
 
 - Git keeps no copy of the records. `data/` is a local working copy written by `vp run data:export`
-  and ignored by git, except the car's redacted sources (`data/zeekr/sources/`,
-  `imports.json`) and `data/schema/`. Nothing backs records up to GitHub. The formatter skips `data/`.
+  and ignored by git, except `data/schema/` and the car's README. The car's redacted sources
+  (`data/zeekr/sources/`, `imports.json`) are only on this Mac: keep them, as the next import
+  converts from all of them. Nothing backs records up to GitHub. The formatter skips `data/`.
 - Tests use the made-up `packages/data-spec/test/fixtures/data/`, never real records.
 - The repository is public: no records (in any layout, including the old
   `src/content/moments`) and no image bucket contents. History was rewritten on
@@ -143,8 +144,8 @@ in `apps/android`, also read [its guide](apps/android/AGENTS.md).
 - A stay kept as a check-in (by hand) is a Swarm-style check-in entry at the stay's
   midpoint. Check-ins start public, so the site's map shows them, unless Swarm had them
   private; the phone's check-in sheet can make one private.
-- Raw Zeekr captures and report links stay in `.private/`; only their redacted statistical
-  sources go in git (`data/zeekr/sources/`), and the statistics converted from them live in
+- Raw Zeekr captures and report links stay in `.private/`, and their redacted sources in
+  `data/zeekr/sources/`, neither in git; the statistics converted from them live in
   the API. Car data (statistics and charges) comes only from that import and is
   never edited by hand, including in the app: fix a wrong value by capturing again.
 

@@ -1,136 +1,116 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { test } from 'vite-plus/test'
 
 import { vehicleMonthSchema } from '@hyoban/data-spec'
-import { canonicalJson, convertZeekrCaptures, hashBytes, scale } from './zeekr-data.mjs'
+import { convertZeekrCaptures, scale } from './zeekr-data.mjs'
+import { DEVICE_ID, captures, registerCapture } from './zeekr-fixtures.mjs'
 
-const directory = new URL('../../data/zeekr/', import.meta.url)
-const inputs = JSON.parse(readFileSync(new URL('imports.json', directory), 'utf8')).map(
-  (entry) => ({
-    ...entry,
-    bytes: readFileSync(new URL(entry.file, directory)),
-  }),
-)
+const history = registerCapture(captures.history, 'history')
+const current = registerCapture(captures.current, 'current')
+const inputs = [history, current]
 const converted = convertZeekrCaptures(inputs)
-// The two captures of October 24, while October was still the current month: raw captures
-// never change, so what they convert to doesn't move when a later month is imported.
-const october = inputs.slice(0, 2)
-const convertedOctober = convertZeekrCaptures(october)
-const month = (key, result = converted) => result.files.get(`months/zeekr-007gt/${key}.json`)
+const month = (key, result = converted) => result.files.get(`months/${DEVICE_ID}/${key}.json`)
+const sum = (rows, field) => rows.reduce((total, row) => total + row[field], 0)
 
-function revised(input, change) {
-  const raw = JSON.parse(input.bytes.toString())
-  change(raw)
-  const bytes = Buffer.from(canonicalJson(raw))
-  return { ...input, file: `revision-${input.file}`, bytes, sha256: hashBytes(bytes) }
+function revised(raw, change) {
+  const copy = structuredClone(raw)
+  change(copy)
+  return registerCapture(copy, 'revision')
 }
 
-test('converts every registered source without changing its bytes', () => {
-  assert.equal(converted.validation.counts.captures, inputs.length)
-  assert.deepEqual(convertedOctober.validation.counts, {
+test('converts every registered source', () => {
+  assert.deepEqual(converted.validation.counts, {
     captures: 2,
-    months: 15,
-    days: 264,
-    chargingSessions: 94,
-    monthlyAssistance: 3,
+    months: 3,
+    days: 7,
+    chargingSessions: 3,
+    monthlyAssistance: 1,
     cumulativeAssistance: 1,
   })
-  assert.ok(converted.validation.checks.every((check) => check.passed))
-  for (const input of inputs)
-    assert.equal(hashBytes(readFileSync(new URL(input.file, directory))), input.sha256)
+  assert.deepEqual(
+    converted.validation.checks.filter((check) => !check.passed),
+    [],
+  )
 })
 
 test('preserves mixed historical energy and missing splits instead of manufacturing zeroes', () => {
-  const legacy = month('2025-11').days.find((row) => row.date === '2025-11-06')
-  assert.equal(legacy.energyWh, 24800)
-  assert.equal(legacy.distanceMeters, 181000)
+  const [split, legacy] = month('2024-11').days
+  assert.equal(split.drivingEnergyWh, 15000)
+  assert.equal(split.parkedEnergyWh, 1000)
+  assert.equal(legacy.energyWh, 20500)
+  assert.equal(legacy.distanceMeters, 120000)
   assert.ok(!('drivingEnergyWh' in legacy))
   assert.ok(!('parkedEnergyWh' in legacy))
-  assert.equal(
-    month('2025-11').days.reduce((n, row) => n + row.energyWh, 0),
-    542900,
-  )
-  assert.equal(month('2025-08').report.reportedConsumption.basis, 'driving_and_parked')
-  assert.equal(month('2026-09').report.reportedConsumption.basis, 'driving')
-  assert.ok(!('charging' in month('2025-08')))
+  assert.equal(month('2024-08').report.reportedConsumption.basis, 'driving_and_parked')
+  assert.equal(month('2024-11').report.reportedConsumption.basis, 'driving')
+  assert.ok(!('charging' in month('2024-08')))
 })
 
 test('current month retains actual chart dates and separate charging totals', () => {
-  const record = month('2026-10', convertedOctober)
-  assert.equal(record.report.distanceMeters, 3516000)
-  assert.equal(record.report.energyWh, 593200)
-  assert.equal(record.charging.reported.energyWh, 634600)
-  assert.equal(
-    record.days.reduce((n, row) => n + row.durationSeconds, 0),
-    169260,
+  const record = month('2024-12')
+  assert.equal(record.report.distanceMeters, 40000)
+  assert.equal(record.report.energyWh, 7500)
+  assert.equal(record.charging.reported.energyWh, 30000)
+  assert.equal(sum(record.days, 'durationSeconds'), 3000)
+  assert.equal(sum(record.days, 'parkedEnergyWh'), 1500)
+  assert.deepEqual(
+    record.days.map((row) => row.date),
+    ['2024-12-05', '2024-12-07'],
   )
-  assert.equal(
-    record.days.reduce((n, row) => n + row.parkedEnergyWh, 0),
-    37800,
-  )
-  assert.equal(record.days.length, 11)
-  assert.ok(!record.days.some((row) => row.date === '2026-10-08'))
   assert.ok(!('durationSeconds' in record.report))
   assert.ok(!('assistedDriving' in record))
-  assert.equal(record.charging.sessions[0].startedAt, '2026-10-07T08:00+08:00')
+  assert.equal(record.charging.sessions[0].startedAt, '2024-12-05T22:00+08:00')
   assert.equal(record.charging.sessions[0].durationSeconds, 25200)
   for (const key of ['status', 'periodState', 'batteryPercent', 'location', 'rangeKm'])
     assert.ok(!(key in record))
 })
 
 test('keeps duplicate charging rows with distinct evidence and does not append on reimport', () => {
-  const duplicate = month('2026-04').charging.sessions.filter(
-    (row) => row.startedAt === '2026-04-12T08:36+08:00',
-  )
-  assert.equal(duplicate.length, 2)
-  assert.equal(duplicate[0].energyWh, 22600)
-  assert.equal(duplicate[1].energyWh, 22600)
-  assert.notEqual(duplicate[0].source.pointer, duplicate[1].source.pointer)
+  const [first, second, ...rest] = month('2024-11').charging.sessions
+  assert.equal(rest.length, 0)
+  assert.equal(first.startedAt, second.startedAt)
+  assert.equal(first.energyWh, second.energyWh)
+  assert.notEqual(first.source.pointer, second.source.pointer)
   const repeated = convertZeekrCaptures([...inputs, ...inputs])
   assert.deepEqual([...repeated.files], [...converted.files])
 })
 
 test('latest report replaces only its own section, retaining older daily and charging sources', () => {
-  const next = revised(october[1], (raw) => {
-    raw.captured_at = '2026-10-25T08:00:00+08:00'
+  const next = revised(captures.current, (raw) => {
+    raw.captured_at = '2024-12-17T08:00:00+08:00'
     delete raw.trips.daily
     delete raw.charging
   })
-  const result = convertZeekrCaptures([next, ...october])
-  const record = month('2026-10', result)
-  assert.equal(record.capturedAt, '2026-10-25T08:00:00+08:00')
-  assert.deepEqual(record.days, month('2026-10', convertedOctober).days)
-  assert.deepEqual(record.charging, month('2026-10', convertedOctober).charging)
+  const result = convertZeekrCaptures([next, ...inputs])
+  const record = month('2024-12', result)
+  assert.equal(record.capturedAt, '2024-12-17T08:00:00+08:00')
+  assert.deepEqual(record.days, month('2024-12').days)
+  assert.deepEqual(record.charging, month('2024-12').charging)
   assert.equal(
     record.sources.find((source) => source.pointer === '/trips/report').captureId,
     next.sha256,
   )
-  assert.equal(result.validation.counts.chargingSessions, 94)
+  assert.equal(result.validation.counts.chargingSessions, 3)
 })
 
 test('records original energy discrepancies without changing either side', () => {
-  const december = month('2025-12')
-  assert.equal(december.report.energyWh, 212300)
-  assert.equal(
-    december.days.reduce((n, row) => n + row.energyWh, 0),
-    212600,
-  )
-  const differences = converted.validation.warnings.filter(
-    (warning) => warning.differenceWh !== undefined,
-  )
+  const record = month('2024-11')
+  assert.equal(record.report.energyWh, 46200)
+  assert.equal(sum(record.days, 'energyWh'), 46500)
   assert.deepEqual(
-    differences.map((warning) => warning.differenceWh),
-    [300, 200, 400],
+    converted.validation.warnings
+      .filter((warning) => warning.differenceWh !== undefined)
+      .map((warning) => warning.differenceWh),
+    [300],
   )
 })
 
 test('rejects changed raw bytes and detects parsed daily values that disagree with raw share arrays', () => {
   assert.throws(
-    () => convertZeekrCaptures([{ ...inputs[0], bytes: Buffer.from('{}') }]),
+    () => convertZeekrCaptures([{ ...history, bytes: Buffer.from('{}') }]),
     /SHA-256 mismatch/,
   )
-  const bad = revised(inputs[0], (raw) => {
+  const bad = revised(captures.history, (raw) => {
     raw.trips.months[0].daily[0].energy_kwh += 1
   })
   const result = convertZeekrCaptures([bad])
@@ -140,7 +120,7 @@ test('rejects changed raw bytes and detects parsed daily values that disagree wi
 })
 
 test('requires tooltip evidence for clicked daily data', () => {
-  const bad = revised(inputs[1], (raw) => {
+  const bad = revised(captures.current, (raw) => {
     raw.raw_screens = []
   })
   const result = convertZeekrCaptures([bad])
@@ -150,14 +130,15 @@ test('requires tooltip evidence for clicked daily data', () => {
 })
 
 test('schemas reject invalid dates, duplicate dates and charging sessions outside the month', () => {
-  const record = structuredClone(month('2026-10'))
+  const record = structuredClone(month('2024-12'))
+  assert.equal(vehicleMonthSchema.safeParse(record).success, true)
   record.days.push(record.days[0])
   assert.equal(vehicleMonthSchema.safeParse(record).success, false)
   record.days.pop()
-  record.days[0].date = '2026-02-30'
+  record.days[0].date = '2024-02-30'
   assert.equal(vehicleMonthSchema.safeParse(record).success, false)
   record.days = []
-  record.charging.sessions[0].startedAt = '2026-09-30T08:00+08:00'
+  record.charging.sessions[0].startedAt = '2024-11-30T08:00+08:00'
   assert.equal(vehicleMonthSchema.safeParse(record).success, false)
 })
 

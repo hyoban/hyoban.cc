@@ -34,8 +34,7 @@ Android app ──POST /v2/changes──▶ API Worker (D1 + R2) ──deploy ho
   `https://image.hyoban.cc`. Every request needs a token.
 - The **site** is static. Its build reads the API's export with `MOMENTS_API_TOKEN`. In CI
   it fails without one; locally it falls back to made-up records.
-- **`data/`** keeps the car's records in git. The rest is a local copy of the API's, out of
-  git ([docs/data.md](docs/data.md)).
+- **`data/`** is a local copy of the API's records, out of git ([docs/data.md](docs/data.md)).
 
 ## Forking
 

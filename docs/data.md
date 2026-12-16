@@ -5,12 +5,11 @@ it, the site's build reads it, and every request needs a token. Git keeps none o
 
 `data/` is a local copy that `vp run data:export` writes for the scripts, as JSON in the
 shape `packages/data-spec` defines. Git ignores it, so edit records through the API, not
-here. Two parts of `data/` are in git:
+here. Only `data/schema/` and [the car's README](../data/zeekr/README.md) are in git.
 
-- `data/zeekr/sources/` and `imports.json`, the redacted captures the car's statistics are
-  converted from ([its README](../data/zeekr/README.md)). The statistics live in the API.
-  What the car cost comes from the ledger's public bills.
-- `data/schema/`.
+The car's statistics live in the API too. The redacted captures they are converted from
+(`data/zeekr/sources/` and `imports.json`) are only on the Mac that captured them. What the
+car cost comes from the ledger's public bills.
 
 Tests read a made-up copy in the same layout, `packages/data-spec/test/fixtures/data/`.
 
@@ -21,7 +20,7 @@ data/
 ├─ collections/<slug>.json       a collection, such as a trip
 ├─ places.json                   places by id
 ├─ routes.json                   each trip leg's route by its key, as the API fetched it
-├─ zeekr/                        the car's statistics, and the sources git keeps
+├─ zeekr/                        the car's statistics, and their local sources
 └─ schema/*.schema.json          generated from the spec by `vp run data:schema`
 ```
 
