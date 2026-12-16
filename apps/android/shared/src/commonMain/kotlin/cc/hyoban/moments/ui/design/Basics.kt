@@ -38,12 +38,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.paint
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.painter.Painter
@@ -270,6 +273,21 @@ private fun Modifier.surface(shape: Shape, color: Color, border: BorderStroke?, 
         .background(color, shape)
         .clip(shape)
         .then(if (border != null) Modifier.strokeOutline(border, shape) else Modifier)
+
+/**
+ * What every card and grouped list is drawn on: the surface in the large corners with its
+ * hairline. It clips only what is drawn, leaving touches to the plain bounds: a clip to the
+ * continuous corners' path also tests each touch against it, which misses the rows deep in a
+ * tall card.
+ */
+@Composable
+fun Modifier.cardSurface(color: Color = tokens.surface): Modifier {
+    val shape = AppTheme.shapes.large
+    return drawWithCache {
+        val path = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
+        onDrawWithContent { clipPath(path) { this@onDrawWithContent.drawContent() } }
+    }.background(color).strokeOutline(cardBorder(), shape)
+}
 
 /** A card: a [Surface] whose content is a column, tapped as a whole with [onClick]. */
 @Composable

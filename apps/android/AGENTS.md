@@ -241,6 +241,10 @@ passed on a copy.
   edge thinning only below them, so nothing shows through the title. `TitleMenu` switches
   between sibling pages; `subtitleAction` puts a control over the subtitle's figures. Floating
   controls over photos or maps are `FloatingButton`.
+- Every card and grouped list looks the same: the surface, `shapes.large` and a whole 1dp
+  `cardBorder()` inside its edge. Draw them with `Modifier.cardSurface` (a lazy list's rows with
+  `groupedRow`, what floats or is tapped whole with a bordered `Surface`), never a fill, corner
+  and border of their own. The statistics' cards, charts or rows, are `StatCard`.
 - Continuous corners are paths, clipped by a software mask every frame. Where content keeps
   clear of the corners, draw the shape behind it (`background(colour, shape)`, `sheetSurface`
   for sheets) instead of clipping. Clipping also hit-tests against the path, which drops taps

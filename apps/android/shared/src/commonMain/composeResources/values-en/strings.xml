@@ -805,6 +805,10 @@
     <string name="ledger_day_of_month">Day %1$d</string>
     <string name="ledger_running_total_description">Line chart, %1$s, %2$s, %3$s</string>
     <string name="ledger_chart_calendar">Calendar</string>
+    <plurals name="ledger_count_categories">
+        <item quantity="one">%1$d category</item>
+        <item quantity="other">%1$d categories</item>
+    </plurals>
     <plurals name="ledger_days_with_expense">
         <item quantity="one">Spent on %1$d day</item>
         <item quantity="other">Spent on %1$d days</item>

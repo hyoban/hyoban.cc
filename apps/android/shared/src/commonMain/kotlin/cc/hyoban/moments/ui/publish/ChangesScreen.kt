@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.publish
 
+import cc.hyoban.moments.ui.design.cardSurface
 import cc.hyoban.moments.ui.components.TooltipIconButton
 import cc.hyoban.moments.plugins.nas
 import cc.hyoban.moments.res.*
@@ -389,7 +390,7 @@ internal fun <T> LazyListScope.section(title: StringResource, items: List<T>, ke
         // Apart from the one above by the groups' gap; the first under its caption, as a group's card is.
         val gap by animateDpAsState(if (index == 0) 0.dp else Space.xl, AppTheme.motionScheme.defaultSpatialSpec(), label = "gap")
         Column(Modifier.animateItem().padding(top = gap)) {
-            Column(Modifier.padding(horizontal = Space.gutter).fillMaxWidth().clip(AppTheme.shapes.large).background(LocalSurfaceLevel.current.raised.fill()).border(cardBorder(), AppTheme.shapes.large)) {
+            Column(Modifier.padding(horizontal = Space.gutter).fillMaxWidth().cardSurface(LocalSurfaceLevel.current.raised.fill())) {
                 card(item)
             }
         }

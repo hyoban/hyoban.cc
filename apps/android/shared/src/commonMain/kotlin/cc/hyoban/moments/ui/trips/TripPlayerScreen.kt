@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.trips
 
+import cc.hyoban.moments.ui.theme.cardBorder
 import cc.hyoban.moments.res.*
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.foundation.layout.absolutePadding
@@ -436,6 +437,7 @@ private fun PlayerCard(
         Surface(
             shape = cardShape,
             color = SurfaceLevel.Floating.fill(),
+            border = cardBorder(),
             shadowElevation = lift,
             // No taller than the room the toolbar leaves, so it is always in sight; what doesn't fit scrolls.
             modifier = Modifier.weight(1f, fill = fill).fillMaxWidth()

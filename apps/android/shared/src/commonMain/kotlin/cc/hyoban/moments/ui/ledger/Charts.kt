@@ -2,7 +2,6 @@ package cc.hyoban.moments.ui.ledger
 
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.design.strong
-import cc.hyoban.moments.ui.theme.cardBorder
 import cc.hyoban.moments.ui.theme.tokens
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
@@ -12,6 +11,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,7 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import cc.hyoban.moments.ui.design.AppTheme
 import cc.hyoban.moments.ui.design.rememberHaptics
-import cc.hyoban.moments.ui.design.Surface
+import cc.hyoban.moments.ui.design.cardSurface
 import cc.hyoban.moments.ui.design.Text
 import cc.hyoban.moments.ui.design.TextButton
 import androidx.compose.runtime.Composable
@@ -117,36 +117,46 @@ fun ChartCard(
     onOpen: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    Surface(
-        shape = AppTheme.shapes.large,
-        color = LocalSurfaceLevel.current.raised.fill(),
-        border = cardBorder(),
-        modifier = modifier.fillMaxWidth().padding(horizontal = Space.gutter, vertical = Space.xs),
-    ) {
-        Column(Modifier.padding(start = Space.l, end = Space.s, top = Space.m, bottom = Space.l)) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(title, style = AppTheme.typography.body.strong)
-                    Text(
-                        readout,
-                        style = AppTheme.typography.body,
-                        color = tokens.tx2,
-                        maxLines = 2,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
+    StatCard(title, readout, modifier, onOpen) {
+        Column(Modifier.padding(start = Space.l, end = Space.l, bottom = Space.l)) {
+            if (legend.isNotEmpty()) {
+                FlowRow(Modifier.padding(top = Space.xs), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+                    legend.forEach { (label, color) -> LegendKey(label, color) }
                 }
-                if (onOpen != null) TextButton(onClick = onOpen) { Text(stringResource(Res.string.ledger_open_bills)) }
             }
-            Column(Modifier.padding(end = Space.s)) {
-                if (legend.isNotEmpty()) {
-                    FlowRow(Modifier.padding(top = Space.xs), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-                        legend.forEach { (label, color) -> LegendKey(label, color) }
-                    }
-                }
-                Spacer(Modifier.height(Space.m))
-                content()
-            }
+            Spacer(Modifier.height(Space.m))
+            content()
         }
+    }
+}
+
+/** A card of the statistics, headed as [ChartCard] says, over [content] from edge to edge: a chart, or rows. */
+@Composable
+fun StatCard(
+    title: String,
+    readout: String,
+    modifier: Modifier = Modifier,
+    onOpen: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier.fillMaxWidth().padding(horizontal = Space.gutter, vertical = Space.xs).cardSurface(LocalSurfaceLevel.current.raised.fill())) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = Space.l, end = Space.s, top = Space.m).heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = AppTheme.typography.body.strong)
+                Text(
+                    readout,
+                    style = AppTheme.typography.body,
+                    color = tokens.tx2,
+                    maxLines = 2,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+            if (onOpen != null) TextButton(onClick = onOpen) { Text(stringResource(Res.string.ledger_open_bills)) }
+        }
+        content()
     }
 }
 

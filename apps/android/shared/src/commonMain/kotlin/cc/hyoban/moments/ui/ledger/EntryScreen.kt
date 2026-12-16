@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.ledger
 
+import cc.hyoban.moments.ui.design.cardSurface
 import cc.hyoban.moments.plugins.ledger
 import cc.hyoban.moments.ui.components.testTagsAsResources
 import cc.hyoban.moments.res.*
@@ -11,8 +12,6 @@ import cc.hyoban.moments.ui.components.LocalTopClearance
 import cc.hyoban.moments.ui.design.strong
 import cc.hyoban.moments.ui.design.AppIcons
 import cc.hyoban.moments.ui.design.ListItemShapes
-import androidx.compose.foundation.border
-import cc.hyoban.moments.ui.theme.cardBorder
 import cc.hyoban.moments.ui.theme.tokens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -847,7 +846,7 @@ private fun CategoryGrid(ledger: Ledger, book: String?, type: CategoryType, sele
                     val subs = categories.filter { it.parent == top }
                     Column(
                         Modifier.padding(horizontal = Space.xs, vertical = Space.xs).fillMaxWidth()
-                            .clip(AppTheme.shapes.large).background(tokens.surface).border(cardBorder(), AppTheme.shapes.large)
+                            .cardSurface()
                             .padding(vertical = Space.xs).bringIntoViewRequester(view),
                     ) {
                         (subs + null).chunked(columns).forEach { subRow ->
@@ -1095,7 +1094,7 @@ fun BillKeypad(
     val colors = tokens
     if (withOptions) BillOptions(container, ledger, draft, at, fixedKind, withMoment = false, keypad = true)
     Column(modifier.padding(horizontal = Space.gutter).padding(top = Space.s, bottom = Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
-        Column(Modifier.fillMaxWidth().clip(AppTheme.shapes.large).background(colors.surface).border(cardBorder(), AppTheme.shapes.large)) {
+        Column(Modifier.fillMaxWidth().cardSurface()) {
             Row(Modifier.fillMaxWidth().padding(start = Space.xs, end = Space.l, top = Space.xs), verticalAlignment = Alignment.CenterVertically) {
                 Box {
                     TextButton(onClick = { currencies = true }, modifier = Modifier.testTag("currency")) { Text(currency) }

@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.trips
 
+import cc.hyoban.moments.ui.theme.cardBorder
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalDensity
 import cc.hyoban.moments.ui.theme.Radius
@@ -243,8 +244,9 @@ fun TripScreen(
         val level = LocalSurfaceLevel.current.raised
         Surface(
             onClick = { onMap(trip.id) },
-            shape = AppTheme.shapes.medium,
+            shape = AppTheme.shapes.large,
             color = level.fill(),
+            border = cardBorder(),
             modifier = modifier.padding(horizontal = Space.gutter).fillMaxWidth()
                 .semantics { onClick(label = showOnMap) { onMap(trip.id); true } }.testTag("trip_route"),
         ) {

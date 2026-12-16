@@ -777,6 +777,9 @@
     <string name="ledger_day_of_month">%1$d日</string>
     <string name="ledger_running_total_description">折线图，%1$s，%2$s，%3$s</string>
     <string name="ledger_chart_calendar">日历</string>
+    <plurals name="ledger_count_categories">
+        <item quantity="other">%1$d 个分类</item>
+    </plurals>
     <plurals name="ledger_days_with_expense">
         <item quantity="other">%1$d 天有支出</item>
     </plurals>

@@ -3,13 +3,10 @@ package cc.hyoban.moments.ui.settings
 import cc.hyoban.moments.ui.design.rememberHaptics
 import cc.hyoban.moments.ui.design.AppSwitch
 import cc.hyoban.moments.ui.theme.dividerColor
-import cc.hyoban.moments.ui.theme.cardBorder
 import cc.hyoban.moments.ui.theme.tokens
 import androidx.compose.ui.graphics.RectangleShape
 import cc.hyoban.moments.ui.design.HorizontalDivider
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.design.ListItemDefaults
 import cc.hyoban.moments.ui.design.AppTheme
+import cc.hyoban.moments.ui.design.cardSurface
 import cc.hyoban.moments.ui.design.Text
 import cc.hyoban.moments.ui.design.SegmentedListItem
 import cc.hyoban.moments.ui.design.ListItemShapes
@@ -28,11 +26,6 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.addOutline
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -45,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import cc.hyoban.moments.ui.theme.LocalSurfaceLevel
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.SurfaceLevel
-import cc.hyoban.moments.ui.theme.fill
 
 /** A row that is a switch, read as one with its name and state, and what it is doing under its name. */
 @Composable
@@ -124,21 +116,7 @@ fun SegmentedGroup(
     // What chooses what the rows show, filter chips say, between the caption and the rows, edge to edge.
     header?.invoke()
     Column(Modifier.padding(horizontal = Space.gutter)) {
-        val shape = AppTheme.shapes.medium
-        Column(
-            modifier
-                .fillMaxWidth()
-                .clipDrawing(shape)
-                .background(SurfaceLevel.Card.fill())
-                .border(cardBorder(), shape),
-        ) {
-            CompositionLocalProvider(LocalSurfaceLevel provides SurfaceLevel.Card) {
-                segments.forEachIndexed { index, segment ->
-                    if (index > 0) HorizontalDivider(Modifier.padding(start = Space.l), color = dividerColor())
-                    segment(SquareRow)
-                }
-            }
-        }
+        Column(modifier.fillMaxWidth().cardSurface()) { SegmentRows(segments) }
         note?.let {
             Text(
                 it,
@@ -150,14 +128,15 @@ fun SegmentedGroup(
     }
 }
 
-/**
- * Clips what is drawn to [shape], leaving touches to the group's plain bounds: a clip to the
- * continuous corners' path also tests each touch against it, which misses the rows deep in a
- * tall group.
- */
-private fun Modifier.clipDrawing(shape: Shape): Modifier = drawWithCache {
-    val path = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
-    onDrawWithContent { clipPath(path) { this@onDrawWithContent.drawContent() } }
+/** A group's rows on the card they are in, a hairline between one and the next. */
+@Composable
+fun SegmentRows(segments: List<Segment>) {
+    CompositionLocalProvider(LocalSurfaceLevel provides SurfaceLevel.Card) {
+        segments.forEachIndexed { index, segment ->
+            if (index > 0) HorizontalDivider(Modifier.padding(start = Space.l), color = dividerColor())
+            segment(SquareRow)
+        }
+    }
 }
 
 /** A row's shapes in a group, square in every state: the group's corners round its ends. */

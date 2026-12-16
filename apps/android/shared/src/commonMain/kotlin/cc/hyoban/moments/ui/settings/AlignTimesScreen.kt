@@ -1,5 +1,7 @@
 package cc.hyoban.moments.ui.settings
 
+import cc.hyoban.moments.ui.design.groupedRow
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -142,7 +144,7 @@ private fun LazyListScope.fixRows(key: String, title: StringResource, rows: List
             checked = fix.uid !in skipped,
             supporting = stringResource(Res.string.align_times_change, when_(fix.at, fix.end), when_(fix.newAt, fix.newEnd)),
         ) { toggle(fix.uid) }
-        SettingsRowView(row, groupedShapes(index, rows.size))
+        Box(Modifier.padding(horizontal = Space.gutter).groupedRow(index, rows.size)) { SettingsRowView(row, groupedShapes(index, rows.size)) }
     }
 }
 

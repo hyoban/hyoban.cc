@@ -22,11 +22,13 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
@@ -152,29 +154,23 @@ object PressIndication : IndicationNodeFactory {
 }
 
 /**
- * Draws a stroke along [shape]'s outline directly on GPU via `drawWithCache` without triggering
+ * Draws a stroke just inside [shape]'s outline directly on GPU via `drawWithCache` without triggering
  * Compose 1.13's `BorderLogic` CPU `ImageBitmap` allocation + GPU texture upload for `Outline.Generic`.
  */
 fun Modifier.strokeOutline(width: Dp, color: Color, shape: Shape): Modifier =
-    if (color.alpha <= 0f || width <= 0.dp) this
-    else drawWithCache {
-        val outline = shape.createOutline(size, layoutDirection, this)
-        val stroke = Stroke(width.toPx())
-        onDrawWithContent {
-            drawContent()
-            drawOutline(outline, color, style = stroke)
-        }
-    }
+    if (color.alpha <= 0f) this else strokeOutline(BorderStroke(width, color), shape)
 
 /** Brush overload of [strokeOutline], matching [Modifier.border(BorderStroke, Shape)]. */
 fun Modifier.strokeOutline(border: BorderStroke, shape: Shape): Modifier =
     if (border.width <= 0.dp) this
     else drawWithCache {
-        val outline = shape.createOutline(size, layoutDirection, this)
-        val stroke = Stroke(border.width.toPx())
+        val width = border.width.toPx()
+        // Half a stroke in all round, so a clip to the shape leaves the whole of it.
+        val outline = shape.createOutline(Size((size.width - width).coerceAtLeast(0f), (size.height - width).coerceAtLeast(0f)), layoutDirection, this)
+        val stroke = Stroke(width)
         onDrawWithContent {
             drawContent()
-            drawOutline(outline, border.brush, style = stroke)
+            translate(width / 2, width / 2) { drawOutline(outline, border.brush, style = stroke) }
         }
     }
 

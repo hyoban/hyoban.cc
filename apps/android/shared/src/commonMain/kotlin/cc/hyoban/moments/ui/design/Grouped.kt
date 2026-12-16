@@ -7,11 +7,13 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.dp
 import cc.hyoban.moments.ui.theme.tokens
 
@@ -24,7 +26,7 @@ import cc.hyoban.moments.ui.theme.tokens
 @ReadOnlyComposable
 fun groupedShape(index: Int, count: Int): Shape {
     if (index > 0 && index < count - 1) return RectangleShape
-    val corners = AppTheme.shapes.medium
+    val corners = AppTheme.shapes.large
     return corners.copy(
         topStart = if (index == 0) corners.topStart else ZeroCornerSize,
         topEnd = if (index == 0) corners.topEnd else ZeroCornerSize,
@@ -48,9 +50,10 @@ fun Modifier.groupedRow(index: Int, count: Int, inset: Float = 16f): Modifier {
         val stroke = 1.dp.toPx()
         val insetPx = inset.dp.toPx()
         val halfStroke = stroke / 2f
-        val top = if (index == 0) 0f else stroke
-        val bottom = if (index == count - 1) size.height else size.height - stroke
-        val outline = if (middle) null else shape.createOutline(size, layoutDirection, this)
+        // Half a stroke in from the group's own edges, and past the row where it goes on into the next.
+        val top = if (index == 0) halfStroke else -stroke
+        val bottom = if (index == count - 1) size.height - halfStroke else size.height + stroke
+        val outline = if (middle) null else shape.createOutline(Size(size.width - stroke, bottom - top), layoutDirection, this)
         val borderStyle = Stroke(stroke)
         onDrawWithContent {
             drawContent()
@@ -58,7 +61,7 @@ fun Modifier.groupedRow(index: Int, count: Int, inset: Float = 16f): Modifier {
                 drawLine(line, Offset(halfStroke, 0f), Offset(halfStroke, size.height), stroke)
                 drawLine(line, Offset(size.width - halfStroke, 0f), Offset(size.width - halfStroke, size.height), stroke)
             } else {
-                clipRect(top = top, bottom = bottom) { drawOutline(outline!!, line, style = borderStyle) }
+                clipRect { translate(halfStroke, top) { drawOutline(outline!!, line, style = borderStyle) } }
             }
             if (index > 0) drawLine(line, Offset(insetPx, halfStroke), Offset(size.width, halfStroke), stroke)
         }

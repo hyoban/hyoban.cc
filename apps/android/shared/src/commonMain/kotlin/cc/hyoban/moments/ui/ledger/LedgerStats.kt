@@ -10,6 +10,7 @@ import cc.hyoban.moments.ui.theme.tokens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.alpha
@@ -20,12 +21,14 @@ import cc.hyoban.moments.ui.design.DropdownMenuItem
 import cc.hyoban.moments.ui.theme.Corners
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import cc.hyoban.moments.ui.design.FilterChip
+import cc.hyoban.moments.ui.design.HorizontalDivider
 import cc.hyoban.moments.ui.design.Icon
 import cc.hyoban.moments.ui.design.IconButton
 import cc.hyoban.moments.ui.design.LinearProgressIndicator
@@ -68,7 +71,8 @@ import cc.hyoban.moments.ui.format.formatDate
 import cc.hyoban.moments.ui.format.formatMonth
 import cc.hyoban.moments.ui.format.formatMonthOnly
 import cc.hyoban.moments.ui.format.weekdayLetters
-import cc.hyoban.moments.ui.settings.SegmentedGroup
+import cc.hyoban.moments.ui.settings.Segment
+import cc.hyoban.moments.ui.settings.SegmentRows
 import cc.hyoban.moments.ui.settings.segmentColors
 import cc.hyoban.moments.ui.theme.Space
 import java.time.LocalDate
@@ -293,47 +297,59 @@ fun StatsView(ledger: Ledger, books: Set<String>, currency: String, nav: LedgerN
             val now = (if (income) soFar.incomeByCategory else soFar.expenseByCategory).toMap()
             // Nothing the stretch before is nothing to compare with, rather than every category up by all of it.
             val then = before?.let { if (income) it.incomeByCategory else it.expenseByCategory }?.takeIf { it.isNotEmpty() }?.toMap()
-            SegmentedGroup(
-                stringResource(if (income) Res.string.ledger_income_by_category else Res.string.ledger_expense_by_category),
-                if (summary.unconverted > 0) stringResource(Res.string.ledger_unconverted_note) else null,
-                byCategory.map { (category, cents) ->
-                    { shapes ->
-                        val share = cents.toFloat() / total
-                        val name = categoryName(ledger, category)
-                        val change = then?.let { (now[category] ?: 0) - (it[category] ?: 0) }?.takeIf { it != 0L }?.let {
-                            stringResource(
-                                if (mode == Span.YEAR) Res.string.ledger_category_vs_last_year else Res.string.ledger_category_vs_last_month,
-                                signedMoney(abs(it), currency, it > 0),
-                            )
-                        }
-                        SegmentedListItem(
-                            onClick = {
-                                val uncategorized = if (income) UNCATEGORIZED_INCOME else UNCATEGORIZED_EXPENSE
-                                nav.list(
-                                    if (byName && category != null && !category.startsWith("@")) LedgerFilter(title = name, categoryName = category, period = period, spread = true, openSpread = withOpen)
-                                    else LedgerFilter(title = name, book = book, category = category ?: uncategorized, period = period, spread = true, openSpread = withOpen),
-                                )
-                            },
-                            shapes = shapes,
-                            colors = segmentColors(),
-                            leadingContent = { LeadingIcon(categoryIcon(category?.let { if (it.startsWith("@")) it else ledger.categoriesById[it]?.name ?: it })) },
-                            supportingContent = {
-                                Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                                    Text(line(percent(share.toDouble()), change))
-                                    LinearProgressIndicator(
-                                        progress = { share },
-                                        color = colorOf(category),
-                                        trackColor = colorOf(category).copy(alpha = 0.2f),
-                                        modifier = Modifier.fillMaxWidth(),
-                                        drawStopIndicator = {},
-                                    )
-                                }
-                            },
-                            trailingContent = { Text(money(cents, currency), style = AppTheme.typography.body.strong) },
-                        ) { Text(name, maxLines = 1) }
+            val segments = byCategory.map<Pair<String?, Long>, Segment> { (category, cents) ->
+                { shapes ->
+                    val share = cents.toFloat() / total
+                    val name = categoryName(ledger, category)
+                    val change = then?.let { (now[category] ?: 0) - (it[category] ?: 0) }?.takeIf { it != 0L }?.let {
+                        stringResource(
+                            if (mode == Span.YEAR) Res.string.ledger_category_vs_last_year else Res.string.ledger_category_vs_last_month,
+                            signedMoney(abs(it), currency, it > 0),
+                        )
                     }
-                },
-            )
+                    SegmentedListItem(
+                        onClick = {
+                            val uncategorized = if (income) UNCATEGORIZED_INCOME else UNCATEGORIZED_EXPENSE
+                            nav.list(
+                                if (byName && category != null && !category.startsWith("@")) LedgerFilter(title = name, categoryName = category, period = period, spread = true, openSpread = withOpen)
+                                else LedgerFilter(title = name, book = book, category = category ?: uncategorized, period = period, spread = true, openSpread = withOpen),
+                            )
+                        },
+                        shapes = shapes,
+                        colors = segmentColors(),
+                        leadingContent = { LeadingIcon(categoryIcon(category?.let { if (it.startsWith("@")) it else ledger.categoriesById[it]?.name ?: it })) },
+                        supportingContent = {
+                            Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                                Text(line(percent(share.toDouble()), change))
+                                LinearProgressIndicator(
+                                    progress = { share },
+                                    color = colorOf(category),
+                                    trackColor = colorOf(category).copy(alpha = 0.2f),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    drawStopIndicator = {},
+                                )
+                            }
+                        },
+                        trailingContent = { Text(money(cents, currency), style = AppTheme.typography.body.strong) },
+                    ) { Text(name, maxLines = 1) }
+                }
+            }
+            StatCard(
+                stringResource(if (income) Res.string.ledger_income_by_category else Res.string.ledger_expense_by_category),
+                pluralStringResource(Res.plurals.ledger_count_categories, byCategory.size, byCategory.size),
+            ) {
+                Spacer(Modifier.height(Space.xs))
+                SegmentRows(segments)
+                if (summary.unconverted > 0) {
+                    HorizontalDivider(Modifier.padding(start = Space.l))
+                    Text(
+                        stringResource(Res.string.ledger_unconverted_note),
+                        style = AppTheme.typography.caption,
+                        color = tokens.tx2,
+                        modifier = Modifier.padding(horizontal = Space.l, vertical = Space.m),
+                    )
+                }
+            }
             if (mode != Span.MONTH) {
                 CategoriesOverTime(ledger, entries, mode == Span.YEAR, anchor.year, firstDay?.year ?: today.year, today.year, income, ranked, colorOf, currency, topOf, flowKey)
             }

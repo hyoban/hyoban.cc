@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.trips
 
+import cc.hyoban.moments.ui.design.cardSurface
 import cc.hyoban.moments.data.transit.Transit
 import cc.hyoban.moments.ui.components.TooltipIconButton
 import androidx.compose.foundation.background
@@ -1231,19 +1232,17 @@ private fun counts(suggestions: List<PlanSuggestion>): String = listOfNotNull(
 ).joinToString(APART)
 
 /**
- * PlanSummary: an answer's changes in one line under its words, a hairline round it: the route
+ * PlanSummary: an answer's changes in one line under its words, on a card: the route
  * icon, 行程规划 and how many of each, a chevron (a spinner while it still lists them); opens PlanSheet.
  */
 @Composable
 private fun PlanSummary(turn: PlanTurn.Answered, growing: Boolean, onClick: () -> Unit) {
-    val shape = AppTheme.shapes.medium
     Row(
         Modifier
             .padding(top = Space.m)
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .border(1.dp, tokens.border, shape)
-            .clip(shape)
+            .cardSurface()
             .clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) {}
             .padding(start = Space.m, top = Space.s, bottom = Space.s, end = Space.s)
