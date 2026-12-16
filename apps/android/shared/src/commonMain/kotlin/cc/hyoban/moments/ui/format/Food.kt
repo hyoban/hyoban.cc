@@ -7,6 +7,7 @@ import org.jetbrains.compose.resources.stringResource
 import cc.hyoban.moments.data.spec.MomentCost
 import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.data.money.currencySymbol
+import cc.hyoban.moments.data.money.formatCents
 import cc.hyoban.moments.data.spec.FoodVerdict
 import kotlin.math.roundToLong
 
@@ -17,7 +18,7 @@ fun verdictLabel(verdict: FoodVerdict) = when (verdict) {
     FoodVerdict.BAD -> Res.string.food_bad
 }
 
-/** An amount as written: whole ones without a point, the rest as far as they go. */
+/** An amount as typed in a field: whole ones without a point, the rest as far as they go. */
 fun formatAmount(amount: Double): String =
     if (amount % 1.0 == 0.0) amount.toLong().toString() else amount.toBigDecimal().stripTrailingZeros().toPlainString()
 
@@ -34,10 +35,10 @@ fun costVerdictLabel(cost: MomentCost, verdict: FoodVerdict) = if (cost.meal) ve
 /** A cost's name when it says nothing of what it went on: 美食 or 花费. */
 fun costTitle(cost: MomentCost) = if (cost.meal) Res.string.section_food else Res.string.section_cost
 
-/** An amount of a cost with its currency's symbol, `¥177.4`, `HK$80`: yuan without one. */
-fun costMoney(amount: Double, currency: String?): String = currencySymbol(currency ?: "CNY").trim() + formatAmount(amount)
+/** An amount of a cost with its currency's symbol, `¥177.40`, `HK$80`: yuan without one. */
+fun costMoney(amount: Double, currency: String?): String = currencySymbol(currency ?: "CNY").trim() + formatCents((amount * 100).roundToLong())
 
-/** What a cost came to, `¥177.4`, how many it was for and, when more than one, each one's share, as a review site gives it; null without an amount. */
+/** What a cost came to, `¥177.40`, how many it was for and, when more than one, each one's share, as a review site gives it; null without an amount. */
 @Composable
 fun costAmountLine(cost: MomentCost, each: Boolean = true): String? {
     val amount = cost.amount ?: return null
@@ -73,7 +74,7 @@ fun shareLine(moment: MomentRecord, place: String?, trip: String? = null): Strin
         place?.takeIf { it.isNotBlank() }?.let { "📍 $it" },
         "🕐 " + listOfNotNull(formatDate(moment.dateKey), formatTime(moment.occurredAt)).joinToString(" "),
         trip?.takeIf { it.isNotBlank() }?.let { "🧳 $it" },
-        amount?.let { "💰 " + stringResource(Res.string.cost_each, costMoney((it / (cost.people ?: 1).coerceAtLeast(1)).roundToLong().toDouble(), cost.currency)) },
+        amount?.let { "💰 " + stringResource(Res.string.cost_each, costMoney(it / (cost.people ?: 1).coerceAtLeast(1), cost.currency)) },
         FoodVerdict.of(cost?.verdict)?.let { verdict ->
             val face = when (verdict) {
                 FoodVerdict.GOOD -> if (cost!!.meal) "😋" else "👍"

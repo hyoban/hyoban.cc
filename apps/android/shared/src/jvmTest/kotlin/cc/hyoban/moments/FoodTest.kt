@@ -3,6 +3,7 @@ package cc.hyoban.moments
 import cc.hyoban.moments.data.spec.Entries
 import cc.hyoban.moments.data.spec.MomentCost
 import cc.hyoban.moments.plugins.costOf
+import cc.hyoban.moments.ui.format.costMoney
 import cc.hyoban.moments.ui.format.formatAmount
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -33,6 +34,13 @@ class FoodTest {
         val saved = MomentCost(68.0, listOf("打车"))
         assertEquals(saved, costOf(false, saved.items.joinToString("、"), null, formatAmount(68.0), "CNY", "", saved))
         assertEquals("12.5", formatAmount(12.5))
+    }
+
+    @Test
+    fun `an amount shown to the cent, whole ones without a point`() {
+        assertEquals("¥35.48", costMoney(177.4 / 5, null))
+        assertEquals("¥12.50", costMoney(12.5, "CNY"))
+        assertEquals("HK$1,280", costMoney(1280.0, "HKD"))
     }
 
     @Test

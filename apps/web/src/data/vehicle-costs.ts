@@ -1,4 +1,5 @@
 import type { VehicleCharge } from '@hyoban/data-spec'
+import { formatYuan } from '../money.ts'
 import { getDataRoot, readBills } from './store.ts'
 
 // The site's view of what the car cost, from the ledger's public bills in its categories:
@@ -222,15 +223,14 @@ export function getChargePrice(pairs: readonly ChargePayment[]) {
   }
 }
 
-const yuanFormatter = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 })
 const centFormatter = new Intl.NumberFormat('zh-CN', {
   maximumFractionDigits: 2,
   minimumFractionDigits: 2,
 })
 
-/** `¥1,102` for fen, rounded to the yuan. */
-export function formatYuan(fen: number) {
-  return `¥${yuanFormatter.format(fen / 100)}`
+/** `¥1,102` or `¥12.50`, for fen. */
+export function formatFen(fen: number) {
+  return formatYuan(fen / 100)
 }
 
 /** `¥0.58`, for a rate in yuan. */

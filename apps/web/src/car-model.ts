@@ -1,5 +1,6 @@
 import { escapeHtml } from '@hyoban/trip-map'
 import { getAssetUrl } from './asset-url.ts'
+import { formatYuan } from './money.ts'
 
 // The car in 3D: a bought model of the 007GT painted in its colour, in site/ on the image
 // origin, drawn by src/car-model-client.ts once it nears the screen, where it drives in
@@ -106,7 +107,7 @@ export function formatCarSum({ meters, wh, fen }: CarSum) {
   return {
     km: numbers.format(meters / 1000),
     charged: `充入 ${numbers.format(wh / 1000)} kWh`,
-    spent: `花费 ¥${numbers.format(fen / 100)}`,
+    spent: `花费 ${formatYuan(fen / 100)}`,
   }
 }
 

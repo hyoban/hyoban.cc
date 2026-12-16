@@ -9,8 +9,8 @@ import {
   CATEGORY_LABELS,
   HOME_KWH_YUAN,
   RUNNING_CATEGORIES,
+  formatFen,
   formatRate,
-  formatYuan,
   getChargePrice,
   getCostBreakdown,
   getExpenseFen,
@@ -107,14 +107,14 @@ const ownedMeters = ownedDriving.reduce((total, [, meters]) => total + meters, 0
 // Shared out over the days it was driven, not every day it was owned.
 const ownedDrivenDays = ownedDriving.filter(([, meters]) => isDrivenDay(meters)).length
 const ownership: Tile[] | false = ownedCost.total > 0 && [
-  { label: `提车 ${formatNumber(ownedDays)} 天`, value: formatYuan(ownedCost.total), note: '含购车' },
+  { label: `提车 ${formatNumber(ownedDays)} 天`, value: formatFen(ownedCost.total), note: '含购车' },
   ...(ownedDrivenDays > 0
     ? [
         {
           label: '开车的日子',
           value: formatNumber(ownedDrivenDays),
           unit: '天',
-          note: `每天 ${formatYuan(ownedCost.total / ownedDrivenDays)}`,
+          note: `每天 ${formatFen(ownedCost.total / ownedDrivenDays)}`,
         },
       ]
     : []),
@@ -205,7 +205,7 @@ const chargingTiles: Tile[] = [
   },
 ]
 const spendingTiles: Tile[] = [
-  { label: '用车花费', value: formatYuan(spending.total), note: '不含购车' },
+  { label: '用车花费', value: formatFen(spending.total), note: '不含购车' },
   ...(distance > 0 && running.total > 0
     ? [{ label: '开一公里', value: formatRate(running.total / 100 / (distance / 1000)), note: '不含保险' }]
     : []),
@@ -358,14 +358,14 @@ const spendingTiles: Tile[] = [
       <div
         class="year-driving__bar"
         role="img"
-        aria-label={`花费构成：${bands.map((band) => `${band.label} ${formatYuan(band.fen)}`).join('，')}`}
+        aria-label={`花费构成：${bands.map((band) => `${band.label} ${formatFen(band.fen)}`).join('，')}`}
       >
         {bands.map((band, index) => (
           <span
             class="year-driving__band"
             data-band={index}
             style={`flex-grow: ${band.fen}`}
-            title={`${band.label} ${formatYuan(band.fen)}`}
+            title={`${band.label} ${formatFen(band.fen)}`}
           />
         ))}
       </div>
@@ -374,7 +374,7 @@ const spendingTiles: Tile[] = [
           <li>
             <span class="year-driving__band year-driving__swatch" data-band={index} />
             {band.label}
-            <span class="year-driving__amount">{formatYuan(band.fen)}</span>
+            <span class="year-driving__amount">{formatFen(band.fen)}</span>
           </li>
         ))}
       </ul>

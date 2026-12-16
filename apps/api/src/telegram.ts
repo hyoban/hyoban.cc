@@ -257,6 +257,12 @@ async function postChanges(context: ChannelContext) {
 }
 
 const VERDICTS = { good: '😋 好吃', ok: '😌 还行', bad: '😖 踩雷' } as const
+// Two decimals, or none when whole, as the app writes an amount.
+const amounts = new Intl.NumberFormat('en-US', {
+  maximumFractionDigits: 2,
+  minimumFractionDigits: 2,
+  trailingZeroDisplay: 'stripIfInteger',
+})
 const WORTH = { good: '👍 值', ok: '👌 还行', bad: '👎 不值' } as const
 
 /**
@@ -276,7 +282,7 @@ function toPost(
   const meal = moment.food
   const spent = meal?.bill ?? moment.cost
   const share =
-    spent?.amount !== undefined && Math.round(spent.amount / Math.max(spent.people ?? 1, 1))
+    spent?.amount !== undefined && amounts.format(spent.amount / Math.max(spent.people ?? 1, 1))
   const symbol = spent?.currency && spent.currency !== 'CNY' ? `${spent.currency} ` : '¥'
   const line = [
     place && `📍 ${place}`,

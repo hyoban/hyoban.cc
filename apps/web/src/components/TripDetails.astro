@@ -3,7 +3,7 @@ import { getTripPath } from '@/trip-path'
 import { isInTrip } from '@hyoban/trip-map'
 import TripChat from '@/components/TripChat.astro'
 import TripCoverCollage from '@/components/TripCoverCollage.astro'
-import { formatRate, formatYuan } from '@/data/vehicle-costs'
+import { formatFen, formatRate } from '@/data/vehicle-costs'
 import { getBills, getCarCharges, getCarDays, getCheckins, getMomentTripCosts, getMomentTripOdometer, type Moment, type MomentTrip } from '@/moments'
 import { formatBillAmount, getSpending } from '@/moments/bills'
 import { getTripChat } from '@/moments/trip-chat'
@@ -40,7 +40,7 @@ const figures = [
     : []),
   ...(costs
     ? [{
-        value: formatYuan(costs.total),
+        value: formatFen(costs.total),
         unit: '',
         note: costs.distanceMeters > 0 ? `每公里 ${formatRate(costs.total / 100 / (costs.distanceMeters / 1000))}` : '花费',
       }]

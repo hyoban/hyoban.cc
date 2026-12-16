@@ -14,6 +14,7 @@
 - 美食和花费没填金额时，时间线的气泡里也显示菜名（或花在哪）和评价。
 - 旅程和出行的路线画得更细，放大到街道也贴着路走；沿足迹画的旅程也一样。
 - 地图上的地点挨得更近才会叠成一堆，离得远的不再被并进去。
+- 美食和花费的金额、人均都精确到分，分享文案里的人均也不再取整到元。
 
 ### 需要留意
 
@@ -36,6 +37,8 @@
   trips drawn along footprints.
 - Places on the map gather into a stack only when closer together, so one standing well apart is no
   longer taken into it.
+- What a meal or a cost came to and each one's share are shown to the cent, the share no longer
+  rounded to the yuan in what is shared.
 
 ### Mind
 

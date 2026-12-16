@@ -1,8 +1,9 @@
+import { AMOUNT_DIGITS } from '../money.ts'
 import type { PublicBill } from '@/moments'
 
 const formatters = new Map<string, Intl.NumberFormat>()
 
-/** `¥86`, `¥12.5` or `JP¥1,200`: an amount in its currency's unit, as the ledger shows it. */
+/** `¥86`, `¥12.50` or `JP¥1,200`: an amount in its currency's unit, as the ledger shows it. */
 export function formatBillAmount(amount: number, currency: string) {
   let formatter = formatters.get(currency)
 
@@ -10,8 +11,8 @@ export function formatBillAmount(amount: number, currency: string) {
     formatter = new Intl.NumberFormat('zh-CN', {
       currency,
       currencyDisplay: 'symbol',
-      minimumFractionDigits: 0,
       style: 'currency',
+      ...AMOUNT_DIGITS,
     })
     formatters.set(currency, formatter)
   }

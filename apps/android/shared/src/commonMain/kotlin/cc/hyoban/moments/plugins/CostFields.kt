@@ -48,7 +48,7 @@ import androidx.compose.ui.semantics.hintText
 import androidx.compose.ui.semantics.semantics
 import cc.hyoban.moments.ui.design.MultiChoiceSegmentedButtonRow
 import cc.hyoban.moments.ui.design.SegmentedButton
-import cc.hyoban.moments.ui.format.formatAmount
+import cc.hyoban.moments.ui.format.costMoney
 import cc.hyoban.moments.ui.format.verdictLabel
 import cc.hyoban.moments.ui.format.worthLabel
 import cc.hyoban.moments.data.money.COMMON_CURRENCIES
@@ -136,7 +136,7 @@ internal fun CostGroup(
                         fit = true,
                     )
                     if (people.isNotEmpty()) Text(" " + stringResource(Res.string.unit_food_people))
-                    if (share != null) Text(" " + stringResource(Res.string.cost_share, symbol + formatAmount(share)))
+                    if (share != null) Text(" " + stringResource(Res.string.cost_share, costMoney(share, currency)))
                 }
             },
         )

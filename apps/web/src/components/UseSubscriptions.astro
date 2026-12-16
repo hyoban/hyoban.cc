@@ -1,5 +1,6 @@
 ---
 import { readSubscriptions, type SubscriptionPart } from '@/data/store'
+import { formatAmount } from '@/money'
 
 // What digital life costs, on the use page: the subscriptions and the software bought once,
 // from their entries, as the table the page always had. What pays for each is never public,
@@ -9,7 +10,7 @@ const SYMBOLS: Record<string, string> = { CNY: '¥', USD: '$' }
 const PERIODS = { year: '/年', month: '/月', once: '' } as const
 
 function formatPrice(part: SubscriptionPart) {
-  return `${SYMBOLS[part.currency] ?? `${part.currency} `}${part.price}${PERIODS[part.period]}`
+  return `${SYMBOLS[part.currency] ?? `${part.currency} `}${formatAmount(part.price)}${PERIODS[part.period]}`
 }
 
 /** When it renews or runs out: the day it comes round on for one that renews by itself. */

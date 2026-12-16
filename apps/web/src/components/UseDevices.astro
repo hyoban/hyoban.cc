@@ -9,6 +9,7 @@ import {
 } from '@/data/devices'
 import { readDevices } from '@/data/store'
 import { getAssetUrl, getThumbnailUrl } from '@/asset-url'
+import { formatYuan } from '@/money'
 
 // The devices on the use page: one lane per category with a bar for each device on wide
 // screens, a feed of purchases and sales on narrow ones. Spans still owned end on the
@@ -52,13 +53,6 @@ const labels = new Map(
 )
 const lanes = getDeviceLanes(spans, (span) => labels.get(span.id)!.extent)
 
-const priceFormatter = new Intl.NumberFormat('zh-CN', {
-  currency: 'CNY',
-  maximumFractionDigits: 2,
-  minimumFractionDigits: 0,
-  style: 'currency',
-})
-const formatPrice = (value: number) => priceFormatter.format(value)
 const formatDailyCost = (span: DeviceSpan) => `¥${span.dailyCost.toFixed(2)}/天`
 
 const statusLabel: Record<DeviceStatus, string> = {
@@ -152,13 +146,13 @@ const ROW = 1.75
                     <dl>
                       <dt>购入</dt>
                       <dd>
-                        {span.start} {formatPrice(span.device.bought.price)}
+                        {span.start} {formatYuan(span.device.bought.price)}
                       </dd>
                       {span.device.sold && (
                         <>
                           <dt>卖出</dt>
                           <dd>
-                            {span.device.sold.on} {formatPrice(span.device.sold.price)}
+                            {span.device.sold.on} {formatYuan(span.device.sold.price)}
                           </dd>
                         </>
                       )}
@@ -218,7 +212,7 @@ const ROW = 1.75
               <span class="devices-feed__kind">{kind === 'bought' ? '购入' : '卖出'}</span>{' '}
               {span.device.name}{' '}
               <span class="devices-feed__aside">
-                {formatPrice(kind === 'bought' ? span.device.bought.price : span.device.sold!.price)}
+                {formatYuan(kind === 'bought' ? span.device.bought.price : span.device.sold!.price)}
               </span>
               {kind === 'bought' && (span.status === 'idle' || span.status === 'backup') && (
                 <span class:list={['devices-feed__status', `device-status--${span.status}`]}>
