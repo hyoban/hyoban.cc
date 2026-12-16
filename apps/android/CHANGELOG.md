@@ -2,17 +2,19 @@
 
 更新说明，最新在上，每版先中文后英文。Release notes, newest first, Chinese then English.
 
-## 未发布
+## 1.2.0
+
+### 新增
+
+- 支出可以设「分摊」：车险摊到一年，车款摊到十年，或者一直摊到今天（「至今」），记账统计按天平均算进它管的每一天，提前续保也不会让一年里出现两次车险；
+  账单、账户余额和资产仍是付款当天的全额。摊到今天的（车款）在「全部账本」的统计里默认不计入，点「计入至今分摊」可以算进来；单个账本默认计入。
 
 ### 变化
 
 - 记账统计按年和全部时显示月均支出（只算过完的月份），「每月」图上有月均线；每个分类写出比上月或去年同期多花少花了多少。
 - 记账统计的「累计」图改叫「累计支出」或「累计收入」，写明截至哪天，今年（本月）和去年（上月）同期的金额各自标在图例上。
 - 记账统计的「收支对比」只在有结余时显示结余率，支出超过收入时改为写出两者的金额。
-- 支出可以设「分摊」：车险摊到一年，车款摊到十年，或者一直摊到今天（「至今」），记账统计按天平均算进它管的每一天，提前续保也不会让一年里出现两次车险；
-  账单、账户余额和资产仍是付款当天的全额。摊到今天的（车款）在「全部账本」的统计里默认不计入，点「计入至今分摊」可以算进来；单个账本默认计入。
 - 时间线改成最新的在顶部，打开就停在顶上的今天，一天之内也从晚到早；想要原来的样子，在「我」的「时间线方向」里选最新的在底部。
-
 - 苏州的地铁出行沿轨道画出来，换乘也算在内，不再是一条直线；起点或终点离地铁站超过 1.5 公里，
   或者不在苏州的线网里，还是直线。
 - 选了地点、加了美食或花费就能保存，不用再补文字或照片。
@@ -22,6 +24,7 @@
 - 美食和花费的金额、人均都精确到分，分享文案里的人均也不再取整到元。
 - 底部标签栏最后一格会记住上次选的页面（比如账本），重新打开 App 后还是它，不再回到「我」。
 - 页面上滑后，标题栏后面不再透出滚过去的内容，标题和副标题更好读。
+- 启动、滚动、切换标签页和地图都更快，占用的内存也更少。
 
 ### 修复
 
@@ -34,6 +37,14 @@
 
 ---
 
+### Added
+
+- An expense can be spread over the days it is for, such as a year's insurance or a car over ten, or
+  every day up to today: the ledger's statistics count it evenly on each of them, so renewing early
+  no longer puts two premiums in one year. Bills, balances and assets keep it whole on the day it
+  was paid. What is spread up to today, such as the car, stays out of All books' statistics until you
+  tap Count what is spread to today; a single book counts it from the start.
+
 ### Changed
 
 - The ledger's statistics show what an average month came to over a year or all time, counting only the
@@ -43,14 +54,8 @@
   the legend gives what this year or month and the one before had each come to by then.
 - The statistics' Income and expenses chart gives a savings rate only when something was left; when more
   was spent than earned, it gives the two amounts instead.
-- An expense can be spread over the days it is for, such as a year's insurance or a car over ten, or
-  every day up to today: the ledger's statistics count it evenly on each of them, so renewing early
-  no longer puts two premiums in one year. Bills, balances and assets keep it whole on the day it
-  was paid. What is spread up to today, such as the car, stays out of All books' statistics until you
-  tap Count what is spread to today; a single book counts it from the start.
 - The timeline now has its newest at the top: it opens at today, each day from its latest to its
   earliest. For the way it was, choose Newest at the bottom under Timeline direction in Me.
-
 - A metro ride in Suzhou is drawn along its tracks, changes of line included, rather than as
   a straight line; one that starts or ends over 1.5 km from a station, or outside Suzhou's
   network, stays straight.
@@ -67,6 +72,7 @@
   is opened again, rather than going back to Me.
 - What scrolls up under a page's title bar no longer shows through it, so its title and subtitle
   read clearly.
+- Starting the app, scrolling, switching tabs and the map are faster, and it uses less memory.
 
 ### Fixed
 
