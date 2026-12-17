@@ -16,6 +16,7 @@ import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.nas.matchMoments
 import cc.hyoban.moments.plugins.footprints
 import cc.hyoban.moments.plugins.nas
+import cc.hyoban.moments.plugins.shownCheckins
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import cc.hyoban.moments.data.spec.Place
 import cc.hyoban.moments.data.store.BillChange
@@ -40,6 +41,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
@@ -285,6 +287,26 @@ abstract class AppContainer(
         scope.launch { revertOutside(listOf(change)) }
     }
 
+    private val _settled = MutableStateFlow(false)
+
+    /**
+     * Whether all the device keeps that the timeline opens with has been read and reached the flows
+     * the screens read: the records, and what else the device has ([readBeside]). Until then the
+     * timeline waits, as its rows would move as each part came.
+     */
+    val settled: StateFlow<Boolean> = _settled.asStateFlow()
+
+    /** Waits for what the device reads beside the records that the timeline shows among them. */
+    protected open suspend fun readBeside() {}
+
+    /** Waits until [shown] and the check-ins shown, each worked out off the main thread, are the records' as read. */
+    private suspend fun awaitShown() = withContext(Dispatchers.Default) {
+        shown.first { it == shown(repository.moments.value, repository.trips.value, settings.demo, repository::isTripPrivate) }
+        combine(repository.checkins, shownCheckins, snapshotFlow { settings.demo }) { all, shown, demo ->
+            if (demo) shown.all.size == all.all.count { !it.private } else shown === all
+        }.first { it }
+    }
+
     /**
      * Reads what the device kept and then the API, and routes the trips the API hasn't: called by
      * the device's container once it is built, so nothing here runs before it is.
@@ -292,6 +314,12 @@ abstract class AppContainer(
     protected fun start() {
         // The timeline's footprints read beside the records, so it opens with both.
         readTimelineTracks(this, scope)
+        scope.launch {
+            repository.loaded.first { it }
+            readBeside()
+            awaitShown()
+            _settled.value = true
+        }
         // The trips' footprints, read again as they change, while the module is on: at most
         // every few seconds, as a recording adds to them that often. Wait for the local copy to
         // load first so this doesn't contend with the timeline's splash track read.

@@ -5,6 +5,7 @@ import cc.hyoban.moments.footprints.Pace
 import cc.hyoban.moments.footprints.TravelClue
 import cc.hyoban.moments.footprints.TravelMode
 import cc.hyoban.moments.footprints.WayGone
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** The steps' database, in the phone's private folder and its backup, which the Mac reads. */
@@ -18,12 +19,17 @@ interface Steps {
     /** How many steps each day had, by its `YYYY-MM-DD`; a day with none is left out. */
     val days: StateFlow<Map<String, Long>>
 
+    /** Whether [days] has been read since the app started. */
+    val loaded: StateFlow<Boolean> get() = ALWAYS_LOADED
+
     /**
      * The steps as they were written, a span at a time (a minute, from the phone's health app),
      * those touching [from]..[to] in epoch milliseconds, oldest first; called off the main thread.
      */
     fun spans(from: Long, to: Long): List<StepSpan> = emptyList()
 }
+
+private val ALWAYS_LOADED: StateFlow<Boolean> = MutableStateFlow(true)
 
 /** Steps counted from [start] to [end], in epoch milliseconds. */
 data class StepSpan(val start: Long, val end: Long, val steps: Long)

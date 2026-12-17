@@ -87,7 +87,22 @@ val LocalThingNav = staticCompositionLocalOf<((String) -> Unit)?> { null }
  * whichever the ledger's pages have chosen, on the days [filter] keeps.
  */
 @Composable
-fun rememberTimelineRecords(container: AppContainer, moments: List<MomentRecord>, filter: TimeFilter): TimelineRecords {
+fun rememberTimelineRecords(container: AppContainer, moments: List<MomentRecord>, filter: TimeFilter): TimelineRecords =
+    rememberCurrentRecords(container, moments, filter).first
+
+/**
+ * [rememberTimelineRecords], and whether they are worked out from what is there now rather than last
+ * shown until that is done. Until [ready], while what they join is still being read, nothing is worked
+ * out; unless [inFrame], the first time too is off the main thread, none shown until then.
+ */
+@Composable
+internal fun rememberCurrentRecords(
+    container: AppContainer,
+    moments: List<MomentRecord>,
+    filter: TimeFilter,
+    ready: Boolean = true,
+    inFrame: Boolean = true,
+): Pair<TimelineRecords, Boolean> {
     val entries by container.repository.entries.collectAsStateWithLifecycle()
     // Only the records of modules that are on (记录项), each joined by its plugin.
     val joins = rememberJoinInputs(container)
@@ -103,11 +118,14 @@ fun rememberTimelineRecords(container: AppContainer, moments: List<MomentRecord>
     // as the app opens), off the main thread, the bills worked out last shown until then.
     val inputs = arrayOf<Any?>(*joins.map { it.second }.toTypedArray(), entries, moments, filter, off)
     val kept = remember(*inputs) { keptBills.find(*inputs) }
-    val shown = remember(filter, off) { mutableStateOf(kept ?: keptBills.get(*inputs, make = make)) }
-    LaunchedEffect(*inputs) {
+    val shown = remember(filter, off) { mutableStateOf(kept ?: if (ready && inFrame) keptBills.get(*inputs, make = make) else TimelineRecords.EMPTY) }
+    val current = remember(*inputs) { mutableStateOf(kept != null) }
+    LaunchedEffect(*inputs, ready) {
+        if (!ready) return@LaunchedEffect
         shown.value = kept ?: keptBills.find(*inputs) ?: withContext(Dispatchers.Default) { make() }.also { keptBills.put(it, *inputs) }
+        current.value = true
     }
-    return kept ?: shown.value
+    return (kept ?: shown.value) to current.value
 }
 
 private val keptBills = Kept<TimelineRecords>(4)
@@ -497,7 +515,7 @@ fun rememberTimelineTracks(container: AppContainer): TimelineTracks {
 }
 
 /** How many of the newest days with footprints are read before the timeline first shows. */
-private const val PRELOADED_DAYS = 2
+private const val PRELOADED_DAYS = 4
 
 /** A piece of a day's footprints as a row between its records: the line itself where a bill's icon goes, when it set off, how far it went and for how long it moved; tapped for the day. */
 @Composable

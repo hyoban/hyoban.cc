@@ -10,6 +10,10 @@
 - 所有卡片和分组列表统一成一种样子：同样的圆角、底色和边框；统计页的分类列表也和图表一样，标题写在卡片里，并写明有几个分类。
 - 安装包体积减小约 30%。
 
+### 修复
+
+- 冷启动后时间线不再跳动：账单、步数、行程连线和「发布更改」都读好了才显示，不再一项项插进来把内容推开。
+
 ---
 
 ### Changed
@@ -20,6 +24,11 @@
 - Every card and grouped list now looks the same: one corner, fill and border. The categories in
   the ledger's stats are headed inside their card like the charts, with how many there are.
 - The APK is about 30% smaller.
+
+### Fixed
+
+- The timeline no longer jumps after a cold start: it shows once the bills, steps, ways between
+  stops and Publish changes are all read, rather than each pushing the rows aside as it came.
 
 ## 1.2.0
 

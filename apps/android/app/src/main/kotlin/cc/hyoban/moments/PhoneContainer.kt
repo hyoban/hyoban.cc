@@ -16,6 +16,8 @@ import cc.hyoban.moments.data.store.PhoneOutside
 import cc.hyoban.moments.data.store.readoptions
 import cc.hyoban.moments.data.store.reverted
 import cc.hyoban.moments.data.store.writtenSincePublished
+import cc.hyoban.moments.plugins.Plugins
+import cc.hyoban.moments.plugins.Services
 import cc.hyoban.moments.plugins.footprints
 import cc.hyoban.moments.plugins.ledger
 import cc.hyoban.moments.publish.PublishWorker
@@ -75,6 +77,9 @@ class PhoneContainer private constructor(
     /** Completes once the first timeline frame is released (or immediately for non-timeline launches). */
     private val firstFrame = CompletableDeferred<Unit>()
 
+    /** Completes once the ledger is read and its bills waiting to publish are counted. */
+    private val billsNoted = CompletableDeferred<Unit>()
+
     fun markFirstFrame() {
         firstFrame.complete(Unit)
     }
@@ -124,10 +129,11 @@ class PhoneContainer private constructor(
 
     init {
         scope.launch(Dispatchers.IO) {
-            // Let repository.load() own SQLite/CPU during cold start, then load the ledger off Main.
-            repository.loaded.first { it }
+            // Beside the records: the timeline opens with the bills among them, so it waits for both.
             ledger.load()
         }
+        // Its steps are read as the service is made: made now, they are read beside the rest.
+        if (settings.isOn(Module.STEPS)) Plugins.registry.own(Services.steps, this)
         // Bills an import in place of the ledger once gave new ids take the site's back, so what
         // was published isn't published again.
         scope.launch(Dispatchers.IO) {
@@ -142,9 +148,13 @@ class PhoneContainer private constructor(
         // A bill going public or private again is a change to publish too (ignore book-switch-only emissions).
         scope.launch(Dispatchers.IO) {
             repository.loaded.first { it }
+            ledger.loaded.first { it }
             ledger.ledger
                 .distinctUntilChangedBy { Triple(it.txns, it.gone, it.books) }
-                .collect { repository.noteOutside() }
+                .collect {
+                    repository.noteOutside()
+                    billsNoted.complete(Unit)
+                }
         }
         // Defer non-critical disk/JNI warmups until after the first timeline frame is drawn.
         scope.launch(Dispatchers.IO) {
@@ -160,6 +170,12 @@ class PhoneContainer private constructor(
     }
 
     override suspend fun billPointAt(time: Long) = billPlaces.pointAt(time)
+
+    // The bills and steps among the Moments, and the bills waiting to publish, which the row over them counts.
+    override suspend fun readBeside() = withContext(Dispatchers.IO) {
+        billsNoted.await()
+        if (settings.isOn(Module.STEPS)) Plugins.registry.own(Services.steps, this@PhoneContainer).loaded.first { it }
+    }
 
     override suspend fun recordsChanged() = Widgets.update(appContext)
 

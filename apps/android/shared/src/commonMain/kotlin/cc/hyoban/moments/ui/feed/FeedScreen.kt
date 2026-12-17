@@ -89,6 +89,7 @@ import cc.hyoban.moments.ui.design.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -215,20 +216,27 @@ fun FeedScreen(
     }
     val places by container.repository.places.collectAsStateWithLifecycle()
     val trips by container.shownTrips.collectAsStateWithLifecycle()
-    val loaded by container.repository.loaded.collectAsStateWithLifecycle()
+    val settled by container.settled.collectAsStateWithLifecycle()
     val tracks = rememberTimelineTracks(container)
     // Whether the conversation has been taken to today, which it is only after its first layout.
     var atNewest by remember { mutableStateOf(false) }
-    // The app counts as started once the Moments on the phone are read and the timeline stands at
+    // Everything, unfiltered: narrowing by kind and time is the search page's.
+    val shown = moments
+    val (bills, billsCurrent) = rememberCurrentRecords(container, shown, TimeFilter(), ready = settled, inFrame = timelineOpened.value)
+    // The way between each two stops in a row, a day apart at most.
+    val legSettings = LocalSettings.current
+    val legLines = rememberLegLines(container, shown, Plugins.legStops(container, null) { legSettings.isOn(it) }, trips, nextDayOnly = true, ready = settled)
+    // The list is first laid out with all it opens with, the bills, steps and ways among the Moments
+    // too: each coming on its own would move the rows under it. Once open, it takes changes as they come.
+    val opened = timelineOpened.value || (settled && tracks.ready && billsCurrent && legLines.current)
+    SideEffect { if (opened) timelineOpened.value = true }
+    // The app counts as started once what the phone keeps is read and the timeline stands at
     // today, as the system measures a start to the screen people came for. The splash stays up
     // until then, so the first frame drawn isn't the first day, jumping to today after it.
-    LocalDevice.current.TimelineReady(loaded && tracks.ready && (atNewest || moments.isEmpty()))
+    LocalDevice.current.TimelineReady(opened && tracks.ready && (atNewest || moments.isEmpty()))
     val syncing by container.repository.syncing.collectAsStateWithLifecycle()
     val pull = rememberPulledRefresh(container)
     ShowRefreshErrors(container)
-    // Everything, unfiltered: narrowing by kind and time is the search page's.
-    val shown = moments
-    val bills = rememberTimelineRecords(container, shown, TimeFilter())
     val ledgerNav = LocalLedgerNav.current
     // Start directly at the tail so the chronological timeline opens at today on Frame 1 without
     // laying out the oldest day first and jumping twice before releasing the splash. Turned the
@@ -319,7 +327,7 @@ fun FeedScreen(
                 Box(Modifier.fillMaxSize().background(AppColors.page)) {
                     Box(Modifier.fillMaxSize().background(AppColors.page)) {
                     TabRefreshBox(pull) {
-                        LoadedContent(moments.isEmpty() || !tracks.ready, loading = !loaded || syncing || !tracks.ready, message = Res.string.empty_moments) {
+                        LoadedContent(moments.isEmpty() || !opened || !tracks.ready, loading = !opened || syncing || !tracks.ready, message = Res.string.empty_moments) {
                             // The rows over the Moments, the changes, list or calendar and the
                             // filter, stand once above both views rather than heading each, so
                             // switching cross-fades only what changes and leaves them still.
@@ -341,15 +349,6 @@ fun FeedScreen(
                                         }
                                     }
                                 }
-                                // The way between each two stops in a row, a day apart at most.
-                                val legSettings = LocalSettings.current
-                                val legLines = rememberLegLines(
-                                    container,
-                                    shown,
-                                    Plugins.legStops(container, null) { legSettings.isOn(it) },
-                                    trips,
-                                    nextDayOnly = true,
-                                )
                                 key(newestFirst) { MomentFeed(
                                     shown,
                                     places,
@@ -498,6 +497,9 @@ private fun CollapsingHeader(scroll: HeaderScroll, content: @Composable () -> Un
         },
     ) { content() }
 }
+
+/** Whether the timeline has been laid out since the app started, which first waits for all it opens with. */
+private val timelineOpened = mutableStateOf(false)
 
 /** How far a scroll has to move in one go, in pixels, to fold the tabs away or bring them back. */
 private const val TABS_FOLD_STEP = 4f

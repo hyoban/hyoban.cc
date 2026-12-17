@@ -3,6 +3,7 @@ package cc.hyoban.moments.ui.trips
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -69,7 +70,12 @@ private object GoneWays {
  * The ways between a timeline's stops, by the feed's key of the stop each leads to: told in the
  * footprints' lines just before that stop ([Track]), else as a bubble of their own ([Alone]).
  */
-class LegLines internal constructor(private val legs: Map<String, TripLeg>, private val line: @Composable (TripLeg, RecordLine.Track?, (() -> Unit)?) -> Unit) {
+class LegLines internal constructor(
+    private val legs: Map<String, TripLeg>,
+    /** Whether [legs] are worked out from the stops there are now, rather than last shown until that is done. */
+    val current: Boolean,
+    private val line: @Composable (TripLeg, RecordLine.Track?, (() -> Unit)?) -> Unit,
+) {
     fun has(key: String): Boolean = key in legs
 
     /** [track], a footprints' line before the stop [key], as the way to it was gone; [openDay] from its menu. */
@@ -107,26 +113,32 @@ fun rememberLegLines(
     stops: List<LegStop>,
     trips: List<TripRecord>,
     nextDayOnly: Boolean = false,
+    /** Whether the stops have all been read; many are worked out only once they have. */
+    ready: Boolean = true,
 ): LegLines {
     val places by container.repository.places.collectAsStateWithLifecycle()
     val small = moments.size + stops.size <= 60
     val syncLegs = remember(moments, stops, places, nextDayOnly, small) {
         if (!small) emptyMap() else computeTripLegs(moments, stops, places, nextDayOnly)
     }
-    val asyncLegs by produceState(syncLegs, moments, stops, places, nextDayOnly, small) {
+    val worked = remember(moments, stops, places, nextDayOnly, small) { mutableStateOf(small) }
+    val asyncLegs by produceState(syncLegs, moments, stops, places, nextDayOnly, small, ready) {
+        if (!ready) return@produceState
         if (small) {
             value = syncLegs
         } else {
             value = withContext(Dispatchers.Default) { computeTripLegs(moments, stops, places, nextDayOnly) }
         }
+        worked.value = true
     }
     val legs = if (small) syncLegs else asyncLegs
     // The footprints only while their module is on: off, a way gone is by road, as with none recorded.
     val settings = LocalSettings.current
     val footprints = Plugins.dayTracks(container) { settings.isOn(it) }
     val scope = rememberCoroutineScope()
-    return remember(legs, trips, footprints) {
-        LegLines(legs) { leg, track, openDay -> LegRow(container, footprints, leg, track, openDay, trips, scope) }
+    val current = worked.value
+    return remember(legs, current, trips, footprints) {
+        LegLines(legs, current) { leg, track, openDay -> LegRow(container, footprints, leg, track, openDay, trips, scope) }
     }
 }
 

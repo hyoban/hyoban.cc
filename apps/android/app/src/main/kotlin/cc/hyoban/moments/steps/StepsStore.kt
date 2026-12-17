@@ -21,6 +21,8 @@ class StepsStore(context: Context) : SQLiteOpenHelper(
 ), Steps {
     private val _days = MutableStateFlow<Map<String, Long>>(emptyMap())
     override val days = _days.asStateFlow()
+    private val _loaded = MutableStateFlow(false)
+    override val loaded = _loaded.asStateFlow()
 
     override fun onConfigure(db: SQLiteDatabase) {
         super.onConfigure(db)
@@ -88,6 +90,7 @@ class StepsStore(context: Context) : SQLiteOpenHelper(
         _days.value = readableDatabase.rawQuery("SELECT day, steps FROM days", null).use { cursor ->
             buildMap { while (cursor.moveToNext()) put(cursor.getString(0), cursor.getLong(1)) }
         }
+        _loaded.value = true
     }
 
     /** Keeps [read], each day's count in place of what it had. */
