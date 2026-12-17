@@ -9,9 +9,11 @@
 - 公开的支出会把「分摊」的起止日期也发布到网站，年度回顾的用车花费按天计入所属的年份。设过分摊的公开账单会重新出现在「发布更改」里，发布一次即可。
 - 所有卡片和分组列表统一成一种样子：同样的圆角、底色和边框；统计页的分类列表也和图表一样，标题写在卡片里，并写明有几个分类。
 - 安装包体积减小约 46%。
+- 「AI 记账」没能填好时会说明原因：连不上 AI 服务、太久没有回应、API Key 无效、余额不足、地址或模型不对、服务出错，或回答读不懂。
 
 ### 修复
 
+- 「AI 记账」可以用只接受默认温度的模型（如 Kimi K3），不再每次都被 AI 服务拒绝。
 - 冷启动后时间线不再跳动：账单、步数、行程连线和「发布更改」都读好了才显示，不再一项项插进来把内容推开。
 
 ---
@@ -24,9 +26,14 @@
 - Every card and grouped list now looks the same: one corner, fill and border. The categories in
   the ledger's stats are headed inside their card like the charts, with how many there are.
 - The APK is about 46% smaller.
+- When AI bill can't fill the sheet it says why: the AI service can't be reached, took too long, refused
+  the API key, is out of credit, has the wrong address or model, had a problem, or gave an answer that
+  couldn't be read.
 
 ### Fixed
 
+- AI bill works with models that only take their own temperature, such as Kimi K3, rather than being
+  refused every time.
 - The timeline no longer jumps after a cold start: it shows once the bills, steps, ways between
   stops and Publish changes are all read, rather than each pushing the rows aside as it came.
 

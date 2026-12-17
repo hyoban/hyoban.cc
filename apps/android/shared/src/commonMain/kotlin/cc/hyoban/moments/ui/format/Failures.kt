@@ -4,10 +4,13 @@ import cc.hyoban.moments.res.*
 import cc.hyoban.moments.data.HttpException
 import cc.hyoban.moments.data.api.NoTokenException
 import kotlinx.serialization.SerializationException
+import org.jetbrains.compose.resources.StringResource
+import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import javax.net.ssl.SSLException
+import cc.hyoban.moments.data.ai.BillAnswerException
 import cc.hyoban.moments.data.ai.ChatAnswerException
 import cc.hyoban.moments.data.ai.RideAnswerException
 
@@ -33,3 +36,20 @@ fun failureReason(error: Throwable): String = textOf(
         else -> Res.string.reason_unknown
     },
 )
+
+/** Why 自动记账's model couldn't fill the sheet, as the sheet says it: of the AI service, not the site. */
+fun billFailure(error: Throwable): StringResource = when (error) {
+    is BillAnswerException, is ChatAnswerException -> Res.string.payment_capture_unreadable
+    is HttpException -> when (error.code) {
+        401, 403 -> Res.string.payment_capture_key
+        402 -> Res.string.payment_capture_credit
+        404 -> Res.string.payment_capture_address
+        429 -> Res.string.payment_capture_limited
+        in 500..599 -> Res.string.payment_capture_server
+        else -> Res.string.payment_capture_rejected
+    }
+    is SocketTimeoutException -> Res.string.payment_capture_timeout
+    // What is left of the network's: no address, no connection, or one cut off midway.
+    is IOException -> Res.string.payment_capture_unreachable
+    else -> Res.string.payment_capture_failed
+}

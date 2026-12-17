@@ -12,8 +12,10 @@ import cc.hyoban.moments.data.HttpException
 import cc.hyoban.moments.data.ai.BillAssistant
 import cc.hyoban.moments.data.ai.BillReading
 import cc.hyoban.moments.plugins.ledger
+import cc.hyoban.moments.ui.format.billFailure
 import cc.hyoban.moments.ui.ledger.BillDraft
 import cc.hyoban.moments.ui.ledger.parseAmount
+import org.jetbrains.compose.resources.StringResource
 import java.time.OffsetDateTime
 
 /**
@@ -29,9 +31,8 @@ object AutoBill {
         data class Paid(val payment: Payment, val existing: Txn?) : Outcome
         data object NotPaid : Outcome
         data object NotSetUp : Outcome
-        /** The AI service turned the request away for its quota or rate (429). */
-        data object Limited : Outcome
-        data object Failed : Outcome
+        /** [reason] is what the sheet says went wrong. */
+        data class Failed(val reason: StringResource) : Outcome
     }
 
     /** The channels the notifications of 自动记账 used to come in, before it asked the model instead. */
@@ -55,7 +56,7 @@ object AutoBill {
             // What failed, and nothing of the page.
             val status = (error as? HttpException)?.let { " ${it.code}" }.orEmpty()
             Log.w(TAG, "payment page not read: ${error.javaClass.simpleName}$status")
-            return if ((error as? HttpException)?.code == 429) Outcome.Limited else Outcome.Failed
+            return Outcome.Failed(billFailure(error))
         }
         return when (reading) {
             BillReading.NotPaid -> Outcome.NotPaid.also { Log.i(TAG, "page read, not a payment") }

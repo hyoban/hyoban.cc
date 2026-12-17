@@ -1,5 +1,6 @@
 package cc.hyoban.moments
 
+import cc.hyoban.moments.data.HttpException
 import cc.hyoban.moments.data.ai.BillAnswerException
 import cc.hyoban.moments.data.ai.BillAssistant
 import cc.hyoban.moments.data.ai.BillReading
@@ -14,10 +15,15 @@ import cc.hyoban.moments.ledger.Txn
 import cc.hyoban.moments.ledger.TxnKind
 import cc.hyoban.moments.ledger.hasPayment
 import cc.hyoban.moments.ledger.paymentLike
+import cc.hyoban.moments.res.*
+import cc.hyoban.moments.ui.format.billFailure
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -90,7 +96,7 @@ class PaymentsTest {
         assertEquals("false", quiet["enable_thinking"]!!.jsonPrimitive.content)
         assertEquals("0", quiet["temperature"]!!.jsonPrimitive.content)
         val plain = BillAssistant.request("m", "某某商城", listOf("支付成功"), ledger, "", now, quiet = false)
-        assertFalse("thinking" in plain || "enable_thinking" in plain)
+        assertFalse("thinking" in plain || "enable_thinking" in plain || "temperature" in plain)
     }
 
     @Test
@@ -157,6 +163,22 @@ class PaymentsTest {
     @Test(expected = BillAnswerException::class)
     fun failsOnAnAnswerWithoutJson() {
         BillAssistant.answer("我看不出来", ledger, zone)
+    }
+
+    @Test
+    fun saysWhyTheModelCouldNotAnswer() {
+        fun answered(code: Int) = billFailure(HttpException(code, "answered $code"))
+        assertEquals(Res.string.payment_capture_key, answered(401))
+        assertEquals(Res.string.payment_capture_credit, answered(402))
+        assertEquals(Res.string.payment_capture_address, answered(404))
+        assertEquals(Res.string.payment_capture_limited, answered(429))
+        assertEquals(Res.string.payment_capture_server, answered(503))
+        assertEquals(Res.string.payment_capture_rejected, answered(400))
+        assertEquals(Res.string.payment_capture_timeout, billFailure(SocketTimeoutException()))
+        assertEquals(Res.string.payment_capture_unreachable, billFailure(UnknownHostException()))
+        assertEquals(Res.string.payment_capture_unreachable, billFailure(IOException("unexpected end of stream")))
+        assertEquals(Res.string.payment_capture_unreadable, billFailure(BillAnswerException("no JSON")))
+        assertEquals(Res.string.payment_capture_failed, billFailure(IllegalStateException()))
     }
 
     @Test

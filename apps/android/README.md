@@ -157,9 +157,9 @@ it into its own entry, shown in 发布更改 as 单独发布 with nothing to tak
   time and zone, and 记账说明 (after the app's
   instructions, followed over them where they differ) to the AI service set for 和 AI 规划, as 记账模型 (empty: 规划's model; one that
   doesn't think answers in a fraction of the time). Each id goes as a short one (`c1`, `a1`) and the
-  model is asked not to think. A sheet (`ui/ledger/QuickBillSheet`, in the service's own overlay window,
+  model is asked not to think, at temperature 0; a service that refuses (400, 422) is asked again without either. A sheet (`ui/ledger/QuickBillSheet`, in the service's own overlay window,
   `accessibility/QuickBillOverlay`) rises over that app at once and fills in when the model
-  answers; without an AI service, or when it fails, it stays for the owner to fill. 保存 writes the
+  answers; without an AI service, or when it fails, it says why (`billFailure`) and stays for the owner to fill. 保存 writes the
   bill there; when the ledger may have it already (an expense of the amount whose start or end is
   within ten minutes of the payment's, the nearest), 更新这笔 writes what the sheet shows over that bill and 另记一笔 adds it anyway.
   更多 opens 记一笔 with what it holds. It never taps, types or keeps the page, and

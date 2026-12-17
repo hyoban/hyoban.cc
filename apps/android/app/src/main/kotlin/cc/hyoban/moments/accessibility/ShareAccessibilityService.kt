@@ -111,8 +111,7 @@ open class ShareAccessibilityService : AccessibilityService() {
                     quickBill.close()
                 }
                 AutoBill.Outcome.NotSetUp -> state.phase = QuickBillPhase.Empty(Res.string.payment_capture_not_set_up)
-                AutoBill.Outcome.Limited -> state.phase = QuickBillPhase.Empty(Res.string.payment_capture_limited)
-                AutoBill.Outcome.Failed -> state.phase = QuickBillPhase.Empty(Res.string.payment_capture_failed)
+                is AutoBill.Outcome.Failed -> state.phase = QuickBillPhase.Empty(outcome.reason)
             }
         }
         return PaymentCapture.READING

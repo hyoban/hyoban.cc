@@ -66,8 +66,8 @@ class BillAssistant(
     /**
      * Asks the model what [words], the page of the app called [app] in reading order, shows,
      * telling [onUsage] how long it took. The model is asked not to think, as reading a page wants
-     * no more than an answer; a service that refuses the asking is asked again without it, and not
-     * asked so again while the app runs.
+     * no more than an answer; a service that refuses the request is asked again without that or a
+     * temperature, which some models (Kimi K3) fix themselves, and not asked so again while the app runs.
      */
     suspend fun read(
         app: String,
@@ -100,7 +100,7 @@ class BillAssistant(
         /** What a service answers for a field it doesn't take. */
         private val REFUSED = setOf(400, 422)
 
-        /** Whether this service refused being asked not to think; then it isn't, while the app runs. */
+        /** Whether this service refused being asked not to think, at a temperature; then it isn't, while the app runs. */
         @Volatile private var thinkingRefused = false
 
         /** How much of a page goes: each text at most [TEXT_CHARS], the whole at most [PAGE_CHARS], repeats once. */
@@ -188,9 +188,9 @@ Categories are given under their books, id to name, a second-level one as "paren
             val system = listOfNotNull(INSTRUCTIONS.trimIndent(), notes.trim().takeIf { it.isNotEmpty() }?.let { "$NOTES_HEADING\n$it" }).joinToString("\n\n")
             return buildJsonObject {
                 put("model", model)
-                put("temperature", 0)
                 // Not to think, as DeepSeek, GLM and Doubao take it, and as Qwen does.
                 if (quiet) {
+                    put("temperature", 0)
                     putJsonObject("thinking") { put("type", "disabled") }
                     put("enable_thinking", false)
                 }

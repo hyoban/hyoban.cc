@@ -1082,6 +1082,14 @@
     <string name="payment_capture_not_found">没能读到当前页面</string>
     <string name="payment_capture_failed">AI 没能识别这一页，请自己填写</string>
     <string name="payment_capture_limited">AI 服务额度用完或请求太多，请自己填写</string>
+    <string name="payment_capture_credit">AI 服务余额不足，请自己填写</string>
+    <string name="payment_capture_key">AI 服务的 API Key 无效或没有权限，请自己填写</string>
+    <string name="payment_capture_address">AI 服务的接口地址或模型不对，请自己填写</string>
+    <string name="payment_capture_server">AI 服务暂时出了问题，请自己填写</string>
+    <string name="payment_capture_rejected">AI 服务没有接受这次请求，请自己填写</string>
+    <string name="payment_capture_timeout">AI 服务太久没有回应，请自己填写</string>
+    <string name="payment_capture_unreachable">连不上 AI 服务，请检查网络或自己填写</string>
+    <string name="payment_capture_unreadable">AI 的回答读不懂，请自己填写</string>
 
     <string name="side_key_title">侧键</string>
     <string name="side_key_enabled">启用侧键自定义</string>
