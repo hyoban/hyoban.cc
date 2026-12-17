@@ -264,8 +264,10 @@ fun Grid(
     val hold by rememberUpdatedState(onHold)
     val holdOver by rememberUpdatedState(onHoldOver)
     val pickAt: (Offset) -> Int = { at ->
-        state.layoutInfo.visibleItemsInfo.firstOrNull { item ->
-            at.x >= item.offset.x && at.x < item.offset.x + item.size.width && at.y >= item.offset.y && at.y < item.offset.y + item.size.height
+        val info = state.layoutInfo
+        val y = at.y - info.beforeContentPadding
+        info.visibleItemsInfo.firstOrNull { item ->
+            at.x >= item.offset.x && at.x < item.offset.x + item.size.width && y >= item.offset.y && y < item.offset.y + item.size.height
         }?.key?.let { key -> indexByKey[key] } ?: -1
     }
     val holdModifier = remember {

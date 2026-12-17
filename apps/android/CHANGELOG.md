@@ -13,6 +13,7 @@
 
 ### 修复
 
+- 在相册和选照片中长按或拖动时，不再误选下一行同一列的照片。
 - 「AI 记账」可以用只接受默认温度的模型（如 Kimi K3），不再每次都被 AI 服务拒绝。
 - 冷启动后时间线不再跳动：账单、步数、行程连线和「发布更改」都读好了才显示，不再一项项插进来把内容推开。
 
@@ -32,6 +33,8 @@
 
 ### Fixed
 
+- Long-pressing or dragging in Album and the photo picker now selects the photo under your finger
+  instead of the one in the row below.
 - AI bill works with models that only take their own temperature, such as Kimi K3, rather than being
   refused every time.
 - The timeline no longer jumps after a cold start: it shows once the bills, steps, ways between
