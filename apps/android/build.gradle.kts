@@ -11,6 +11,7 @@ buildscript {
         // Built-in Kotlin takes this Kotlin Gradle plugin instead of the one it bundles.
         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:${libs.versions.kotlin.get()}")
         classpath("org.tukaani:xz:1.10")
+        classpath("com.github.depsypher:pngtastic:1.8")
     }
 }
 

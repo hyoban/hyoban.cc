@@ -14,8 +14,16 @@
 -assumenosideeffects class com.google.android.gms.internal.mlkit_vision_common.zzmc { void zz*(...); }
 -assumenosideeffects class com.google.android.gms.internal.mlkit_vision_face.zzoc { void zz*(...); }
 -assumenosideeffects class com.google.android.gms.internal.mlkit_vision_face.zzob { void zz*(...); }
+-assumenosideeffects class com.google.android.gms.internal.mlkit_vision_face.zzoe { void zzc(...); }
+-assumenosideeffects class com.google.mlkit.vision.face.internal.zzh { void zzg(com.google.android.gms.internal.mlkit_vision_face.zzks, long, com.google.mlkit.vision.common.InputImage, int, int); }
 -assumenosideeffects class com.google.android.gms.internal.mlkit_vision_text_common.zzxc { void zz*(...); }
 -assumenosideeffects class com.google.android.gms.internal.mlkit_vision_text_common.zzwr { void zz*(...); }
+-assumenosideeffects class com.google.android.gms.internal.mlkit_vision_text_common.zzxe { void zzb(...); }
+-assumenosideeffects class com.google.mlkit.vision.text.internal.TextRecognizerTaskWithResource { void zzf(com.google.android.gms.internal.mlkit_vision_text_common.zzqn, long, com.google.mlkit.vision.common.InputImage); }
+-assumenosideeffects class com.google.mlkit.vision.text.internal.LoggingUtils { void zzb(...); }
+-assumevalues class com.google.android.gms.internal.mlkit_vision_text_common.zzqo { static com.google.android.gms.internal.mlkit_vision_text_common.zzqo * return null; }
+-assumevalues class com.google.android.gms.internal.mlkit_vision_text_common.zzqn { static com.google.android.gms.internal.mlkit_vision_text_common.zzqn * return null; }
+-assumevalues class com.google.android.gms.internal.mlkit_vision_face.zzks { static com.google.android.gms.internal.mlkit_vision_face.zzks * return null; }
 -assumenosideeffects interface com.google.android.datatransport.Transport { void send(...); void schedule(...); }
 -assumenosideeffects class com.google.android.datatransport.runtime.TransportRuntime { void initialize(...); }
 -assumenosideeffects class com.google.android.datatransport.cct.CctBackendFactory { com.google.android.datatransport.runtime.backends.TransportBackend create(...) return null; }
