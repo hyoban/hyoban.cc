@@ -65,12 +65,20 @@ android {
     val releaseStore = releaseSetting("storeFile")?.let(rootProject::file)
 
     signingConfigs {
+        getByName("debug") {
+            enableV1Signing = false
+            enableV2Signing = false
+            enableV3Signing = true
+        }
         if (releaseStore != null) {
             create("release") {
                 storeFile = releaseStore
                 storePassword = releaseSetting("storePassword")
                 keyAlias = releaseSetting("keyAlias")
                 keyPassword = releaseSetting("keyPassword")
+                enableV1Signing = false
+                enableV2Signing = false
+                enableV3Signing = true
             }
         }
     }
@@ -97,6 +105,7 @@ android {
     // out. Chinese takes its regions: the libraries keep theirs as zh-rCN and the like, not zh.
     androidResources {
         localeFilters += listOf("en", "zh-rCN", "zh-rHK", "zh-rTW")
+        noCompress += "bin"
         ignoreAssetsPatterns += listOf(
             "ledger-rates.json",
             "maplibre_logo.xml",

@@ -1,5 +1,6 @@
 package cc.hyoban.moments.data.trips
 
+import cc.hyoban.moments.core.Lzma
 import cc.hyoban.moments.core.VarintReader
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -97,7 +98,7 @@ object MetroLines {
     }
 
     private val kept: List<MetroLine> by lazy {
-        val bytes = MetroLines::class.java.getResourceAsStream("/metro-lines.bin")?.use { it.readBytes() }
+        val bytes = Lzma.readResource(MetroLines::class.java, "/metro-lines.bin")
             ?: error("metro-lines.bin is missing from the app's resources")
         val input = VarintReader(bytes)
         val strings = Array(input.uvar()) { input.utf8() }

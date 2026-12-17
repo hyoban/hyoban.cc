@@ -10,6 +10,7 @@ buildscript {
     dependencies {
         // Built-in Kotlin takes this Kotlin Gradle plugin instead of the one it bundles.
         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:${libs.versions.kotlin.get()}")
+        classpath("org.tukaani:xz:1.10")
     }
 }
 
@@ -269,7 +270,18 @@ abstract class PackSharedResourcesTask : DefaultTask() {
                 }
             }
         }
-        target.writeBytes(out.toByteArray())
+        writeLzma(target, out.toByteArray())
+    }
+
+    private fun writeLzma(target: File, raw: ByteArray) {
+        val options = org.tukaani.xz.LZMA2Options(9).apply {
+            dictSize = maxOf(4096, Integer.highestOneBit((raw.size - 1).coerceAtLeast(1)) shl 1)
+        }
+        target.outputStream().buffered().use { fileOut ->
+            org.tukaani.xz.LZMAOutputStream(fileOut, options, raw.size.toLong()).use { lzma ->
+                lzma.write(raw)
+            }
+        }
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -295,7 +307,7 @@ abstract class PackSharedResourcesTask : DefaultTask() {
                 }
             }
         }
-        target.writeBytes(out.toByteArray())
+        writeLzma(target, out.toByteArray())
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -336,7 +348,7 @@ abstract class PackSharedResourcesTask : DefaultTask() {
                 py = y
             }
         }
-        target.writeBytes(out.toByteArray())
+        writeLzma(target, out.toByteArray())
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -380,7 +392,7 @@ abstract class PackSharedResourcesTask : DefaultTask() {
                 prevRate = micros
             }
         }
-        target.writeBytes(out.toByteArray())
+        writeLzma(target, out.toByteArray())
     }
 }
 

@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import cc.hyoban.moments.core.Lzma
 import cc.hyoban.moments.core.VarintReader
 import cc.hyoban.moments.data.Http
 
@@ -72,7 +73,7 @@ class Rates(private val perCny: Map<String, TreeMap<LocalDate, Double>>) {
 
         /** Reads the packed historical exchange-rate series from `/ledger-rates.bin`. */
         fun readBundled(): Map<String, Map<LocalDate, Double>> {
-            val bytes = Rates::class.java.getResourceAsStream("/ledger-rates.bin")?.use { it.readBytes() } ?: return emptyMap()
+            val bytes = Lzma.readResource(Rates::class.java, "/ledger-rates.bin") ?: return emptyMap()
             val input = VarintReader(bytes)
             val dayCount = input.uvar()
             val days = Array(dayCount) {

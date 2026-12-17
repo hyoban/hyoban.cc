@@ -1,5 +1,6 @@
 package cc.hyoban.moments.ui.map
 
+import cc.hyoban.moments.core.Lzma
 import cc.hyoban.moments.core.VarintReader
 import java.io.ByteArrayOutputStream
 import java.io.Reader
@@ -107,9 +108,9 @@ fun parseFogRegions(text: String): List<FogRegion> {
 fun parseFogRegions(source: Reader): List<FogRegion> = parseFogRegions(source.readText())
 
 private fun readFogBinaryBytes(): ByteArray =
-    checkNotNull(FogRegion::class.java.getResourceAsStream(FOG_REGIONS_RESOURCE)) {
+    checkNotNull(Lzma.readResource(FogRegion::class.java, FOG_REGIONS_RESOURCE)) {
         "$FOG_REGIONS_RESOURCE is missing from the app's resources"
-    }.use { it.readBytes() }
+    }
 
 /** Reads the bundled shared-arc binary topology directly into flat [FogRegion] rings. */
 fun readBundledFogRegions(bytes: ByteArray = readFogBinaryBytes()): List<FogRegion> {

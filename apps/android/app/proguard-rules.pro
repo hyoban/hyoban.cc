@@ -18,9 +18,25 @@
 -assumenosideeffects class com.google.android.gms.internal.mlkit_vision_text_common.zzwr { void zz*(...); }
 -assumenosideeffects interface com.google.android.datatransport.Transport { void send(...); void schedule(...); }
 -assumenosideeffects class com.google.android.datatransport.runtime.TransportRuntime { void initialize(...); }
+-assumenosideeffects class com.google.android.datatransport.cct.CctBackendFactory { com.google.android.datatransport.runtime.backends.TransportBackend create(...) return null; }
+-assumenosideeffects class com.google.android.datatransport.cct.CctTransportBackend {
+    com.google.android.datatransport.runtime.backends.BackendResponse send(...) return null;
+    com.google.android.datatransport.runtime.EventInternal decorate(...) return null;
+}
+-assumenosideeffects class com.google.android.datatransport.cct.internal.AutoBatchedLogRequestEncoder { void configure(...); }
 
-# EmojiCompatInitializer is removed from the manifest on Android 13+; fold its check so R8 drops emoji2.
+# EmojiCompatInitializer is removed from the manifest; fold its check and default config so R8 drops emoji2.
 -assumenosideeffects class androidx.emoji2.text.EmojiCompat { boolean isConfigured() return false; }
+-assumenosideeffects class androidx.emoji2.text.DefaultEmojiCompatConfig { androidx.emoji2.text.FontRequestEmojiCompatConfig create(...) return null; }
+-assumenosideeffects class androidx.emoji2.text.EmojiCompatInitializer { void delayUntilFirstResume(...); void loadEmojiCompat(...); }
+
+# The phone app reads EXIF metadata only (location blanking uses @hyoban/data-spec / Location.kt).
+-assumenosideeffects class androidx.exifinterface.media.ExifInterface { void saveAttributes(); }
+
+# Android 13 (API 33) is minSdk; let R8 fold pre-API-33 compatibility branches while keeping >= 34 runtime checks.
+-assumevalues class android.os.Build$VERSION {
+    static int SDK_INT return 33..2147483647;
+}
 
 # Fold OkHttp's JVM and pre-Android-10 platform checks on Android 13+ so R8 drops BouncyCastle, Conscrypt, OpenJSSE, Jdk9 and legacy AndroidPlatform adapters.
 -assumenosideeffects class okhttp3.internal.platform.Platform$Companion { boolean isAndroid() return true; }

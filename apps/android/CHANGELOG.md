@@ -8,7 +8,7 @@
 
 - 公开的支出会把「分摊」的起止日期也发布到网站，年度回顾的用车花费按天计入所属的年份。设过分摊的公开账单会重新出现在「发布更改」里，发布一次即可。
 - 所有卡片和分组列表统一成一种样子：同样的圆角、底色和边框；统计页的分类列表也和图表一样，标题写在卡片里，并写明有几个分类。
-- 安装包体积减小约 30%。
+- 安装包体积减小约 43%。
 
 ### 修复
 
@@ -23,7 +23,7 @@
   publish them once.
 - Every card and grouped list now looks the same: one corner, fill and border. The categories in
   the ledger's stats are headed inside their card like the charts, with how many there are.
-- The APK is about 30% smaller.
+- The APK is about 43% smaller.
 
 ### Fixed
 

@@ -1,5 +1,6 @@
 package cc.hyoban.moments.data.local
 
+import cc.hyoban.moments.core.Lzma
 import cc.hyoban.moments.core.VarintReader
 import kotlin.math.PI
 import kotlin.math.abs
@@ -80,7 +81,7 @@ private object GcjArea {
     private class Polygon(val rings: List<DoubleArray>, val west: Double, val south: Double, val east: Double, val north: Double)
 
     private val polygons: List<Polygon> by lazy {
-        val bytes = GcjArea::class.java.getResourceAsStream("/gcj-area.bin")?.use { it.readBytes() }
+        val bytes = Lzma.readResource(GcjArea::class.java, "/gcj-area.bin")
             ?: error("gcj-area.bin is missing from the app's resources")
         val input = VarintReader(bytes)
         var px = 0
