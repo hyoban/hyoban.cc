@@ -1,5 +1,6 @@
 # kotlinx.serialization keeps what it needs through its own rules; nothing extra yet.
 -repackageclasses
+-allowaccessmodification
 -renamesourcefileattribute ""
 
 # ML Kit constructs its registrars by the names in the manifest. The firebase-components it
@@ -20,6 +21,9 @@
 
 # EmojiCompatInitializer is removed from the manifest on Android 13+; fold its check so R8 drops emoji2.
 -assumenosideeffects class androidx.emoji2.text.EmojiCompat { boolean isConfigured() return false; }
+
+# Fold OkHttp's JVM and pre-Android-10 platform checks on Android 13+ so R8 drops BouncyCastle, Conscrypt, OpenJSSE, Jdk9 and legacy AndroidPlatform adapters.
+-assumenosideeffects class okhttp3.internal.platform.Platform$Companion { boolean isAndroid() return true; }
 
 # Shizuku constructs the shell service by its manifest-independent class name.
 -keep class cc.hyoban.moments.sidekey.KeyBridge { *; }

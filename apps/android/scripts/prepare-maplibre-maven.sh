@@ -26,14 +26,14 @@ download_repository() {
 
 download_repository \
   "maplibre-native-ffi" \
-  "https://github.com/hyoban/maplibre-native-ffi/releases/download/here-android-v0.202611.0-hyoban.3/maplibre-native-ffi-maven-0.202611.0-hyoban.3.zip" \
-  "f284dcc37d47f18a9e96ec5dbd79881f651cb832d8a1970045810f5d09fc3cf1" \
+  "https://github.com/hyoban/maplibre-native-ffi/releases/download/here-android-v0.202611.0-hyoban.4/maplibre-native-ffi-maven-0.202611.0-hyoban.4.zip" \
+  "cf96f767a0df6dc83cc5a485cc91fba46f6b05be823dfdc95f9bb427d9eb828a" \
   "$repository_root/native-ffi"
 
 download_repository \
   "maplibre-compose" \
-  "https://github.com/hyoban/maplibre-compose/releases/download/here-android-v0.21.0-hyoban.4/maplibre-compose-maven-0.21.0-hyoban.4.zip" \
-  "3797e052fcfe2a907cbe97e987eb9278359ca795c4b631b30180312d92bff831" \
+  "https://github.com/hyoban/maplibre-compose/releases/download/here-android-v0.21.0-hyoban.5/maplibre-compose-maven-0.21.0-hyoban.5.zip" \
+  "981645fb2e5ab4493937178d67d6ca7af80b389319894aaedcebf5af8bfca829" \
   "$repository_root/compose"
 
 printf 'MapLibre Maven repositories are ready in %s\n' "$repository_root"

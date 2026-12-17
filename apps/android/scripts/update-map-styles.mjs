@@ -73,5 +73,9 @@ await mkdir(outputDirectory, { recursive: true })
 for (const name of styles) {
   const style = await fetchStyle(`${styleOrigin}/${name}`)
   style.layers = style.layers.map(prepareLayer)
+  const usedSources = new Set(style.layers.flatMap((layer) => (layer.source ? [layer.source] : [])))
+  for (const source of Object.keys(style.sources ?? {})) {
+    if (!usedSources.has(source)) delete style.sources[source]
+  }
   await writeFile(resolve(outputDirectory, `${name}.json`), `${JSON.stringify(style)}\n`)
 }

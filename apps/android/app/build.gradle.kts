@@ -155,6 +155,16 @@ tasks.matching { "JavaRes" in it.name }.configureEach {
     dependsOn(rootProject.tasks.named("packSharedResources"))
 }
 
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile>().configureEach {
+    compilerOptions {
+        freeCompilerArgs.addAll(
+            "-Xno-param-assertions",
+            "-Xno-call-assertions",
+            "-Xno-receiver-assertions",
+        )
+    }
+}
+
 dependencies {
     implementation(project(":shared"))
     implementation(libs.shizuku.api)

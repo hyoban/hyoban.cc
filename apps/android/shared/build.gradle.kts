@@ -1,3 +1,5 @@
+import java.io.ByteArrayOutputStream
+
 // What the phone's app and the Mac's share: Kotlin Multiplatform, for Android and the desktop's JVM.
 // Code moves here from :app a part at a time; what only a phone has stays there.
 plugins {
@@ -27,7 +29,14 @@ kotlin {
         // Android build matches it; the Mac's JVM build keeps the toolchain's 25.
         compilations.configureEach {
             compileTaskProvider.configure {
-                compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
+                compilerOptions {
+                    jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+                    freeCompilerArgs.addAll(
+                        "-Xno-param-assertions",
+                        "-Xno-call-assertions",
+                        "-Xno-receiver-assertions",
+                    )
+                }
             }
         }
     }
@@ -92,20 +101,118 @@ compose.resources {
 }
 
 // Compose's resource generator emits a `by lazy` delegate, a lambda class and two key strings for
-// every one of the 1,700+ strings, adding ~250 KiB of DEX and eager `<clinit>` allocations. Rewrite
-// the generated `String*` and `Plurals*` accessors into compact cached slot lookups so R8 still
-// strips unused getters while kept ones compile to a single helper call.
-tasks.matching { it.name == "generateResourceAccessorsForCommonMain" }.configureEach {
+// every one of the 1,700+ strings, and repeats `string|<key>|` on every `.cvr` line. Strip the
+// unused `.cvr` key prefixes from packaged assets/resources and rewrite the generated accessors
+// into compact cached slot lookups (keeping `.key` only where diagnostics or channel/error tests
+// read it) so R8 strips unused getters while kept ones carry no per-string identifier literals.
+tasks.matching {
+    it.name == "copyAndroidMainComposeResourcesToAndroidAssets" ||
+        it.name == "assembleJvmMainResources" ||
+        it.name == "assembleJvmTestResources"
+}.configureEach {
     doLast {
+        for (root in outputs.files.files) {
+            if (!root.exists()) continue
+            root.walkTopDown()
+                .filter { it.isFile && it.name == "strings.commonMain.cvr" }
+                .forEach { cvr ->
+                    val raw = cvr.readBytes()
+                    val out = ByteArrayOutputStream(raw.size)
+                    var pos = 0
+                    while (pos <= raw.size) {
+                        var nl = pos
+                        while (nl < raw.size && raw[nl] != '\n'.code.toByte()) nl++
+                        val line = String(raw, pos, nl - pos, Charsets.UTF_8)
+                        val p1 = line.indexOf('|')
+                        val p2 = if (p1 >= 0) line.indexOf('|', p1 + 1) else -1
+                        val compacted = when {
+                            p2 < 0 -> line
+                            line.startsWith("string|") -> line.substring(p2 + 1)
+                            line.startsWith("plurals|") -> "plurals|" + line.substring(p2 + 1)
+                            line.startsWith("string-array|") -> "string-array|" + line.substring(p2 + 1)
+                            else -> line
+                        }
+                        out.write(compacted.toByteArray(Charsets.UTF_8))
+                        if (nl == raw.size) break
+                        out.write('\n'.code)
+                        pos = nl + 1
+                    }
+                    val compactedBytes = out.toByteArray()
+                    if (!compactedBytes.contentEquals(raw)) cvr.writeBytes(compactedBytes)
+                }
+        }
+    }
+}
+
+val preparedCommonComposeResourcesDir =
+    layout.buildDirectory.dir("generated/compose/resourceGenerator/preparedResources/commonMain/composeResources")
+
+tasks.matching { it.name == "generateResourceAccessorsForCommonMain" }.configureEach {
+    val preparedDirProvider = preparedCommonComposeResourcesDir
+    doLast {
+        fun remapOffsets(file: File): Map<Int, Pair<Int, Int>> {
+            if (!file.isFile) return emptyMap()
+            val raw = file.readBytes()
+            val remap = HashMap<Int, Pair<Int, Int>>()
+            var outSize = 0
+            var pos = 0
+            while (pos <= raw.size) {
+                var nl = pos
+                while (nl < raw.size && raw[nl] != '\n'.code.toByte()) nl++
+                val line = String(raw, pos, nl - pos, Charsets.UTF_8)
+                val p1 = line.indexOf('|')
+                val p2 = if (p1 >= 0) line.indexOf('|', p1 + 1) else -1
+                val compacted = when {
+                    p2 < 0 -> line
+                    line.startsWith("string|") -> line.substring(p2 + 1)
+                    line.startsWith("plurals|") -> "plurals|" + line.substring(p2 + 1)
+                    line.startsWith("string-array|") -> "string-array|" + line.substring(p2 + 1)
+                    else -> line
+                }
+                val compLen = compacted.toByteArray(Charsets.UTF_8).size
+                remap[pos] = outSize to compLen
+                outSize += compLen
+                if (nl == raw.size) break
+                outSize += 1
+                pos = nl + 1
+            }
+            return remap
+        }
+
+        val keptStringKeys = setOf(
+            "notification_channel_publishing",
+            "connection_automation_title",
+            "update_channel",
+            "camera_channel",
+        )
         val resDir = outputs.files.files
             .map { File(it, "cc/hyoban/moments/res") }
             .firstOrNull { it.isDirectory } ?: return@doLast
+        val preparedDir = preparedDirProvider.get().asFile
+        val zhRemap = remapOffsets(File(preparedDir, "values/strings.commonMain.cvr"))
+        val enRemap = remapOffsets(File(preparedDir, "values-en/strings.commonMain.cvr"))
+
         val propRegex = Regex(
             """(@delegate:ResourceContentHash\([^\n]+\)\s+)?public val Res\.(string|plurals)\.(\w+): (StringResource|PluralStringResource) by lazy \{\s+(?:StringResource|PluralStringResource)\([^,]+,[^,]+,\s*setOf\((.*?)\)\)\s+\}""",
             setOf(RegexOption.DOT_MATCHES_ALL),
         )
-        val itemRegex = Regex("""ResourceItem\((.*?),\s*"[^"]*values(-en)?/strings\.commonMain\.cvr",\s*(\d+),\s*(\d+)\)""")
+        val itemRegex = Regex("""ResourceItem\((.*?),\s*("[^"]*values(-en)?/strings\.commonMain\.cvr"),\s*(\d+),\s*(\d+)\)""")
         val collectRegex = Regex("""internal fun (_collectCommonMain(?:String|Plurals)\d+Resources)\(map: MutableMap<String, (StringResource|PluralStringResource)>\) \{.*\}""", setOf(RegexOption.DOT_MATCHES_ALL))
+
+        for (arrayFile in resDir.listFiles().orEmpty().filter { it.name.startsWith("Array") && it.name.endsWith(".commonMain.kt") }) {
+            val text = arrayFile.readText()
+            if (text.startsWith("// cvr-compacted")) continue
+            val updated = itemRegex.replace(text) { im ->
+                val qualifiers = im.groupValues[1]
+                val pathLiteral = im.groupValues[2]
+                val isEn = im.groupValues[3] == "-en"
+                val oldOff = im.groupValues[4].toInt()
+                val oldLen = im.groupValues[5].toInt()
+                val (off, len) = (if (isEn) enRemap[oldOff] else zhRemap[oldOff]) ?: (oldOff to oldLen)
+                "ResourceItem($qualifiers, $pathLiteral, $off, $len)"
+            }
+            arrayFile.writeText("// cvr-compacted\n$updated")
+        }
 
         var stringCount = 0
         var pluralCount = 0
@@ -134,9 +241,10 @@ tasks.matching { it.name == "generateResourceAccessorsForCommonMain" }.configure
                 var zhOff = 0
                 var zhLen = 0
                 for (im in itemRegex.findAll(body)) {
-                    val isEn = im.groupValues[2] == "-en"
-                    val off = im.groupValues[3].toInt()
-                    val len = im.groupValues[4].toInt()
+                    val isEn = im.groupValues[3] == "-en"
+                    val oldOff = im.groupValues[4].toInt()
+                    val oldLen = im.groupValues[5].toInt()
+                    val (off, len) = (if (isEn) enRemap[oldOff] else zhRemap[oldOff]) ?: (oldOff to oldLen)
                     if (isEn) {
                         enOff = off
                         enLen = len
@@ -146,15 +254,28 @@ tasks.matching { it.name == "generateResourceAccessorsForCommonMain" }.configure
                     }
                 }
                 val idx = if (isPlurals) pluralCount++ else stringCount++
-                val fn = if (isPlurals) "_pluralAt" else "_stringAt"
-                if (enOff >= 0 && enOff < (1 shl 20) && zhOff < (1 shl 20) && enLen < (1 shl 12) && zhLen < (1 shl 12)) {
+                val keepKey = !isPlurals && (
+                    name.startsWith("footprints_") ||
+                        name.startsWith("ledger_error_") ||
+                        name in keptStringKeys
+                    )
+                val fitsPacked = enOff >= 0 && enOff < (1 shl 20) && zhOff < (1 shl 20) && enLen < (1 shl 12) && zhLen < (1 shl 12)
+                if (fitsPacked) {
                     val packed = ((enOff.toLong() and 0xfffffL) shl 44) or
                         ((enLen.toLong() and 0xfffL) shl 32) or
                         ((zhOff.toLong() and 0xfffffL) shl 12) or
                         (zhLen.toLong() and 0xfffL)
-                    sb.appendLine("public val Res.$kind.$name: $type get() = $fn($idx, \"$name\", ${packed}L)")
+                    when {
+                        isPlurals -> sb.appendLine("public val Res.$kind.$name: $type get() = _pluralAt($idx, ${packed}L)")
+                        keepKey -> sb.appendLine("public val Res.$kind.$name: $type get() = _stringKeyAt($idx, \"$name\", ${packed}L)")
+                        else -> sb.appendLine("public val Res.$kind.$name: $type get() = _stringAt($idx, ${packed}L)")
+                    }
                 } else {
-                    sb.appendLine("public val Res.$kind.$name: $type get() = ${fn}Full($idx, \"$name\", $enOff, $enLen, $zhOff, $zhLen)")
+                    when {
+                        isPlurals -> sb.appendLine("public val Res.$kind.$name: $type get() = _pluralAtFull($idx, $enOff, $enLen, $zhOff, $zhLen)")
+                        keepKey -> sb.appendLine("public val Res.$kind.$name: $type get() = _stringKeyAtFull($idx, \"$name\", $enOff, $enLen, $zhOff, $zhLen)")
+                        else -> sb.appendLine("public val Res.$kind.$name: $type get() = _stringAtFull($idx, $enOff, $enLen, $zhOff, $zhLen)")
+                    }
                 }
             }
             if (collectMatch != null) {
@@ -184,8 +305,11 @@ tasks.matching { it.name == "generateResourceAccessorsForCommonMain" }.configure
                         org.jetbrains.compose.resources.ResourceItem(_ZH_SET, _ZH_PATH, zhOff.toLong(), zhLen.toLong()),
                     )
 
-                internal fun _stringAt(index: Int, key: String, packed: Long): org.jetbrains.compose.resources.StringResource =
-                    _STRINGS[index] ?: _stringAtFull(
+                internal fun _stringAt(index: Int, packed: Long): org.jetbrains.compose.resources.StringResource =
+                    _STRINGS[index] ?: _stringKeyAt(index, "", packed)
+
+                internal fun _stringKeyAt(index: Int, key: String, packed: Long): org.jetbrains.compose.resources.StringResource =
+                    _STRINGS[index] ?: _stringKeyAtFull(
                         index,
                         key,
                         (packed ushr 44).toInt(),
@@ -194,21 +318,23 @@ tasks.matching { it.name == "generateResourceAccessorsForCommonMain" }.configure
                         (packed and 0xfffL).toInt(),
                     )
 
-                internal fun _stringAtFull(index: Int, key: String, enOff: Int, enLen: Int, zhOff: Int, zhLen: Int): org.jetbrains.compose.resources.StringResource =
-                    _STRINGS[index] ?: org.jetbrains.compose.resources.StringResource("s:${'$'}key", key, _itemsOf(enOff, enLen, zhOff, zhLen)).also { _STRINGS[index] = it }
+                internal fun _stringAtFull(index: Int, enOff: Int, enLen: Int, zhOff: Int, zhLen: Int): org.jetbrains.compose.resources.StringResource =
+                    _STRINGS[index] ?: _stringKeyAtFull(index, "", enOff, enLen, zhOff, zhLen)
 
-                internal fun _pluralAt(index: Int, key: String, packed: Long): org.jetbrains.compose.resources.PluralStringResource =
+                internal fun _stringKeyAtFull(index: Int, key: String, enOff: Int, enLen: Int, zhOff: Int, zhLen: Int): org.jetbrains.compose.resources.StringResource =
+                    _STRINGS[index] ?: org.jetbrains.compose.resources.StringResource("s${'$'}index", key, _itemsOf(enOff, enLen, zhOff, zhLen)).also { _STRINGS[index] = it }
+
+                internal fun _pluralAt(index: Int, packed: Long): org.jetbrains.compose.resources.PluralStringResource =
                     _PLURALS[index] ?: _pluralAtFull(
                         index,
-                        key,
                         (packed ushr 44).toInt(),
                         ((packed ushr 32) and 0xfffL).toInt(),
                         ((packed ushr 12) and 0xfffffL).toInt(),
                         (packed and 0xfffL).toInt(),
                     )
 
-                internal fun _pluralAtFull(index: Int, key: String, enOff: Int, enLen: Int, zhOff: Int, zhLen: Int): org.jetbrains.compose.resources.PluralStringResource =
-                    _PLURALS[index] ?: org.jetbrains.compose.resources.PluralStringResource("p:${'$'}key", key, _itemsOf(enOff, enLen, zhOff, zhLen)).also { _PLURALS[index] = it }
+                internal fun _pluralAtFull(index: Int, enOff: Int, enLen: Int, zhOff: Int, zhLen: Int): org.jetbrains.compose.resources.PluralStringResource =
+                    _PLURALS[index] ?: org.jetbrains.compose.resources.PluralStringResource("p${'$'}index", "", _itemsOf(enOff, enLen, zhOff, zhLen)).also { _PLURALS[index] = it }
                 """.trimIndent() + "\n",
             )
         }
