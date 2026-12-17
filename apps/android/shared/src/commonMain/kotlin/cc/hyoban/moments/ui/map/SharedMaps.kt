@@ -1,9 +1,14 @@
 package cc.hyoban.moments.ui.map
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
@@ -17,6 +22,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -58,11 +68,15 @@ import org.maplibre.compose.layers.Anchor
 import org.maplibre.compose.layers.CircleLayer
 import org.maplibre.compose.layers.LineLayer
 import org.maplibre.compose.layers.SymbolLayer
+import org.maplibre.compose.map.DefaultMapRuntime
 import org.maplibre.compose.map.MapState
 import org.maplibre.compose.map.MapUiOptions
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.rememberMapState
+import org.maplibre.compose.overlay.AttributionDefaults
 import org.maplibre.compose.overlay.ExpandingAttributionButton
+import org.maplibre.compose.resource.MapResourceProvider
+import java.util.concurrent.atomic.AtomicBoolean
 import org.maplibre.compose.sources.GeoJsonData
 import org.maplibre.compose.sources.rememberGeoJsonSource
 import org.maplibre.compose.style.BaseStyle
@@ -83,6 +97,19 @@ private const val PlaceClosest = 13.0
 /** The platform's map surface and input settings. */
 internal expect fun sharedMapUiOptions(interactive: Boolean, loadColor: Color): MapUiOptions
 
+private val mapRuntimeConfigured = AtomicBoolean(false)
+
+/** Serves `here://cities.json` on MapLibre's background resource pool from the packed topology resource. */
+internal fun ensureMapRuntimeConfigured() {
+    if (mapRuntimeConfigured.compareAndSet(false, true)) {
+        runCatching {
+            DefaultMapRuntime.configure {
+                resourceProvider = MapResourceProvider("here") { bundledFogGeoJsonBytes() }
+            }
+        }
+    }
+}
+
 fun mapStyle(dark: Boolean) =
     BaseStyle.Uri(Res.getUri(if (dark) "files/map/dark.json" else "files/map/positron.json"))
 
@@ -99,6 +126,74 @@ private fun lineData(lines: List<List<Position>>) = GeoJsonData.Features(
         lines.filter { it.size >= 2 }.map { Feature(geometry = LineString(it), properties = null) },
     ),
 )
+
+private val AnchorTagRegex =
+    Regex("""<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>(.*?)</a>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+private val AnyTagRegex = Regex("""<[^>]+>""")
+private val EntityRegex = Regex("""&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);""")
+private val WhitespaceRegex = Regex("""\s+""")
+
+private fun decodeHtmlEntities(raw: String): String =
+    EntityRegex.replace(raw) { m ->
+        when (val code = m.groupValues[1]) {
+            "copy" -> "©"
+            "amp" -> "&"
+            "lt" -> "<"
+            "gt" -> ">"
+            "quot" -> "\""
+            "apos" -> "'"
+            "nbsp" -> " "
+            else -> if (code.startsWith("#x") || code.startsWith("#X")) {
+                code.substring(2).toIntOrNull(16)?.let { Character.toChars(it).concatToString() } ?: m.value
+            } else if (code.startsWith("#")) {
+                code.substring(1).toIntOrNull()?.let { Character.toChars(it).concatToString() } ?: m.value
+            } else {
+                m.value
+            }
+        }
+    }
+
+internal fun parseAttributionHtml(html: String): AnnotatedString = buildAnnotatedString {
+    val linkStyles = AttributionDefaults.LinkStyles
+    var cursor = 0
+    fun appendPlain(slice: String) {
+        val cleaned = decodeHtmlEntities(AnyTagRegex.replace(slice, "")).replace(WhitespaceRegex, " ")
+        append(cleaned)
+    }
+    for (match in AnchorTagRegex.findAll(html)) {
+        if (match.range.first > cursor) {
+            appendPlain(html.substring(cursor, match.range.first))
+        }
+        val href = decodeHtmlEntities(match.groupValues[1].ifEmpty { match.groupValues[2] }).trim()
+        val label = decodeHtmlEntities(AnyTagRegex.replace(match.groupValues[3], "")).replace(WhitespaceRegex, " ").trim()
+        if (label.isNotEmpty()) {
+            if (href.isNotEmpty()) {
+                withLink(LinkAnnotation.Url(href, linkStyles)) { append(label) }
+            } else {
+                append(label)
+            }
+        }
+        cursor = match.range.last + 1
+    }
+    if (cursor < html.length) {
+        appendPlain(html.substring(cursor))
+    }
+}
+
+@Composable
+private fun CompactAttributionLinks(attributions: List<String>, textStyle: TextStyle) {
+    val texts = remember(attributions) { attributions.map(::parseAttributionHtml) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        texts.forEach { text ->
+            BasicText(
+                text,
+                style = textStyle,
+                maxLines = 1,
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+            )
+        }
+    }
+}
 
 @Composable
 fun SharedMap(
@@ -120,6 +215,9 @@ fun SharedMap(
                 Box(Modifier.fillMaxSize().padding(attributionPadding)) {
                     ExpandingAttributionButton(
                         Modifier.align(Alignment.BottomStart),
+                        expandedContent = { attributions, textStyle ->
+                            CompactAttributionLinks(attributions, textStyle)
+                        },
                         initiallyExpanded = false,
                     )
                 }
@@ -154,6 +252,7 @@ private fun SharedPointsMap(
     val framed = remember(points, lines, rings, marks) {
         points + rings + orderedMarks.map { positionOf(it.at.latitude, it.at.longitude) } + lines.flatMap { it.line.map(Pair<Double, Double>::position) }
     }
+    ensureMapRuntimeConfigured()
     val state = rememberMapState(
         baseStyle = mapStyle(dark),
         initialCameraPosition = China,
@@ -350,6 +449,7 @@ fun SharedPickerMap(
             camera { pitch { enabled = false } }
         }
     }
+    ensureMapRuntimeConfigured()
     val state = rememberMapState(
         baseStyle = mapStyle(dark),
         initialCameraPosition = first?.let {

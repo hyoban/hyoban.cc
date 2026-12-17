@@ -1,5 +1,6 @@
 package cc.hyoban.moments.data.trips
 
+import cc.hyoban.moments.core.VarintReader
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
@@ -96,9 +97,26 @@ object MetroLines {
     }
 
     private val kept: List<MetroLine> by lazy {
-        val text = MetroLines::class.java.getResourceAsStream("/metro-lines.json")?.use { it.reader().readText() }
-            ?: error("metro-lines.json is missing from the app's resources")
-        parse(text)
+        val bytes = MetroLines::class.java.getResourceAsStream("/metro-lines.bin")?.use { it.readBytes() }
+            ?: error("metro-lines.bin is missing from the app's resources")
+        val input = VarintReader(bytes)
+        val strings = Array(input.uvar()) { input.utf8() }
+        var px = 0
+        var py = 0
+        List(input.uvar()) {
+            val city = strings[input.uvar()]
+            val ref = strings[input.uvar()]
+            val stops = List(input.uvar()) { strings[input.uvar()] to input.uvar() }
+            val pointCount = input.uvar()
+            val coords = DoubleArray(pointCount * 2)
+            for (i in 0 until pointCount) {
+                px += input.svar()
+                py += input.svar()
+                coords[i * 2] = px / 100_000.0
+                coords[i * 2 + 1] = py / 100_000.0
+            }
+            MetroLine(city, ref, stops, coords)
+        }
     }
 
     private val keptGraph: Graph by lazy { Graph(kept) }

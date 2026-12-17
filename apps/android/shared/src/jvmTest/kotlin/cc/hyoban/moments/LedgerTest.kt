@@ -450,6 +450,13 @@ class LedgerTest {
         assertEquals(listOf("JPY", "ISK", "CNY", "USD"), ledger.currenciesByUse.take(4))
     }
 
+    @Test
+    fun packedRatesMatchBundledJson() {
+        val fromJson = File("../app/src/main/assets/ledger-rates.json").readText().let(Rates::parseSeries)
+        val fromBin = Rates.readBundled()
+        assertEquals(fromJson, fromBin)
+    }
+
     @Test fun readsARealExport() {
         val path = System.getenv("ICOST_EXPORT")
         assumeTrue(path != null && File(path).exists())

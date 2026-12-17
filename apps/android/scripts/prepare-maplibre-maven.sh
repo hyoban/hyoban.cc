@@ -26,8 +26,8 @@ download_repository() {
 
 download_repository \
   "maplibre-native-ffi" \
-  "https://github.com/hyoban/maplibre-native-ffi/releases/download/here-android-v0.202611.0-hyoban.1/maplibre-native-ffi-maven-0.202611.0-hyoban.1.zip" \
-  "c422f9f55cc0e3904ba9184d68ace1ee8be4192a68034308c432a5a0913ac285" \
+  "https://github.com/hyoban/maplibre-native-ffi/releases/download/here-android-v0.202611.0-hyoban.2/maplibre-native-ffi-maven-0.202611.0-hyoban.2.zip" \
+  "a912e50d6123acecb69df1118f06ec2eb2b4bb46b2a46c5191bf84e7f0a362b7" \
   "$repository_root/native-ffi"
 
 download_repository \

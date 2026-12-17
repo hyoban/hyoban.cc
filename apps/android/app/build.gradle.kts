@@ -95,13 +95,27 @@ android {
 
     // The app speaks Chinese and English, so the libraries' strings in other languages are left
     // out. Chinese takes its regions: the libraries keep theirs as zh-rCN and the like, not zh.
-    androidResources { localeFilters += listOf("en", "zh-rCN", "zh-rHK", "zh-rTW") }
+    androidResources {
+        localeFilters += listOf("en", "zh-rCN", "zh-rHK", "zh-rTW")
+        ignoreAssetsPatterns += listOf("ledger-rates.json")
+    }
 
     // The map's native library compressed in the APK, a third of its size, and the code to half
     // of its, both unpacked on install: a smaller APK to pass around for a little more on the phone.
     packaging {
         jniLibs.useLegacyPackaging = true
         dex.useLegacyPackaging = true
+        resources.excludes += setOf(
+            "/gcj-area.json",
+            "META-INF/**/LICENSE*",
+            "META-INF/LICENSE*",
+            "META-INF/NOTICE*",
+            "META-INF/*.version",
+            "DebugProbesKt.bin",
+            "/kotlin/**",
+            "**/*.kotlin_builtins",
+            "/*.properties",
+        )
     }
 
     // Lint's release check adds about ten seconds to every release build; CI's weekly run lints the
@@ -116,10 +130,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    // The cities the map's fog of war lights, the site's own file (scripts/generate-city-boundaries.mjs).
-    sourceSets["main"].assets.srcDir(rootProject.file("../web/src/data/boundaries"))
-    // The metro networks a ride is drawn along, the API's own file (scripts/generate-metro-lines.mjs).
-    sourceSets["main"].resources.srcDir(rootProject.file("../api/src/metro"))
+    // Packed binary geography and rate tables built by the root project (`cities.bin`,
+    // `gcj-area.bin`, `metro-lines.bin`, `ledger-rates.bin`).
+    sourceSets["main"].resources.directories.add(
+        rootProject.layout.buildDirectory.dir("generated/packedResources").get().asFile.absolutePath,
+    )
 
     buildFeatures {
         aidl = true
@@ -129,12 +144,15 @@ android {
     }
 }
 
+tasks.matching { "JavaRes" in it.name }.configureEach {
+    dependsOn(rootProject.tasks.named("packSharedResources"))
+}
+
 dependencies {
     implementation(project(":shared"))
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
     implementation(libs.play.services.location)
-    implementation(libs.health.connect)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -151,15 +169,10 @@ dependencies {
     runtimeOnly(libs.maplibre.compose.runtime.opengl.android)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.datasource.okhttp)
-    implementation(libs.media3.ui.compose)
-    implementation(libs.media3.session)
     // A picked photo's original read in tiles as it is zoomed, through Coil.
     implementation(libs.telephoto.zoomable.image.coil3)
     implementation(libs.capsule)
-    implementation(libs.glance.appwidget)
-    implementation(libs.work.runtime)
     implementation(libs.exifinterface)
-    implementation(libs.gson)
     implementation(libs.zip4j)
     implementation(libs.sqlite.framework)
     debugImplementation(libs.androidx.compose.ui.tooling)

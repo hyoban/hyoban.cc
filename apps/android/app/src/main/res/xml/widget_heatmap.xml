@@ -5,7 +5,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_heatmap_description"
     android:previewLayout="@layout/widget_preview_heatmap"
-    android:initialLayout="@layout/glance_default_loading_layout"
+    android:initialLayout="@layout/widget_empty"
     android:configure="cc.hyoban.moments.widget.HeatmapSettingsActivity"
     android:widgetFeatures="reconfigurable|configuration_optional"
     android:minWidth="110dp"

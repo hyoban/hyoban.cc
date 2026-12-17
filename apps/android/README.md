@@ -26,7 +26,8 @@ Gradle project builds the Mac app (`:desktop`).
 ## Publishing
 
 发布更改 (the card at the top of 我) lists every waiting change with a field-by-field diff and
-lets each be taken back. 全部发布 runs as WorkManager work in a foreground service: it uploads
+lets each be taken back. 全部发布 runs in a foreground service (with a `JobScheduler` retry when
+network drops): it uploads
 new originals with their location blanked (`data/media/Location`; the phone's own file is
 untouched), then sends everything else as one `POST /v2/changes`, which the API applies whole
 or not at all. A bill the API kept less of than was sent (an older API dropping an unknown
@@ -114,7 +115,7 @@ Pages each have a `moments://` link; see `routeOf` in `ui/MomentsApp.kt`.
   app's composer and never posts. 准备图文 is the fallback for any app. The opt-in
   分享与记账助手 accessibility service fills Telegram, Threads and Instagram composers and
   stops before sending; each is an `AssistAdapter` in `share/` with page fixtures.
-- **Widgets** (Glance): 那年今天, 旅程 and 热力图. 那年今天 and 旅程 show only what the
+- **Widgets** (`RemoteViews`): 那年今天, 旅程 and 热力图. 那年今天 and 旅程 show only what the
   public sees, one a day at random, none again until all have been shown; on a day an earlier
   year has Moments, 那年今天 shows one of those half the time.
 - **Updates.** 更新 reads this repository's GitHub `releases.atom` (not the API, whose
@@ -402,7 +403,7 @@ window.
 - `publish`, `backup`, `update`: publishing, WebDAV backup, self-update.
 - `ledger`, `footprints`, `steps`, `share`, `accessibility`, `sidekey`, `camera`, `nas`: the features
   above.
-- `widget`: Glance widgets.
+- `widget`: home-screen widgets.
 - `ui`: Compose screens; `ui/design` and `ui/theme` are the design system.
 
 ## Thanks

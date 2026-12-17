@@ -95,7 +95,7 @@ class LedgerStore(private val context: Context) : SQLiteOpenHelper(
     }
 
     private fun bundledRates(): Map<String, Map<LocalDate, Double>> =
-        runCatching { context.assets.open("ledger-rates.json").bufferedReader().use { Rates.parseSeries(it.readText()) } }.getOrDefault(emptyMap())
+        runCatching { Rates.readBundled() }.getOrDefault(emptyMap())
 
     /** Every book shown, as the app starts each time; one chosen lasts until it closes. */
     @Volatile private var allBooks = true

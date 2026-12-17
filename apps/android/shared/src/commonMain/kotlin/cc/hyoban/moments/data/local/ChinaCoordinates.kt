@@ -1,11 +1,6 @@
 package cc.hyoban.moments.data.local
 
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.double
+import cc.hyoban.moments.core.VarintReader
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -85,25 +80,37 @@ private object GcjArea {
     private class Polygon(val rings: List<DoubleArray>, val west: Double, val south: Double, val east: Double, val north: Double)
 
     private val polygons: List<Polygon> by lazy {
-        val text = GcjArea::class.java.getResourceAsStream("/gcj-area.json")?.use { it.reader().readText() }
-            ?: error("gcj-area.json is missing from the app's resources")
-        val geometry = Json.parseToJsonElement(text).jsonObject
-        val coordinates = geometry.getValue("coordinates").jsonArray
-        val polygons = if (geometry.getValue("type").jsonPrimitive.content == "Polygon") listOf(coordinates) else coordinates.map { it.jsonArray }
-        polygons.map { polygon ->
-            val rings = polygon.map { ring ->
-                val points = (ring as JsonArray)
-                DoubleArray(points.size * 2).also { flat ->
-                    points.forEachIndexed { index, point ->
-                        flat[index * 2] = point.jsonArray[0].jsonPrimitive.double
-                        flat[index * 2 + 1] = point.jsonArray[1].jsonPrimitive.double
+        val bytes = GcjArea::class.java.getResourceAsStream("/gcj-area.bin")?.use { it.readBytes() }
+            ?: error("gcj-area.bin is missing from the app's resources")
+        val input = VarintReader(bytes)
+        var px = 0
+        var py = 0
+        List(input.uvar()) {
+            val rings = List(input.uvar()) {
+                val count = input.uvar()
+                DoubleArray(count * 2).also { flat ->
+                    for (i in 0 until count) {
+                        px += input.svar()
+                        py += input.svar()
+                        flat[i * 2] = px / 10_000.0
+                        flat[i * 2 + 1] = py / 10_000.0
                     }
                 }
             }
             val outer = rings.first()
-            val longitudes = outer.indices.step(2).map { outer[it] }
-            val latitudes = outer.indices.step(2).map { outer[it + 1] }
-            Polygon(rings, longitudes.min(), latitudes.min(), longitudes.max(), latitudes.max())
+            var west = Double.POSITIVE_INFINITY
+            var south = Double.POSITIVE_INFINITY
+            var east = Double.NEGATIVE_INFINITY
+            var north = Double.NEGATIVE_INFINITY
+            for (i in outer.indices step 2) {
+                val x = outer[i]
+                val y = outer[i + 1]
+                if (x < west) west = x
+                if (x > east) east = x
+                if (y < south) south = y
+                if (y > north) north = y
+            }
+            Polygon(rings, west, south, east, north)
         }
     }
 

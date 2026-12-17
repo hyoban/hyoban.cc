@@ -2,7 +2,11 @@ package cc.hyoban.moments
 
 import cc.hyoban.moments.ui.map.FogOfWar
 import cc.hyoban.moments.ui.map.buildFogOfWar
+import cc.hyoban.moments.ui.map.bundledFogGeoJsonBytes
+import cc.hyoban.moments.ui.map.parseAttributionHtml
 import cc.hyoban.moments.ui.map.parseFogRegions
+import cc.hyoban.moments.ui.map.readBundledFogRegions
+import androidx.compose.ui.text.LinkAnnotation
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -62,5 +66,30 @@ class FogOfWarTest {
         val fog = buildFogOfWar(parseFogRegions(file.readText()), listOf(118.7969 to 32.0603))
         assertEquals(listOf("320100"), fog.lit)
         assertTrue(parseFogRegions(file.readText()).any { it.fogged })
+
+        val packed = readBundledFogRegions()
+        val original = parseFogRegions(file.readText())
+        assertEquals(original.map { it.id }, packed.map { it.id })
+        assertEquals(listOf("320100"), buildFogOfWar(packed, listOf(118.7969 to 32.0603)).lit)
+        val reconstructed = parseFogRegions(bundledFogGeoJsonBytes().decodeToString())
+        assertEquals(original.size, reconstructed.size)
+        assertEquals(listOf("320100"), buildFogOfWar(reconstructed, listOf(118.7969 to 32.0603)).lit)
+    }
+
+    @Test
+    fun `attribution links keep labels entities and urls`() {
+        val parsed = parseAttributionHtml(
+            """<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">&copy; OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>""",
+        )
+        assertEquals("OpenFreeMap © OpenMapTiles Data from OpenStreetMap", parsed.text)
+        val urls = parsed.getLinkAnnotations(0, parsed.length).map { (it.item as LinkAnnotation.Url).url }
+        assertEquals(
+            listOf(
+                "https://openfreemap.org",
+                "https://www.openmaptiles.org/",
+                "https://www.openstreetmap.org/copyright",
+            ),
+            urls,
+        )
     }
 }

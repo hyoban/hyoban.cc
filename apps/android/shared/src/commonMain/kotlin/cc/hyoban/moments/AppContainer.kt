@@ -28,7 +28,6 @@ import cc.hyoban.moments.data.store.shown
 import cc.hyoban.moments.data.trips.TripRoutes
 import cc.hyoban.moments.ui.format.failureReason
 import java.io.File
-import java.io.Reader
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -86,8 +85,9 @@ import cc.hyoban.moments.plugins.Service
 import cc.hyoban.moments.ui.feed.readTimelineTracks
 import cc.hyoban.moments.ui.map.AtlasPreparedStore
 import cc.hyoban.moments.ui.map.FogRegion
+import cc.hyoban.moments.ui.map.ensureMapRuntimeConfigured
 import cc.hyoban.moments.ui.map.mapStops
-import cc.hyoban.moments.ui.map.parseFogRegions
+import cc.hyoban.moments.ui.map.readBundledFogRegions
 import cc.hyoban.moments.ui.trips.PlanChats
 import cc.hyoban.moments.ui.viewer.MediaDetails
 import java.io.InputStream
@@ -152,12 +152,9 @@ abstract class AppContainer(
 
     private var cities: List<FogRegion>? = null
 
-    /** The fog's cities as the device keeps them, to read once. */
-    protected abstract fun openCities(): Reader
-
     /** The fog's cities, read the first time they're asked for and kept: the map's fog, and where the homes set by hand are. */
     suspend fun cityRegions(): List<FogRegion> = cities ?: withContext(Dispatchers.Default) {
-        openCities().use { parseFogRegions(it) }
+        readBundledFogRegions()
     }.also { cities = it }
 
     // Each its own: `copy.db` the copy of what the API serves, row for row as D1 keeps it,
@@ -171,6 +168,7 @@ abstract class AppContainer(
     val planChats by lazy { PlanChats(File(private, PLAN_CHATS_FILE), scope) }
 
     init {
+        ensureMapRuntimeConfigured()
         // The routers' answers, kept past a restart so a way is asked once; worked out again, so not backed up.
         TravelCache.open(File(private, TRAVEL_CACHE_FILE))
     }

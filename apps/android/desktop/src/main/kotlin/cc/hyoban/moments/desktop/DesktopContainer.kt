@@ -7,7 +7,6 @@ import cc.hyoban.moments.Settings
 import cc.hyoban.moments.data.store.Outside
 import cc.hyoban.moments.data.store.OutsideChanges
 import java.io.File
-import java.io.Reader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -55,9 +54,6 @@ class DesktopContainer(val root: File) : AppContainer(
         // The backup read again each time the app opens, as the phone backs up once a day.
         scope.launch { phoneBackup.refresh() }
     }
-
-    override fun openCities(): Reader =
-        checkNotNull(DesktopContainer::class.java.getResourceAsStream("/cities.json")) { "The cities are missing from the app" }.bufferedReader()
 
     // A computer's app stays open while it publishes, so the work is a coroutine of the app's own.
     override fun enqueuePublish() {

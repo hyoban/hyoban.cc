@@ -1,5 +1,6 @@
 package cc.hyoban.moments
 
+import cc.hyoban.moments.data.occasions.ChineseLunar
 import cc.hyoban.moments.data.occasions.Count
 import cc.hyoban.moments.data.occasions.Lunar
 import cc.hyoban.moments.data.occasions.LunarDay
@@ -73,6 +74,16 @@ class OccasionsTest {
         assertNull(part["firstLabel"])
         assertNull(edited["visibility"])
         assertEquals(car["published"], edited["published"])
-        assertEquals("\"2026-11-02T00:00:00Z\"", edited["updatedAt"].toString())
+        assertEquals("\"2026-11-02T00:00Z\"".replace(":00Z", ":00:00Z"), edited["updatedAt"].toString())
+    }
+
+    @Test
+    fun `ChineseLunar matches China's published calendar across leap months and 2027 Spring Festival`() {
+        assertEquals(LunarDay(1, 1, false), ChineseLunar.of(LocalDate.of(2027, 2, 6)))
+        assertEquals(LunarDay(12, 29, false), ChineseLunar.of(LocalDate.of(2027, 2, 5)))
+        assertEquals(LunarDay(6, 1, true), ChineseLunar.of(LocalDate.of(2025, 7, 25)))
+        assertEquals(LunarDay(2, 15, true), ChineseLunar.of(LocalDate.of(2023, 4, 5)))
+        assertEquals(LunarDay(11, 11, false), ChineseLunar.of(LocalDate.of(1901, 1, 1)))
+        assertEquals(LunarDay(12, 1, false), ChineseLunar.of(LocalDate.of(2100, 12, 31)))
     }
 }

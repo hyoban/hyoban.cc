@@ -4,7 +4,11 @@ import java.io.File
 import java.io.StringWriter
 import java.time.Instant
 import javax.xml.parsers.DocumentBuilderFactory
-import com.google.gson.JsonParser
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -111,8 +115,8 @@ class TrackRefinerTest {
     @Test fun replayPrivateRecordingWhenProvided() {
         val directory = System.getenv("FOOTPRINT_REPLAY")?.let(::File)
         assumeTrue("Optional private recording stays outside the repository", directory != null)
-        val fixes = File(directory, "diagnostics.jsonl").readLines().map { JsonParser.parseString(it).asJsonObject }
-            .filter { it["event"].asString == "fix" }.associateBy { it["fix_time_ms"].asLong }
+        val fixes = File(directory, "diagnostics.jsonl").readLines().map { Json.parseToJsonElement(it).jsonObject }
+            .filter { it["event"]?.jsonPrimitive?.content == "fix" }.associateBy { it.getValue("fix_time_ms").jsonPrimitive.long }
         val xml = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File(directory, "footprints-2026-10-26.gpx"))
         val segments = xml.getElementsByTagName("trkseg")
         val points = buildList {
@@ -124,8 +128,8 @@ class TrackRefinerTest {
                     if (time < Instant.parse("2026-10-26T11:30:00Z").toEpochMilli()) continue
                     val fix = fixes[time]
                     add(TrackPoint(time, node.getAttribute("lat").toDouble(), node.getAttribute("lon").toDouble(),
-                        fix?.get("accuracy_m")?.asDouble ?: 100.0, segment = index.toString(),
-                        speed = fix?.get("speed_mps")?.asDouble, speedAccuracy = fix?.get("speed_accuracy_mps")?.asDouble))
+                        fix?.get("accuracy_m")?.jsonPrimitive?.doubleOrNull ?: 100.0, segment = index.toString(),
+                        speed = fix?.get("speed_mps")?.jsonPrimitive?.doubleOrNull, speedAccuracy = fix?.get("speed_accuracy_mps")?.jsonPrimitive?.doubleOrNull))
                 }
             }
         }

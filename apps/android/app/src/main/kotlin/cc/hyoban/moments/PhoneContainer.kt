@@ -22,7 +22,6 @@ import cc.hyoban.moments.publish.PublishWorker
 import cc.hyoban.moments.ui.viewer.MotionCache
 import cc.hyoban.moments.widget.Widgets
 import java.io.File
-import java.io.Reader
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,7 +43,6 @@ import cc.hyoban.moments.footprints.BillPlaces
 import cc.hyoban.moments.footprints.ConnectionRulesStore
 import cc.hyoban.moments.footprints.FootprintDiagnostics
 import cc.hyoban.moments.ledger.TxnKind
-import cc.hyoban.moments.ui.map.FOG_REGIONS_ASSET
 import cc.hyoban.moments.ui.picker.GalleryLocations
 import cc.hyoban.moments.update.Updates
 import java.io.InputStream
@@ -73,8 +71,6 @@ class PhoneContainer private constructor(
         // The public bills publish beside the Moments from the ledger the ledger's plugin gives.
         outside.ledger = { ledger }
     }
-
-    override fun openCities(): Reader = appContext.assets.open(FOG_REGIONS_ASSET).bufferedReader()
 
     /** Completes once the first timeline frame is released (or immediately for non-timeline launches). */
     private val firstFrame = CompletableDeferred<Unit>()

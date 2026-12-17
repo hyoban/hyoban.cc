@@ -1,8 +1,9 @@
 package cc.hyoban.moments.widget
 
-import cc.hyoban.moments.container
-import cc.hyoban.moments.res.*
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -10,27 +11,27 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Bundle
+import android.util.SizeF
+import android.view.View
+import android.widget.RemoteViews
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
-import androidx.glance.currentState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -38,112 +39,145 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.glance.ColorFilter
-import androidx.glance.GlanceId
-import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
-import androidx.glance.Image
-import androidx.glance.ImageProvider
-import androidx.glance.LocalContext
-import androidx.glance.LocalSize
-import androidx.glance.action.clickable
-import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.appWidgetBackground
-import androidx.glance.appwidget.cornerRadius
-import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.state.getAppWidgetState
-import androidx.glance.appwidget.state.updateAppWidgetState
-import androidx.glance.background
-import androidx.glance.layout.Alignment
-import androidx.glance.layout.Box
-import androidx.glance.layout.Column
-import androidx.glance.layout.ContentScale
-import androidx.glance.layout.Row
-import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.fillMaxWidth
-import androidx.glance.layout.padding
-import androidx.glance.layout.width
-import androidx.glance.layout.size
-import androidx.glance.action.Action
-import androidx.glance.appwidget.action.actionStartActivity
+import androidx.core.content.edit
 import androidx.core.net.toUri
-import cc.hyoban.moments.ui.DEEP_LINK_SCHEME
-import androidx.glance.state.PreferencesGlanceStateDefinition
-import androidx.glance.text.Text
 import cc.hyoban.moments.R
+import cc.hyoban.moments.container
+import cc.hyoban.moments.res.*
+import cc.hyoban.moments.ui.DEEP_LINK_SCHEME
+import cc.hyoban.moments.ui.components.AppColors
 import cc.hyoban.moments.ui.components.LocalTopClearance
 import cc.hyoban.moments.ui.components.SubPage
 import cc.hyoban.moments.ui.design.AppIcons
 import cc.hyoban.moments.ui.design.Icon
-import cc.hyoban.moments.ui.design.Text as AppText
 import cc.hyoban.moments.ui.design.SegmentedListItem
+import cc.hyoban.moments.ui.design.Text as AppText
 import cc.hyoban.moments.ui.settings.SegmentedGroup
 import cc.hyoban.moments.ui.settings.segmentColors
-import cc.hyoban.moments.ui.components.AppColors
 import cc.hyoban.moments.ui.theme.MomentsTheme
 import cc.hyoban.moments.ui.theme.Space
 import cc.hyoban.moments.ui.theme.tokens
+import java.io.File
 import java.time.LocalDate
-import kotlinx.coroutines.flow.first
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
-import androidx.compose.runtime.LaunchedEffect
+import org.jetbrains.compose.resources.stringResource
 
 // The heatmap widget: a square a day, as deep as that day's Moments, spending or footprints,
 // the weeks across as wide as the widget is, a year by months when it is large and a row of
 // days when it is a strip. The squares are drawn as masks the theme's colours tint, so they
 // turn light or dark with the system as the words do.
 
-/** Days counted by what each widget shows, the chosen [HeatSource] kept in the widget's own state. */
-class HeatmapWidget : GlanceAppWidget() {
-    // Laid out at the size it is, as many weeks as fit, rather than at the nearest of a few.
-    override val sizeMode = SizeMode.Exact
-    override val stateDefinition = PreferencesGlanceStateDefinition
-    // The picker shows the widget at the size it is added at, four cells by two.
-    override val previewSizeMode = SizeMode.Responsive(setOf(WIDE))
-
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val first = HeatSource.of(getAppWidgetState<Preferences>(context, id)[SOURCE])
-        val today = LocalDate.now()
-        // Read only as far back as the widget's sizes reach, the footprints being the slow ones.
-        val sizes = runCatching { GlanceAppWidgetManager(context).getAppWidgetSizes(id) }.getOrNull().orEmpty().ifEmpty { listOf(DpSize(220.dp, 220.dp)) }
-        val from = sizes.minOf { layoutFor(it, today).grid.start }
-        val firstDays = heatDays(context, first, from, today)
-        val choose = chooseSource(context, GlanceAppWidgetManager(context).getAppWidgetId(id))
-        provideContent {
-            // A source chosen while the widget is drawn arrives as its state changing, not a new
-            // provideGlance: its days are read then, the widget keeping the last ones until they are.
-            val chosen = HeatSource.of(currentState(SOURCE))
-            // The Moments, which demo mode narrows, are counted again as they change.
-            val moments by context.applicationContext.container.shownMoments.collectAsState()
-            val shown by produceState(first to firstDays, chosen, moments) {
-                if (value.first != chosen || chosen == MomentsHeat) value = chosen to heatDays(context, chosen, from, today)
+class HeatmapWidgetReceiver : AppWidgetProvider() {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        val pending = goAsync()
+        val app = context.applicationContext
+        app.container.scope.launch {
+            try {
+                for (id in appWidgetIds) updateHeatmapWidget(app, appWidgetManager, id)
+            } finally {
+                pending.finish()
             }
-            WidgetTheme(context) { HeatCard(shown.first, shown.second, today, choose = choose) }
         }
     }
 
-    override suspend fun providePreview(context: Context, widgetCategory: Int) {
-        val today = LocalDate.now()
-        val days = heatDays(context, MomentsHeat, layoutFor(WIDE, today).grid.start, today)
-        provideContent { WidgetTheme(context) { HeatCard(MomentsHeat, days, today) } }
+    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
+        val pending = goAsync()
+        val app = context.applicationContext
+        app.container.scope.launch {
+            try {
+                updateHeatmapWidget(app, appWidgetManager, appWidgetId)
+            } finally {
+                pending.finish()
+            }
+        }
     }
 
-    companion object {
-        val SOURCE = stringPreferencesKey("source")
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        heatmapPrefs(context).edit {
+            for (id in appWidgetIds) {
+                remove("source.$id")
+                File(context.filesDir, "datastore/appWidget-$id.preferences_pb").delete()
+            }
+        }
     }
 }
 
-class HeatmapWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = HeatmapWidget()
+private fun heatmapPrefs(context: Context) = context.getSharedPreferences("widget-heatmap", Context.MODE_PRIVATE)
+
+private fun readHeatmapSource(context: Context, widgetId: Int): HeatSource {
+    val prefs = heatmapPrefs(context)
+    val stored = prefs.getString("source.$widgetId", null)
+    if (stored != null) return HeatSource.of(stored)
+    // Preserve any source chosen before Glance's PreferencesDataStore was retired.
+    val legacyFile = File(context.filesDir, "datastore/appWidget-$widgetId.preferences_pb")
+    if (legacyFile.isFile) {
+        val raw = runCatching { legacyFile.readBytes().decodeToString() }.getOrNull().orEmpty()
+        val migrated = HeatSource.all.firstOrNull { it.key != MomentsHeat.key && raw.contains(it.key) }
+            ?: HeatSource.all.firstOrNull { raw.contains(it.key) }
+        if (migrated != null) {
+            prefs.edit { putString("source.$widgetId", migrated.key) }
+            runCatching { legacyFile.delete() }
+            return migrated
+        }
+    }
+    return MomentsHeat
+}
+
+private fun writeHeatmapSource(context: Context, widgetId: Int, source: HeatSource) {
+    heatmapPrefs(context).edit { putString("source.$widgetId", source.key) }
+}
+
+internal suspend fun updateAllHeatmaps(context: Context, manager: AppWidgetManager) {
+    val ids = manager.getAppWidgetIds(ComponentName(context, HeatmapWidgetReceiver::class.java))
+    for (id in ids) updateHeatmapWidget(context, manager, id)
+}
+
+internal suspend fun updateHeatmapWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
+    val source = readHeatmapSource(context, widgetId)
+    val today = LocalDate.now()
+    val sizes = widgetSizesOf(manager.getAppWidgetOptions(widgetId))
+    // Read only as far back as the widget's sizes reach, the footprints being the slow ones.
+    val from = sizes.minOf { layoutFor(it, today).grid.start }
+    val days = heatDays(context, source, from, today)
+    val choose = chooseSourceIntent(context, widgetId)
+    val viewsBySize = sizes.associate { size ->
+        SizeF(size.width.value, size.height.value) to buildHeatCardViews(context, size, source, days, today, choose)
+    }
+    val views = if (viewsBySize.size == 1) viewsBySize.values.single() else RemoteViews(viewsBySize)
+    manager.updateAppWidget(widgetId, views)
+}
+
+internal suspend fun buildHeatmapPreview(context: Context): RemoteViews {
+    val today = LocalDate.now()
+    val days = heatDays(context, MomentsHeat, layoutFor(WIDE, today).grid.start, today)
+    return buildHeatCardViews(context, WIDE, MomentsHeat, days, today, choose = null)
+}
+
+private fun widgetSizesOf(options: Bundle?): List<DpSize> {
+    if (options != null) {
+        val reported: List<SizeF>? =
+            options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java)
+        val valid = reported.orEmpty()
+            .filter { it.width > 0f && it.height > 0f }
+            .map { DpSize(it.width.dp, it.height.dp) }
+            .distinct()
+        if (valid.isNotEmpty()) return valid
+        val minW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+        val minH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+        val maxW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)
+        val maxH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+        val pair = listOf(DpSize(minW.dp, maxH.dp), DpSize(maxW.dp, minH.dp))
+            .filter { it.width.value > 0f && it.height.value > 0f }
+            .distinct()
+        if (pair.isNotEmpty()) return pair
+    }
+    return listOf(DpSize(220.dp, 220.dp))
 }
 
 /** What each day from [from] through [to] had of [source]. */
-private suspend fun heatDays(context: Context, source: HeatSource, from: LocalDate, to: LocalDate): Map<LocalDate, Double> = source.days(context, from, to)
+private suspend fun heatDays(context: Context, source: HeatSource, from: LocalDate, to: LocalDate): Map<LocalDate, Double> =
+    source.days(context, from, to)
 
 /** The Moments the public sees that happened, plans aside, each day's count. */
 object MomentsHeat : HeatSource {
@@ -164,7 +198,6 @@ object MomentsHeat : HeatSource {
             .groupingBy { it }.eachCount()
             .mapValues { it.value.toDouble() }
 }
-
 
 /** Where the widget puts its squares at [size]: a row of days, the weeks, or a year by months. */
 private data class HeatLayout(val shape: Shape, val grid: HeatGrid, val padding: Dp, val gridWidth: Dp, val gridHeight: Dp) {
@@ -195,10 +228,15 @@ private fun layoutFor(size: DpSize, today: LocalDate): HeatLayout {
     }
 }
 
-@Composable
-private fun HeatCard(source: HeatSource, days: Map<LocalDate, Double>, today: LocalDate, choose: Action? = null) {
-    val context = LocalContext.current
-    val layout = layoutFor(LocalSize.current, today)
+private fun buildHeatCardViews(
+    context: Context,
+    size: DpSize,
+    source: HeatSource,
+    days: Map<LocalDate, Double>,
+    today: LocalDate,
+    choose: PendingIntent?,
+): RemoteViews {
+    val layout = layoutFor(size, today)
     val grid = layout.grid
     val shown = grid.cells.associate { it.date to (days[it.date] ?: 0.0) }
     val level = heatLevels(shown.values)
@@ -210,67 +248,50 @@ private fun HeatCard(source: HeatSource, days: Map<LocalDate, Double>, today: Lo
     }
     val amount = source.amount(shown.values)
     val summary = textOf(Res.string.widget_heatmap_summary, range, amount)
+    val density = context.resources.displayMetrics.density
+    val padPx = (layout.padding.value * density).roundToInt()
 
-    val base = GlanceModifier.fillMaxSize().appWidgetBackground().cornerRadius(android.R.dimen.system_app_widget_background_radius)
-        .background(GlanceTheme.colors.surface).clickable(open(source.link))
-    if (layout.shape == HeatLayout.Shape.STRIP) {
-        Row(base.padding(horizontal = layout.padding), verticalAlignment = Alignment.CenterVertically) {
-            Column(GlanceModifier.width(STRIP_WORDS)) {
-                Name(name, choose)
-                Text(summary, style = WidgetType.LabelMedium.style(GlanceTheme.colors.onSurfaceVariant), maxLines = 2)
-            }
-            Box(GlanceModifier.defaultWeight().padding(start = Space.l)) { Squares(pictures) }
+    val layoutRes = if (layout.shape == HeatLayout.Shape.STRIP) R.layout.widget_heatmap_strip else R.layout.widget_heatmap_card
+    return RemoteViews(context.packageName, layoutRes).apply {
+        if (layout.shape == HeatLayout.Shape.STRIP) {
+            setViewPadding(android.R.id.background, padPx, 0, padPx, 0)
+        } else {
+            setViewPadding(android.R.id.background, padPx, padPx, padPx, padPx)
+            val topPx = ((if (layout.shape == HeatLayout.Shape.YEAR) Space.m else Space.s).value * density).roundToInt()
+            setViewPadding(R.id.widget_heat_grid, 0, topPx, 0, 0)
         }
-    } else {
-        Column(base.padding(layout.padding)) {
-            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(GlanceModifier.defaultWeight()) { Name(name, choose) }
-                Text(summary, style = WidgetType.LabelMedium.style(GlanceTheme.colors.onSurfaceVariant), maxLines = 1)
-            }
-            Box(
-                GlanceModifier.fillMaxWidth().defaultWeight().padding(top = if (layout.shape == HeatLayout.Shape.YEAR) Space.m else Space.s),
-                contentAlignment = Alignment.Center,
-            ) { Squares(pictures) }
-        }
-    }
-}
-
-/**
- * What the widget shows, a caret after it: tapped, the page that chooses what it shows, as
- * not every launcher sets a widget up again from its long press.
- */
-@Composable
-private fun Name(name: String, choose: Action?) {
-    val ink = GlanceTheme.colors.onSurface
-    Row(if (choose != null) GlanceModifier.clickable(choose) else GlanceModifier, verticalAlignment = Alignment.CenterVertically) {
-        Text(name, style = WidgetType.LabelLarge.style(ink), maxLines = 1)
+        setTextViewText(R.id.widget_heat_name, name)
+        setTextViewText(R.id.widget_heat_summary, summary)
         if (choose != null) {
-            Image(ImageProvider(R.drawable.widget_caret_down), null, GlanceModifier.size(16.dp), colorFilter = ColorFilter.tint(ink))
+            setViewVisibility(R.id.widget_heat_caret, View.VISIBLE)
+            setOnClickPendingIntent(R.id.widget_heat_name_row, choose)
+        } else {
+            setViewVisibility(R.id.widget_heat_caret, View.GONE)
         }
+        setImageViewBitmap(R.id.widget_heat_empty, pictures.empty)
+        setImageViewBitmap(R.id.widget_heat_filled, pictures.filled)
+        if (pictures.labels != null) {
+            setViewVisibility(R.id.widget_heat_labels, View.VISIBLE)
+            setImageViewBitmap(R.id.widget_heat_labels, pictures.labels)
+        } else {
+            setViewVisibility(R.id.widget_heat_labels, View.GONE)
+        }
+        setOnClickPendingIntent(android.R.id.background, openIntent(context, source.link))
     }
 }
 
 /** Opens the page that chooses what widget [widgetId] shows, each widget's its own. */
-private fun chooseSource(context: Context, widgetId: Int): Action = actionStartActivity(
-    Intent(context, HeatmapSettingsActivity::class.java)
-        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
-        // Told apart by its data, so each widget's tap carries its own id.
-        .setData("$DEEP_LINK_SCHEME://heatmap-widget/$widgetId".toUri())
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
-)
-
-/** The empty days in the fill, the others in the accent as deep as each is, and the months' numbers in the secondary ink. */
-@Composable
-private fun Squares(pictures: HeatPictures) {
-    Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        // The words beside them say what they show, so a screen reader hears that alone.
-        Image(ImageProvider(pictures.empty), null, GlanceModifier.fillMaxSize(), ContentScale.Fit, ColorFilter.tint(GlanceTheme.colors.surfaceVariant))
-        Image(ImageProvider(pictures.filled), null, GlanceModifier.fillMaxSize(), ContentScale.Fit, ColorFilter.tint(GlanceTheme.colors.primary))
-        pictures.labels?.let {
-            Image(ImageProvider(it), null, GlanceModifier.fillMaxSize(), ContentScale.Fit, ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant))
-        }
-    }
-}
+private fun chooseSourceIntent(context: Context, widgetId: Int): PendingIntent =
+    PendingIntent.getActivity(
+        context,
+        widgetId,
+        Intent(context, HeatmapSettingsActivity::class.java)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+            // Told apart by its data, so each widget's tap carries its own id.
+            .setData("$DEEP_LINK_SCHEME://heatmap-widget/$widgetId".toUri())
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
 
 private class HeatPictures(val empty: Bitmap, val filled: Bitmap, val labels: Bitmap?)
 
@@ -345,20 +366,16 @@ class HeatmapSettingsActivity : ComponentActivity() {
         // Closed without choosing, a widget being added is added all the same, showing Moments.
         setResult(RESULT_OK, result)
         if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return finish()
-        val manager = GlanceAppWidgetManager(this)
-        val glanceId = runCatching { manager.getGlanceIdBy(widgetId) }.getOrNull() ?: return finish()
+        val initial = readHeatmapSource(this, widgetId)
         setContent {
             MomentsTheme {
-                var chosen by remember { mutableStateOf<HeatSource?>(null) }
-                LaunchedEffect(Unit) {
-                    chosen = HeatSource.of(getAppWidgetState(this@HeatmapSettingsActivity, PreferencesGlanceStateDefinition, glanceId)[HeatmapWidget.SOURCE])
-                }
+                var chosen by remember { mutableStateOf<HeatSource?>(initial) }
                 val scope = rememberCoroutineScope()
                 HeatmapSettings(chosen, onBack = ::finish) { source ->
                     chosen = source
+                    writeHeatmapSource(this@HeatmapSettingsActivity, widgetId, source)
                     scope.launch {
-                        updateAppWidgetState(this@HeatmapSettingsActivity, glanceId) { it[HeatmapWidget.SOURCE] = source.key }
-                        HeatmapWidget().update(this@HeatmapSettingsActivity, glanceId)
+                        updateHeatmapWidget(this@HeatmapSettingsActivity, AppWidgetManager.getInstance(this@HeatmapSettingsActivity), widgetId)
                         finish()
                     }
                 }
@@ -375,7 +392,7 @@ private fun HeatmapSettings(chosen: HeatSource?, onBack: () -> Unit, onChoose: (
         Modifier.background(AppColors.page),
         close = true,
     ) {
-        androidx.compose.foundation.layout.Column(
+        Column(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())

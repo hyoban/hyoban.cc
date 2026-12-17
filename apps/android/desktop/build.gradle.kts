@@ -18,12 +18,9 @@ kotlin {
     jvmToolchain(25)
 }
 
-// The cities the map's fog of war lights, the site's own file, as the phone takes it into its assets.
-sourceSets["main"].resources.srcDir(rootProject.file("../web/src/data/boundaries"))
-// Where China's shifted coordinates apply, the file the phone carries in its own resources.
-sourceSets["main"].resources.srcDir(rootProject.file("app/src/main/resources"))
-// The metro networks a ride is drawn along, the API's own file, as the phone takes it.
-sourceSets["main"].resources.srcDir(rootProject.file("../api/src/metro"))
+// Packed binary geography and rate tables built by :shared (`cities.bin`, `gcj-area.bin`,
+// `metro-lines.bin`, `ledger-rates.bin`).
+sourceSets["main"].resources.srcDir(rootProject.tasks.named("packSharedResources"))
 
 // MapLibre Compose brings every desktop backend and Compose's Material; the Mac draws its maps with
 // Metal and the app has no Material, so these stay out of what is packaged.

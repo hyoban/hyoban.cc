@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit
 import cc.hyoban.moments.core.SharedPrefs
 
 // Backing the phone's databases up to a WebDAV directory of the owner's: once a day while
-// 每天自动备份 is turned on (it starts off), or when 立即备份 is tapped, as WorkManager's work. Only the newest
+// 每天自动备份 is turned on (it starts off), or when 立即备份 is tapped, as a scheduled job. Only the newest
 // backups are kept there. 从备份恢复 fetches one back and starts the app again to put it in place.
 
 /** Why the last backup didn't get there, said on the page in the owner's words. */

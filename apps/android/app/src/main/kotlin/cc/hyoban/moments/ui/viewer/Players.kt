@@ -36,7 +36,6 @@ import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.mp4.Mp4Extractor
 import androidx.media3.extractor.text.SubtitleParser
-import androidx.media3.ui.compose.state.rememberPresentationState
 import cc.hyoban.moments.data.Http
 import java.io.File
 
@@ -157,11 +156,20 @@ fun rememberCachedPlayer(
  * It fades by its own alpha, which the hole it cuts in the window takes too, so at none the still
  * shows; it stays visible all the same, as a hidden one has no surface and never gets a first frame.
  */
-@OptIn(UnstableApi::class)
 @Composable
 fun MediaSurface(player: Player?, modifier: Modifier = Modifier, shown: Boolean = true) {
-    val presentation = rememberPresentationState(player)
-    val visible = shown && !presentation.coverSurface
+    var firstFrameRendered by remember(player) { mutableStateOf(false) }
+    DisposableEffect(player) {
+        if (player == null) return@DisposableEffect onDispose {}
+        val listener = object : Player.Listener {
+            override fun onRenderedFirstFrame() {
+                firstFrameRendered = true
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+    val visible = shown && firstFrameRendered
     val alpha by animateFloatAsState(if (visible) 1f else 0f, if (visible) AppTheme.motionScheme.fastEffectsSpec() else AppTheme.motionScheme.defaultEffectsSpec(), label = "surface")
     val context = LocalContext.current
     val surface = remember(context) { SurfaceView(context) }

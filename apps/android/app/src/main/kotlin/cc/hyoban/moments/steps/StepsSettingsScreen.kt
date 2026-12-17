@@ -1,6 +1,7 @@
 package cc.hyoban.moments.steps
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.hyoban.moments.PhoneContainer
@@ -44,7 +44,7 @@ fun StepsSettingsScreen(container: PhoneContainer, onBack: () -> Unit) {
     val state by health.state.collectAsStateWithLifecycle()
     val days by health.days.collectAsStateWithLifecycle()
     // Allowed just now, everything it may read is read, the history too.
-    val ask = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) {
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         container.scope.launch { health.read(all = true) }
     }
     LifecycleResumeEffect(Unit) {
@@ -75,7 +75,7 @@ fun StepsSettingsScreen(container: PhoneContainer, onBack: () -> Unit) {
                         else -> {
                             add(SettingsRow.Status(need.icon, stringResource(need.title), need.key, trailing = need.allowed?.let { stringResource(it) }))
                             if (!state.history) add(SettingsRow.Action(AppIcons.Clock, stringResource(Res.string.steps_history), "steps_history", supporting = stringResource(Res.string.steps_history_note)) {
-                                ask.launch(setOf(HealthSteps.HISTORY))
+                                ask.launch(arrayOf(HealthSteps.HISTORY))
                             })
                             add(SettingsRow.Action(
                                 AppIcons.Refresh, stringResource(Res.string.steps_read_again), "steps_read_again",

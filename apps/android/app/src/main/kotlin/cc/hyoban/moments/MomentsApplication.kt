@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.util.Log
-import androidx.work.Configuration as WorkConfiguration
 import cc.hyoban.moments.backup.BackupArchive
 import cc.hyoban.moments.core.AndroidApp
 import cc.hyoban.moments.data.Http
@@ -25,12 +24,9 @@ import coil3.request.bitmapConfig
 import coil3.video.VideoFrameDecoder
 import kotlinx.coroutines.launch
 
-class MomentsApplication : Application(), SingletonImageLoader.Factory, WorkConfiguration.Provider {
+class MomentsApplication : Application(), SingletonImageLoader.Factory {
     lateinit var container: PhoneContainer
         private set
-
-    override val workManagerConfiguration: WorkConfiguration
-        get() = WorkConfiguration.Builder().build()
 
     override fun onCreate() {
         super.onCreate()
@@ -41,7 +37,7 @@ class MomentsApplication : Application(), SingletonImageLoader.Factory, WorkConf
         runCatching { BackupArchive.restoreStaged(this) }
             .onFailure { Log.e("Backup", "Restore failed", it) }
         container = PhoneContainer(this)
-        // Defer background plugin startup (WorkManager scheduling, side key, paired camera, steps)
+        // Defer background plugin startup (job scheduling, side key, paired camera, steps)
         // until after the first timeline frame is released so cold-start I/O stays uncontended.
         container.scope.launch {
             container.awaitFirstFrame()

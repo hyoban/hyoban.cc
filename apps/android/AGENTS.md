@@ -14,8 +14,7 @@ Run commands from `apps/android` with JDK 25+ and the Android SDK set in `local.
   each step builds and tests `:app`. `:desktop` follows the desktop boards (D). The SwiftUI Mac
   app in `apps/apple` shares no code with it.
 - Shared code may use the JDK and JVM libraries (OkHttp, `java.time`), but never `android.*`,
-  `R`, `Context`, `BuildConfig` or Android-only libraries (Media3, Glance, WorkManager,
-  Capsule). Platform differences are `expect` in `commonMain` with `actual`s in `androidMain`
+  `R`, `Context`, `BuildConfig` or Android-only libraries (Media3, Capsule). Platform differences are `expect` in `commonMain` with `actual`s in `androidMain`
   and `jvmMain`, the phone's keeping what it already did. Android code that shared code calls
   (`Photos`, `PhotoRef`) is an `actual` in `androidMain`, taking the context from `AndroidApp`
   when the caller has none. Small differences (language, back, keyboard, dialog windows) are
@@ -301,7 +300,8 @@ passed on a copy.
 - Keep MapLibre's local-ideograph rasterizer on with the system sans; downloading CJK glyph
   ranges delays labels and fills the 50 MiB cache with fonts.
 - Build the FFI fork's Android native code like the classic SDK: `-Oz`, full LTO, lld,
-  `--icf=all`; its Rust image decoder `opt-level = "s"` with aborting panics. Measure as
+  `--icf=all`, `android+relr` relocation packing, NDK `AImageDecoder` instead of the Rust image
+  archive, and only the layers, sources and exported C symbols the app uses. Measure as
   stripped, APK-compressed arm64 libraries and recheck first-map time on release before trading
   size for speed. The MapLibre forks come only as the pinned, hash-checked releases (README,
   Building).

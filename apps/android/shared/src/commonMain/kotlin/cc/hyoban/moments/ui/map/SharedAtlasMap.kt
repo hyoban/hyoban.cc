@@ -215,6 +215,7 @@ class AtlasMapStateStore {
         mapState?.let { return it }
         styleContent = content
         lastBaseStyle = baseStyle
+        ensureMapRuntimeConfigured()
         return DefaultMapRuntime.instance.createMapState(
             baseStyle = baseStyle,
             cameraPosition = CameraPosition(center = Position(longitude = 110.0, latitude = 32.0), zoom = 3.0),

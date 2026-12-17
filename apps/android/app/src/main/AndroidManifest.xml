@@ -262,22 +262,26 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/share_paths" />
         </provider>
-        <!-- Defer WorkManager initialization off cold-start ContentProvider; MomentsApplication provides Configuration. -->
-        <provider
-            android:name="androidx.startup.InitializationProvider"
-            android:authorities="${applicationId}.androidx-startup"
-            android:exported="false"
-            tools:node="merge">
-            <meta-data
-                android:name="androidx.work.WorkManagerInitializer"
-                android:value="androidx.startup"
-                tools:node="remove" />
-        </provider>
-        <!-- WorkManager's foreground service, which publishing runs in, as a data sync. -->
+        <!-- Background jobs and publishing foreground service. -->
         <service
-            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:name=".update.UpdateWorker"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false" />
+        <service
+            android:name=".backup.BackupWorker"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false" />
+        <service
+            android:name=".publish.PublishWorker"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false" />
+        <service
+            android:name=".publish.PublishService"
             android:foregroundServiceType="dataSync"
-            tools:node="merge" />
+            android:exported="false" />
+        <receiver
+            android:name=".publish.PublishCancelReceiver"
+            android:exported="false" />
         <!-- Play services fetches the face and Chinese text models with the app, rather than at the first 打码. -->
         <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="face,ocr_chinese" />
     </application>

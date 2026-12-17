@@ -6,7 +6,7 @@
 -dontoptimize
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,Exceptions,SourceFile,LineNumberTable
 
-# The app itself: its records are read and written by kotlinx.serialization and Gson, its words by
+# The app itself: its records are read and written by kotlinx.serialization, its words by
 # Compose resources' generated accessors.
 -keep class cc.hyoban.moments.** { *; }
 
@@ -25,7 +25,6 @@
 
 # Libraries that find their parts by name or by ServiceLoader.
 -keep class coil3.** { *; }
--keep class com.google.gson.** { *; }
 -keep class com.drew.** { *; }
 -keep class net.lingala.zip4j.** { *; }
 -keep class okhttp3.** { *; }

@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import cc.hyoban.moments.core.VarintReader
 import cc.hyoban.moments.data.Http
 
 /**
@@ -65,6 +66,38 @@ class Rates(private val perCny: Map<String, TreeMap<LocalDate, Double>>) {
                 values.jsonObject.forEach { (currency, value) ->
                     value.jsonPrimitive.doubleOrNull?.takeIf { it > 0 }?.let { out.getOrPut(currency) { mutableMapOf() }[date] = it }
                 }
+            }
+            return out
+        }
+
+        /** Reads the packed historical exchange-rate series from `/ledger-rates.bin`. */
+        fun readBundled(): Map<String, Map<LocalDate, Double>> {
+            val bytes = Rates::class.java.getResourceAsStream("/ledger-rates.bin")?.use { it.readBytes() } ?: return emptyMap()
+            val input = VarintReader(bytes)
+            val dayCount = input.uvar()
+            val days = Array(dayCount) {
+                if (it == 0) LocalDate.ofEpochDay(input.svar().toLong())
+                else null
+            }
+            var epoch = if (dayCount > 0) days[0]!!.toEpochDay() else 0L
+            for (i in 1 until dayCount) {
+                epoch += input.svar()
+                days[i] = LocalDate.ofEpochDay(epoch)
+            }
+            val currencyCount = input.uvar()
+            val out = LinkedHashMap<String, Map<LocalDate, Double>>(currencyCount)
+            for (c in 0 until currencyCount) {
+                val code = input.utf8()
+                val count = input.uvar()
+                val series = LinkedHashMap<LocalDate, Double>(count)
+                var dayIdx = 0
+                var rateMicros = 0
+                for (i in 0 until count) {
+                    dayIdx += input.uvar()
+                    rateMicros += input.svar()
+                    series[days[dayIdx]!!] = rateMicros / 1_000_000.0
+                }
+                out[code] = series
             }
             return out
         }

@@ -1,11 +1,16 @@
 package cc.hyoban.moments.ui.map
 
-import kotlin.math.sqrt
-
-import com.google.gson.stream.JsonReader
-import com.google.gson.stream.JsonToken
+import cc.hyoban.moments.core.VarintReader
+import java.io.ByteArrayOutputStream
 import java.io.Reader
-import java.io.StringReader
+import kotlin.math.sqrt
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 // The map's fog of war, as the site's (packages/trip-map/src/fog-of-war.ts): every city
 // under it but those a Moment was written in. The cities are the site's file, shipped as
@@ -14,9 +19,9 @@ import java.io.StringReader
 // here. A place on no city, on the coast the boundaries were simplified past, lights the
 // nearest within reach.
 
-/** The cities, read by MapLibre from the app's assets. */
-const val FOG_REGIONS_URI = "asset://cities.json"
-const val FOG_REGIONS_ASSET = "cities.json"
+/** The cities, served to MapLibre from the app's packed topology resource. */
+const val FOG_REGIONS_URI = "here://cities.json"
+private const val FOG_REGIONS_RESOURCE = "/cities.bin"
 
 /** How far, in degrees, a place on no city may be from the nearest one's edge: about 10 km. */
 private const val REACH = 0.1
@@ -68,109 +73,274 @@ data class FogOfWar(
 )
 
 /** The regions of the site's GeoJSON collection. */
-fun parseFogRegions(text: String): List<FogRegion> = parseFogRegions(StringReader(text))
-
-/**
- * The regions of the site's GeoJSON collection, streamed: each ring straight into one flat array
- * of numbers, rather than a tree of an object for every number first, which for the 1.8 MB file
- * held tens of megabytes on the phone.
- */
-fun parseFogRegions(source: Reader): List<FogRegion> = JsonReader(source).use { reader ->
-    val regions = mutableListOf<FogRegion>()
-    reader.beginObject()
-    while (reader.hasNext()) {
-        if (reader.nextName() != "features") {
-            reader.skipValue()
-            continue
-        }
-        reader.beginArray()
-        while (reader.hasNext()) regions += readRegion(reader)
-        reader.endArray()
-    }
-    reader.endObject()
-    regions
-}
-
-private fun readRegion(reader: JsonReader): FogRegion {
-    var id = ""
-    var name: String? = null
-    var fogged = false
-    var cx: Double? = null
-    var cy: Double? = null
-    var polygons: List<List<Ring>> = emptyList()
-    reader.beginObject()
-    while (reader.hasNext()) {
-        when (reader.nextName()) {
-            "properties" -> {
-                reader.beginObject()
-                while (reader.hasNext()) {
-                    when (reader.nextName()) {
-                        "id" -> id = reader.nextString()
-                        "name" -> name = reader.nextString()
-                        "fogged" -> fogged = reader.nextBoolean()
-                        "cx" -> cx = reader.nextDouble()
-                        "cy" -> cy = reader.nextDouble()
-                        else -> reader.skipValue()
+fun parseFogRegions(text: String): List<FogRegion> {
+    val features = Json.parseToJsonElement(text).jsonObject["features"]?.jsonArray ?: return emptyList()
+    return features.map { item ->
+        val obj = item.jsonObject
+        val props = obj["properties"]?.jsonObject
+        val geom = obj.getValue("geometry").jsonObject
+        val coords = geom.getValue("coordinates").jsonArray
+        val multi = geom["type"]?.jsonPrimitive?.content == "MultiPolygon"
+        val polys = if (multi) coords.map { it.jsonArray } else listOf(coords)
+        FogRegion(
+            id = props?.get("id")?.jsonPrimitive?.content.orEmpty(),
+            fogged = props?.get("fogged")?.jsonPrimitive?.booleanOrNull == true,
+            polygons = polys.map { poly ->
+                poly.map { ringEl ->
+                    val pts = ringEl.jsonArray
+                    DoubleArray(pts.size * 2).also { flat ->
+                        for (i in pts.indices) {
+                            val pt = pts[i].jsonArray
+                            flat[i * 2] = pt[0].jsonPrimitive.double
+                            flat[i * 2 + 1] = pt[1].jsonPrimitive.double
+                        }
                     }
                 }
-                reader.endObject()
-            }
-            "geometry" -> {
-                reader.beginObject()
-                while (reader.hasNext()) {
-                    if (reader.nextName() == "coordinates") polygons = toPolygons(readCoordinates(reader)) else reader.skipValue()
+            },
+            cx = props?.get("cx")?.jsonPrimitive?.doubleOrNull,
+            cy = props?.get("cy")?.jsonPrimitive?.doubleOrNull,
+            name = props?.get("name")?.jsonPrimitive?.content,
+        )
+    }
+}
+
+fun parseFogRegions(source: Reader): List<FogRegion> = parseFogRegions(source.readText())
+
+private fun readFogBinaryBytes(): ByteArray =
+    checkNotNull(FogRegion::class.java.getResourceAsStream(FOG_REGIONS_RESOURCE)) {
+        "$FOG_REGIONS_RESOURCE is missing from the app's resources"
+    }.use { it.readBytes() }
+
+/** Reads the bundled shared-arc binary topology directly into flat [FogRegion] rings. */
+fun readBundledFogRegions(bytes: ByteArray = readFogBinaryBytes()): List<FogRegion> {
+    val input = VarintReader(bytes)
+    val arcCount = input.uvar()
+    val arcsX = Array(arcCount) { IntArray(0) }
+    val arcsY = Array(arcCount) { IntArray(0) }
+    var px = 0
+    var py = 0
+    for (i in 0 until arcCount) {
+        val len = input.uvar()
+        val xs = IntArray(len)
+        val ys = IntArray(len)
+        for (j in 0 until len) {
+            px += input.svar()
+            py += input.svar()
+            xs[j] = px
+            ys[j] = py
+        }
+        arcsX[i] = xs
+        arcsY[i] = ys
+    }
+    val featureCount = input.uvar()
+    var prevArc = 0
+    return List(featureCount) {
+        val flags = input.uvar()
+        val id = input.utf8()
+        val hasName = (flags and 8) != 0
+        val name = if (hasName) input.utf8() else null
+        val cx = if ((flags and 4) != 0) input.svar() / 10_000.0 else null
+        val cy = if ((flags and 4) != 0) input.svar() / 10_000.0 else null
+        val polyCount = input.uvar()
+        val polygons = List(polyCount) {
+            val ringCount = input.uvar()
+            List(ringCount) {
+                val segCount = input.uvar()
+                val arcRefs = IntArray(segCount)
+                var vertexCount = 1
+                for (s in 0 until segCount) {
+                    prevArc += input.svar()
+                    arcRefs[s] = prevArc
+                    val idx = if (prevArc >= 0) prevArc else prevArc.inv()
+                    vertexCount += arcsX[idx].size - 1
                 }
-                reader.endObject()
+                val ring = DoubleArray(vertexCount * 2)
+                var out = 0
+                for (s in 0 until segCount) {
+                    val ref = arcRefs[s]
+                    if (ref >= 0) {
+                        val xs = arcsX[ref]
+                        val ys = arcsY[ref]
+                        val limit = if (s == segCount - 1) xs.size else xs.size - 1
+                        for (k in 0 until limit) {
+                            ring[out++] = xs[k] / 10_000.0
+                            ring[out++] = ys[k] / 10_000.0
+                        }
+                    } else {
+                        val idx = ref.inv()
+                        val xs = arcsX[idx]
+                        val ys = arcsY[idx]
+                        val end = if (s == segCount - 1) 0 else 1
+                        for (k in xs.size - 1 downTo end) {
+                            ring[out++] = xs[k] / 10_000.0
+                            ring[out++] = ys[k] / 10_000.0
+                        }
+                    }
+                }
+                ring
             }
-            else -> reader.skipValue()
+        }
+        FogRegion(id = id, fogged = (flags and 2) != 0, polygons = polygons, cx = cx, cy = cy, name = name)
+    }
+}
+
+/** Reconstructs the exact UTF-8 GeoJSON FeatureCollection bytes from [FOG_REGIONS_RESOURCE] for MapLibre. */
+fun bundledFogGeoJsonBytes(bytes: ByteArray = readFogBinaryBytes()): ByteArray {
+    val input = VarintReader(bytes)
+    val arcCount = input.uvar()
+    val arcsX = Array(arcCount) { IntArray(0) }
+    val arcsY = Array(arcCount) { IntArray(0) }
+    var px = 0
+    var py = 0
+    for (i in 0 until arcCount) {
+        val len = input.uvar()
+        val xs = IntArray(len)
+        val ys = IntArray(len)
+        for (j in 0 until len) {
+            px += input.svar()
+            py += input.svar()
+            xs[j] = px
+            ys[j] = py
+        }
+        arcsX[i] = xs
+        arcsY[i] = ys
+    }
+    val out = GeoJsonByteWriter(1_800_000)
+    out.ascii("{\"type\":\"FeatureCollection\",\"features\":[")
+    val featureCount = input.uvar()
+    var prevArc = 0
+    for (f in 0 until featureCount) {
+        if (f > 0) out.byte(','.code)
+        val flags = input.uvar()
+        val isMulti = (flags and 1) != 0
+        val fogged = (flags and 2) != 0
+        val hasCenter = (flags and 4) != 0
+        val hasName = (flags and 8) != 0
+        val id = input.utf8()
+        val name = if (hasName) input.utf8() else null
+        val cx = if (hasCenter) input.svar() else 0
+        val cy = if (hasCenter) input.svar() else 0
+        out.ascii("{\"type\":\"Feature\",\"properties\":{\"id\":")
+        out.jsonString(id)
+        if (name != null) {
+            out.ascii(",\"name\":")
+            out.jsonString(name)
+        }
+        if (fogged) out.ascii(",\"fogged\":true")
+        if (hasCenter) {
+            out.ascii(",\"cx\":")
+            out.scaled4(cx)
+            out.ascii(",\"cy\":")
+            out.scaled4(cy)
+        }
+        out.ascii(if (isMulti) "},\"geometry\":{\"type\":\"MultiPolygon\",\"coordinates\":[" else "},\"geometry\":{\"type\":\"Polygon\",\"coordinates\":")
+        val polyCount = input.uvar()
+        for (p in 0 until polyCount) {
+            if (p > 0) out.byte(','.code)
+            out.byte('['.code)
+            val ringCount = input.uvar()
+            for (r in 0 until ringCount) {
+                if (r > 0) out.byte(','.code)
+                out.byte('['.code)
+                val segCount = input.uvar()
+                var firstPt = true
+                for (s in 0 until segCount) {
+                    prevArc += input.svar()
+                    val ref = prevArc
+                    if (ref >= 0) {
+                        val xs = arcsX[ref]
+                        val ys = arcsY[ref]
+                        val limit = if (s == segCount - 1) xs.size else xs.size - 1
+                        for (k in 0 until limit) {
+                            if (!firstPt) out.byte(','.code)
+                            firstPt = false
+                            out.point4(xs[k], ys[k])
+                        }
+                    } else {
+                        val idx = ref.inv()
+                        val xs = arcsX[idx]
+                        val ys = arcsY[idx]
+                        val end = if (s == segCount - 1) 0 else 1
+                        for (k in xs.size - 1 downTo end) {
+                            if (!firstPt) out.byte(','.code)
+                            firstPt = false
+                            out.point4(xs[k], ys[k])
+                        }
+                    }
+                }
+                out.byte(']'.code)
+            }
+            out.byte(']'.code)
+        }
+        if (isMulti) out.ascii("]}}") else out.ascii("}}")
+    }
+    out.ascii("]}")
+    return out.toByteArray()
+}
+
+private class GeoJsonByteWriter(initialCapacity: Int) : ByteArrayOutputStream(initialCapacity) {
+    private val numBuf = ByteArray(16)
+
+    fun byte(b: Int) = write(b)
+
+    fun ascii(s: String) {
+        for (i in s.indices) write(s[i].code)
+    }
+
+    fun jsonString(s: String) {
+        write('"'.code)
+        val utf8 = s.encodeToByteArray()
+        for (b in utf8) {
+            when (val c = b.toInt() and 0xff) {
+                '"'.code -> { write('\\'.code); write('"'.code) }
+                '\\'.code -> { write('\\'.code); write('\\'.code) }
+                else -> write(c)
+            }
+        }
+        write('"'.code)
+    }
+
+    fun point4(x: Int, y: Int) {
+        write('['.code)
+        scaled4(x)
+        write(','.code)
+        scaled4(y)
+        write(']'.code)
+    }
+
+    fun scaled4(value: Int) {
+        var v = value
+        if (v < 0) {
+            write('-'.code)
+            v = -v
+        }
+        val whole = v / 10_000
+        var frac = v % 10_000
+        writeInt(whole)
+        if (frac != 0) {
+            write('.'.code)
+            var div = 1_000
+            while (frac != 0) {
+                val digit = frac / div
+                write('0'.code + digit)
+                frac %= div
+                div /= 10
+            }
         }
     }
-    reader.endObject()
-    return FogRegion(id, fogged, polygons, cx, cy, name)
-}
 
-/** A point, a ring of them, or a list of either, as nested in GeoJSON's coordinates. */
-private sealed interface Coordinates {
-    class Point(val x: Double, val y: Double) : Coordinates
-    class Line(val points: Ring) : Coordinates
-    class Many(val items: List<Coordinates>) : Coordinates
-}
-
-private fun readCoordinates(reader: JsonReader): Coordinates {
-    reader.beginArray()
-    if (reader.peek() == JsonToken.NUMBER) {
-        val point = Coordinates.Point(reader.nextDouble(), reader.nextDouble())
-        while (reader.hasNext()) reader.skipValue()
-        reader.endArray()
-        return point
-    }
-    val first = if (reader.hasNext()) readCoordinates(reader) else null
-    if (first is Coordinates.Point) {
-        var points = DoubleArray(64)
-        var size = 0
-        var point: Coordinates.Point? = first
-        while (point != null) {
-            if (size + 2 > points.size) points = points.copyOf(points.size * 2)
-            points[size++] = point.x
-            points[size++] = point.y
-            point = if (reader.hasNext()) readCoordinates(reader) as Coordinates.Point else null
+    private fun writeInt(n: Int) {
+        if (n == 0) {
+            write('0'.code)
+            return
         }
-        reader.endArray()
-        return Coordinates.Line(points.copyOf(size))
-    }
-    val items = listOfNotNull(first).toMutableList()
-    while (reader.hasNext()) items += readCoordinates(reader)
-    reader.endArray()
-    return Coordinates.Many(items)
-}
-
-/** A Polygon's rings, or a MultiPolygon's polygons, as polygons of flat rings. */
-private fun toPolygons(coordinates: Coordinates): List<List<Ring>> {
-    val items = (coordinates as? Coordinates.Many)?.items.orEmpty()
-    return if (items.firstOrNull() is Coordinates.Line) {
-        listOf(items.map { (it as Coordinates.Line).points })
-    } else {
-        items.map { polygon -> (polygon as Coordinates.Many).items.map { (it as Coordinates.Line).points } }
+        var v = n
+        var len = 0
+        while (v > 0) {
+            numBuf[len++] = ('0'.code + (v % 10)).toByte()
+            v /= 10
+        }
+        for (i in len - 1 downTo 0) write(numBuf[i].toInt())
     }
 }
 
