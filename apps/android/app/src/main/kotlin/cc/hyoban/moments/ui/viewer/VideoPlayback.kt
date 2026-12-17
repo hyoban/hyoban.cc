@@ -35,10 +35,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.media3.common.AudioAttributes
-import androidx.media3.common.C
-import androidx.media3.common.Player
-import androidx.media3.common.VideoSize
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.components.Tooltip
 import cc.hyoban.moments.ui.design.AppIcons
@@ -70,7 +66,7 @@ private object VideoSound {
 /** The video's player while its page is shown, and whether it waits for more of itself. */
 @Stable
 class VideoState {
-    var player by mutableStateOf<Player?>(null)
+    var player by mutableStateOf<ClipPlayer?>(null)
         internal set
 
     var waiting by mutableStateOf(true)
@@ -100,35 +96,30 @@ fun VideoPlayback(
 ) {
     val context = LocalContext.current
     val player = rememberCachedPlayer(url, active, headers = headers) {
+        takeAudioFocusWhenAudible = true
         volume = if (VideoSound.on) 1f else 0f
-        setAudioAttributes(VIDEO_AUDIO, VideoSound.on)
         playWhenReady = true
     }
 
     DisposableEffect(player) {
         state.player = player
-        state.waiting = true
+        state.waiting = player == null || player.playbackState == ClipPlayer.STATE_BUFFERING || player.playbackState == ClipPlayer.STATE_IDLE
         state.playing = player?.isPlaying == true
+        if (player != null && player.videoWidth > 0) {
+            state.size = IntSize(player.videoWidth, player.videoHeight)
+        }
         // The system's play and pause, in the picture-in-picture window, come from its session.
         val session = player?.let { createPlatformMediaSession(context, it) }
-        val listener = object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                state.waiting = playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_IDLE
-                if (player != null && session != null) updatePlatformSession(session, player)
+        val listener = object : ClipPlayer.Listener {
+            override fun onEvents() {
+                if (player == null) return
+                state.waiting = player.playbackState == ClipPlayer.STATE_BUFFERING || player.playbackState == ClipPlayer.STATE_IDLE
+                state.playing = player.isPlaying
+                if (session != null) updatePlatformSession(session, player)
             }
 
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                state.playing = isPlaying
-                if (player != null && session != null) updatePlatformSession(session, player)
-            }
-
-            override fun onVideoSizeChanged(videoSize: VideoSize) {
-                if (videoSize.width > 0) state.size = IntSize(videoSize.width, videoSize.height)
-            }
-
-            // Only a video with its sound takes the audio from other apps.
-            override fun onVolumeChanged(volume: Float) {
-                player?.setAudioAttributes(VIDEO_AUDIO, volume > 0f)
+            override fun onVideoSizeChanged(width: Int, height: Int) {
+                if (width > 0) state.size = IntSize(width, height)
             }
         }
         player?.addListener(listener)
@@ -149,12 +140,12 @@ fun VideoPlayback(
     if (player != null) MediaSurface(player, if (state.playing) modifier.keepScreenOn() else modifier)
 }
 
-private fun createPlatformMediaSession(context: Context, player: Player): MediaSession =
+private fun createPlatformMediaSession(context: Context, player: ClipPlayer): MediaSession =
     MediaSession(context, "video").apply {
         setCallback(
             object : MediaSession.Callback() {
                 override fun onPlay() {
-                    if (player.playbackState == Player.STATE_ENDED) player.seekToDefaultPosition()
+                    if (player.playbackState == ClipPlayer.STATE_ENDED) player.seekToDefaultPosition()
                     player.play()
                 }
 
@@ -170,11 +161,10 @@ private fun createPlatformMediaSession(context: Context, player: Player): MediaS
         isActive = true
     }
 
-private fun updatePlatformSession(session: MediaSession, player: Player) {
+private fun updatePlatformSession(session: MediaSession, player: ClipPlayer) {
     val code = when {
         player.isPlaying -> PlaybackState.STATE_PLAYING
-        player.playbackState == Player.STATE_BUFFERING -> PlaybackState.STATE_BUFFERING
-        player.playbackState == Player.STATE_ENDED -> PlaybackState.STATE_PAUSED
+        player.playbackState == ClipPlayer.STATE_BUFFERING -> PlaybackState.STATE_BUFFERING
         else -> PlaybackState.STATE_PAUSED
     }
     val actions = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or
@@ -182,13 +172,10 @@ private fun updatePlatformSession(session: MediaSession, player: Player) {
     session.setPlaybackState(
         PlaybackState.Builder()
             .setActions(actions)
-            .setState(code, player.currentPosition.coerceAtLeast(0L), if (player.isPlaying) 1f else 0f)
+            .setState(code, player.currentPosition, if (player.isPlaying) 1f else 0f)
             .build(),
     )
 }
-
-/** A video's sound, as a film's. */
-private val VIDEO_AUDIO = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
 
 /** A loading indicator in the middle while the video waits for more of itself. */
 @Composable
@@ -205,29 +192,29 @@ fun VideoWaiting(state: VideoState, modifier: Modifier = Modifier) {
 @Composable
 fun VideoControls(state: VideoState, modifier: Modifier = Modifier) {
     val player = state.player
-    var showPlay by remember(player) { mutableStateOf(player?.let { !it.playWhenReady || it.playbackState == Player.STATE_ENDED } ?: true) }
-    var playEnabled by remember(player) { mutableStateOf(player != null) }
+    var showPlay by remember(player) { mutableStateOf(player?.let { !it.playWhenReady || it.playbackState == ClipPlayer.STATE_ENDED } ?: true) }
+    var playEnabled by remember(player) { mutableStateOf(player?.isPlayPauseAvailable == true) }
     var showMuted by remember(player) { mutableStateOf((player?.volume ?: 0f) == 0f) }
-    var durationMs by remember(player) { mutableLongStateOf((player?.duration ?: 0L).coerceAtLeast(0L)) }
-    var clockPositionMs by remember(player) { mutableLongStateOf((player?.currentPosition ?: 0L).coerceAtLeast(0L)) }
+    var durationMs by remember(player) { mutableLongStateOf(player?.duration ?: 0L) }
+    var clockPositionMs by remember(player) { mutableLongStateOf(player?.currentPosition ?: 0L) }
     var barProgress by remember(player) { mutableFloatStateOf(0f) }
     var barTicks by remember { mutableIntStateOf(1) }
 
     DisposableEffect(player) {
         if (player == null) return@DisposableEffect onDispose {}
         fun sync() {
-            showPlay = !player.playWhenReady || player.playbackState == Player.STATE_ENDED
-            playEnabled = player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)
+            showPlay = !player.playWhenReady || player.playbackState == ClipPlayer.STATE_ENDED
+            playEnabled = player.isPlayPauseAvailable
             showMuted = player.volume == 0f
             val dur = player.duration
-            if (dur > 0L && dur != C.TIME_UNSET) durationMs = dur
-            val pos = player.currentPosition.coerceAtLeast(0L)
+            if (dur > 0L) durationMs = dur
+            val pos = player.currentPosition
             clockPositionMs = pos
             barProgress = if (durationMs > 0L) (pos.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
         }
         sync()
-        val listener = object : Player.Listener {
-            override fun onEvents(player: Player, events: Player.Events) = sync()
+        val listener = object : ClipPlayer.Listener {
+            override fun onEvents() = sync()
         }
         player.addListener(listener)
         onDispose { player.removeListener(listener) }
@@ -240,9 +227,10 @@ fun VideoControls(state: VideoState, modifier: Modifier = Modifier) {
         var lastBucket = -1
         while (isActive) {
             val now = withFrameMillis { it }
-            val dur = player.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: durationMs
+            val dur = player.duration.takeIf { it > 0L } ?: durationMs
             if (dur > 0L) durationMs = dur
-            val pos = player.currentPosition.coerceAtLeast(0L)
+            val pos = player.currentPosition
+            if (pos > 0L && !player.firstFrameRendered) player.markFirstFrame()
             if (now - lastClockUpdate >= 250L) {
                 clockPositionMs = pos
                 lastClockUpdate = now
@@ -278,7 +266,7 @@ fun VideoControls(state: VideoState, modifier: Modifier = Modifier) {
                     onClick = {
                         val p = player ?: return@IconButton
                         if (showPlay) {
-                            if (p.playbackState == Player.STATE_ENDED) p.seekToDefaultPosition()
+                            if (p.playbackState == ClipPlayer.STATE_ENDED) p.seekToDefaultPosition()
                             p.play()
                         } else {
                             p.pause()
@@ -293,7 +281,6 @@ fun VideoControls(state: VideoState, modifier: Modifier = Modifier) {
                             else -> AppIcons.Pause
                         },
                         contentDescription = stringResource(if (showPlay) Res.string.action_play else Res.string.action_pause),
-                        // Faded while the player can't take it yet, as a disabled button is.
                         tint = if (playEnabled) MediaOverlay.content else MediaOverlay.contentDisabled,
                     )
                 }

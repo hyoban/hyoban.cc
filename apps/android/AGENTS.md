@@ -14,7 +14,7 @@ Run commands from `apps/android` with JDK 25+ and the Android SDK set in `local.
   each step builds and tests `:app`. `:desktop` follows the desktop boards (D). The SwiftUI Mac
   app in `apps/apple` shares no code with it.
 - Shared code may use the JDK and JVM libraries (OkHttp, `java.time`), but never `android.*`,
-  `R`, `Context`, `BuildConfig` or Android-only libraries (Media3, Capsule). Platform differences are `expect` in `commonMain` with `actual`s in `androidMain`
+  `R`, `Context`, `BuildConfig` or Android-only libraries (Capsule). Platform differences are `expect` in `commonMain` with `actual`s in `androidMain`
   and `jvmMain`, the phone's keeping what it already did. Android code that shared code calls
   (`Photos`, `PhotoRef`) is an `actual` in `androidMain`, taking the context from `AndroidApp`
   when the caller has none. Small differences (language, back, keyboard, dialog windows) are

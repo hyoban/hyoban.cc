@@ -97,7 +97,13 @@ android {
     // out. Chinese takes its regions: the libraries keep theirs as zh-rCN and the like, not zh.
     androidResources {
         localeFilters += listOf("en", "zh-rCN", "zh-rHK", "zh-rTW")
-        ignoreAssetsPatterns += listOf("ledger-rates.json")
+        ignoreAssetsPatterns += listOf(
+            "ledger-rates.json",
+            "maplibre_logo.xml",
+            "compass_needle.xml",
+            "add.xml",
+            "remove.xml",
+        )
     }
 
     // The map's native library compressed in the APK, a third of its size, and the code to half
@@ -107,6 +113,7 @@ android {
         dex.useLegacyPackaging = true
         resources.excludes += setOf(
             "/gcj-area.json",
+            "/okhttp3/internal/publicsuffix/**",
             "META-INF/**/LICENSE*",
             "META-INF/LICENSE*",
             "META-INF/NOTICE*",
@@ -167,8 +174,6 @@ dependencies {
     implementation(libs.coil.video)
     implementation(libs.kotlinx.coroutines.android)
     runtimeOnly(libs.maplibre.compose.runtime.opengl.android)
-    implementation(libs.media3.exoplayer)
-    implementation(libs.media3.datasource.okhttp)
     // A picked photo's original read in tiles as it is zoomed, through Coil.
     implementation(libs.telephoto.zoomable.image.coil3)
     implementation(libs.capsule)

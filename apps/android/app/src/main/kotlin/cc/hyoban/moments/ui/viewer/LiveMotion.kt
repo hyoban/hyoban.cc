@@ -7,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.media3.common.Player
 import cc.hyoban.moments.ui.components.LocalReducedMotion
 
 // A live photo's motion, played the way a phone's gallery plays it: the still shows at
@@ -26,7 +25,7 @@ class LiveMotionState {
     var playing by mutableStateOf(false)
         internal set
 
-    internal var player: Player? = null
+    internal var player: ClipPlayer? = null
     internal var played = false
 
     /** Plays the clip through once from its start, silent unless [sound]. */
@@ -34,13 +33,13 @@ class LiveMotionState {
         val player = player ?: return
         player.volume = if (sound) 1f else 0f
         player.seekTo(0)
-        player.playWhenReady = true
+        player.play()
         playing = true
     }
 
     /** Back to the still. */
     fun stop() {
-        player?.playWhenReady = false
+        player?.pause()
         playing = false
     }
 }
@@ -51,7 +50,15 @@ class LiveMotionState {
  * photo still in one file has its clip [start] bytes in.
  */
 @Composable
-fun LiveMotion(url: String, active: Boolean, state: LiveMotionState, modifier: Modifier = Modifier, start: Long = 0, headers: Map<String, String> = emptyMap(), cacheKey: String? = null) {
+fun LiveMotion(
+    url: String,
+    active: Boolean,
+    state: LiveMotionState,
+    modifier: Modifier = Modifier,
+    start: Long = 0,
+    headers: Map<String, String> = emptyMap(),
+    cacheKey: String? = null,
+) {
     val player = rememberCachedPlayer(url, active, start, headers, cacheKey) { volume = 0f }
     val reduced = LocalReducedMotion.current
 
@@ -62,25 +69,25 @@ fun LiveMotion(url: String, active: Boolean, state: LiveMotionState, modifier: M
             if (!active) state.played = false
             return@DisposableEffect onDispose { }
         }
-        val listener = object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                when (playbackState) {
-                    Player.STATE_READY -> {
-                        state.ready = true
-                        // Once on arriving, as a gallery does, then only when asked; never by
-                        // itself on a phone with its animations removed.
-                        if (!state.played && !reduced) {
-                            state.played = true
-                            state.play()
-                        }
+        fun sync() {
+            when (player.playbackState) {
+                ClipPlayer.STATE_READY -> {
+                    state.ready = true
+                    if (!state.played && !reduced) {
+                        state.played = true
+                        state.play()
                     }
-                    Player.STATE_ENDED -> state.stop()
-                    else -> {}
                 }
+                ClipPlayer.STATE_ENDED -> state.stop()
+                else -> {}
             }
+        }
+        val listener = object : ClipPlayer.Listener {
+            override fun onEvents() = sync()
         }
         player.addListener(listener)
         state.player = player
+        sync()
         onDispose {
             player.removeListener(listener)
             state.player = null

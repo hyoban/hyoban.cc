@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.media3.common.Player
 import cc.hyoban.moments.data.spec.MediaType
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.components.Tooltip
@@ -16,8 +15,8 @@ import cc.hyoban.moments.ui.design.Spinner
 import cc.hyoban.moments.ui.theme.MediaOverlay
 import org.jetbrains.compose.resources.stringResource
 
-// The phone's side of the shared viewer: its live photos and videos played by Media3, and what a
-// photo says of itself read from its EXIF.
+// The phone's side of the shared viewer: its live photos and videos played on a SurfaceView, and
+// what a photo says of itself read from its EXIF.
 
 /** A live photo's clip on the phone: it plays once on arriving and again from the bar or held down. */
 class PhoneLiveMotion : ViewerMotion {
@@ -52,10 +51,10 @@ class PhoneVideoMotion(private val window: Boolean = true) : ViewerMotion {
 
     override fun toggle() {
         val player = state.player ?: return
-        if (player.playWhenReady && player.playbackState != Player.STATE_ENDED) {
+        if (player.playWhenReady && player.playbackState != ClipPlayer.STATE_ENDED) {
             player.pause()
         } else {
-            if (player.playbackState == Player.STATE_ENDED) player.seekToDefaultPosition()
+            if (player.playbackState == ClipPlayer.STATE_ENDED) player.seekToDefaultPosition()
             player.play()
         }
     }
