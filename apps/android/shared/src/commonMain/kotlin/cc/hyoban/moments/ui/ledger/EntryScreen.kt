@@ -219,7 +219,7 @@ fun EntryScreen(container: AppContainer, args: LedgerEntryArgs, nav: LedgerNav) 
         if (sideways) {
             Row(Modifier.fillMaxSize().railPadding().imePadding().testTagsAsResources()) {
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = LocalTopClearance.current, bottom = Space.s)) {
-                    BillFields(container, ledger, draft, at, fixedKind, related, keypad = true)
+                    BillFields(container, ledger, draft, at, fixedKind, related, keypad = true, editing = original != null)
                     // Its options' chips under the fields here, leaving the end half to the amount and the keys.
                     BillOptions(container, ledger, draft, at, fixedKind, withMoment = false, keypad = true)
                     NoteField(draft)
@@ -236,7 +236,7 @@ fun EntryScreen(container: AppContainer, args: LedgerEntryArgs, nav: LedgerNav) 
                         .testTagsAsResources(),
                 ) {
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = LocalTopClearance.current, bottom = if (keypad) Space.s else Space.xl)) {
-                        BillFields(container, ledger, draft, at, fixedKind, related, keypad = keypad)
+                        BillFields(container, ledger, draft, at, fixedKind, related, keypad = keypad, editing = original != null)
                     }
                     if (keypad) BillKeypad(container, ledger, draft, at, fixedKind, onSave = ::save)
                 }
@@ -339,8 +339,8 @@ class BillDraft(
         } else emptyList()
         if (parsedSplits.isNotEmpty() && parsedSplits.sumOf { it.amount } != value) return null.also { onError(Res.string.ledger_error_splits) }
         // Written here, a bill other than a transfer is paid from or into an account; an imported
-        // one may have none.
-        if (kind != TxnKind.TRANSFER && parsedSplits.isEmpty() && account == null) return null.also { onError(Res.string.ledger_error_account) }
+        // one may have none, and stays so when changed.
+        if (kind != TxnKind.TRANSFER && parsedSplits.isEmpty() && account == null && original == null) return null.also { onError(Res.string.ledger_error_account) }
         val now = System.currentTimeMillis()
         val currency = shownCurrency(ledger)
         val payer = if (parsedSplits.isNotEmpty()) null else account
@@ -422,8 +422,6 @@ fun rememberBillDraft(ledger: Ledger, original: Txn?, related: Txn?, moment: Mom
         val fixedKind = kind.takeIf { it == TxnKind.REFUND || it == TxnKind.REIMBURSEMENT }
         // What is left of the expense to refund or reimburse, as the amount it starts with.
         val left = related?.let { expense -> expense.amount - ledger.returns[expense.id].orEmpty().filter { it.kind == fixedKind && it.id != original?.id }.sumOf { it.amount } }
-        // The account last paid from, else the first, for a new bill.
-        val lastAccount = ledger.txns.firstOrNull { it.kind == kind && it.account != null }?.account
         val zone = ZoneId.systemDefault()
         BillDraft(
             kind = kind,
@@ -433,7 +431,7 @@ fun rememberBillDraft(ledger: Ledger, original: Txn?, related: Txn?, moment: Mom
             currency = original?.currency ?: related?.currency ?: moment?.cost?.currency,
             // A meal's bill starts in the book's most used food category.
             category = original?.category ?: related?.category ?: args.category?.takeIf { it in ledger.categoriesById } ?: if (moment?.cost?.meal == true) mealCategory(ledger) else null,
-            account = original?.account ?: args.account?.takeIf { it in ledger.accountsById } ?: related?.account ?: lastAccount,
+            account = startAccount(ledger, kind, original, related, args.account),
             splitting = original?.splits?.isNotEmpty() == true,
             splits = original?.splits?.joinToString("\n") { "${it.account}\t${fieldOf(it.amount)}" }.orEmpty(),
             toAccount = original?.toAccount,
@@ -457,6 +455,15 @@ fun rememberBillDraft(ledger: Ledger, original: Txn?, related: Txn?, moment: Mom
     }
 
 /** The book's most used food category, else its first named for food, for a meal's bill. */
+/**
+ * The account a bill's form starts with: a changed bill's own, even none (an imported one's, which
+ * no account of today's may be given unasked); a new one's as asked, its expense's, else the last
+ * paid from.
+ */
+fun startAccount(ledger: Ledger, kind: TxnKind, original: Txn?, related: Txn?, asked: String?): String? =
+    if (original != null) original.account
+    else asked?.takeIf { it in ledger.accountsById } ?: related?.account ?: ledger.txns.firstOrNull { it.kind == kind && it.account != null }?.account
+
 fun mealCategory(ledger: Ledger): String? = ledger.txns.asSequence()
     .filter { it.book == ledger.book?.id && it.kind == TxnKind.EXPENSE && it.category != null }
     .mapNotNull { it.category }
@@ -480,6 +487,8 @@ fun BillFields(
     related: Txn?,
     withMoment: Boolean = false,
     keypad: Boolean = false,
+    /** Whether a bill is being changed, which may be left without an account. */
+    editing: Boolean = false,
 ) {
     val places by container.repository.places.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -642,8 +651,8 @@ fun BillFields(
             ledger,
             onDismiss = { sheet = null },
             onCreate = { created -> scope.launch { container.ledger.editor?.saveAccount(created) } },
-            // Only a transfer's one side may be left without.
-            allowNone = open == Sheet.From || open == Sheet.To,
+            // Only a transfer's one side may be left without, or a bill being changed.
+            allowNone = open == Sheet.From || open == Sheet.To || editing && open == Sheet.Account,
         ) { picked ->
             when (open) {
                 Sheet.Account -> draft.account = picked

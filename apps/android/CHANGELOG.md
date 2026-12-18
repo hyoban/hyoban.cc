@@ -15,6 +15,7 @@
 
 - 在相册和选照片中长按或拖动时，不再误选下一行同一列的照片。
 - 「AI 记账」可以用只接受默认温度的模型（如 Kimi K3），不再每次都被 AI 服务拒绝。
+- 修改一笔没有账户的账单（比如从 iCost 导入的）时，不再被悄悄记到最近用的账户上；修改账单时可以选「不选账户」。
 - 冷启动后时间线不再跳动：账单、步数、行程连线和「发布更改」都读好了才显示，不再一项项插进来把内容推开。
 
 ---
@@ -37,6 +38,8 @@
   instead of the one in the row below.
 - AI bill works with models that only take their own temperature, such as Kimi K3, rather than being
   refused every time.
+- Changing a bill that has no account (one imported from iCost, say) no longer quietly puts it on the
+  account last paid from; a bill being changed can be set to No account.
 - The timeline no longer jumps after a cold start: it shows once the bills, steps, ways between
   stops and Publish changes are all read, rather than each pushing the rows aside as it came.
 

@@ -43,6 +43,7 @@ import cc.hyoban.moments.ledger.txnsOfTrip
 import cc.hyoban.moments.plugins.BillGroup
 import cc.hyoban.moments.ui.ledger.QuickBillState
 import cc.hyoban.moments.ui.ledger.costsSpent
+import cc.hyoban.moments.ui.ledger.startAccount
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -155,6 +156,23 @@ class OutsideTest {
         assertEquals("ledger_error_end", said)
         state.draft.end = at.plusMinutes(90).toString()
         assertEquals(time + 90 * 60_000, state.draft.toTxn(ledger, at, null, null, null) { error(it.key) }!!.end)
+    }
+
+    @Test
+    fun `a changed bill without an account stays without one`() {
+        val imported = txn.copy(id = "imported", account = null)
+        val ledger = ledger(txn, public = true).let { it.copy(accounts = listOf(Account("wallet", "钱包")), txns = it.txns + imported) }
+        // A new bill starts with the account last paid from; a changed one keeps its own, even none.
+        assertEquals("wallet", startAccount(ledger, TxnKind.EXPENSE, null, null, null))
+        assertNull(startAccount(ledger, TxnKind.EXPENSE, imported, null, null))
+        val state = QuickBillState(ledger, time)
+        state.draft.amount = "12.5"
+        state.draft.account = null
+        val at = OffsetDateTime.parse(state.draft.time)
+        assertNull(state.draft.toTxn(ledger, at, imported, null, null) { error(it.key) }!!.account)
+        var said: String? = null
+        assertNull(state.draft.toTxn(ledger, at, null, null, null) { said = it.key })
+        assertEquals("ledger_error_account", said)
     }
 
     @Test
