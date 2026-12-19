@@ -2,7 +2,7 @@
 
 更新说明，最新在上，每版先中文后英文。Release notes, newest first, Chinese then English.
 
-## 未发布
+## 1.3.0
 
 ### 变化
 
