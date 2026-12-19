@@ -18,6 +18,9 @@ import cc.hyoban.moments.data.spec.Module
 import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.data.spec.Place
 import cc.hyoban.moments.data.spec.entryPart
+import cc.hyoban.moments.AppContainer
+import cc.hyoban.moments.core.rethrowIfCancellation
+import cc.hyoban.moments.data.transit.TrainStops
 import cc.hyoban.moments.data.transit.Transit
 import cc.hyoban.moments.data.transit.ViaStation
 import cc.hyoban.moments.data.transit.ride
@@ -31,6 +34,7 @@ import cc.hyoban.moments.ui.compose.AddChip
 import cc.hyoban.moments.ui.compose.ComposerPart
 import cc.hyoban.moments.ui.compose.ComposerScope
 import cc.hyoban.moments.ui.compose.PartDraft
+import cc.hyoban.moments.ui.compose.keptEntry
 import cc.hyoban.moments.ui.design.AppIcons
 import cc.hyoban.moments.ui.design.AssistChip
 import cc.hyoban.moments.ui.design.AppTheme
@@ -50,6 +54,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import java.time.OffsetDateTime
+import kotlinx.coroutines.launch
 
 /** 出行: the ride a record was reached by from the one before it, its number, operator, times and distance. */
 object TransitPlugin : Plugin {
@@ -88,6 +93,30 @@ private fun rideTimes(ride: Transit): String? {
 }
 
 private fun rideOf(moment: MomentRecord): Transit? = moment.ride
+
+/**
+ * Fills in, once kept, the stations the train ride reaching [uid] called at on the way, from its
+ * timetable ([TrainStops]), as a change of its own to publish; nothing when 出行 is off, the
+ * ride isn't a train's with its number and both times, it has stations, or no timetable matches
+ * it. The record is read again when they are found and left alone if its ride changed meanwhile.
+ */
+internal fun fillTrainStops(container: AppContainer, uid: String) {
+    if (!container.settings.isOn(Module.TRANSIT)) return
+    val record = { Plugins.stopAsMoment(container, uid) ?: container.repository.moment(uid) }
+    val first = record() ?: return
+    val ride = first.ride
+    if (!TrainStops.wanted(first.reachedBy, ride)) return
+    container.scope.launch {
+        try {
+            val via = TrainStops.of(ride!!, container.repository.places.value.values)?.takeIf { it.isNotEmpty() } ?: return@launch
+            val now = record() ?: return@launch
+            if (now.reachedBy != "train" || now.ride != ride) return@launch
+            container.saveEntry(keptEntry(now.withRide(ride.copy(via = via)), null, placeChanged = false), null)
+        } catch (error: Exception) {
+            error.rethrowIfCancellation()
+        }
+    }
+}
 
 /**
  * What changed of the ride a record was reached by, field by field, each drawn as the way it was
@@ -178,6 +207,10 @@ internal object TransitComposer : ComposerPart {
             }
 
             override fun into(moment: MomentRecord): MomentRecord = moment.withRide(ride)
+
+            override suspend fun saved(moment: MomentRecord?) {
+                if (moment != null && added) fillTrainStops(scope.container, moment.uid)
+            }
         }
     }
 }

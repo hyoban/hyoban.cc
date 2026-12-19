@@ -1372,6 +1372,27 @@
     <string name="ride_times">计划时间</string>
     <string name="ride_distance_change">里程</string>
     <string name="ride_via">经停</string>
+    <string name="ride_timetable">时刻表</string>
+    <string name="ride_timetable_asking">正在向 12306 查时刻表…</string>
+    <string name="ride_timetable_missing">12306 没有这趟车这天的时刻表</string>
+    <string name="ride_timetable_route">%1$s → %2$s · 12306 时刻表</string>
+    <string name="ride_timetable_finding">正在找车站…</string>
+    <string name="ride_timetable_on">上车</string>
+    <string name="ride_stop_times">%1$s 到 · %2$s 开</string>
+    <string name="ride_stop_first">始发 · %1$s 开</string>
+    <string name="ride_stop_last">%1$s 到 · 终到</string>
+    <string name="ride_search">查车次</string>
+    <string name="ride_search_from">出发站</string>
+    <string name="ride_search_to">到达站</string>
+    <string name="ride_search_date">日期</string>
+    <string name="ride_search_swap">对调出发站和到达站</string>
+    <string name="ride_search_asking">正在向 12306 查车次…</string>
+    <string name="ride_search_none">12306 这天没有这两站间的车</string>
+    <string name="ride_search_unreachable">连不上 12306</string>
+    <string name="ride_search_hint">站名、拼音或首字母</string>
+    <string name="ride_search_finding">正在读这趟车的时刻表…</string>
+    <string name="ride_search_off_timetable">这趟车的时刻表里找不到这两站</string>
+    <string name="ride_duration">%1$s小时%2$s分</string>
     <string name="ride_new">新出行</string>
     <string name="ride_edit">编辑出行</string>
     <string name="ride_import">从截图识别</string>
@@ -1417,6 +1438,9 @@
     <string name="ride_same_day">当天</string>
     <plurals name="ride_days_later">
         <item quantity="other">%1$d 天后到达</item>
+    </plurals>
+    <plurals name="ride_search_count">
+        <item quantity="other">%1$d 趟 · 12306</item>
     </plurals>
     <string name="setting_webdav">WebDAV</string>
     <string name="webdav_directory">目录地址</string>

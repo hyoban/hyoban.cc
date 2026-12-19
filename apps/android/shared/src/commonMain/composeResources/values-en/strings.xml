@@ -1374,6 +1374,27 @@
     <string name="ride_times">Scheduled</string>
     <string name="ride_distance_change">Distance</string>
     <string name="ride_via">Calls at</string>
+    <string name="ride_timetable">Timetable</string>
+    <string name="ride_timetable_asking">Asking 12306 for the timetable…</string>
+    <string name="ride_timetable_missing">12306 has no timetable for this train that day</string>
+    <string name="ride_timetable_route">%1$s → %2$s · 12306 timetable</string>
+    <string name="ride_timetable_finding">Finding the stations…</string>
+    <string name="ride_timetable_on">Got on</string>
+    <string name="ride_stop_times">Arrives %1$s · leaves %2$s</string>
+    <string name="ride_stop_first">Starts · leaves %1$s</string>
+    <string name="ride_stop_last">Arrives %1$s · terminus</string>
+    <string name="ride_search">Find trains</string>
+    <string name="ride_search_from">From</string>
+    <string name="ride_search_to">To</string>
+    <string name="ride_search_date">Date</string>
+    <string name="ride_search_swap">Swap from and to</string>
+    <string name="ride_search_asking">Asking 12306 for trains…</string>
+    <string name="ride_search_none">12306 has no trains between these stations that day</string>
+    <string name="ride_search_unreachable">Couldn’t reach 12306</string>
+    <string name="ride_search_hint">Name, pinyin or initials</string>
+    <string name="ride_search_finding">Reading this train’s timetable…</string>
+    <string name="ride_search_off_timetable">This train’s timetable doesn’t list these two stations</string>
+    <string name="ride_duration">%1$sh %2$sm</string>
     <string name="ride_new">New ride</string>
     <string name="ride_edit">Edit ride</string>
     <string name="ride_import">Read from screenshots</string>
@@ -1424,6 +1445,10 @@
     <plurals name="ride_days_later">
         <item quantity="one">Arrives %1$d day later</item>
         <item quantity="other">Arrives %1$d days later</item>
+    </plurals>
+    <plurals name="ride_search_count">
+        <item quantity="one">%1$d train · 12306</item>
+        <item quantity="other">%1$d trains · 12306</item>
     </plurals>
     <string name="setting_webdav">WebDAV</string>
     <string name="webdav_directory">Directory address</string>

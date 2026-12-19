@@ -468,6 +468,11 @@ passed on a copy.
 - 从截图识别 (出行) sends only the screenshots the owner picks, scaled to JPEG, and today's date, when
   asked and straight to the owner's AI service (识图模型, else 和 AI 规划's model). Rides read are
   kept only when the owner saves them, and publish only through 全部发布.
+- A train kept with its number and both times asks 12306 for its timetable with the number and a
+  date alone, and Photon for each station it called at by name (`data/transit/TrainStops.kt`).
+  查车次 asks 12306 for its station list and, with two stations' codes and a date, its trains
+  (`data/transit/TrainSearch.kt`), holding the cookies 12306 hands out in memory only. Nothing
+  else about the ride or the owner leaves.
 - Beyond the services above, the app's only request of its own is for updates: this repository's
   GitHub releases feed (not the API) and the APK (`update/`), carrying nothing from the phone.
 - No keys in the build (README, Keys and services): keyed services take the owner's own keys,

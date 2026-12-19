@@ -65,9 +65,9 @@ per plugin.
   (`drive` unless it says, `walk`, `bike`, `bus`, `metro`, `train`, `plane` or `ferry`). A `transit` part (the
   出行 module) adds the ride's number, operator, scheduled `departs` and `arrives`,
   `distanceKm`, and the stations a train called at on the way (`via`, each a name and a point),
-  which its line is routed through. `vp run data:stops` fills `via` from 12306's timetable for the
-  train rides without it (see the script); the app keeps a ride's stations while its number
-  stays the same. A ride is never an entry of its own.
+  which its line is routed through. The app fills `via` from 12306's timetable when it keeps a
+  train ride, and `vp run data:stops` fills older rides without it (see the script); the app
+  keeps a ride's stations while its number stays the same. A ride is never an entry of its own.
 
 ### Trips
 

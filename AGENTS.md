@@ -176,9 +176,10 @@ in `apps/android`, also read [its guide](apps/android/AGENTS.md).
   keeps its original id (including the app's `p-<ulid>`), never one derived from its name.
   A known id is that place; matching a Swarm venue by `source`, or any known place, is the
   app's job when the place is chosen.
-- A train's stations on the way (`transit.via`) come only from 12306's timetable, matched to the
-  ride by its times or its two stations (`vp run data:stops`); its line runs through them on every
-  map. 12306 is asked only with a train's number and a date.
+- A train's stations on the way (`transit.via`) come only from 12306's timetable: the app looks
+  them up when a train ride is kept, matched by its times, and `vp run data:stops` fills older
+  rides, by their times or their two stations. Its line runs through them on every map. 12306 is
+  asked only with a train's number, or two stations, and a date.
 - A metro leg follows the tracks between the stations nearest its two places, found without
   a request on the networks in `apps/api/src/metro/metro-lines.json` (`vp run map:metro`, from
   OpenStreetMap), by `routeMetro` on the API and `MetroLines.kt` on the device; change both

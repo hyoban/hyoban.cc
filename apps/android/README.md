@@ -113,6 +113,24 @@ Pages each have a `moments://` link; see `routeOf` in `ui/MomentsApp.kt`.
   already recorded starts unchosen: one that left and arrived at the same minutes whatever its
   number (the number it was recorded under shown where it differs), or of the same number and day. 保存 keeps each as 新出行 does, its
   scheduled times its check-ins' own.
+  For a train, the editor puts its number first; 时刻表 beside it opens that train's timetable for
+  the day it leaves (`ui/trips/TimetableSheet.kt`, from 12306 by number and date alone). The
+  station tapped first is where it got on, the next where it got off: both ends become those
+  stations (a known one of the name, else a new one where Photon finds it), their scheduled times
+  the timetable's (an overnight train's on the days 12306 gives), and the stations between are
+  kept as the ride's `via`. Changing the number drops them. With no number yet the chip is 查车次
+  (`ui/trips/TrainSearchSheet.kt`): 12306's own search for the trains between two stations on a
+  day (the ride's ends where they are stations; each station typed in its own field by name,
+  pinyin or initials, the matches under it, choosing one moving on to the other field), each with
+  its times and how long it takes, the last list kept greyed while a new one is asked; a train tapped fills in its number and everything its
+  timetable does, between the stations it was found for.
+  A train kept with its number and both scheduled times, by any of these or by 加一项, then gets the
+  stations it called at on the way (`data/transit/TrainStops.kt`): 12306 is asked with the number
+  and a date alone (the ride's day, else today and the next three, as it keeps only recent and
+  coming timetables), and a timetable counts only where it leaves and arrives at the ride's
+  minutes. Each station is a known station of its name, else Photon's, asked by name. They are
+  saved as a change of their own to publish, and nothing is when anything is missing. The Mac's
+  JVM doesn't trust 12306's certificate root (CFCA), so there the lookup finds nothing.
 - **Sharing.** A Moment's share sheet hands text and photos (location stripped) to another
   app's composer and never posts. 准备图文 is the fallback for any app. The opt-in
   分享与记账助手 accessibility service fills Telegram, Threads and Instagram composers and

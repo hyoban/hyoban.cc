@@ -34,11 +34,13 @@ import cc.hyoban.moments.data.local.recordTime
 import cc.hyoban.moments.data.local.stamp
 import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.data.spec.Place
+import cc.hyoban.moments.data.spec.PlaceKind
 import cc.hyoban.moments.data.transit.Transit
 import cc.hyoban.moments.data.transit.ride
 import cc.hyoban.moments.data.transit.withRide
 import cc.hyoban.moments.data.trips.Way
 import cc.hyoban.moments.plugins.Plugins
+import cc.hyoban.moments.plugins.fillTrainStops
 import cc.hyoban.moments.plugins.RowField
 import cc.hyoban.moments.res.*
 import cc.hyoban.moments.ui.components.AppColors
@@ -138,6 +140,10 @@ fun RideEditScreen(container: AppContainer, from: String?, to: String?, onBack: 
     var number by remember { mutableStateOf(ride?.number.orEmpty()) }
     var operator by remember { mutableStateOf(ride?.operator.orEmpty()) }
     var distance by remember { mutableStateOf(ride?.distanceKm?.toString().orEmpty()) }
+    // The stations it called at: the ride's own, or those its timetable gave; another number has none of them.
+    var via by remember { mutableStateOf(ride?.via.orEmpty()) }
+    var timetable by remember { mutableStateOf(false) }
+    var searching by remember { mutableStateOf(false) }
     // Private as the record it reached is, as 出行 marks it; a new one starts public, as check-ins do.
     var private by remember { mutableStateOf(original?.hidden == true) }
     var picking by remember { mutableStateOf<String?>(null) }
@@ -167,6 +173,31 @@ fun RideEditScreen(container: AppContainer, from: String?, to: String?, onBack: 
                     )
                 }
             }
+            // A train's number comes first, as its timetable fills in the rest.
+            val train = way == Way.TRAIN
+            val rideRows: @Composable () -> Unit = {
+                PageCaption(stringResource(Res.string.ride_number))
+                PageRows { _ ->
+                    // With no number yet, the trains between its ends are searched; with one, its timetable is read.
+                    val lookUp = when {
+                        !train -> null
+                        number.isBlank() -> stringResource(Res.string.ride_search) to { searching = true }
+                        else -> stringResource(Res.string.ride_timetable) to { timetable = true }
+                    }
+                    FieldRow(AppIcons.Train, number, { typed -> number = typed; via = if (typed.trim() == ride?.number) ride.via else emptyList() }, Res.string.ride_number, "ride_number", trailing = lookUp)
+                    if (train && via.isNotEmpty()) {
+                        ListItem(
+                            leadingContent = { Icon(AppIcons.Route, contentDescription = null) },
+                            headlineContent = { Text(via.joinToString("、") { it.name }) },
+                            supportingContent = { Text(stringResource(Res.string.ride_via)) },
+                            modifier = Modifier.testTag("ride_via"),
+                        )
+                    }
+                    FieldRow(AppIcons.Tag, operator, { operator = it }, Res.string.ride_operator, "ride_operator")
+                    FieldRow(AppIcons.Route, distance, { typed -> distance = typed.filter { it.isDigit() }.take(5) }, Res.string.ride_distance, "ride_distance", KeyboardType.Number)
+                }
+            }
+            if (train) rideRows()
             PageCaption(stringResource(Res.string.ride_from))
             PageRows { shapes ->
                 PlaceRow(leave.place, places, shapes, "ride_from_place") { picking = "from" }
@@ -180,12 +211,7 @@ fun RideEditScreen(container: AppContainer, from: String?, to: String?, onBack: 
                 val later = if (scheduled) ChronoUnit.DAYS.between(leave.planned!!.toLocalDate(), come.planned!!.toLocalDate()).toInt() else null
                 TimeRow(come.planned, stringResource(Res.string.ride_planned_arrives), later, shapes, "ride_to_planned", fill(come) { come = come.withPlanned(come.at) }) { timing = "toPlan" }
             }
-            PageCaption(stringResource(Res.string.ride_number))
-            PageRows { _ ->
-                FieldRow(AppIcons.Train, number, { number = it }, Res.string.ride_number, "ride_number")
-                FieldRow(AppIcons.Tag, operator, { operator = it }, Res.string.ride_operator, "ride_operator")
-                FieldRow(AppIcons.Route, distance, { typed -> distance = typed.filter { it.isDigit() }.take(5) }, Res.string.ride_distance, "ride_distance", KeyboardType.Number)
-            }
+            if (!train) rideRows()
             PageRows(Modifier.padding(top = Space.l)) { shapes ->
                 SwitchRow(private, AppIcons.Lock, stringResource(Res.string.visibility_private), "ride_private", shapes) { private = !private }
             }
@@ -200,6 +226,7 @@ fun RideEditScreen(container: AppContainer, from: String?, to: String?, onBack: 
                             departs = leave.planned?.let(::stamp),
                             arrives = come.planned?.let(::stamp),
                             distanceKm = distance.toIntOrNull(),
+                            via = if (way == Way.TRAIN) via else emptyList(),
                         ).takeUnless { it.isEmpty }
                         val ends = leave to come
                         // Closed once both are kept: closing first would take this scope, and the keeping, with it.
@@ -216,6 +243,24 @@ fun RideEditScreen(container: AppContainer, from: String?, to: String?, onBack: 
         }
     }
 
+    val apply = { pick: TimetablePick ->
+        leave = leave.withPlanned(pick.departs).let { end -> pick.from?.let { end.copy(place = it) } ?: end }
+        come = come.withPlanned(pick.arrives).let { end -> pick.to?.let { end.copy(place = it) } ?: end }
+        via = pick.via
+    }
+    if (timetable) {
+        TimetableSheet(number, (leave.planned ?: leave.at).toLocalDate(), places, onDismiss = { timetable = false }) { pick ->
+            apply(pick)
+            timetable = false
+        }
+    }
+    if (searching) {
+        TrainSearchSheet(stationName(leave.place, places), stationName(come.place, places), (leave.planned ?: leave.at).toLocalDate(), places, onDismiss = { searching = false }) { found, pick ->
+            number = found
+            apply(pick)
+            searching = false
+        }
+    }
     picking?.let { which ->
         val end = if (which == "from") leave else come
         val fix = (end.place as? PlaceChoice.Known)?.let { places[it.id]?.fix() } ?: (end.place as? PlaceChoice.New)?.fix
@@ -255,6 +300,13 @@ fun RideEditScreen(container: AppContainer, from: String?, to: String?, onBack: 
     }
 }
 
+/** The name of an end's place where it is a station, for 12306 to know it by. */
+private fun stationName(choice: PlaceChoice, places: Map<String, Place>): String? = when (choice) {
+    is PlaceChoice.Known -> places[choice.id]?.takeIf { it.kind == "station" }?.name
+    is PlaceChoice.New -> choice.name.takeIf { choice.kind == PlaceKind.STATION }
+    PlaceChoice.None -> null
+}
+
 /** What an end's own time is the time of: its check-in's, or its Moment's. */
 @Composable
 private fun recordLabel(end: RideEnd) = stringResource(if (end.stop) Res.string.ride_checkin_time else Res.string.ride_moment_time)
@@ -283,8 +335,10 @@ internal suspend fun keepEnd(container: AppContainer, end: RideEnd, places: Map<
         hidden = if (end.stop) private else base.hidden,
     )
     if (way != null) moment = moment.copy(reachedBy = way.value).withRide(ride)
-    if (was != null && moment == was) return placeId
-    container.saveEntry(keptEntry(moment.copy(updatedAt = now), venue, placeChanged = was == null || was.places.firstOrNull() != placeId), newPlace)
+    if (was == null || moment != was) {
+        container.saveEntry(keptEntry(moment.copy(updatedAt = now), venue, placeChanged = was == null || was.places.firstOrNull() != placeId), newPlace)
+    }
+    if (way != null) fillTrainStops(container, moment.uid)
     return placeId
 }
 
@@ -333,9 +387,18 @@ private fun TimeRow(time: OffsetDateTime?, label: String, later: Int?, shapes: L
 }
 
 @Composable
-private fun FieldRow(icon: ImageVector, value: String, onValue: (String) -> Unit, hint: StringResource, tag: String, keyboard: KeyboardType = KeyboardType.Text) {
+private fun FieldRow(
+    icon: ImageVector,
+    value: String,
+    onValue: (String) -> Unit,
+    hint: StringResource,
+    tag: String,
+    keyboard: KeyboardType = KeyboardType.Text,
+    trailing: Pair<String, () -> Unit>? = null,
+) {
     ListItem(
         leadingContent = { Icon(icon, contentDescription = null) },
+        trailingContent = trailing?.let { (words, onTap) -> { AssistChip(onTap, label = { Text(words) }, modifier = Modifier.testTag("${tag}_action")) } },
         headlineContent = {
             RowField(value, onValue, stringResource(hint), AppTheme.typography.body, KeyboardOptions(keyboardType = keyboard, imeAction = ImeAction.Next), Modifier.fillMaxWidth().testTag(tag))
         },
