@@ -8,6 +8,7 @@ import {
   getTravelMode,
   measureLine,
   simplifyLine,
+  trimReversals,
   trimTurnBacks,
   walkLine,
 } from '../src/player/route.ts'
@@ -192,4 +193,45 @@ test('keeps a line that reaches its places straight, or loops round to them', ()
     [118.1, 31.0025],
   ]
   assert.deepEqual(trimTurnBacks(loop), loop)
+})
+
+test('cuts a rail route running out and back anywhere on it, and keeps a loop', () => {
+  // East along a line, on about 5 km past a junction to turn round, back to it on the
+  // track beside, then on north.
+  const reversed = [
+    [118, 31],
+    [118.1, 31],
+    [118.15, 31],
+    [118.1, 31.0005],
+    [118.1, 31.1],
+  ]
+  assert.deepEqual(trimReversals(reversed), [
+    [118, 31],
+    [118.1, 31],
+    [118.1, 31.0005],
+    [118.1, 31.1],
+  ])
+  // The same at a station passed and come back to at the end.
+  assert.deepEqual(trimReversals(reversed.slice(0, 4)), [
+    [118, 31],
+    [118.1, 31],
+    [118.1, 31.0005],
+  ])
+  const straight = [
+    [118, 31],
+    [118.1, 31],
+    [118.2, 31],
+  ]
+  assert.deepEqual(trimReversals(straight), straight)
+  // A spiral round a hill comes back beside itself, but runs far more than out and back.
+  const loop = [
+    [118, 31],
+    [118.1, 31],
+    [118.12, 31],
+    [118.12, 31.018],
+    [118.1, 31.018],
+    [118.1, 31.0025],
+    [118.1, 31.1],
+  ]
+  assert.deepEqual(trimReversals(loop), loop)
 })

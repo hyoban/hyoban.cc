@@ -148,6 +148,26 @@ class PhoneRoutesTest {
     }
 
     @Test
+    fun `train lines kept before trains ran nothing out and back are asked for again`() = runTest {
+        val file = File(Files.createTempDirectory("routes").toFile(), "phone-routes.json")
+        file.writeText("""{"lines":{"train:a;b":[[1.0,2.0],[3.0,4.0]],"a;b":[[1.0,2.0],[3.0,4.0]]},"coarse":[]}""")
+        val asked = mutableListOf<String>()
+        fun routes() = PhoneRoutes(file, Dispatchers.Unconfined, pause = 0, route = { asked += it.key; listOf(1.0 to 2.0, 2.0 to 3.1, 3.0 to 4.0) })
+        val legs = listOf(LegRequest("train:a;b", LegWay.RAIL, 0.0 to 0.0, 1.0 to 1.0), LegRequest("a;b", LegWay.ROAD, 0.0 to 0.0, 1.0 to 1.0))
+
+        val before = routes()
+        before.load()
+        before.fill(legs)
+        assertEquals(listOf("train:a;b"), asked)
+
+        val after = routes()
+        after.load()
+        asked.clear()
+        after.fill(legs)
+        assertEquals(emptyList(), asked)
+    }
+
+    @Test
     fun `a line is simplified to about 5 m`() {
         val line = listOf(120.0 to 30.0, 120.01 to 30.0002, 120.02 to 30.0, 120.03 to 30.00002, 120.04 to 30.0)
         assertEquals(listOf(120.0 to 30.0, 120.01 to 30.0002, 120.02 to 30.0, 120.04 to 30.0), Routers.simplify(line))

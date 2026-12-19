@@ -136,7 +136,8 @@ on it. Give the page its own `position`, `width` and `height` in a stylesheet, o
    ```
 
    Routes come from Valhalla (FOSSGIS's public server, no key) and OpenRailRouting for
-   trains. A metro leg's (`getMetroLegKey`) comes from `routeMetro`, which finds the way
+   trains; `trimTurnBacks` cuts a drive's spur at its ends, `trimReversals` whatever a
+   train's way runs out and back along. A metro leg's (`getMetroLegKey`) comes from `routeMetro`, which finds the way
    between two places' nearest stations on a network you give it: one running of each line,
    its track and its stations' places on it. Fetch them once and cache them; hyoban.cc's API
    (`apps/api/src/routes.ts`) shows how. A leg without a route is drawn straight.

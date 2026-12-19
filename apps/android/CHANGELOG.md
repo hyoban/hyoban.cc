@@ -2,6 +2,18 @@
 
 更新说明，最新在上，每版先中文后英文。Release notes, newest first, Chinese then English.
 
+## 未发布
+
+### 修复
+
+- 火车的连线不再在车站或枢纽附近开出去再折回来，也不再因为某条线没被识别而绕一大圈（比如经芜湖的线路）；之前画好的火车连线会重新获取一次。
+
+---
+
+### Fixed
+
+- Train lines no longer run out past a station or junction and come back, nor go far round where a line wasn't recognised (as through Wuhu); train lines drawn before are fetched again once.
+
 ## 1.3.0
 
 ### 变化

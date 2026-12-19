@@ -66,6 +66,7 @@ export {
   getTravelMode,
   measureLine,
   simplifyLine,
+  trimReversals,
   trimTurnBacks,
   walkLine,
   type MeasuredLine,

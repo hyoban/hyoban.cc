@@ -236,12 +236,13 @@ async function route(request: Request, env: Env, executionContext?: ExecutionCon
         }
         case 'POST': {
           // `?again=drives` has every drive routed again, a batch a fill, as after the
-          // drive router changed, and `?again=all` every leg, as after routes are kept
-          // finer; each leg keeps its old route until then.
+          // drive router changed, `?again=trains` every train, as after the way trains are
+          // routed changed, and `?again=all` every leg, as after routes are kept finer; each
+          // leg keeps its old route until then.
           const again = url.searchParams.get('again')
 
-          if (again !== null && again !== 'drives' && again !== 'all') {
-            return error(400, 'again takes only drives or all.')
+          if (again !== null && again !== 'drives' && again !== 'trains' && again !== 'all') {
+            return error(400, 'again takes only drives, trains or all.')
           }
 
           const queued = again === null ? undefined : await routeAgain(db, again)

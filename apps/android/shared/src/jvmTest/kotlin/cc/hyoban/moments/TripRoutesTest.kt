@@ -55,4 +55,16 @@ class TripRoutesTest {
         val loop = listOf(118.0 to 31.0, 118.1 to 31.0, 118.12 to 31.0, 118.12 to 31.018, 118.1 to 31.018, 118.1 to 31.0025)
         assertEquals(loop, Routers.trimTurnBacks(loop))
     }
+
+    @Test
+    fun cutsARailRouteRunningOutAndBackAnywhereAndKeepsALoop() {
+        // As trip-map's test: east, on about 5 km past a junction to turn round, back beside it, then north.
+        val reversed = listOf(118.0 to 31.0, 118.1 to 31.0, 118.15 to 31.0, 118.1 to 31.0005, 118.1 to 31.1)
+        assertEquals(listOf(118.0 to 31.0, 118.1 to 31.0, 118.1 to 31.0005, 118.1 to 31.1), Routers.trimReversals(reversed))
+        assertEquals(listOf(118.0 to 31.0, 118.1 to 31.0, 118.1 to 31.0005), Routers.trimReversals(reversed.take(4)))
+        val straight = listOf(118.0 to 31.0, 118.1 to 31.0, 118.2 to 31.0)
+        assertEquals(straight, Routers.trimReversals(straight))
+        val loop = listOf(118.0 to 31.0, 118.1 to 31.0, 118.12 to 31.0, 118.12 to 31.018, 118.1 to 31.018, 118.1 to 31.0025, 118.1 to 31.1)
+        assertEquals(loop, Routers.trimReversals(loop))
+    }
 }

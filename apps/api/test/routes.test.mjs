@@ -319,7 +319,7 @@ test('?again=drives routes every drive again, keeping each old route until its n
       left: 0,
     })
     assert.deepEqual(asked, [])
-    assert.equal((await call(env, 'POST', '/v2/routes?again=trains', owner)).status, 400)
+    assert.equal((await call(env, 'POST', '/v2/routes?again=planes', owner)).status, 400)
   } finally {
     globalThis.fetch = realFetch
   }
@@ -347,6 +347,102 @@ test('?again=all queues the train legs too', async () => {
     globalThis.fetch = realFetch
     console.error = realError
   }
+})
+
+test('?again=trains queues the train legs alone', async () => {
+  const { env, sqlite } = setUpWithData()
+  const realFetch = globalThis.fetch
+  const realError = console.error
+
+  globalThis.fetch = async () => {
+    throw new Error('The router is down')
+  }
+  console.error = () => {}
+
+  try {
+    const trains = Object.keys(snapshot.routes).filter((key) => key.startsWith('train:'))
+    const { body } = await call(env, 'POST', '/v2/routes?again=trains', owner)
+    const queued = sqlite.prepare(`SELECT value FROM meta WHERE key = 'routes_again'`).get().value
+
+    assert.ok(trains.length > 0)
+    assert.equal(body.queued, trains.length)
+    assert.deepEqual(JSON.parse(queued), trains.sort())
+  } finally {
+    globalThis.fetch = realFetch
+    console.error = realError
+  }
+})
+
+test('a train runs no stretch out and back, and goes round less where tgv_all is far off', async () => {
+  const leg = {
+    by: 'train',
+    from: { latitude: 31, longitude: 118, name: 'A 站' },
+    to: { latitude: 31.1, longitude: 118.1, name: 'B 站' },
+  }
+  const asked = []
+  const answers = (byProfile) => async (url) => {
+    const profile = new URL(url).searchParams.get('profile')
+    asked.push(profile)
+    const path = byProfile[profile]
+    return path
+      ? Response.json({ paths: [path] })
+      : Response.json({ message: 'Connection between locations not found' }, { status: 400 })
+  }
+  // East, on about 5 km past a junction to turn round, back on the track beside, then north.
+  const reversed = {
+    points: {
+      coordinates: [
+        [118, 31],
+        [118.1, 31],
+        [118.15, 31],
+        [118.1, 31.0005],
+        [118.1, 31.1],
+      ],
+    },
+    distance: 30_000,
+    time: 600_000,
+  }
+  const route = await createRouteFetcher(answers({ tgv_all: reversed }))(leg)
+
+  // Simplified, the point back beside the junction is on the line north.
+  assert.deepEqual(route.coordinates, [
+    [118, 31],
+    [118.1, 31],
+    [118.1, 31.1],
+  ])
+  assert.ok(route.distance > 20_000 && route.distance < 21_000, `${route.distance}`)
+  assert.ok(route.duration > 400 && route.duration < 420, `${route.duration}`)
+
+  // tgv_all goes far round; all_tracks finds the line it missed, run at tgv_all's speed.
+  const round = (km) => ({
+    points: {
+      coordinates: [
+        [118, 31],
+        [118 - km / 200, 31.05],
+        [118.1, 31.1],
+      ],
+    },
+    distance: km * 1000,
+    time: km * 12_000,
+  })
+  // A way near enough straight asks nothing more.
+  asked.length = 0
+  await createRouteFetcher(answers({ tgv_all: round(15), all_tracks: round(14) }))(leg)
+  assert.deepEqual(asked, ['tgv_all'])
+  asked.length = 0
+  const shorter = await createRouteFetcher(
+    answers({ tgv_all: round(60), all_tracks: round(20), non_tgv: round(30) }),
+  )(leg)
+
+  assert.deepEqual(asked, ['tgv_all', 'all_tracks', 'non_tgv'])
+  assert.equal(Math.round(shorter.distance / 1000), 20)
+  assert.equal(shorter.duration, 240)
+
+  // Nor is one taken that saves little, and none at all is a straight line.
+  asked.length = 0
+  const kept = await createRouteFetcher(answers({ tgv_all: round(60), non_tgv: round(50) }))(leg)
+  assert.equal(Math.round(kept.distance / 1000), 60)
+  assert.equal(await createRouteFetcher(answers({}))(leg), undefined)
 })
 
 test('a drive is kept to about 5 m of the road, dropping only finer bends', async () => {

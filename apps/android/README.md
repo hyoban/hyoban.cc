@@ -14,8 +14,8 @@ Gradle project builds the Mac app (`:desktop`).
   copy.
 - Trips are derived from collections as the spec's `collectionToTrip` does. Trips the API
   hasn't routed are routed on the phone (`data/trips/PhoneRoutes.kt`) with the same keyless
-  routers: Valhalla for drives, OpenRailRouting for trains, straight lines for ferries and
-  flights. A metro ride follows its tracks, found on the device (`data/trips/MetroLines.kt`)
+  routers: Valhalla for drives, OpenRailRouting for trains (asked as the API asks it),
+  straight lines for ferries and flights. A metro ride follows its tracks, found on the device (`data/trips/MetroLines.kt`)
   on the API's network file, which the build takes into the app's resources; outside those
   networks it is straight. Results are cached in `phone-routes.json`.
 - Where the phone has footprints for a whole trip, it draws and plays the trip along them

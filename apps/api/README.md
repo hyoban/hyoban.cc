@@ -93,7 +93,10 @@ Each leg between consecutive places of a trip (its Moments, marks and public che
   to reach a place across a divided road is trimmed (trip-map's `trimTurnBacks`), with its
   distance and time.
 - **Trains** (`train:` keys) come from OpenRailRouting's demo, between the places'
-  `station`s.
+  `station`s, by its `tgv_all` profile. Where that way is over 1.3 times the straight line,
+  `all_tracks` and `non_tgv` are asked too, and the shortest taken if under three quarters
+  as long, at `tgv_all`'s speed. Whatever a way runs out and back along (to turn round at a
+  junction or past a station) is cut (trip-map's `trimReversals`), with its distance and time.
 - **Metros** (`metro:` keys) follow the tracks of the networks in
   `src/metro/metro-lines.json`, between the stations nearest the two places (within 1.5 km),
   by the shortest way that changes lines least (trip-map's `routeMetro`); nothing is asked of
@@ -108,7 +111,7 @@ the Worker fetches missing legs (up to 30, 2 at a time, as the public routers as
 deleted those no trip uses. A leg with no way along it is remembered and drawn straight; a
 failed fetch is retried after the next write. `POST /v2/routes` fills on request;
 `POST /v2/routes?again=drives` first queues every drive for re-routing (e.g. after changing
-router), `?again=all` every leg (e.g. after changing how finely they are kept). Each fill takes from that queue after the missing legs, and a leg keeps its old route
+router), `?again=trains` every train (after changing how trains are routed), `?again=all` every leg (e.g. after changing how finely they are kept). Each fill takes from that queue after the missing legs, and a leg keeps its old route
 until the new one arrives.
 
 Routes are kept simplified to about 5 m, on the phone too (`Routers` in `PhoneRoutes.kt`);

@@ -36,6 +36,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.sin
 
@@ -178,8 +179,8 @@ fun segmentsOf(legs: List<TripLeg>, lines: Map<String, List<LngLat>>): List<Rout
 /**
  * The legs routed on the phone, kept in [file] by their keys: a line for each, or none for a
  * leg no road, rail or metro line joins, drawn straight and not asked for again. A leg that failed is
- * asked for again the next time. Lines kept before they were kept finer are drawn until each is
- * asked for again and its new one comes.
+ * asked for again the next time. Lines kept before they were kept finer, and trains' before they ran
+ * nothing out and back ([RAIL_VERSION]), are drawn until each is asked for again and its new one comes.
  */
 class PhoneRoutes(
     private val file: File,
@@ -191,8 +192,8 @@ class PhoneRoutes(
     private val _lines = MutableStateFlow<Map<String, List<LngLat>>>(emptyMap())
     private val filling = Mutex()
 
-    /** The keys whose lines were kept at the old 30 m, to ask for again. */
-    @Volatile private var coarse = emptySet<String>()
+    /** The keys whose lines were kept the old way, to ask for again. */
+    @Volatile private var stale = emptySet<String>()
 
     /** Each routed leg's line by its key; empty for a leg with no way along it. */
     val lines: StateFlow<Map<String, List<LngLat>>> = _lines.asStateFlow()
@@ -205,9 +206,11 @@ class PhoneRoutes(
             val lines = (root["lines"] as? JsonObject ?: root).mapValues { (_, line) ->
                 line.jsonArray.map { point -> point.jsonArray.let { (it[0] as JsonPrimitive).doubleOrNull!! to (it[1] as JsonPrimitive).doubleOrNull!! } }
             }
-            lines to (if ("lines" in root) root["coarse"]?.jsonArray?.map { (it as JsonPrimitive).content }.orEmpty().toSet() else lines.keys)
+            val coarse = if ("lines" in root) root["coarse"]?.jsonArray?.map { (it as JsonPrimitive).content }.orEmpty().toSet() else lines.keys
+            val rail = (root["rail"] as? JsonPrimitive)?.intOrNull ?: 1
+            lines to coarse + (if (rail < RAIL_VERSION) lines.keys.filter { it.startsWith("train:") } else emptyList())
         }.getOrDefault(emptyMap<String, List<LngLat>>() to emptySet())
-        coarse = old
+        stale = old
         _lines.value = kept
     }
 
@@ -216,14 +219,14 @@ class PhoneRoutes(
         var unsaved = 0
         try {
             for (leg in legs.distinctBy { it.key }) {
-                if (leg.key in _lines.value && leg.key !in coarse) continue
+                if (leg.key in _lines.value && leg.key !in stale) continue
                 val line = try {
                     route(leg) ?: emptyList()
                 } catch (_: IOException) {
                     continue
                 }
                 _lines.value = _lines.value + (leg.key to line)
-                coarse = coarse - leg.key
+                stale = stale - leg.key
                 unsaved++
                 if (unsaved >= 5) {
                     save()
@@ -245,9 +248,15 @@ class PhoneRoutes(
                         put(key, buildJsonArray { line.forEach { (lng, lat) -> add(buildJsonArray { add(JsonPrimitive(lng)); add(JsonPrimitive(lat)) }) } })
                     }
                 })
-                put("coarse", buildJsonArray { coarse.forEach { add(JsonPrimitive(it)) } })
+                put("coarse", buildJsonArray { stale.forEach { add(JsonPrimitive(it)) } })
+                put("rail", RAIL_VERSION)
             }.toString(),
         )
+    }
+
+    private companion object {
+        /** How trains are routed: 2 since they run nothing out and back and go round less. */
+        const val RAIL_VERSION = 2
     }
 }
 
@@ -289,30 +298,77 @@ object Routers {
         return simplify(trimTurnBacks(decodePolyline(shape)))
     }
 
-    private suspend fun rail(leg: LegRequest): List<LngLat>? {
+    private suspend fun rail(leg: LegRequest): List<LngLat>? = railWay(leg.from, leg.to)?.let { simplify(it.line) }
+
+    /**
+     * OpenRailRouting's ways to route a train, as the API asks them: `tgv_all` first, as a
+     * high-speed train runs; the others when its way is a long way round.
+     */
+    private val RAIL_PROFILES = listOf("tgv_all", "all_tracks", "non_tgv")
+
+    /** How much longer than the straight line a train's way may be before the others are asked. */
+    private const val RAIL_DETOUR = 1.3
+
+    /** How much shorter another way must be to be taken over `tgv_all`'s. */
+    private const val RAIL_SHORTER = 0.75
+
+    /** A train's way, with how far and how long it runs. */
+    private data class RailWay(val line: List<LngLat>, val metres: Double, val seconds: Double)
+
+    /**
+     * A train's way from [from] to [to] as the API's `fetchRail` finds it, or null when there is
+     * none; an [IOException] when asking failed.
+     */
+    private suspend fun railWay(from: LngLat, to: LngLat): RailWay? {
+        val fastest = askRail(from, to, RAIL_PROFILES.first())
+        val straight = metresBetween(from, to)
+        var way = fastest
+        if (fastest == null || fastest.metres > RAIL_DETOUR * straight) {
+            for (profile in RAIL_PROFILES.drop(1)) {
+                val other = askRail(from, to, profile) ?: continue
+                val current = way
+                if (current == null || other.metres < (if (current === fastest) RAIL_SHORTER else 1.0) * current.metres) {
+                    // At the speed the high-speed way runs, where there is one: the others run slower.
+                    way = if (fastest != null) other.copy(seconds = other.metres * fastest.seconds / fastest.metres) else other
+                }
+            }
+        }
+        return way
+    }
+
+    /** One profile's way, without what it runs out and back along ([trimReversals]), shortened by as much. */
+    private suspend fun askRail(from: LngLat, to: LngLat, profile: String): RailWay? {
         val url = "https://routing.openrailrouting.org/route".toHttpUrl().newBuilder()
-            .addQueryParameter("point", "${leg.from.second},${leg.from.first}")
-            .addQueryParameter("point", "${leg.to.second},${leg.to.first}")
-            .addQueryParameter("profile", "tgv_all")
+            .addQueryParameter("point", "${from.second},${from.first}")
+            .addQueryParameter("point", "${to.second},${to.first}")
+            .addQueryParameter("profile", profile)
             .addQueryParameter("points_encoded", "false")
             .addQueryParameter("instructions", "false")
             .build()
         val (code, body) = get(url.toString())
         val answer = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull()
-        val points = ((answer?.get("paths") as? JsonArray)?.firstOrNull() as? JsonObject)
-            ?.let { (it["points"] as? JsonObject)?.get("coordinates") as? JsonArray }
-        if (points == null) {
+        val path = (answer?.get("paths") as? JsonArray)?.firstOrNull() as? JsonObject
+        val points = (path?.get("points") as? JsonObject)?.get("coordinates") as? JsonArray
+        val ms = (path?.get("time") as? JsonPrimitive)?.doubleOrNull
+        val metres = (path?.get("distance") as? JsonPrimitive)?.doubleOrNull
+        if (points == null || ms == null || metres == null) {
             if ((answer?.get("message") as? JsonPrimitive)?.content?.contains("not found") == true) return null
             throw IOException("OpenRailRouting answered $code")
         }
         // A point that isn't two numbers is left out rather than failing the whole way.
-        return simplify(points.mapNotNull { point ->
+        val line = points.mapNotNull { point ->
             val pair = point as? JsonArray ?: return@mapNotNull null
             val lng = (pair.getOrNull(0) as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
             val lat = (pair.getOrNull(1) as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
             lng to lat
-        })
+        }
+        val trimmed = trimReversals(line)
+        val routed = lengthOf(line)
+        val kept = if (routed > 0) lengthOf(trimmed) / routed else 1.0
+        return RailWay(trimmed, metres * kept, ms / 1000 * kept)
     }
+
+    private fun lengthOf(line: List<LngLat>): Double = line.zipWithNext { a, b -> metresBetween(a, b) }.sum()
 
     /** How a way between two points is gone: by road, on foot, by bike, or by train. */
     enum class By { DRIVE, WALK, BIKE, TRAIN }
@@ -345,25 +401,8 @@ object Routers {
         Travel(seconds.toLong(), (km * 1000).toLong())
     }
 
-    private suspend fun railTravel(from: LngLat, to: LngLat): Travel? {
-        val url = "https://routing.openrailrouting.org/route".toHttpUrl().newBuilder()
-            .addQueryParameter("point", "${from.second},${from.first}")
-            .addQueryParameter("point", "${to.second},${to.first}")
-            .addQueryParameter("profile", "tgv_all")
-            .addQueryParameter("calc_points", "false")
-            .addQueryParameter("instructions", "false")
-            .build()
-        val (code, body) = get(url.toString())
-        val answer = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull()
-        val path = (answer?.get("paths") as? JsonArray)?.firstOrNull() as? JsonObject
-        val ms = (path?.get("time") as? JsonPrimitive)?.doubleOrNull
-        val metres = (path?.get("distance") as? JsonPrimitive)?.doubleOrNull
-        if (ms == null || metres == null) {
-            if ((answer?.get("message") as? JsonPrimitive)?.content?.contains("not found") == true) return null
-            throw IOException("OpenRailRouting answered $code")
-        }
-        return Travel((ms / 1000).toLong(), metres.toLong())
-    }
+    private suspend fun railTravel(from: LngLat, to: LngLat): Travel? =
+        railWay(from, to)?.let { Travel(it.seconds.toLong(), it.metres.toLong()) }
 
     private suspend fun get(url: String): Pair<Int, String> = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(url).header("Accept", "application/json").header("User-Agent", USER_AGENT).build()
@@ -406,6 +445,41 @@ object Routers {
     fun trimTurnBacks(line: List<LngLat>): List<LngLat> {
         if (line.size < 3 || metresBetween(line.first(), line.last()) < 2 * TURN_BACK_METRES) return line
         return trimEnd(trimEnd(line).reversed()).reversed()
+    }
+
+    /**
+     * A rail route without the stretches a router runs out and back along anywhere on it, as
+     * trip-map's `trimReversals` cuts them for the API: where the line comes back within
+     * [TURN_BACK_METRES] of where it was, having run at least [TURN_BACK_MIN_METRES] and no more than
+     * [TURN_BACK_RATIO] times as far as it got from there, it goes on from there instead.
+     */
+    fun trimReversals(line: List<LngLat>): List<LngLat> {
+        if (line.size < 3) return line
+        val along = DoubleArray(line.size)
+        for (index in 1 until line.size) along[index] = along[index - 1] + metresBetween(line[index - 1], line[index])
+        // Points by a grid of TURN_BACK_METRES squares, so each point looks only at those near it.
+        val degree = Math.toRadians(1.0) * EARTH_RADIUS_METRES
+        fun cellOf(point: LngLat): Pair<Int, Int> = Pair(
+            floor(point.first * cos(Math.toRadians(point.second)) * degree / TURN_BACK_METRES).toInt(),
+            floor(point.second * degree / TURN_BACK_METRES).toInt(),
+        )
+        val cells = line.indices.groupBy { cellOf(line[it]) }
+        val kept = mutableListOf<LngLat>()
+        var index = 0
+        while (index < line.size) {
+            val point = line[index]
+            val (cellX, cellY) = cellOf(point)
+            val later = (-1..1).flatMap { dx -> (-1..1).flatMap { dy -> cells[Pair(cellX + dx, cellY + dy)].orEmpty() } }
+                .filter { along[it] - along[index] >= TURN_BACK_MIN_METRES && metresBetween(point, line[it]) < TURN_BACK_METRES }
+            kept += point
+            // The furthest return that is out and back rather than a loop.
+            val back = later.sortedDescending().firstOrNull { other ->
+                val reach = (index + 1 until other).maxOfOrNull { metresBetween(point, line[it]) } ?: 0.0
+                along[other] - along[index] <= TURN_BACK_RATIO * reach
+            }
+            index = back ?: (index + 1)
+        }
+        return kept
     }
 
     private const val TURN_BACK_METRES = 300.0

@@ -22,7 +22,9 @@ import {
   isInTrip,
   isRoadMode,
   routeMetro,
+  getDistanceKm,
   simplifyLine,
+  trimReversals,
   trimTurnBacks,
   type Trip,
   type TripDefinition,
@@ -387,15 +389,19 @@ export async function fillRoutes(context: WriteContext, fetchRoute: RouteFetcher
 }
 
 /**
- * Has every drive, or every leg, the trips have routed again by the fills to come, as after
- * the drive router changed or routes are kept finer; returns how many.
+ * Has every drive, every train or every leg the trips have routed again by the fills to come,
+ * as after the way they are routed changed or routes are kept finer; returns how many.
  */
-export async function routeAgain(db: Database, which: 'all' | 'drives') {
+export async function routeAgain(db: Database, which: 'all' | 'drives' | 'trains') {
   const inputs = await readTripInputs(db)
   const legs = [
     ...getNeededLegs([...buildTrips(inputs), ...buildLooseRides(inputs)], inputs.places),
   ]
-    .filter(([key, leg]) => (which === 'all' || leg.by === 'car') && key in inputs.routes)
+    .filter(
+      ([key, leg]) =>
+        (which === 'all' || leg.by === (which === 'drives' ? 'car' : 'train')) &&
+        key in inputs.routes,
+    )
     .map(([key]) => key)
 
   await db
@@ -625,11 +631,60 @@ export function decodePolyline(text: string): [number, number][] {
   return line
 }
 
-async function fetchRail({ from, to }: Leg, fetcher: typeof fetch) {
+/**
+ * OpenRailRouting's ways to route a train: `tgv_all` first, as a high-speed train runs; the
+ * others when its way is a long way round, as it is where it can't take a line OpenStreetMap
+ * tags in a way it doesn't expect.
+ */
+const RAIL_PROFILES = ['tgv_all', 'all_tracks', 'non_tgv'] as const
+
+/** How much longer than the straight line a train's way may be before the others are asked. */
+const RAIL_DETOUR = 1.3
+
+/** How much shorter another way must be to be taken over `tgv_all`'s. */
+const RAIL_SHORTER = 0.75
+
+async function fetchRail(leg: Leg, fetcher: typeof fetch) {
+  const [first, ...others] = RAIL_PROFILES
+  const fastest = await askRail(leg, first, fetcher)
+  const straight = getDistanceKm(leg.from, leg.to) * 1000
+  let way = fastest
+
+  if (!fastest || fastest.distance > RAIL_DETOUR * straight) {
+    for (const profile of others) {
+      const other = await askRail(leg, profile, fetcher)
+
+      if (other && (!way || other.distance < (way === fastest ? RAIL_SHORTER : 1) * way.distance)) {
+        // At the speed the high-speed way runs, where there is one: the others run slower.
+        way = fastest
+          ? { ...other, duration: (other.distance * fastest.duration) / fastest.distance }
+          : other
+      }
+    }
+  }
+
+  return (
+    way && {
+      coordinates: simplify(way.coordinates),
+      distance: Math.round(way.distance),
+      duration: Math.round(way.duration),
+    }
+  )
+}
+
+/**
+ * One profile's way, without what it runs out and back along (trip-map's `trimReversals`),
+ * its distance and time shortened by as much; undefined when it finds none.
+ */
+async function askRail(
+  { from, to }: Leg,
+  profile: (typeof RAIL_PROFILES)[number],
+  fetcher: typeof fetch,
+) {
   const url = new URL('https://routing.openrailrouting.org/route')
   url.searchParams.append('point', `${from.latitude},${from.longitude}`)
   url.searchParams.append('point', `${to.latitude},${to.longitude}`)
-  url.searchParams.set('profile', 'tgv_all')
+  url.searchParams.set('profile', profile)
   url.searchParams.set('points_encoded', 'false')
   url.searchParams.set('instructions', 'false')
 
@@ -649,10 +704,15 @@ async function fetchRail({ from, to }: Leg, fetcher: typeof fetch) {
     throw new Error(`OpenRailRouting answered ${response.status}: ${body.message}`)
   }
 
+  const line = path.points.coordinates
+  const trimmed = trimReversals(line)
+  const routedKm = getLineKm(line)
+  const kept = routedKm > 0 ? getLineKm(trimmed) / routedKm : 1
+
   return {
-    coordinates: simplify(path.points.coordinates),
-    distance: Math.round(path.distance),
-    duration: Math.round(path.time / 1000),
+    coordinates: trimmed,
+    distance: path.distance * kept,
+    duration: (path.time / 1000) * kept,
   }
 }
 

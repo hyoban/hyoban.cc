@@ -186,6 +186,78 @@ export function trimTurnBacks(line: readonly Coordinates[]): Coordinates[] {
   return trimEnd(trimEnd(line).reverse()).reverse()
 }
 
+/**
+ * A rail route without the stretches a router runs out and back along anywhere on it, as
+ * to turn round at a junction or past a station: a train between two stops never does.
+ * Where the line comes back within TURN_BACK_METRES of where it was, having run at least
+ * TURN_BACK_MIN_METRES and no more than TURN_BACK_RATIO times as far as it got from there
+ * (a loop is longer than that), it goes on from there instead.
+ */
+export function trimReversals(line: readonly Coordinates[]): Coordinates[] {
+  if (line.length < 3) {
+    return [...line]
+  }
+
+  const metres = 1000 * ((Math.PI / 180) * EARTH_RADIUS_KM)
+  const along = [0]
+
+  for (let index = 1; index < line.length; index += 1) {
+    along.push(along[index - 1]! + getDistanceKm(line[index - 1]!, line[index]!) * 1000)
+  }
+
+  // Points by a grid of TURN_BACK_METRES squares, so each point looks only at those near it.
+  const cellOf = ([x, y]: Coordinates) => [
+    Math.floor((x * Math.cos((y * Math.PI) / 180) * metres) / TURN_BACK_METRES),
+    Math.floor((y * metres) / TURN_BACK_METRES),
+  ]
+  const cells = new Map<string, number[]>()
+
+  line.forEach((point, index) => {
+    const key = cellOf(point).join()
+    cells.set(key, [...(cells.get(key) ?? []), index])
+  })
+
+  const kept: Coordinates[] = []
+  let index = 0
+
+  while (index < line.length) {
+    const point = line[index]!
+    const [cellX, cellY] = cellOf(point)
+    const later: number[] = []
+
+    for (let dx = -1; dx <= 1; dx += 1) {
+      for (let dy = -1; dy <= 1; dy += 1) {
+        for (const other of cells.get(`${cellX! + dx},${cellY! + dy}`) ?? []) {
+          if (
+            along[other]! - along[index]! >= TURN_BACK_MIN_METRES &&
+            getDistanceKm(point, line[other]!) * 1000 < TURN_BACK_METRES
+          ) {
+            later.push(other)
+          }
+        }
+      }
+    }
+
+    kept.push(point)
+    // The furthest return that is out and back rather than a loop.
+    const back = later
+      .sort((first, second) => second - first)
+      .find((other) => {
+        let reach = 0
+
+        for (let step = index + 1; step < other; step += 1) {
+          reach = Math.max(reach, getDistanceKm(point, line[step]!) * 1000)
+        }
+
+        return along[other]! - along[index]! <= TURN_BACK_RATIO * reach
+      })
+
+    index = back ?? index + 1
+  }
+
+  return kept
+}
+
 /** `line` with an out-and-back spur at its end cut where it first passes its end. */
 function trimEnd(line: readonly Coordinates[]): Coordinates[] {
   const end = line.at(-1)!
