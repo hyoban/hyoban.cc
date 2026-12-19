@@ -107,7 +107,9 @@ on it. Give the page its own `position`, `width` and `height` in a stylesheet, o
    roads; a plane flies its great circle; a ferry goes straight; a train follows its rail
    line and a metro its tracks. All but the road ones are dashed. A `ride` (`departs`, `arrives`) on a waypoint
    or post puts what was recorded strictly between the two along the ride's line, by time,
-   instead of bending the line to its place. `getLooseRides` finds the rides no trip holds
+   instead of bending the line to its place; its `via`, the stations a train called at on the
+   way, are in its leg's key (`getTrainLegKey(from, to, via)`) so its route can run through
+   them. `getLooseRides` finds the rides no trip holds
    both ends of, each as a short trip for `buildTrip`; `getRideSummary` turns one into what
    `createTripMap`'s `rides` draws under the trips, never picked.
 

@@ -71,10 +71,16 @@ import { commit, toEntry, upsert, type WriteContext } from './writes.ts'
 type Point = Readonly<{ latitude: number; longitude: number; name: string }>
 
 /**
- * A leg to fetch: a drive between two places, a rail line between their stations, or a metro
- * ride between the stations nearest them.
+ * A leg to fetch: a drive between two places, a rail line between their stations (through
+ * the stations it called at on the way, `via`, when its record says), or a metro ride
+ * between the stations nearest them.
  */
-export type Leg = Readonly<{ by: 'car' | 'metro' | 'train'; from: Point; to: Point }>
+export type Leg = Readonly<{
+  by: 'car' | 'metro' | 'train'
+  from: Point
+  to: Point
+  via?: readonly Readonly<{ latitude: number; longitude: number; name?: string }>[]
+}>
 
 /** Fetches one leg's route; undefined when there is none, as for a drive across the sea. */
 export type RouteFetcher = (leg: Leg) => Promise<Route | undefined>
@@ -87,6 +93,19 @@ const SIMPLIFY_TOLERANCE = 0.00005
  * requests; the rest are fetched after the next write.
  */
 export const FETCHES_PER_RUN = 30
+
+/**
+ * How many requests one fetcher makes at most, as a train through its stations, asking more
+ * than one profile, may make many: a leg that would go over it is left for the next run.
+ */
+export const REQUESTS_PER_RUN = 40
+
+/** Thrown by a fetcher that has made its `REQUESTS_PER_RUN`: the leg waits for the next run. */
+export class RouteBudgetSpent extends Error {
+  constructor() {
+    super('This run has asked the routers enough')
+  }
+}
 
 /**
  * How many legs are fetched at once: few, as the public routers ask, and still enough for
@@ -257,10 +276,11 @@ export function getNeededLegs(trips: readonly Pick<Trip<TripMoment>, 'legs'>[], 
       if (leg.by === 'train') {
         const station = (id: string, point: Point): Point => places[id]?.station ?? point
 
-        legs.set(getTrainLegKey(ends.from, ends.to), {
+        legs.set(getTrainLegKey(ends.from, ends.to, leg.via), {
           by: 'train',
           from: station(ends.from.id, ends.from),
           to: station(ends.to.id, ends.to),
+          ...(leg.via ? { via: leg.via } : {}),
         })
         continue
       }
@@ -288,7 +308,8 @@ export function getNeededLegs(trips: readonly Pick<Trip<TripMoment>, 'legs'>[], 
  * `FETCHES_PER_RUN`, and marks deleted the ones no trip needs, in one transaction and
  * none when nothing changed, and keeps what `GET /v2/routes` answers from what it read,
  * so the trips aren't read again for it. A leg with no route is remembered, and one that
- * failed is asked for again the next time. Returns what it did.
+ * failed, or that the fetcher had no requests left for, is asked for again the next time.
+ * Returns what it did.
  */
 export async function fillRoutes(context: WriteContext, fetchRoute: RouteFetcher) {
   const { db } = context
@@ -304,6 +325,7 @@ export async function fillRoutes(context: WriteContext, fetchRoute: RouteFetcher
   // A leg routed again that now has no way along it loses its old route.
   const lost: string[] = []
   let failed = 0
+  let deferred = 0
   const answers = await pLimit(FETCHES_AT_ONCE).map(
     missing.slice(0, FETCHES_PER_RUN),
     async ([key, leg]) => {
@@ -323,6 +345,11 @@ export async function fillRoutes(context: WriteContext, fetchRoute: RouteFetcher
         noRoute.add(key)
         console.warn(`No ${WAYS[leg.by]} for ${leg.from.name} → ${leg.to.name}; drawn straight`)
       } catch (caught) {
+        if (caught instanceof RouteBudgetSpent) {
+          deferred += 1
+          return undefined
+        }
+
         failed += 1
         console.error(`Fetching ${leg.from.name} → ${leg.to.name} failed`, caught)
       }
@@ -384,7 +411,7 @@ export async function fillRoutes(context: WriteContext, fetchRoute: RouteFetcher
     fetched: fetched.size,
     removed: unused.length,
     failed,
-    left: Math.max(0, missing.length - FETCHES_PER_RUN),
+    left: Math.max(0, missing.length - FETCHES_PER_RUN) + deferred,
   }
 }
 
@@ -533,13 +560,26 @@ function sameKeys(first: ReadonlySet<string>, second: ReadonlySet<string>) {
  * Fetches drive legs from Valhalla and train legs from OpenRailRouting; a metro leg is found
  * on the networks kept here, with nothing fetched.
  */
-export function createRouteFetcher(fetcher: typeof fetch = fetch): RouteFetcher {
+export function createRouteFetcher(
+  fetcher: typeof fetch = fetch,
+  budget = REQUESTS_PER_RUN,
+): RouteFetcher {
+  let asked = 0
+  const counted: typeof fetch = (input, init) => {
+    if (asked >= budget) {
+      throw new RouteBudgetSpent()
+    }
+
+    asked += 1
+    return fetcher(input, init)
+  }
+
   return async (leg) =>
     leg.by === 'metro'
       ? findMetro(leg)
       : leg.by === 'train'
-        ? fetchRail(leg, fetcher)
-        : fetchDrive(leg, fetcher)
+        ? fetchRail(leg, counted)
+        : fetchDrive(leg, counted)
 }
 
 function findMetro({ from, to }: Leg) {
@@ -644,15 +684,54 @@ const RAIL_DETOUR = 1.3
 /** How much shorter another way must be to be taken over `tgv_all`'s. */
 const RAIL_SHORTER = 0.75
 
+/**
+ * A train's line: between each two stations it called at in turn (its ends, and `via` on the
+ * way), as `fetchRailPiece` finds it, one after another. A piece with no way along it is
+ * straight, with no time of its own; none found at all is undefined.
+ */
 async function fetchRail(leg: Leg, fetcher: typeof fetch) {
+  const stops = [leg.from, ...(leg.via ?? []), leg.to]
+  const coordinates: (readonly [number, number])[] = []
+  let distance = 0
+  let duration = 0
+  let found = false
+
+  for (let index = 1; index < stops.length; index += 1) {
+    const [from, to] = [stops[index - 1]!, stops[index]!]
+    const piece = await fetchRailPiece(from, to, fetcher)
+    const line = piece?.coordinates ?? [
+      [from.longitude, from.latitude],
+      [to.longitude, to.latitude],
+    ]
+
+    found ||= piece !== undefined
+    coordinates.push(...(coordinates.length > 0 ? line.slice(1) : line))
+    distance += piece?.distance ?? getDistanceKm(from, to) * 1000
+    duration += piece?.duration ?? 0
+  }
+
+  return found
+    ? {
+        coordinates: simplify(coordinates),
+        distance: Math.round(distance),
+        duration: Math.round(duration),
+      }
+    : undefined
+}
+
+/**
+ * A train's way between two stations it called at in turn: `tgv_all`'s, or, where that goes
+ * a long way round, the shortest of the others when much shorter, at `tgv_all`'s speed.
+ */
+async function fetchRailPiece(from: StationPoint, to: StationPoint, fetcher: typeof fetch) {
   const [first, ...others] = RAIL_PROFILES
-  const fastest = await askRail(leg, first, fetcher)
-  const straight = getDistanceKm(leg.from, leg.to) * 1000
+  const fastest = await askRail(from, to, first, fetcher)
+  const straight = getDistanceKm(from, to) * 1000
   let way = fastest
 
   if (!fastest || fastest.distance > RAIL_DETOUR * straight) {
     for (const profile of others) {
-      const other = await askRail(leg, profile, fetcher)
+      const other = await askRail(from, to, profile, fetcher)
 
       if (other && (!way || other.distance < (way === fastest ? RAIL_SHORTER : 1) * way.distance)) {
         // At the speed the high-speed way runs, where there is one: the others run slower.
@@ -663,21 +742,18 @@ async function fetchRail(leg: Leg, fetcher: typeof fetch) {
     }
   }
 
-  return (
-    way && {
-      coordinates: simplify(way.coordinates),
-      distance: Math.round(way.distance),
-      duration: Math.round(way.duration),
-    }
-  )
+  return way
 }
+
+type StationPoint = Readonly<{ latitude: number; longitude: number }>
 
 /**
  * One profile's way, without what it runs out and back along (trip-map's `trimReversals`),
  * its distance and time shortened by as much; undefined when it finds none.
  */
 async function askRail(
-  { from, to }: Leg,
+  from: StationPoint,
+  to: StationPoint,
   profile: (typeof RAIL_PROFILES)[number],
   fetcher: typeof fetch,
 ) {

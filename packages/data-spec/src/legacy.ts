@@ -144,7 +144,8 @@ export const tripRecordSchema = z
     /**
      * Places passed without a Moment; `at` can be left out to follow the one before. `by` is
      * how it was reached from the place before it, when its record says: over `straightLegs`;
-     * `ride` when the ride that did left and arrived, as its public `transit` part says.
+     * `ride` when the ride that did left and arrived, or where it called on the way, as its
+     * public `transit` part says.
      */
     waypoints: z
       .array(
@@ -153,7 +154,19 @@ export const tripRecordSchema = z
           place: id,
           by: way.optional(),
           ride: z
-            .looseObject({ departs: timestamp.optional(), arrives: timestamp.optional() })
+            .looseObject({
+              departs: timestamp.optional(),
+              arrives: timestamp.optional(),
+              via: z
+                .array(
+                  z.looseObject({
+                    name: z.string().min(1),
+                    latitude: z.number().min(-90).max(90),
+                    longitude: z.number().min(-180).max(180),
+                  }),
+                )
+                .optional(),
+            })
             .optional(),
         }),
       )

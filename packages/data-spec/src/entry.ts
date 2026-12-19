@@ -236,10 +236,19 @@ export const checkinPartSchema = z.looseObject({
   ]),
 })
 
+/** A station a ride called at on its way, as its timetable names it. */
+export const viaStationSchema = z.looseObject({
+  /** Like 铜陵 or 繁昌西, as the timetable has it. */
+  name: z.string().min(1),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+})
+
 /**
  * The ride a record was reached by from the record before it, beside its `reachedBy`: the
  * flight's, train's or line's number, who ran it, when it was scheduled to leave and arrive,
- * each with its offset, and the distance ridden. Only what is known is written.
+ * each with its offset, the distance ridden, and the stations it called at on the way. Only
+ * what is known is written.
  */
 export const transitPartSchema = z.looseObject({
   ...partBase,
@@ -251,6 +260,11 @@ export const transitPartSchema = z.looseObject({
   arrives: timestamp.optional(),
   /** In kilometres, as the operator counts it. */
   distanceKm: z.number().nonnegative().optional(),
+  /**
+   * The stations it called at between where it left and where it arrived, in order, as its
+   * timetable lists them: a train's line is routed through them.
+   */
+  via: z.array(viaStationSchema).min(1).optional(),
 })
 
 /**
@@ -984,14 +998,20 @@ export function collectionToTrip(collection: Collection, entries: readonly Entry
 }
 
 /**
- * When the ride that reached [entry] left and arrived, as its public `transit` part says:
- * what was recorded between the two was on board. Undefined without a departure.
+ * When the ride that reached [entry] left and arrived, as its public `transit` part says, and
+ * where it called on the way: what was recorded between the two times was on board, and a
+ * train's line runs through those stations. Undefined when it says neither.
  */
 export function getRideTimes(entry: Entry) {
   const transit = getPublicEntry(entry)?.parts.transit
+  const via = transit?.via?.map(({ name, latitude, longitude }) => ({ name, latitude, longitude }))
 
-  return transit?.departs
-    ? { departs: transit.departs, ...(transit.arrives ? { arrives: transit.arrives } : {}) }
+  return transit?.departs || via
+    ? {
+        ...(transit?.departs ? { departs: transit.departs } : {}),
+        ...(transit?.arrives && transit.departs ? { arrives: transit.arrives } : {}),
+        ...(via ? { via } : {}),
+      }
     : undefined
 }
 

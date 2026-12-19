@@ -122,7 +122,9 @@ test('a trip takes the way each stop says it was reached, over its own notes', (
       arrives: '2026-10-29T10:00:00+08:00',
     }),
     stop('c', '2026-10-29T12:00:00+08:00', 'museum', 'walk'),
-    stop('d', '2026-10-30T09:00:00+08:00', 'station', 'train'),
+    stop('d', '2026-10-30T09:00:00+08:00', 'station', 'train', {
+      via: [{ name: '铜陵', latitude: 30.9212, longitude: 117.8565 }],
+    }),
   ]
 
   const trip = collectionToTrip(collection, entries)
@@ -139,6 +141,10 @@ test('a trip takes the way each stop says it was reached, over its own notes', (
   assert.deepEqual(trip.waypoints[1].ride, {
     departs: '2026-10-29T08:00:00+08:00',
     arrives: '2026-10-29T10:00:00+08:00',
+  })
+  // A train's stations on the way go with it, times or not.
+  assert.deepEqual(trip.waypoints[3].ride, {
+    via: [{ name: '铜陵', latitude: 30.9212, longitude: 117.8565 }],
   })
   // The note stays for a leg whose record says nothing; trip-map takes the record's word first.
   assert.deepEqual(trip.straightLegs, [{ from: 'hotel', to: 'museum', by: 'ferry' }])

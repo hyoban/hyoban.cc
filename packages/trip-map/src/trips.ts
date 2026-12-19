@@ -18,9 +18,17 @@ export type TripWaypointDefinition = Readonly<{
  * When the ride that reached a place left and arrived, as timestamps: what was recorded
  * between the two was on board, so its place is drawn along the ride's line at that share
  * of the ride's time instead of bending the line to it. Without `arrives`, the ride lasts
- * until the place reached.
+ * until the place reached. `via` are the stations it called at on the way, in order, which
+ * a train's line runs through.
  */
-export type TripRide = Readonly<{ arrives?: string | undefined; departs?: string | undefined }>
+export type TripRide = Readonly<{
+  arrives?: string | undefined
+  departs?: string | undefined
+  via?: readonly TripStation[] | undefined
+}>
+
+/** A station a ride called at on its way. */
+export type TripStation = Readonly<{ latitude: number; longitude: number; name?: string }>
 
 export type TripDefinition = Readonly<{
   /** Photos for the intro and summary, as `<moment id>/<file>`, best first. */
@@ -98,6 +106,8 @@ export type TripLeg = Readonly<{
   ride?: Readonly<{ from: TripLocation; to: TripLocation }>
   route?: TripRoute
   to: TripLocation
+  /** A train's stations on the way (see `TripRide`), which its route is fetched through. */
+  via?: readonly TripStation[]
 }>
 
 /** What `buildTrip` needs of a Moment: when it was, and the places it names. */
@@ -310,13 +320,18 @@ export function buildTrip<T extends TripMoment>(
         (first === from.id && second === to.id) || (first === to.id && second === from.id),
     )?.[2] ??
     'car'
-  const lineOf = (from: TripLocation, to: TripLocation, by: TravelMode) =>
+  const lineOf = (
+    from: TripLocation,
+    to: TripLocation,
+    by: TravelMode,
+    via: readonly TripStation[] | undefined,
+  ) =>
     by === 'plane'
       ? getGreatCircle(from, to)
       : [
           [from.longitude, from.latitude] as const,
           ...((by === 'train'
-            ? routes[getTrainLegKey(from, to)]
+            ? routes[getTrainLegKey(from, to, via)]
             : by === 'metro'
               ? routes[getMetroLegKey(from, to)]
               : isRoadMode(by)
@@ -330,6 +345,7 @@ export function buildTrip<T extends TripMoment>(
       reached[from]!.location,
       reached[to]!.location,
       wayOf(reached[from]!.location, reached[to]!.location, reached[to]!.by),
+      reached[to]!.ride?.via,
     ),
   )
   const path = reached.map(({ location }, index) => {
@@ -347,11 +363,20 @@ export function buildTrip<T extends TripMoment>(
       const distance = piece.line
         .slice(1)
         .reduce((total, point, at) => total + getDistanceKm(piece.line[at]!, point), 0)
+      const via = by === 'train' ? reached[piece.to]!.ride?.via : undefined
 
-      return { by, from, ride, route: { coordinates: piece.line, distance: distance * 1000 }, to }
+      return {
+        by,
+        from,
+        ride,
+        route: { coordinates: piece.line, distance: distance * 1000 },
+        to,
+        ...(via ? { via } : {}),
+      }
     }
 
     const by = wayOf(from, to, reached[index + 1]!.by)
+    const via = by === 'train' ? reached[index + 1]!.ride?.via : undefined
     const retraced =
       isRoadMode(by) &&
       (trip.sameWayBack ?? []).some(([first, second]) => first === to.id && second === from.id)
@@ -361,7 +386,7 @@ export function buildTrip<T extends TripMoment>(
       by === 'plane'
         ? { coordinates: getGreatCircle(from, to), distance: getDistanceKm(from, to) * 1000 }
         : by === 'train'
-          ? routes[getTrainLegKey(from, to)]
+          ? routes[getTrainLegKey(from, to, via)]
           : by === 'metro'
             ? routes[getMetroLegKey(from, to)]
             : !isRoadMode(by)
@@ -378,6 +403,7 @@ export function buildTrip<T extends TripMoment>(
       to,
       ...(retraced ? { retraced: true as const } : {}),
       ...(route ? { route } : {}),
+      ...(via ? { via } : {}),
     }
   })
   // Only what was driven: road distance where a route is cached, otherwise as the
@@ -464,17 +490,26 @@ function getRides(
   return { pieces, points }
 }
 
-/** Identifies a leg by its end coordinates, so moving a place invalidates its route. */
-export function getLegKey(from: MapLocation, to: MapLocation) {
-  const point = (location: MapLocation) =>
-    `${location.longitude.toFixed(5)},${location.latitude.toFixed(5)}`
-
-  return `${point(from)};${point(to)}`
+/** A point in a leg's key: its longitude and latitude to five places. */
+function keyPoint(location: Readonly<{ latitude: number; longitude: number }>) {
+  return `${location.longitude.toFixed(5)},${location.latitude.toFixed(5)}`
 }
 
-/** Identifies a train leg's rail line, kept apart from a drive between the same places. */
-export function getTrainLegKey(from: MapLocation, to: MapLocation) {
-  return `train:${getLegKey(from, to)}`
+/** Identifies a leg by its end coordinates, so moving a place invalidates its route. */
+export function getLegKey(from: MapLocation, to: MapLocation) {
+  return `${keyPoint(from)};${keyPoint(to)}`
+}
+
+/**
+ * Identifies a train leg's rail line, kept apart from a drive between the same places: its
+ * ends, and the stations it called at between them, when its record says.
+ */
+export function getTrainLegKey(
+  from: MapLocation,
+  to: MapLocation,
+  via: readonly TripStation[] = [],
+) {
+  return `train:${[from, ...via, to].map(keyPoint).join(';')}`
 }
 
 /** Identifies a metro leg's way along its tracks, kept apart as a train's is. */

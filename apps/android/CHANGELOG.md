@@ -4,11 +4,19 @@
 
 ## 未发布
 
+### 变化
+
+- 记录了途经站的火车行程，连线会依次经过这些站，走这趟车真正走的线路；「发布更改」会列出途经站的变化，修改同一车次的行程时途经站会保留。
+
 ### 修复
 
 - 火车的连线不再在车站或枢纽附近开出去再折回来，也不再因为某条线没被识别而绕一大圈（比如经芜湖的线路）；之前画好的火车连线会重新获取一次。
 
 ---
+
+### Changed
+
+- A train ride with the stations it called at on the way is drawn through them, along the line it actually took; 发布更改 lists changes to them, and editing a ride keeps them while its number stays the same.
 
 ### Fixed
 

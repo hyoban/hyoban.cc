@@ -2,9 +2,12 @@ package cc.hyoban.moments.data.transit
 
 import cc.hyoban.moments.data.spec.Entries
 import cc.hyoban.moments.data.spec.MomentRecord
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
@@ -14,9 +17,13 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
+/** A station a ride called at on its way (the spec's `via`), as its timetable names it. */
+data class ViaStation(val name: String, val latitude: Double, val longitude: Double)
+
 /**
  * The ride a record was reached by from the record before it (the spec's `transit` part), beside
- * its `reachedBy`: its number, who runs it, when it was due to leave and arrive, and how far.
+ * its `reachedBy`: its number, who runs it, when it was due to leave and arrive, how far, and the
+ * stations it called at on the way, which a train's line runs through.
  */
 data class Transit(
     val number: String? = null,
@@ -24,6 +31,7 @@ data class Transit(
     val departs: String? = null,
     val arrives: String? = null,
     val distanceKm: Int? = null,
+    val via: List<ViaStation> = emptyList(),
 ) {
     val isEmpty: Boolean get() = this == Transit()
 
@@ -45,6 +53,15 @@ data class Transit(
         departs?.let { put("departs", it) }
         arrives?.let { put("arrives", it) }
         distanceKm?.let { put("distanceKm", it) }
+        if (via.isNotEmpty()) {
+            putJsonArray("via") {
+                for (station in via) addJsonObject {
+                    put("name", station.name)
+                    put("latitude", station.latitude)
+                    put("longitude", station.longitude)
+                }
+            }
+        }
     }
 
     companion object {
@@ -88,6 +105,13 @@ data class Transit(
                 departs = text("departs"),
                 arrives = text("arrives"),
                 distanceKm = (part["distanceKm"] as? JsonPrimitive)?.doubleOrNull?.roundToInt(),
+                via = (part["via"] as? JsonArray).orEmpty().mapNotNull { item ->
+                    val station = item as? JsonObject ?: return@mapNotNull null
+                    val name = (station["name"] as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+                    val latitude = (station["latitude"] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
+                    val longitude = (station["longitude"] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
+                    ViaStation(name, latitude, longitude)
+                },
             ).takeUnless { it.isEmpty }
         }
 
@@ -119,10 +143,16 @@ data class Transit(
 /** The ride a Moment carries among its other parts. */
 val MomentRecord.ride: Transit? get() = Transit.of((extra[Entries.OTHER_PARTS] as? JsonObject)?.get("transit") as? JsonObject)
 
-/** The Moment carrying [ride] among its other parts in place of the one it had, or none for null. */
+/**
+ * The Moment carrying [ride] among its other parts in place of the one it had, or none for null. A
+ * ride given without stations keeps those of the one it replaces while its number stays the same:
+ * they are that train's, and no editor shows them.
+ */
 fun MomentRecord.withRide(ride: Transit?): MomentRecord {
+    val was = this.ride
+    val whole = if (ride != null && ride.via.isEmpty() && was != null && was.number != null && was.number == ride.number) ride.copy(via = was.via) else ride
     val others = ((extra[Entries.OTHER_PARTS] as? JsonObject) ?: emptyMap()) - "transit"
-    val part = ride?.part()
+    val part = whole?.part()
     val kept = if (part != null) others + ("transit" to part) else others
     val extra = if (kept.isEmpty()) extra - Entries.OTHER_PARTS else extra + (Entries.OTHER_PARTS to JsonObject(kept))
     return copy(extra = JsonObject(extra))

@@ -2,7 +2,14 @@ import assert from 'node:assert/strict'
 import { test } from 'vite-plus/test'
 import { getDistanceKm, getGreatCircle } from '../src/geo.ts'
 import { getRideSummary } from '../src/shape.ts'
-import { buildTrip, defineTrips, getLegKey, getLooseRides, isInTrip } from '../src/trips.ts'
+import {
+  buildTrip,
+  defineTrips,
+  getLegKey,
+  getLooseRides,
+  getTrainLegKey,
+  isInTrip,
+} from '../src/trips.ts'
 
 const hefei = { id: 'hefei', latitude: 31.8206, longitude: 117.2272, name: '合肥' }
 const nanjing = { id: 'nanjing', latitude: 32.0603, longitude: 118.7969, name: '南京' }
@@ -408,6 +415,38 @@ test('draws what was recorded on board along the ride, not bending the line to i
     plain.legs.map((leg) => leg.by),
     ['car', 'plane'],
   )
+})
+
+test('a train that called on the way is routed through its stations, keyed by them', () => {
+  const via = [{ latitude: 31.3498, longitude: 118.386, name: '芜湖' }]
+  const key = getTrainLegKey(hefei, nanjing, via)
+  const line = [
+    [117.23, 31.82],
+    [118.386, 31.3498],
+    [118.79, 32.06],
+  ]
+
+  assert.equal(key, 'train:117.22720,31.82060;118.38600,31.34980;118.79690,32.06030')
+  assert.equal(getTrainLegKey(hefei, nanjing), `train:${getLegKey(hefei, nanjing)}`)
+
+  const trip = buildTrip(
+    { end: '2026-05-01', id: 'trip', start: '2026-05-01', title: 'Trip' },
+    [
+      { dateKey: '2026-05-01', id: 'a', locations: [hefei], occurredAt: '2026-05-01T09:00:00Z' },
+      {
+        dateKey: '2026-05-01',
+        id: 'b',
+        locations: [nanjing],
+        occurredAt: '2026-05-01T11:00:00Z',
+        reachedBy: 'train',
+        ride: { departs: '2026-05-01T10:00:00Z', arrives: '2026-05-01T11:00:00Z', via },
+      },
+    ],
+    { resolveLocation: resolve, routes: { [key]: { coordinates: line, distance: 1000 } } },
+  )
+
+  assert.deepEqual(trip.legs[0].via, via)
+  assert.deepEqual(trip.legs[0].route.coordinates, line)
 })
 
 test('draws a ride no trip holds from the record before it, over what was on board', () => {

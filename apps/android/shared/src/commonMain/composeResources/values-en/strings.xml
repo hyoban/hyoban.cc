@@ -1373,6 +1373,7 @@
     <string name="ride_arrives">Arrives 10:30</string>
     <string name="ride_times">Scheduled</string>
     <string name="ride_distance_change">Distance</string>
+    <string name="ride_via">Calls at</string>
     <string name="ride_new">New ride</string>
     <string name="ride_edit">Edit ride</string>
     <string name="ride_import">Read from screenshots</string>

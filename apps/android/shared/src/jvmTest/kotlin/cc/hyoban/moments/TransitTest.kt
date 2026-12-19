@@ -6,6 +6,9 @@ import cc.hyoban.moments.data.spec.TravelMode
 import cc.hyoban.moments.data.spec.entryPart
 import cc.hyoban.moments.data.things.editedEntry
 import cc.hyoban.moments.data.transit.Transit
+import cc.hyoban.moments.data.transit.ViaStation
+import cc.hyoban.moments.data.transit.ride
+import cc.hyoban.moments.data.transit.withRide
 import cc.hyoban.moments.data.trips.Routers
 import cc.hyoban.moments.data.trips.Way
 import kotlinx.serialization.json.JsonObject
@@ -27,6 +30,18 @@ class TransitTest {
         assertEquals(ride, Transit.of(ride.part()))
         assertNull(Transit().part())
         assertNull(Transit.of(buildJsonObject { put("v", 1) }))
+    }
+
+    @Test
+    fun `a ride keeps the stations it called at, and an edit of the same train keeps them too`() {
+        val via = listOf(ViaStation("铜陵", 30.9212, 117.8565), ViaStation("芜湖", 31.3498, 118.386))
+        val ride = Transit(number = "G1", departs = "2030-01-02T07:31:00+08:00", arrives = "2030-01-02T09:17:00+08:00", via = via)
+        assertEquals(ride, Transit.of(ride.part()))
+
+        val moment = MomentRecord(uid = "01JZ0000000000000000000000", occurredAt = "2030-01-02T09:17:00+08:00", text = "", createdAt = now, updatedAt = now).withRide(ride)
+        // An editor that doesn't show them writes the ride without them.
+        assertEquals(via, moment.withRide(ride.copy(via = emptyList(), arrives = "2030-01-02T09:20:00+08:00")).ride?.via)
+        assertEquals(emptyList(), moment.withRide(ride.copy(number = "G2", via = emptyList())).ride?.via)
     }
 
     @Test

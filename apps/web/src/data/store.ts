@@ -176,6 +176,8 @@ export type RecordRide = {
   departs?: string
   arrives?: string
   distanceKm?: number
+  /** The stations it called at on the way, which a train's line runs through. */
+  via?: { name: string; latitude: number; longitude: number }[]
 }
 
 /**
@@ -197,6 +199,15 @@ export function readRides(root = getDataRoot()): Map<string, RecordRide> {
       ...(transit?.departs ? { departs: transit.departs } : {}),
       ...(transit?.arrives ? { arrives: transit.arrives } : {}),
       ...(transit?.distanceKm === undefined ? {} : { distanceKm: transit.distanceKm }),
+      ...(transit?.via
+        ? {
+            via: transit.via.map(({ name, latitude, longitude }) => ({
+              name,
+              latitude,
+              longitude,
+            })),
+          }
+        : {}),
     })
   }
   return rides

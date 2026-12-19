@@ -7,6 +7,7 @@ import cc.hyoban.moments.data.local.greatCircleMetres
 import cc.hyoban.moments.data.spec.Place
 import cc.hyoban.moments.data.spec.TravelMode
 import cc.hyoban.moments.data.spec.TripRecord
+import cc.hyoban.moments.data.transit.ViaStation
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -56,15 +57,23 @@ data class TripLeg(val from: Stop, val to: Stop, val by: TravelMode?)
 /** What a leg follows: the roads, a train's rail line, or a metro's tracks. */
 enum class LegWay { ROAD, RAIL, METRO }
 
-/** A leg to ask a router for: its key, what it follows, and its ends, a train's at their stations. */
-data class LegRequest(val key: String, val way: LegWay, val from: LngLat, val to: LngLat)
+/**
+ * A leg to ask a router for: its key, what it follows, and its ends, a train's at their stations,
+ * with the stations it called at between them ([via]), in order.
+ */
+data class LegRequest(val key: String, val way: LegWay, val from: LngLat, val to: LngLat, val via: List<LngLat> = emptyList())
 
 /** A drive's key, as `@hyoban/trip-map`'s `getLegKey`: both ends to five places. */
 fun legKey(from: Place, to: Place): String =
     String.format(Locale.ROOT, "%.5f,%.5f;%.5f,%.5f", from.longitude, from.latitude, to.longitude, to.latitude)
 
-/** A train's key, as `getTrainLegKey`. */
-fun trainLegKey(from: Place, to: Place): String = "train:${legKey(from, to)}"
+/** A train's key, as `getTrainLegKey`: its ends, and the stations it called at between them. */
+fun trainLegKey(from: Place, to: Place, via: List<ViaStation> = emptyList()): String {
+    if (via.isEmpty()) return "train:${legKey(from, to)}"
+    val (first, last) = legKey(from, to).split(';')
+    val stations = via.map { String.format(Locale.ROOT, "%.5f,%.5f", it.longitude, it.latitude) }
+    return "train:" + (listOf(first) + stations + last).joinToString(";")
+}
 
 /** A metro's key, as `getMetroLegKey`. */
 fun metroLegKey(from: Place, to: Place): String = "metro:${legKey(from, to)}"
@@ -90,10 +99,11 @@ fun requestOf(leg: TripLeg): LegRequest? = when (leg.by) {
     null, TravelMode.WALK, TravelMode.BIKE, TravelMode.BUS -> LegRequest(legKey(leg.from.place, leg.to.place), LegWay.ROAD, leg.from.place.lngLat(), leg.to.place.lngLat())
     TravelMode.METRO -> LegRequest(metroLegKey(leg.from.place, leg.to.place), LegWay.METRO, leg.from.place.lngLat(), leg.to.place.lngLat())
     TravelMode.TRAIN -> LegRequest(
-        trainLegKey(leg.from.place, leg.to.place),
+        trainLegKey(leg.from.place, leg.to.place, leg.to.via),
         LegWay.RAIL,
         leg.from.place.station() ?: leg.from.place.lngLat(),
         leg.to.place.station() ?: leg.to.place.lngLat(),
+        leg.to.via.map { it.longitude to it.latitude },
     )
     else -> null
 }
@@ -298,7 +308,23 @@ object Routers {
         return simplify(trimTurnBacks(decodePolyline(shape)))
     }
 
-    private suspend fun rail(leg: LegRequest): List<LngLat>? = railWay(leg.from, leg.to)?.let { simplify(it.line) }
+    /**
+     * A train's line, as the API's `fetchRail`: between each two stations it called at in turn, its
+     * way as [railWay] finds it, one after another; a piece with no way is straight, and none found
+     * at all is null.
+     */
+    private suspend fun rail(leg: LegRequest): List<LngLat>? {
+        val stops = listOf(leg.from) + leg.via + leg.to
+        val line = mutableListOf<LngLat>()
+        var found = false
+        for ((from, to) in stops.zipWithNext()) {
+            val piece = railWay(from, to)
+            found = found || piece != null
+            val part = piece?.line ?: listOf(from, to)
+            line += if (line.isEmpty()) part else part.drop(1)
+        }
+        return if (found) simplify(line) else null
+    }
 
     /**
      * OpenRailRouting's ways to route a train, as the API asks them: `tgv_all` first, as a

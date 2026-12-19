@@ -56,7 +56,7 @@ fun rides(records: List<RideRecord>, places: Map<String, Place>): List<Ride> {
 fun looseRides(rides: List<Ride>, trips: List<TripRecord>, places: Map<String, Place>): List<LooseRide> =
     rides.filterNot { ride -> trips.any { isInTrip(it, ride.from.at) && isInTrip(it, ride.to.at) } }.map { ride ->
         val stop = { record: RideRecord, way: TravelMode?, onBoard: Boolean ->
-            Stop(record.place, places.getValue(record.place), epochOf(record.at), way, onBoard)
+            Stop(record.place, places.getValue(record.place), epochOf(record.at), way, onBoard, record.transit?.via.orEmpty())
         }
         LooseRide(
             id = "ride-${ride.to.uid.lowercase()}",

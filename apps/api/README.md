@@ -93,10 +93,14 @@ Each leg between consecutive places of a trip (its Moments, marks and public che
   to reach a place across a divided road is trimmed (trip-map's `trimTurnBacks`), with its
   distance and time.
 - **Trains** (`train:` keys) come from OpenRailRouting's demo, between the places'
-  `station`s, by its `tgv_all` profile. Where that way is over 1.3 times the straight line,
+  `station`s and through the stations the ride called at on the way (its `transit` part's
+  `via`, which the key lists between its ends), one piece between each two in turn, by its
+  `tgv_all` profile. Where that way is over 1.3 times the straight line,
   `all_tracks` and `non_tgv` are asked too, and the shortest taken if under three quarters
   as long, at `tgv_all`'s speed. Whatever a way runs out and back along (to turn round at a
   junction or past a station) is cut (trip-map's `trimReversals`), with its distance and time.
+  A piece with no way along it is straight. One fetcher makes at most `REQUESTS_PER_RUN`
+  requests; legs past that wait for the next fill.
 - **Metros** (`metro:` keys) follow the tracks of the networks in
   `src/metro/metro-lines.json`, between the stations nearest the two places (within 1.5 km),
   by the shortest way that changes lines least (trip-map's `routeMetro`); nothing is asked of

@@ -19,6 +19,7 @@ import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.data.spec.Place
 import cc.hyoban.moments.data.spec.entryPart
 import cc.hyoban.moments.data.transit.Transit
+import cc.hyoban.moments.data.transit.ViaStation
 import cc.hyoban.moments.data.transit.ride
 import cc.hyoban.moments.data.transit.withRide
 import cc.hyoban.moments.res.*
@@ -90,7 +91,7 @@ private fun rideOf(moment: MomentRecord): Transit? = moment.ride
 
 /**
  * What changed of the ride a record was reached by, field by field, each drawn as the way it was
- * reached by now: its number, who runs it, when it was due, how far.
+ * reached by now: its number, who runs it, when it was due, how far, where it called on the way.
  */
 internal object TransitDiff : PartDiff {
     override val part = "transit"
@@ -120,6 +121,7 @@ internal object TransitDiff : PartDiff {
             add(Res.string.ride_operator, was?.operator, now?.operator, way)
             add(Res.string.ride_times, was?.let(::rideTimes), now?.let(::rideTimes), AppIcons.Clock)
             add(Res.string.ride_distance_change, wasDistance, nowDistance, AppIcons.Route)
+            add(Res.string.ride_via, was?.via?.stationNames(), now?.via?.stationNames(), AppIcons.Route)
         }
     }
 }
@@ -237,3 +239,6 @@ private fun RideRow(
         },
     )
 }
+
+/** The stations a ride called at, by name in order, or null for none. */
+private fun List<ViaStation>.stationNames(): String? = takeIf { it.isNotEmpty() }?.joinToString("、") { it.name }

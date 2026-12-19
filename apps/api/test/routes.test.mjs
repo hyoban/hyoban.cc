@@ -8,6 +8,7 @@ import { getLegKey } from '@hyoban/trip-map'
 import {
   buildLooseRides,
   createRouteFetcher,
+  RouteBudgetSpent,
   decodePolyline,
   fillRoutes,
   FETCHES_PER_RUN,
@@ -443,6 +444,96 @@ test('a train runs no stretch out and back, and goes round less where tgv_all is
   const kept = await createRouteFetcher(answers({ tgv_all: round(60), non_tgv: round(50) }))(leg)
   assert.equal(Math.round(kept.distance / 1000), 60)
   assert.equal(await createRouteFetcher(answers({}))(leg), undefined)
+})
+
+test('a train that called on the way is routed station to station, each piece on its own', async () => {
+  const station = (name, longitude) => ({ latitude: 31, longitude, name })
+  const leg = {
+    by: 'train',
+    from: station('A 站', 118),
+    to: station('D 站', 118.3),
+    via: [station('B', 118.1), station('C', 118.2)],
+  }
+  const asked = []
+  const route = await createRouteFetcher(async (url) => {
+    const params = new URL(url).searchParams
+    const [from, to] = params.getAll('point').map((point) => Number(point.split(',')[1]))
+    const profile = params.get('profile')
+    asked.push(`${from}-${to} ${profile}`)
+    // tgv_all goes far round between B and C; all_tracks doesn't. C to D has no line at all.
+    if (to === 118.3) {
+      return Response.json({ message: 'Connection between locations not found' }, { status: 400 })
+    }
+    const far = from === 118.1 && profile === 'tgv_all'
+    return Response.json({
+      paths: [
+        {
+          points: {
+            coordinates: far
+              ? [
+                  [from, 31],
+                  [from + 0.05, 31.2],
+                  [to, 31],
+                ]
+              : [
+                  [from, 31],
+                  [to, 31],
+                ],
+          },
+          distance: far ? 45_000 : 9_500,
+          time: far ? 900_000 : 190_000,
+        },
+      ],
+    })
+  })(leg)
+
+  assert.deepEqual(asked, [
+    '118-118.1 tgv_all',
+    '118.1-118.2 tgv_all',
+    '118.1-118.2 all_tracks',
+    '118.1-118.2 non_tgv',
+    '118.2-118.3 tgv_all',
+    '118.2-118.3 all_tracks',
+    '118.2-118.3 non_tgv',
+  ])
+  // Along the rails to C, then straight on to D, which has no line.
+  assert.deepEqual(route.coordinates, [
+    [118, 31],
+    [118.3, 31],
+  ])
+  assert.ok(route.distance > 28_000 && route.distance < 29_000, `${route.distance}`)
+  // The piece from B at tgv_all's speed there, and none for the straight one.
+  assert.equal(route.duration, 190 + Math.round((9_500 * 900) / 45_000))
+})
+
+test('a fetcher that has asked enough leaves the rest of the legs for the next run', async () => {
+  const fetchRoute = createRouteFetcher(
+    async () =>
+      Response.json({
+        paths: [
+          {
+            points: {
+              coordinates: [
+                [118, 31],
+                [118.1, 31],
+              ],
+            },
+            distance: 9_600,
+            time: 200_000,
+          },
+        ],
+      }),
+    2,
+  )
+  const leg = {
+    by: 'train',
+    from: { latitude: 31, longitude: 118, name: 'A' },
+    to: { latitude: 31, longitude: 118.1, name: 'B' },
+  }
+
+  assert.ok(await fetchRoute(leg))
+  assert.ok(await fetchRoute(leg))
+  await assert.rejects(fetchRoute(leg), RouteBudgetSpent)
 })
 
 test('a drive is kept to about 5 m of the road, dropping only finer bends', async () => {

@@ -4,6 +4,7 @@ import cc.hyoban.moments.data.spec.Place
 import cc.hyoban.moments.data.spec.StraightLeg
 import cc.hyoban.moments.data.spec.TravelMode
 import cc.hyoban.moments.data.spec.TripRecord
+import cc.hyoban.moments.data.transit.ViaStation
 import cc.hyoban.moments.data.trips.LegRequest
 import cc.hyoban.moments.data.trips.LegWay
 import cc.hyoban.moments.data.trips.PhoneRoutes
@@ -33,6 +34,23 @@ class PhoneRoutesTest {
 
     private fun trip(vararg straight: StraightLeg) =
         TripRecord("t", "测试", "2026-10-01", "2026-10-03", straightLegs = straight.toList(), createdAt = "2026-10-01T00:00:00Z", updatedAt = "2026-10-01T00:00:00Z")
+
+    @Test
+    fun `a train that called on the way is asked for through its stations, keyed as the API keys it`() {
+        val via = listOf(ViaStation("铜陵", 30.92, 120.005), ViaStation("芜湖", 30.01, 120.008))
+        val legs = legsOf(listOf(a, b.copy(by = TravelMode.TRAIN, via = via)))
+        assertEquals(
+            LegRequest(
+                "train:120.00000,30.00000;120.00500,30.92000;120.00800,30.01000;120.01000,30.02000",
+                LegWay.RAIL,
+                120.0 to 30.0,
+                120.01 to 30.02,
+                listOf(120.005 to 30.92, 120.008 to 30.01),
+            ),
+            requestOf(legs.single()),
+        )
+        assertEquals("train:${legKey(a.place, b.place)}", requestOf(legsOf(listOf(a, b.copy(by = TravelMode.TRAIN))).single())?.key)
+    }
 
     @Test
     fun `a Valhalla shape decodes as the API decodes it`() {
