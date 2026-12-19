@@ -6,6 +6,7 @@
 
 ### 变化
 
+- 编辑出行可以删除这段出行：两端只是签到、又没被别的出行用到的会一起删掉，到达的 Moment 只去掉出行信息；删除后可以撤销。
 - 新出行和编辑出行选火车时，车次放在最前面；填好车次后点旁边的「时刻表」，可以看到这趟车当天的全部经停站，依次点上车站和下车站，就自动填好两端车站、计划发到时间和途经站。还没填车次时，按钮是「查车次」：像 12306 一样选出发站、到达站和日期（出发站、到达站就地输入站名、拼音或首字母，候选直接列在下面），列出当天这两站之间的车，点一趟就填好车次和上面这些。
 - 保存火车行程（新出行、从截图识别、编辑行程或加一项里的班次）后，会用车次和日期向 12306 查这趟车的经停站，发到时间对得上就记下途经站，作为一项更改等你发布；连线会依次经过这些站，走这趟车真正走的线路。「发布更改」会列出途经站的变化，修改同一车次的行程时途经站会保留。
 
@@ -17,6 +18,7 @@
 
 ### Changed
 
+- A ride can be deleted from its editor: ends that are bare check-ins no other ride uses go with it, and an arrival Moment only loses the ride; the deletion can be undone.
 - For a train, the ride editor now asks for its number first; 时刻表 beside it lists that train's stops for the day, and tapping where you got on and then where you got off fills in both stations, the scheduled times and the stations between. With no number yet it is 查车次: like 12306, type the two stations right in their fields (by name, pinyin or initials, the matches listed beneath) and the day to list the trains between them, and tap one to fill in its number and all of the above.
 - Once a train ride is kept (新出行, 从截图识别, its editor or 加一项's 班次), the app asks 12306 for that train's stops by its number and date, and where the times match it records the stations it called at as a change to publish; its line is drawn through them, along the line it actually took. 发布更改 lists changes to them, and editing a ride keeps them while its number stays the same.
 

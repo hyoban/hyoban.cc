@@ -1374,6 +1374,7 @@
     <string name="ride_times">Scheduled</string>
     <string name="ride_distance_change">Distance</string>
     <string name="ride_via">Calls at</string>
+    <string name="message_ride_deleted">Ride deleted</string>
     <string name="ride_timetable">Timetable</string>
     <string name="ride_timetable_asking">Asking 12306 for the timetable…</string>
     <string name="ride_timetable_missing">12306 has no timetable for this train that day</string>

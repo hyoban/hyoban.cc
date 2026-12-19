@@ -32,9 +32,11 @@ import cc.hyoban.moments.data.local.newPlaceId
 import cc.hyoban.moments.data.local.parseStamp
 import cc.hyoban.moments.data.local.recordTime
 import cc.hyoban.moments.data.local.stamp
+import cc.hyoban.moments.data.spec.Entries
 import cc.hyoban.moments.data.spec.MomentRecord
 import cc.hyoban.moments.data.spec.Place
 import cc.hyoban.moments.data.spec.PlaceKind
+import cc.hyoban.moments.data.transit.RideDeletion
 import cc.hyoban.moments.data.transit.Transit
 import cc.hyoban.moments.data.transit.ride
 import cc.hyoban.moments.data.transit.withRide
@@ -61,6 +63,8 @@ import cc.hyoban.moments.ui.design.ListItem
 import cc.hyoban.moments.ui.design.ListItemShapes
 import cc.hyoban.moments.ui.design.SegmentedListItem
 import cc.hyoban.moments.ui.design.Text
+import cc.hyoban.moments.ui.design.TextButton
+import kotlinx.serialization.json.JsonObject
 import cc.hyoban.moments.ui.format.formatDay
 import cc.hyoban.moments.ui.settings.PageCaption
 import cc.hyoban.moments.ui.settings.PageRows
@@ -215,7 +219,27 @@ fun RideEditScreen(container: AppContainer, from: String?, to: String?, onBack: 
             PageRows(Modifier.padding(top = Space.l)) { shapes ->
                 SwitchRow(private, AppIcons.Lock, stringResource(Res.string.visibility_private), "ride_private", shapes) { private = !private }
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = Space.gutter).padding(top = Space.xl)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = Space.gutter).padding(top = Space.xl), verticalAlignment = Alignment.CenterVertically) {
+                // A ride kept goes with the check-ins nothing else needs; a Moment end only loses the ride.
+                if (to != null) {
+                    TextButton(
+                        onClick = {
+                            val ends = listOfNotNull(leave.takeIf { from != null }?.let { from!! to it }, to to come).toMap()
+                            val deletion = RideDeletion.of(from, to, container.rides.value) { uid ->
+                                val end = ends[uid]
+                                end != null && end.stop && end.record?.let(::holdsNothing) == true
+                            }
+                            container.deleteTogether(deletion.delete, Res.string.message_ride_deleted) {
+                                deletion.strip?.let { uid ->
+                                    val record = Plugins.stopAsMoment(container, uid) ?: container.repository.moment(uid) ?: return@let
+                                    container.saveEntry(keptEntry(record.copy(reachedBy = null, updatedAt = recordTime()).withRide(null), null, placeChanged = false), null)
+                                }
+                            }
+                            onBack()
+                        },
+                        modifier = Modifier.testTag("ride_delete"),
+                    ) { Text(stringResource(Res.string.action_delete), color = tokens.danger) }
+                }
                 Box(Modifier.weight(1f))
                 Button(
                     enabled = valid,
@@ -299,6 +323,10 @@ fun RideEditScreen(container: AppContainer, from: String?, to: String?, onBack: 
         }
     }
 }
+
+/** Whether a check-in holds nothing beside its place and time: no words, photos or bill. */
+private fun holdsNothing(record: MomentRecord): Boolean =
+    record.text.isBlank() && record.media.isEmpty() && (record.extra[Entries.OTHER_PARTS] as? JsonObject)?.containsKey("bill") != true
 
 /** The name of an end's place where it is a station, for 12306 to know it by. */
 private fun stationName(choice: PlaceChoice, places: Map<String, Place>): String? = when (choice) {

@@ -96,7 +96,9 @@ Pages each have a `moments://` link; see `routeOf` in `ui/MomentsApp.kt`.
   a new ride as two check-ins, the arrival carrying the ride. An end's two times follow each other
   while the other isn't set by hand and is empty or the same (a new check-in's always); an empty
   scheduled time fills from its record's by a button. 私有 sets the check-ins and leaves a Moment
-  end's visibility as it is. 记录 there (or + where it is in the bar) offers 新出行 or 从截图识别
+  end's visibility as it is. 删除 takes a kept ride off: each end that is a check-in holding nothing
+  else (no words, photos or bill) and no other ride's end goes; the arrival that stays loses its way
+  and ride (`data/transit/RideDeletion.kt`), all under one snackbar's undo. 记录 there (or + where it is in the bar) offers 新出行 or 从截图识别
   (`ui/trips/RideImportScreen.kt`, `data/ai/RideReader`): up to nine screenshots of a travel app's
   past flights and trains, each sent as a JPEG 1080 wide (a long one in pieces 2.5 widths tall, each
   showing half a width of the one before, a ride read in two kept once) with today's date and

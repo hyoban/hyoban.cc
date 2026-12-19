@@ -631,6 +631,30 @@ abstract class AppContainer(
     }
 
     /**
+     * Deletes [uids] together as [delete] deletes one, under one snackbar and one undo, and then
+     * runs [after] (a change that goes with the deletion) once it is for good, never if undone.
+     */
+    fun deleteTogether(uids: Collection<String>, said: StringResource, after: suspend () -> Unit = {}) {
+        scope.launch {
+            uids.forEach { repository.setAside(it) }
+            _messages.send(
+                Message(
+                    textOf(said),
+                    action = textOf(Res.string.action_undo),
+                    onAction = { scope.launch { uids.forEach { repository.bringBack(it) } } },
+                    onDismiss = {
+                        scope.launch {
+                            uids.forEach { repository.delete(it) }
+                            after()
+                            recordsChanged()
+                        }
+                    },
+                ),
+            )
+        }
+    }
+
+    /**
      * Takes back a change or a deletion of one of the site's Moments, not yet published, as
      * a deletion is: gone from the changes at once, taken back only once the snackbar saying
      * so goes without its undo.
