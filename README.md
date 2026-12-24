@@ -10,7 +10,7 @@ also holds the API and apps that record and serve them.
 ├─ data/                   the car's records, and a local copy of the API's (docs/data.md)
 ├─ apps/api/               Cloudflare Worker serving the records from D1 (@hyoban/api)
 ├─ apps/android/           Here, the Android app that reads and writes Moments, and its start on the Mac (Gradle)
-├─ apps/apple/             Here on the Mac in SwiftUI, and HereKit for iPhone and iPad to come (Swift)
+├─ apps/apple/             Here on the Mac and iPhone in SwiftUI, over a shared HereKit (Swift)
 ├─ packages/data-spec/     the Zod schemas every side shares (@hyoban/data-spec)
 ├─ packages/trip-map/      the map page and trip player (@hyoban/trip-map)
 ├─ packages/drawer/        the calendar's and map's drawers (@hyoban/drawer)

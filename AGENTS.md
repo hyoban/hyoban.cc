@@ -65,7 +65,7 @@ in `apps/android`, also read [its guide](apps/android/AGENTS.md).
 | Shared data model   | Zod schemas in `packages/data-spec` for the site, scripts and API; `vp run data:schema` writes `data/schema`.                                                           |
 | API                 | Cloudflare Worker with D1 and R2 in `apps/api`; see its [README](apps/api/README.md).                                                                                   |
 | Android and Mac     | Kotlin and Compose in `apps/android`: phone `:app`, Mac `:desktop`, common `:shared`; see its [AGENTS.md](apps/android/AGENTS.md) and [README](apps/android/README.md). |
-| Apple               | SwiftUI in `apps/apple`: `HereMac` (a read-only, full-window MapKit map) and shared `HereKit`; see its [README](apps/apple/README.md).                                  |
+| Apple               | SwiftUI in `apps/apple`: `HereMac` (a read-only MapKit map), the iPhone app in `ios/` (read-only) and shared `HereKit`; see its [README](apps/apple/README.md).         |
 | Data and media      | `data/`, `scripts/`, [docs/data.md](docs/data.md), [docs/assets.md](docs/assets.md).                                                                                    |
 | Site identity       | `site.config.json`; [FORKING.md](FORKING.md) lists what a fork changes.                                                                                                 |
 | Deployment          | Cloudflare Workers Builds and GitHub Actions; [docs/deploy.md](docs/deploy.md).                                                                                         |
@@ -213,6 +213,10 @@ in `apps/android`, also read [its guide](apps/android/AGENTS.md).
   list uses the same lines; change them together. App-only: timelines draw the way between
   stops (the record's `reachedBy`, else the trip's non-driven leg, else footprints while
   足迹 is on, else by road), computed on the device.
+- The iPhone app is native iOS: navigation, tab bar, sheets, menus, gestures and Liquid Glass
+  are the system's, never copies of what Android draws itself. It matches Android in content
+  and rules: the timeline as a conversation, how bills are gathered, year colors, colors, type
+  and icons.
 
 ### Planned trips
 
