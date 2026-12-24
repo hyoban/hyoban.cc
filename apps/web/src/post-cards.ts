@@ -7,27 +7,18 @@ import {
   renderOgImage,
   type CardFormat,
 } from '@/og-image'
-import {
-  countPostWords,
-  formatPostFullDate,
-  formatPostWordCount,
-  getMarkdownEntries,
-  type MarkdownEntry,
-} from '@/utils'
+import { formatPostFullDate, getMarkdownEntries, type MarkdownEntry } from '@/utils'
 
 // The share cards of the posts and the pages written in markdown: /og/<link>.jpg for one
-// with a cover photo, /og/<link>.png for one of words alone.
+// with a photo, /og/<link>.png for text and line art.
 
 function getPostCard(entry: MarkdownEntry) {
   return {
     title: entry.data.title,
     description: entry.data.ogDescription ?? entry.data.description,
+    lineArt: entry.collection === 'posts' ? entry.data.ogLineArt : undefined,
     photos: entry.data.ogImage ? [entry.data.ogImage] : undefined,
-    // When it was written and how long it is, as the post's page heads it.
-    date:
-      entry.collection === 'posts'
-        ? `${formatPostFullDate(entry.data.pubDate)} ${formatPostWordCount(countPostWords(entry.body ?? ''))}`
-        : undefined,
+    date: entry.collection === 'posts' ? formatPostFullDate(entry.data.pubDate) : undefined,
   }
 }
 

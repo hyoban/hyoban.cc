@@ -30,6 +30,9 @@ ogImage: https://image.hyoban.cc/posts/my-article/cover.jpg
 ogDescription: A short summary that fits beside the photo.
 ```
 
+For a black-on-white drawing, set `ogLineArt: true` on the post. Its PNG share card
+uses the site's light text and background palette and leaves the original image intact.
+
 `ogDescription` only shortens the text on the card; search, Open Graph and RSS keep
 `description`.
 

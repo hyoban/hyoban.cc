@@ -13,6 +13,7 @@ const posts = defineCollection({
     link: z.string(),
     description,
     ogImage: z.url({ protocol: /^https?$/ }).optional(),
+    ogLineArt: z.boolean().optional(),
     ogDescription: description.optional(),
     pubDate: z.coerce.date(),
   }),

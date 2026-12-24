@@ -33,7 +33,8 @@ Android app ──POST /v2/changes──▶ API Worker (D1 + R2) ──deploy ho
   car's statistics in D1. Photos and videos are in the `blog-images` R2 bucket, served from
   `https://image.hyoban.cc`. Every request needs a token.
 - The **site** is static. Its build reads the API's export with `MOMENTS_API_TOKEN`. In CI
-  it fails without one; locally it falls back to made-up records.
+  it fails without one; locally it falls back to made-up records. See [share cards](docs/assets.md#share-cards)
+  for post photos and line art.
 - **`data/`** is a local copy of the API's records, out of git ([docs/data.md](docs/data.md)).
 
 ## Forking

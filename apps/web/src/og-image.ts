@@ -25,6 +25,7 @@ export interface OgImageOptions {
   date?: string | undefined
   /** Photos on the card's right side, the first four laid out as `getPhotoTiles` says. */
   photos?: string[] | undefined
+  lineArt?: boolean | undefined
   /**
    * A picture under the whole card, a map's, its left side faded into the card's colour
    * for the words, which keep to that side.
@@ -173,7 +174,7 @@ export async function renderOgImage(options: OgImageOptions = {}) {
     options.panel
       ? renderOgPanel(options.panel, loadPanelImage)
       : options.photos?.length
-        ? renderPhotos(options.photos)
+        ? renderPhotos(options.photos, options.lineArt)
         : undefined,
   ])
   const site = !options.title
@@ -348,10 +349,12 @@ function getPhotoTiles(photos: Photo[]) {
   return best!
 }
 
-async function renderPhotos(urls: string[]) {
+async function renderPhotos(urls: string[], lineArt = false) {
   const photos = await Promise.all(urls.slice(0, 4).map(fetchPhoto))
   const { tiles, width } = getPhotoTiles(photos)
-  const images = await Promise.all(photos.map((photo, index) => cropPhoto(photo, tiles[index]!)))
+  const images = await Promise.all(
+    photos.map((photo, index) => cropPhoto(photo, tiles[index]!, lineArt)),
+  )
 
   return h(
     'div',
@@ -394,12 +397,25 @@ async function fetchPhoto(url: string): Promise<Photo> {
 }
 
 /** A photo cropped to its tile, at twice the tile's size, as a data URL. */
-async function cropPhoto(photo: Photo, tile: Tile) {
-  const jpeg = await sharp(photo.data)
-    .rotate()
-    .resize(Math.round(tile.width * 2), Math.round(tile.height * 2), { fit: 'cover' })
-    .jpeg({ quality: 85 })
-    .toBuffer()
+async function cropPhoto(photo: Photo, tile: Tile, lineArt: boolean) {
+  const width = Math.round(tile.width * 2)
+  const height = Math.round(tile.height * 2)
+  const image = sharp(photo.data).rotate().resize(width, height, { fit: 'cover' })
+  if (lineArt) {
+    // Use the ink as an alpha mask. Drop near-white paper noise so the card shows through.
+    const mask = await image
+      .flatten({ background: 'white' })
+      .greyscale()
+      .linear(-1.05, 255)
+      .raw()
+      .toBuffer()
+    const png = await sharp({ create: { width, height, channels: 3, background: COLORS.tx } })
+      .joinChannel(mask, { raw: { width, height, channels: 1 } })
+      .png()
+      .toBuffer()
+    return `data:image/png;base64,${png.toString('base64')}`
+  }
+  const jpeg = await image.jpeg({ quality: 85 }).toBuffer()
   return `data:image/jpeg;base64,${jpeg.toString('base64')}`
 }
 
@@ -509,6 +525,7 @@ export type CardFormat = 'png' | 'jpg'
  * preview: a card with them is a JPEG, one of words alone stays a crisp, small PNG.
  */
 export function getCardFormat(options: OgImageOptions & { map?: unknown }): CardFormat {
+  if (options.lineArt) return 'png'
   return options.photos?.length || options.panel || options.map ? 'jpg' : 'png'
 }
 
