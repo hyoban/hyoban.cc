@@ -1,5 +1,6 @@
 ---
 import SitePage from '@/components/SitePage.astro'
+import Snow from '@/components/Snow.astro'
 import { SITE_DESCRIPTION, SITE_TITLE } from '@/consts'
 import Layout from '@/layouts/Layout.astro'
 import { getMoments } from '@/moments'
@@ -24,6 +25,7 @@ for (const post of posts) {
 ---
 
 <Layout title={SITE_TITLE} description={SITE_DESCRIPTION}>
+  <Snow />
   <SitePage>
     <h1 class="sr-only">{SITE_TITLE}</h1>
     <p>{SITE_DESCRIPTION}</p>

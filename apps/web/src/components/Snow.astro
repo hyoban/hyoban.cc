@@ -1,0 +1,51 @@
+---
+// Snow falling at the top of the page in winter, by the reader's clock (src/snow.ts). Kept across
+// page changes, so it goes on falling rather than starting over.
+---
+
+<canvas class="snow" aria-hidden="true" transition:persist="snow"></canvas>
+
+<script>
+  import { isSnowSeason, startSnow } from '@/snow'
+
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+  let snowing: HTMLCanvasElement | null = null
+  let stop: (() => void) | undefined
+
+  function update() {
+    const canvas = reducedMotion.matches || !isSnowSeason(new Date())
+      ? null
+      : document.querySelector<HTMLCanvasElement>('.snow')
+    if (canvas === snowing) return
+    stop?.()
+    snowing = canvas
+    stop = canvas ? startSnow(canvas) : undefined
+  }
+
+  document.addEventListener('astro:page-load', update)
+  reducedMotion.addEventListener('change', update)
+</script>
+
+<style>
+  /* Over the page's background and under everything on it: behind the header, melting away
+     before the text, and scrolled off with them. */
+  .snow {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: -1;
+    width: 100%;
+    height: calc(12rem + env(safe-area-inset-top));
+    mask-image: linear-gradient(to bottom, #000, transparent);
+    color: #bcbfc3;
+    pointer-events: none;
+
+    @media (prefers-color-scheme: dark) {
+      color: #6a6c6f;
+    }
+
+    @media print {
+      display: none;
+    }
+  }
+</style>

@@ -1,5 +1,6 @@
 ---
 import SitePage from '@/components/SitePage.astro'
+import Snow from '@/components/Snow.astro'
 import UseDevices from '@/components/UseDevices.astro'
 import UseSubscriptions from '@/components/UseSubscriptions.astro'
 import Layout from '@/layouts/Layout.astro'
@@ -34,6 +35,7 @@ function splitAt(text: string, markers: string[]) {
 ---
 
 <Layout title={getPageTitle({ heading: entry.data.title })} shareTitle={entry.data.title} description={entry.data.description} image={getPostCardPath(entry)}>
+  <Snow />
   <SitePage title={entry.data.title} description={entry.data.description}>
     <article class="prose">
       <Fragment set:html={before} />

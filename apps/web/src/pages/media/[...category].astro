@@ -1,6 +1,7 @@
 ---
 import MediaSourceIcon from '@/components/MediaSourceIcon.astro'
 import SitePage from '@/components/SitePage.astro'
+import Snow from '@/components/Snow.astro'
 import generatedMedia from '@/data/media.generated.json'
 import mediaRecommendations from '@/data/media-recommendations.json'
 import Layout from '@/layouts/Layout.astro'
@@ -215,6 +216,7 @@ function getCreator(type: GeneratedMediaItem['type'], data: TmdbDetails) {
     )
   }
 
+  <Snow />
   <SitePage title={MEDIA_TEXT.heading} description={pageDescription}>
 
     <nav class="media-filters" aria-label="分类过滤">

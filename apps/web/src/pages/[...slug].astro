@@ -1,5 +1,6 @@
 ---
 import SitePage from '@/components/SitePage.astro'
+import Snow from '@/components/Snow.astro'
 import Layout from '@/layouts/Layout.astro'
 import { getPageTitle } from '@/page-cards'
 import { getPostCardPath } from '@/post-cards'
@@ -52,6 +53,7 @@ const { Content } = await render(entry)
   markdownHref={`/${entry.data.link}.md`}
   article={article}
 >
+  <Snow />
   {
     post
       ? (

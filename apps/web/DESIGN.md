@@ -151,4 +151,9 @@ uses view transitions.
   calendar, and a calendar month slides in the direction of time
   ([calendar-month-transition.ts](src/calendar-month-transition.ts)). All of it respects
   reduced motion.
+- **Snow in winter.** From December to February, by the reader's clock, faint gray six-armed
+  flakes, a few large and blurred, turn slowly as they fall at the top of the one-column pages
+  ([Snow.astro](src/components/Snow.astro)): home, posts, `/media` and `/use`, not the year
+  review, calendar or map. They fade out below the header, so nothing moves behind the text
+  being read, and scroll away with it. Reduced motion turns them off.
 - **Chinese-first.** Copy, ARIA labels and date formats are written for Chinese readers.
