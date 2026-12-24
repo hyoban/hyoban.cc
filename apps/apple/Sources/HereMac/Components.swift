@@ -26,16 +26,6 @@ struct IconTile: View {
     }
 }
 
-/// The map's year colours, shared with the web and Android: each year by its order among the
-/// years shown, oldest first, through the design's six.
-enum YearColors {
-    static func color(for year: Int, among years: [Int]) -> Color {
-        let sorted = Array(Set(years)).sorted()
-        let index = sorted.firstIndex(of: year) ?? 0
-        return Tokens.yearColors[index % Tokens.yearColors.count]
-    }
-}
-
 /// Days and times as the pages write them, in the system's language.
 enum Formats {
     /// `Nov 11, Tuesday` / `Tuesday, Nov 11`, the year added when it isn't this one.
@@ -67,5 +57,24 @@ enum Formats {
     /// Metres as `12.3 km` or `850 m`.
     static func distance(_ metres: Double) -> String {
         Measurement(value: metres, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road).locale(.autoupdatingCurrent))
+    }
+}
+
+extension Formats {
+    /// A trip's dates, `Oct 22 – 27`, as the system writes a range.
+    static func span(_ trip: Trip) -> String {
+        guard let start = Times.day(trip.startDay), let end = Times.day(trip.endDay) else { return trip.startDay }
+        let formatter = DateIntervalFormatter()
+        formatter.locale = .autoupdatingCurrent
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        let sameYear = trip.startDay.prefix(4) == Times.today().prefix(4) && trip.endDay.prefix(4) == trip.startDay.prefix(4)
+        formatter.dateTemplate = sameYear ? "MMMd" : "yMMMd"
+        return formatter.string(from: start, to: end)
+    }
+
+    /// `Apr 2025`.
+    static func month(_ key: String) -> String {
+        guard let date = Times.day(String(key.prefix(10))) else { return key }
+        return formatter("yMMM").string(from: date)
     }
 }

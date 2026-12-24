@@ -6,18 +6,18 @@ import Foundation
 // in WGS 84, lands that far off the street it is on. What the map draws is shifted here first, by
 // the formula and over the area Android shifts its points back by (shared/…/ChinaCoordinates.kt):
 // the mainland, Hong Kong and Macau, from the city outlines (`gcj-area.json`, which
-// `scripts/mac-app.sh` puts in the app). Taiwan and the rest of the world stay as they are. The
+// each app's build puts in its bundle). Taiwan and the rest of the world stay as they are. The
 // records keep WGS 84; only what is drawn or handed to Maps is shifted.
 
 @MainActor
-enum ChinaShift {
+public enum ChinaShift {
     /// [coordinate] as the map draws it.
-    static func onMap(_ coordinate: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
+    public static func onMap(_ coordinate: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
         holds(coordinate) ? gcj(coordinate) : coordinate
     }
 
     /// [coordinate] shifted, wherever it is: for what is known to be in the area.
-    static func gcj(_ coordinate: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
+    public static func gcj(_ coordinate: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
         let x = coordinate.longitude - 105
         let y = coordinate.latitude - 35
         var dLat = -100 + 2 * x + 3 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * abs(x).squareRoot()
@@ -38,7 +38,7 @@ enum ChinaShift {
 
     /// Whether [coordinate] is where the basemap is shifted, worked out once for each cell of
     /// about five kilometres a side: no coarser than the area's own outline and margin.
-    static func holds(_ coordinate: CLLocationCoordinate2D) -> Bool {
+    public static func holds(_ coordinate: CLLocationCoordinate2D) -> Bool {
         let cell = Cell(x: Int((coordinate.longitude / cellSize).rounded(.down)), y: Int((coordinate.latitude / cellSize).rounded(.down)))
         if let known = cells[cell] { return known }
         let middle = CLLocationCoordinate2D(latitude: (Double(cell.y) + 0.5) * cellSize, longitude: (Double(cell.x) + 0.5) * cellSize)

@@ -81,7 +81,7 @@ struct MapPage: View {
             }
             .modifier(TitlebarHover(hovering: $titlebarHovered))
             .task(id: app.store.version) {
-                atlas = Atlas.build(app)
+                atlas = Atlas.build(app.store)
                 if !fitted { fitAll() }
             }
             .modifier(FogLoader(on: fogOn, shape: $fog))

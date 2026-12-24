@@ -32,6 +32,15 @@ public struct MediaURLs: Sendable {
         }
     }
 
+    /// The motion to play: a video, or a live photo's clip; nil for a photo.
+    public func motion(_ media: MediaItem) -> URL? {
+        switch media.kind {
+        case .image: nil
+        case .livePhoto: media.json.at("published.video.key").string.flatMap(asset)
+        case .video: media.json.at("published.key").string.flatMap(asset)
+        }
+    }
+
     /// A published image at the smallest of its sizes at least [width] wide, else its largest.
     public func image(_ image: JSON, width: Int) -> URL? {
         let key = image["key"].string ?? ""
