@@ -91,5 +91,9 @@ jobs:
       - uses: actions/checkout@v7
       # The icons' generator is Python, outside `pnpm test`: regenerate and fail on a difference.
       - run: python3 packages/design-tokens/icons/swift.py && git diff --exit-code
+      - run: scripts/ios-config.sh --check
+        working-directory: apps/apple
       - run: swift test
+        working-directory: apps/apple
+      - run: xcodebuild -quiet -project ios/Here.xcodeproj -scheme Here -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios build
         working-directory: apps/apple

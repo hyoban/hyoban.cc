@@ -1,15 +1,15 @@
 # Here for Apple platforms
 
-Here in SwiftUI: a native Mac app now, iPhone and iPad later.
+Here in SwiftUI: a native Mac app and a first, read-only iPhone app; iPad later.
 
 - **The Mac app** tries what MapKit can do with the API's real records. It is one
   full-window map used like Apple's Maps (a floating panel with search and the chosen place's
   or trip's card), in Apple's own macOS design (system colours, SF Pro, SF Symbols, Liquid
   Glass), as drawn by the page canvas's Mac boards (M00, M09, M10) and the design system's
   Mac cards. It only reads, and holds nothing else.
-- **iPhone and iPad** will follow the Android app's design system (the 「Here App 设计系统」
-  and 「Here App 页面设计稿」 artboards) and its data contract: `GET /v2/rows` into a copy of
-  D1's tables.
+- **The iPhone app** (`ios/`) follows the Android app's design system (tokens, icons, the
+  timeline as a conversation) and its data contract: `GET /v2/rows` into a copy of D1's
+  tables. Bars, sheets and Liquid Glass are the system's. It only reads for now.
 
 The Compose Desktop Mac app in `apps/android` stays as it is beside this one.
 
@@ -19,6 +19,9 @@ The Compose Desktop Mac app in `apps/android` stays as it is beside this one.
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `HereKit` | what every Apple app shares: the generated tokens, icons and tables, and the records (below)                                                                       |
 | `HereMac` | the Mac app: the map (M09) on MapKit, its floating panel (search, recents), the place and trip cards (M10), the fog and years, and the settings window for the API |
+
+The iPhone app is an Xcode project beside the package, in a folder of its own so that
+`xcodebuild` here still finds the package's schemes.
 
 ### HereKit
 
@@ -30,6 +33,8 @@ The Compose Desktop Mac app in `apps/android` stays as it is beside this one.
 | `Generated/Modules.swift`    | the modules the owner turns on or off, with their plugins and tables                                                                              |
 | `AppIcon.swift`              | reads an icon's path data into SwiftUI paths; `AppIconView` draws it                                                                              |
 | `Data/`                      | the records (`Entry`, `Place`, `Trip`…, each keeping its whole JSON), the API client, the row copy (`CopyStore`), `HereStore` over it, media URLs |
+| `Data/Conversation.swift`    | a day as the timeline and trips lay it out: records, and the bills, charges and rides beside or between them                                      |
+| `Map/`                       | what the maps draw (`Atlas`: places, trips, routes, year colours) and `ChinaShift`; each app's build bundles `gcj-area.json`                      |
 
 `Generated/` is written from the repository's shared sources and never edited by hand; see
 [design-tokens](../../packages/design-tokens/README.md) and
@@ -75,6 +80,36 @@ the app ad hoc, for this Mac.
 - **Settings** (⌘,) hold only the API address and token; until set, a note over the map
   opens them.
 
+## The iPhone app
+
+Needs iOS 26.1 and Xcode 26 or later. Open `ios/Here.xcodeproj`, or from this folder:
+
+```sh
+xcodebuild -project ios/Here.xcodeproj -scheme Here -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios build
+```
+
+Files added under `ios/Here` are in the target. `ios/Site.xcconfig` holds the bundle id from
+`site.config.json`; `scripts/ios-config.sh` writes it. To run on a device, choose your team in
+Xcode's Signing settings, without committing it.
+
+- **Pages**: 时间线 (newest first), 地图 (places, routes, a year at a time), a record, a day, a
+  place, a trip, and 我 (the API, and which 记录项 are shown). Links are Android's: `moments://moment/<uid>`,
+  `trip/<uid>`, `day/<date>`, `place/<id>`, `map`, `me`.
+- **Records** are read only. There is no default API: address and token are set in 我, the token
+  kept in the Keychain on this device. The copy is left out of the device's backup, and a new
+  address drops it. The API must be https, except on this Mac or a `.local` host.
+- **Not yet**: writing and publishing, search, the fog, a day's driving and a trip's charging, rides outside trips on the map, trip
+  playback, the way between stops, devices, subscriptions, occasions, the ledger and footprints,
+  widgets, and layouts for iPad.
+- **Trying it** needs no real records. `stand-in-api.mjs` runs the Worker over the made-up
+  fixtures and draws its own pictures; never point made-up records at the real image origin,
+  which caches a 404 for a month. Debug builds take the API and a page from the command line:
+
+```sh
+vpx scripts/stand-in-api.mjs
+xcrun simctl launch booted <bundle id> -api_url http://localhost:8787 -debug_token test-token -debug_open moments://map
+```
+
 ## Checking
 
 ```sh
@@ -83,4 +118,6 @@ xcodebuild -scheme HereKit -destination 'generic/platform=iOS Simulator' build
 ```
 
 The tests create the copy's tables in SQLite, read made-up records back through the copy,
-and check that every icon parses as a path inside its 24 grid.
+lay out days as conversations, and check that every icon parses as a path inside its 24 grid.
+Look at iPhone changes in the simulator, light and dark. SwiftUI resolves colours off the main
+thread, so closures it calls while drawing must be `nonisolated`.

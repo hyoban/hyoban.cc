@@ -116,7 +116,7 @@ public final class CopyStore: @unchecked Sendable {
         var cursor: String?
         var fresh = since == 0
         var count = 0
-        repeat {
+        while true {
             let page = try await api.rows(since: since, cursor: cursor)
             if let database = page.database, let had = known, had != database, !fresh {
                 // Another database: start again from nothing.
@@ -131,8 +131,7 @@ public final class CopyStore: @unchecked Sendable {
             fresh = false
             known = page.database ?? known
             cursor = page.next
-            if cursor == nil { since = page.revision }
-        } while cursor != nil
-        return count
+            if cursor == nil { return count }
+        }
     }
 }

@@ -80,6 +80,12 @@ public struct Entry: Sendable, Hashable, Identifiable {
     public let text: String?
     public let media: [MediaItem]
     public let order: Int?
+    /// Written into a plan, not lived.
+    public let planned: Bool
+    /// A planned one its owner settled.
+    public let locked: Bool
+    /// How it was reached from the record before it, as its owner says: `train`, `plane`…
+    public let reachedBy: String?
     public let publishedAt: String?
     public let createdAt: String?
     public let updatedAt: String?
@@ -99,6 +105,9 @@ public struct Entry: Sendable, Hashable, Identifiable {
         text = json.at("parts.text.text").string
         media = json.at("parts.media.items").array?.map(MediaItem.init(json:)) ?? []
         order = json["order"].int
+        planned = json["planned"].bool ?? false
+        locked = json["locked"].bool ?? false
+        reachedBy = json["reachedBy"].string
         publishedAt = json.at("published.at").string
         createdAt = json["createdAt"].string
         updatedAt = json["updatedAt"].string
@@ -118,8 +127,17 @@ public struct Entry: Sendable, Hashable, Identifiable {
     /// Its time of day as written, `14:05`, or nil for a day alone.
     public var wallTime: String? { at.count >= 16 ? String(at.dropFirst(11).prefix(5)) : nil }
 
-    /// Sorting entries: by time, a day alone before its times, then by their order.
+    /// The while it lasted, `15:04–16:30`, or when it was.
+    public var timeSpan: String? {
+        guard let wallTime else { return nil }
+        guard let end, end.count >= 16 else { return wallTime }
+        return "\(wallTime)–\(end.dropFirst(11).prefix(5))"
+    }
+
+    /// Sorting entries: by day, a day alone before its times, then by time and their order.
     public static func chronological(_ a: Entry, _ b: Entry) -> Bool {
+        if a.day != b.day { return a.day < b.day }
+        if (a.at.count > 10) != (b.at.count > 10) { return a.at.count <= 10 }
         if a.date != b.date { return a.date < b.date }
         if (a.order ?? 0) != (b.order ?? 0) { return (a.order ?? 0) < (b.order ?? 0) }
         return a.uid < b.uid
@@ -172,6 +190,8 @@ public struct Trip: Sendable, Hashable, Identifiable {
     public let exclude: Set<String>
     public let covers: [(entry: String, media: String)]
     public let visibility: Audience
+    /// Not yet taken: set by hand, never by its dates.
+    public let planned: Bool
     public let note: String?
 
     public var id: String { uid }
@@ -192,6 +212,7 @@ public struct Trip: Sendable, Hashable, Identifiable {
             return (entry, media)
         } ?? []
         visibility = Audience(rawValue: json["visibility"].string ?? "") ?? .public
+        planned = json["planned"].bool ?? false
         note = json["note"].string
     }
 
@@ -202,7 +223,17 @@ public struct Trip: Sendable, Hashable, Identifiable {
     public func holds(_ entry: Entry) -> Bool {
         if exclude.contains(entry.uid) { return false }
         if include.contains(entry.uid) { return true }
-        return entry.day >= startDay && entry.day <= endDay
+        return spans(entry)
+    }
+
+    /// Whether [entry] falls in its time, as trip-map's `isInTrip`: on its days, and not before it
+    /// began nor after it ended where those and the entry are known to the minute.
+    public func spans(_ entry: Entry) -> Bool {
+        guard entry.day >= startDay, entry.day <= endDay else { return false }
+        guard entry.at.count > 10 else { return true }
+        if start.count > 10, entry.day == startDay, let began = Times.date(start), entry.date < began { return false }
+        if end.count > 10, entry.day == endDay, let ended = Times.date(end), entry.date > ended { return false }
+        return true
     }
 
     /// How many days it spans, the first and last included.
@@ -212,6 +243,9 @@ public struct Trip: Sendable, Hashable, Identifiable {
     }
 
     public var year: Int { Int(startDay.prefix(4)) ?? 0 }
+
+    /// Whether any of it was in [year]: one over New Year is in both.
+    public func isIn(_ year: Int) -> Bool { year >= self.year && year <= (Int(endDay.prefix(4)) ?? 0) }
 }
 
 public extension Calendar {

@@ -19,6 +19,10 @@ public final class HereStore {
     public private(set) var timeline: [Entry] = []
     /// Entries by their day, each day's oldest first.
     public private(set) var byDay: [String: [Entry]] = [:]
+    /// What happened, by day, each day's oldest first: `byDay` without what is planned.
+    public private(set) var livedByDay: [String: [Entry]] = [:]
+    /// Entries by their place, each place's oldest first.
+    public private(set) var byPlace: [String: [Entry]] = [:]
     public private(set) var places: [String: Place] = [:]
     /// Trips, the latest first.
     public private(set) var trips: [Trip] = []
@@ -56,14 +60,25 @@ public final class HereStore {
         self.trips = trips.values.sorted { $0.start > $1.start }
         timeline = entries.values.sorted(by: Entry.chronological)
         byDay = Dictionary(grouping: timeline, by: \.day)
+        byPlace = Dictionary(grouping: timeline.filter { $0.place != nil }, by: { $0.place! })
+        let plans = self.trips.filter(\.planned)
+        livedByDay = byDay.compactMapValues { day in
+            let lived = day.filter { entry in !entry.planned && !plans.contains { $0.holds(entry) } }
+            return lived.isEmpty ? nil : lived
+        }
         version += 1
+    }
+
+    /// The trip [entry] belongs to: the one that takes it in by name, else the one whose time holds it.
+    public func trip(of entry: Entry) -> Trip? {
+        trips.first { $0.include.contains(entry.uid) } ?? trips.first { $0.holds(entry) }
     }
 
     /// The entries [trip] holds, oldest first.
     public func entries(of trip: Trip) -> [Entry] {
         var held: [Entry] = []
         for day in dayKeys(from: trip.startDay, to: trip.endDay) {
-            held += (byDay[day] ?? []).filter { !trip.exclude.contains($0.uid) }
+            held += (byDay[day] ?? []).filter(trip.holds)
         }
         held += trip.include.compactMap { entries[$0] }.filter { $0.day < trip.startDay || $0.day > trip.endDay }
         return held.sorted(by: Entry.chronological)
@@ -71,7 +86,7 @@ public final class HereStore {
 
     /// The entries at [place], latest first.
     public func entries(at place: String) -> [Entry] {
-        timeline.filter { $0.place == place }.reversed()
+        (byPlace[place] ?? []).reversed()
     }
 
     /// Days from [start] to [end], both included.
@@ -85,6 +100,9 @@ public final class HereStore {
         return days
     }
 
+    /// Drops the routes, as when the records are to come from another API.
+    public func forgetRoutes() { routes = [:] }
+
     // MARK: Syncing
 
     /// Brings the copy up to the API's latest revision and reads it again; the routes too.
@@ -92,7 +110,8 @@ public final class HereStore {
         guard phase == .idle || { if case .failed = phase { true } else { false } }() else { return }
         phase = .syncing
         do {
-            try await copy.sync(with: api)
+            let database = copy.databaseID()
+            let came = try await copy.sync(with: api)
             if let answer = try? await api.routes() {
                 var routes: [String: JSON] = [:]
                 if let trips = answer["trips"].object {
@@ -100,9 +119,17 @@ public final class HereStore {
                 } else if let trips = answer["trips"].array {
                     for trip in trips { if let uid = trip["uid"].string ?? trip["trip"].string { routes[uid] = trip } }
                 }
-                self.routes = routes
+                if self.routes != routes {
+                    self.routes = routes
+                    version += 1
+                }
             }
             syncedAt = Date()
+            // Reading every record again takes a while: only when any came.
+            if came > 0 || copy.databaseID() != database { reload() }
+            phase = .idle
+        } catch where error is CancellationError || (error as? URLError)?.code == .cancelled {
+            // Called off, not failed. What had come is in the copy.
             reload()
             phase = .idle
         } catch {

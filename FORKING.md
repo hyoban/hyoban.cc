@@ -30,7 +30,7 @@ there is an API. In CI a missing token still fails the build.
 | `assets`                  | the Cloudflare account id, the R2 bucket and the origin that serves it ([assets](docs/assets.md)) |
 | `api.url`                 | the API the site and scripts read, unless `MOMENTS_API_URL` names another                         |
 | `github`                  | `owner/name` of the repository whose releases the Android app updates from                        |
-| `android.applicationId`   | the Android app's id; a fork's must differ to install beside the original                         |
+| `android.applicationId`   | the Android and iPhone apps' id; a fork's must differ to install beside the original              |
 
 The site, scripts, API and Android build all read this file; don't repeat its values
 elsewhere.
@@ -65,3 +65,6 @@ Set `android.applicationId` and `github`, then build in `apps/android` with its 
 `./gradlew` ([its README](apps/android/README.md)). No API is built in: the first run asks
 for the API's address and token. Sign releases with your own key, in `local.properties` or
 the repository's secrets. The code keeps its package, `cc.hyoban.moments`, whatever the id.
+
+The iPhone app takes the same id: after changing it, run `apps/apple/scripts/ios-config.sh`
+and commit `apps/apple/ios/Site.xcconfig` ([its README](apps/apple/README.md)).
