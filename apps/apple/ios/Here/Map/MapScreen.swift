@@ -39,7 +39,9 @@ struct MapScreen: View {
             let entries = (app.store.byPlace[place.id] ?? []).filter { Conversation.isRecord($0, app.isOn) }
             let shown = year.map { year in entries.filter { $0.day.hasPrefix(String(year)) } } ?? entries
             let photo = showsPhotos ? shown.last { $0.media.contains { !$0.utility } }?.media.first { !$0.utility } : nil
-            return MapPin(place, color: app.atlas.color(year ?? place.firstYear), photo: photo, faded: shown.allSatisfy(\.planned))
+            // A year of return visits alone has no colour of its own: the place keeps its own.
+            let tint = year.flatMap { app.atlas.years.contains($0) ? $0 : nil } ?? place.firstYear
+            return MapPin(place, color: app.atlas.color(tint), photo: photo, faded: shown.allSatisfy(\.planned))
         }
     }
 
