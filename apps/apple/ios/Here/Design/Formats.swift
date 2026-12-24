@@ -37,6 +37,20 @@ enum Formats {
         trip.startDay == trip.endDay ? shortDay(trip.startDay) : "\(shortDay(trip.startDay)) – \(shortDay(trip.endDay))"
     }
 
+    /// How a map's time is said: `全部`, `近一周`, `2024年5月`, `2025年3月1日 – 5月20日`.
+    static func time(_ time: MapTime) -> String {
+        switch time {
+        case .all, .today, .yesterday, .week, .recent, .thisYear, .lastYear: word("time.\(time.encoded)")
+        case let .year(year): formatted(String(format: "%04d-01-01", year)) { $0.year() }
+        case let .month(year, month): formatted(String(format: "%04d-%02d-01", year, month)) { $0.year().month(.wide) }
+        case let .days(from, to): from == to ? shortDay(from) : "\(shortDay(from)) – \(shortDay(to))"
+        }
+    }
+
+    static func monthName(_ month: Int) -> String {
+        formatted(String(format: "2024-%02d-01", month)) { $0.month(.abbreviated) }
+    }
+
     /// `¥58.00`, always to the cent.
     static func money(_ amount: Double, _ currency: String) -> String {
         amount.formatted(.currency(code: currency).presentation(.narrow).precision(.fractionLength(2)))
@@ -115,10 +129,15 @@ extension Place {
     }
 }
 
-extension Entry {
-    /// The icon of how it was reached.
-    var rideIcon: AppIcon {
-        switch reachedBy {
+extension ChatLine {
+    /// How a ride's or a way's record was reached.
+    var by: String { way?.by ?? entry.reachedBy ?? "other" }
+
+    var wayIcon: AppIcon {
+        switch by {
+        case "drive": .car
+        case "walk": .walk
+        case "bike": .bike
         case "bus": .bus
         case "metro": .metro
         case "plane": .plane

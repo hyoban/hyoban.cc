@@ -24,7 +24,7 @@ struct TripView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: Space.xl) {
                 HereMap(
-                    pins: app.atlas.places.filter { stops.contains($0.id) }.map { MapPin($0, color: app.atlas.color($0.firstYear), photo: nil) },
+                    pins: MapChoices().places(in: app.store, isOn: app.isOn).filter { stops.contains($0.id) }.map { MapPin($0, year: $0.firstYear, color: app.atlas.color($0.firstYear), photo: nil) },
                     lines: [MapRoute(summary, color: app.atlas.color(trip.year))],
                     frame: MapFrame(id: summary.id, points: summary.points),
                     insets: UIEdgeInsets(top: 32, left: 32, bottom: 32, right: 32),

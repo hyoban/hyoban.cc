@@ -8,19 +8,22 @@ import Foundation
 
 /// A line that isn't a record of its own page: a bill, a charge or a ride.
 public struct ChatLine: Sendable, Hashable, Identifiable {
-    public enum Kind: Sendable, Hashable { case bill, charge, ride }
+    public enum Kind: Sendable, Hashable { case bill, charge, ride, way }
 
     public let kind: Kind
     public let entry: Entry
     /// The charge a bill paid for at its exact time, on the same line.
     public var charge: Entry?
+    /// How [entry] was reached, on a ride's or a way's line.
+    public var way: Way?
 
     public var id: String { "\(kind)-\(entry.uid)" }
 
-    public init(_ kind: Kind, _ entry: Entry, charge: Entry? = nil) {
+    public init(_ kind: Kind, _ entry: Entry, charge: Entry? = nil, way: Way? = nil) {
         self.kind = kind
         self.entry = entry
         self.charge = charge
+        self.way = way
     }
 }
 
@@ -124,8 +127,9 @@ public enum Conversation {
     /// [entries], oldest first, as runs. [isOn] says which modules are on: what belongs to one that
     /// is off isn't shown. [among] is everything the page shows around them, them included: a
     /// bill after midnight goes to the record of the evening before, on that record's day, and only
-    /// what no record shown there takes stands loose on its own.
-    public static func runs(_ entries: [Entry], among: [Entry]? = nil, isOn: (Module) -> Bool = { _ in true }) -> [ChatRun] {
+    /// what no record shown there takes stands loose on its own. [ways] are how records were
+    /// reached from the ones before them, by uid (`Ways.between`).
+    public static func runs(_ entries: [Entry], among: [Entry]? = nil, ways: [String: Way] = [:], isOn: (Module) -> Bool = { _ in true }) -> [ChatRun] {
         let around = among ?? entries
         let own = Set(entries.map(\.uid))
         let records = around.filter { isRecord($0, isOn) }
@@ -153,7 +157,12 @@ public enum Conversation {
         // Each event at its place in the day; a ride comes just before what it reached.
         var events: [(entry: Entry, rank: Int, run: ChatRun)] = loose.map { ($0.entry, 2, .lines([$0])) }
         for entry in entries {
-            if isOn(.transit), entry.isRide { events.append((entry, 0, .lines([ChatLine(.ride, entry)]))) }
+            let way = ways[entry.uid]
+            if isOn(.transit), entry.isRide {
+                events.append((entry, 0, .lines([ChatLine(.ride, entry, way: way)])))
+            } else if let way {
+                events.append((entry, 0, .lines([ChatLine(.way, entry, way: way)])))
+            }
             if isRecord(entry, isOn) { events.append((entry, 1, .records([ChatRecord(entry: entry, lines: held[entry.uid] ?? [])]))) }
         }
         events.sort { a, b in

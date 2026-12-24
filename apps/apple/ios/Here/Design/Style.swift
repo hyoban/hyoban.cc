@@ -17,6 +17,7 @@ nonisolated enum Ink {
     static let tx2 = color(\.tx2)
     static let tx3 = color(\.tx3)
     static let accent = color(\.accent)
+    static let onAccent = color(\.onAccent)
     static let danger = color(\.danger)
     static let income = color(\.income)
     static let scrim = color(\.scrim)

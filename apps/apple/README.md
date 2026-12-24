@@ -92,15 +92,19 @@ Files added under `ios/Here` are in the target. `ios/Site.xcconfig` holds the bu
 `site.config.json`; `scripts/ios-config.sh` writes it. To run on a device, choose your team in
 Xcode's Signing settings, without committing it.
 
-- **Pages**: 时间线 (newest first), 地图 (places, routes, a year at a time), a record, a day, a
+- **Pages**: 时间线 (newest first), 地图 (places, check-ins, routes and the fog, each switched
+  and timed in 图层), a record, a day, a
   place, a trip, and 我 (the API, and which 记录项 are shown). Links are Android's: `moments://moment/<uid>`,
   `trip/<uid>`, `day/<date>`, `place/<id>`, `map`, `me`.
 - **Records** are read only. There is no default API: address and token are set in 我, the token
   kept in the Keychain on this device. The copy is left out of the device's backup, and a new
   address drops it. The API must be https, except on this Mac or a `.local` host.
-- **Not yet**: writing and publishing, search, the fog, a day's driving and a trip's charging, rides outside trips on the map, trip
-  playback, the way between stops, devices, subscriptions, occasions, the ledger and footprints,
-  widgets, and layouts for iPad.
+- **Not yet**: writing and publishing, search, a day's driving and a trip's charging, rides
+  outside trips on the map, trip playback, devices, subscriptions, occasions, the ledger and
+  footprints, widgets, and layouts for iPad.
+- **The way between stops** is what the record says (`reachedBy`), else its trip's note, else by
+  road. Nothing is asked of a router, so a way has no time or distance, except a planned flight's
+  or ferry's as the crow flies.
 - **Trying it** needs no real records. `stand-in-api.mjs` runs the Worker over the made-up
   fixtures and draws its own pictures; never point made-up records at the real image origin,
   which caches a 404 for a month. Debug builds take the API and a page from the command line:

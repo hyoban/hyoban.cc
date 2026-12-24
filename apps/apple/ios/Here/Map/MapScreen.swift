@@ -1,20 +1,23 @@
 import HereKit
 import SwiftUI
 
-/// 地图: every place in the colour of the year it was first been to and every trip's route, all
-/// of it or one year's; the place or trip chosen has its card at the foot.
+/// 地图: every place in the colour of the year it was first been to, every trip's route and the
+/// fog, each switched and timed in its layers; the place or trip chosen has its card at the foot.
 struct MapScreen: View {
     @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
 
-    @AppStorage("map_routes") private var showsRoutes = true
-    @AppStorage("map_photos") private var showsPhotos = true
-    @State private var year: Int?
+    @Environment(\.colorScheme) private var scheme
     @State private var choice: MapChoice?
     @State private var frame: MapFrame?
+    @State private var showsLayers = false
+    @State private var places: [ShownPlace] = []
+    @State private var fog: FogShape?
+    /// The cities the fog drawn is lifted over.
+    @State private var lit: [String: Double] = [:]
 
     var body: some View {
-        HereMap(pins: pins, lines: lines, frame: frame, chosen: chosenPlace) { choose($0, moving: false) }
+        HereMap(pins: pins, lines: lines, fog: app.map.isOn(.fog) ? fog : nil, dark: scheme == .dark, frame: frame, chosen: chosenPlace) { choose($0, moving: false) }
             .ignoresSafeArea()
             .overlay(alignment: .bottom) { card }
             .animation(Springs.spatialDefault.animation, value: choice)
@@ -22,35 +25,63 @@ struct MapScreen: View {
                 ToolbarItem(placement: .topBarLeading) { trips }
                 ToolbarItem(placement: .topBarTrailing) { layers }
             }
+            .sheet(isPresented: $showsLayers) { LayersSheet() }
             .onAppear(perform: open)
             .onChange(of: router.mapFocus) { open() }
             .onChange(of: app.store.version) { open() }
+            .onChange(of: drawn, initial: true) { places = app.map.places(in: app.store, today: drawn.today, isOn: app.isOn) }
+            .task(id: drawn) { await liftFog() }
     }
 
     // MARK: What is drawn
 
+    /// What the places and the fog are worked out from.
+    private struct Drawn: Hashable {
+        let revision: Int
+        let choices: MapChoices
+        let today: String
+    }
+
+    private var drawn: Drawn { Drawn(revision: app.revision, choices: app.map, today: Times.today()) }
+
     private var chosenPlace: String? { if case let .place(id) = choice { id } else { nil } }
     private var chosenTrip: String? { if case let .trip(id) = choice { id } else { nil } }
 
-    /// Narrowed to a year, a place shows only that year: its colour and its photo, too.
+    /// The places drawn, and the one chosen though its layer or time leaves it out.
     private var pins: [MapPin] {
-        app.atlas.places.compactMap { place in
-            guard year == nil || place.years.contains(year!) else { return nil }
-            let entries = (app.store.byPlace[place.id] ?? []).filter { Conversation.isRecord($0, app.isOn) }
-            let shown = year.map { year in entries.filter { $0.day.hasPrefix(String(year)) } } ?? entries
-            let photo = showsPhotos ? shown.last { $0.media.contains { !$0.utility } }?.media.first { !$0.utility } : nil
-            // A year of return visits alone has no colour of its own: the place keeps its own.
-            let tint = year.flatMap { app.atlas.years.contains($0) ? $0 : nil } ?? place.firstYear
-            return MapPin(place, color: app.atlas.color(tint), photo: photo, faded: shown.allSatisfy(\.planned))
+        var shown = places
+        if let id = chosenPlace, !shown.contains(where: { $0.id == id }) {
+            var whole = MapChoices()
+            whole.photos = app.map.photos
+            shown += whole.places(in: app.store, isOn: app.isOn).filter { $0.id == id }
+        }
+        let own = Dictionary(uniqueKeysWithValues: app.atlas.places.map { ($0.id, $0.firstYear) })
+        return shown.map { place in
+            // Seen by a time alone, a place wears that time's first year; a year of return visits
+            // alone has no colour of its own, and leaves it the place's.
+            let year = app.atlas.years.contains(place.firstYear) ? place.firstYear : own[place.id] ?? place.firstYear
+            return MapPin(place, year: year, color: app.atlas.color(year), photo: app.map.photos ? place.photo : nil)
         }
     }
 
-    private var shownTrips: [TripSummary] { app.atlas.trips.filter { year == nil || $0.trip.isIn(year!) } }
+    private var shownTrips: [TripSummary] { app.atlas.trips.filter { app.map.keeps($0.trip) } }
 
     private var lines: [MapRoute] {
-        shownTrips.filter { showsRoutes || $0.id == chosenTrip }.map { trip in
+        app.atlas.trips.filter { ($0.id == chosenTrip) || (app.map.isOn(.routes) && app.map.keeps($0.trip)) }.map { trip in
             MapRoute(trip, color: app.atlas.color(trip.trip.year), faded: chosenTrip != nil && chosenTrip != trip.id)
         }
+    }
+
+    /// Works the fog out off the main thread, when it is drawn.
+    private func liftFog() async {
+        guard app.map.isOn(.fog) else { return }
+        let been = app.map.fogPlaces(in: app.store, today: drawn.today, isOn: app.isOn).map { ($0.place.longitude, $0.place.latitude, Double($0.records.count)) }
+        guard let regions = await FogCities.shared.regions() else { return }
+        let lit = await Task.detached(priority: .userInitiated) { Fog.lit(regions, places: been) }.value
+        // The same fog is left as it is drawn.
+        guard !Task.isCancelled, fog == nil || lit != self.lit else { return }
+        self.lit = lit
+        fog = FogShape(regions: regions, lit: lit)
     }
 
     // MARK: Choosing
@@ -59,7 +90,6 @@ struct MapScreen: View {
     private func open() {
         if let focus = router.mapFocus {
             router.mapFocus = nil
-            year = nil
             choose(focus, moving: true)
         } else if frame == nil {
             let points = app.atlas.places.map(\.place.coordinate)
@@ -95,26 +125,29 @@ struct MapScreen: View {
         .accessibilityLabel(Text("map.trips"))
     }
 
+    /// Filled while a time leaves something out.
+    @ViewBuilder
     private var layers: some View {
-        Menu {
-            Toggle("map.routes", isOn: $showsRoutes)
-            Toggle("map.photos", isOn: $showsPhotos)
-            // Picking a year lets go of what was chosen; being sent here with a choice doesn't.
-            Picker("map.year", selection: Binding { year } set: { year = $0; choice = nil }) {
-                Text("map.allYears").tag(Int?.none)
-                ForEach(app.atlas.recordedYears.reversed(), id: \.self) { Text(verbatim: String($0)).tag(Int?.some($0)) }
-            }
-        } label: {
-            AppIconView(.layers, size: 22)
+        if app.map.isNarrowed(isOn: app.isOn) {
+            layersButton.buttonStyle(.glassProminent).tint(Ink.accent).foregroundStyle(Ink.onAccent)
+        } else {
+            layersButton
         }
+    }
+
+    private var layersButton: some View {
+        Button { showsLayers = true } label: { AppIconView(.layers, size: 22) }
         .accessibilityLabel(Text("map.layers"))
+        .accessibilityValue(app.map.isNarrowed(isOn: app.isOn) ? Text("map.narrowed") : Text(verbatim: ""))
+        .accessibilityIdentifier("layers")
     }
 
     @ViewBuilder
     private var card: some View {
         Group {
             if let id = chosenPlace, let place = app.store.places[id] {
-                let count = app.records(at: id).filter { year == nil || $0.day.hasPrefix(String(year!)) }.count
+                // As many as are drawn there, or all where it is drawn only for being chosen.
+                let count = places.first { $0.id == id }?.records.count ?? app.records(at: id).count
                 MapCard(title: place.name, detail: Formats.line(place.kindName, place.area, String(localized: "place.records \(count)")), close: { choice = nil }) {
                     router.push(.place(id))
                 }
@@ -162,5 +195,16 @@ private struct MapCard: View {
         .padding(.trailing, Space.xs)
         .padding(.vertical, Space.m)
         .glassEffect(.regular, in: .rect(cornerRadius: Space.xl))
+    }
+}
+
+/// The fog's cities, read once from the app's copy of the site's.
+private actor FogCities {
+    static let shared = FogCities()
+    private var read: [FogRegion]?
+
+    func regions() -> [FogRegion]? {
+        if read == nil, let url = Bundle.main.url(forResource: "cities", withExtension: "json"), let data = try? Data(contentsOf: url) { read = Fog.parse(data) }
+        return read
     }
 }

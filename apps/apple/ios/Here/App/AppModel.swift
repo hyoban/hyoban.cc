@@ -15,6 +15,9 @@ final class AppModel {
     /// The modules turned off in 记录项.
     private var off: Set<String> { didSet { defaults.set(off.sorted(), forKey: "modules_off") } }
 
+    /// What the map draws and of when, kept on this phone.
+    var map: MapChoices { didSet { keepMap() } }
+
     private let defaults = UserDefaults.standard
 
     init() {
@@ -33,12 +36,27 @@ final class AppModel {
         apiURL = defaults.string(forKey: "api_url") ?? ""
         assetsOrigin = defaults.string(forKey: "assets_origin") ?? ""
         off = Set(defaults.stringArray(forKey: "modules_off") ?? [])
+        var kept = MapChoices()
+        if let time = defaults.string(forKey: "map_time").flatMap(MapTime.init(encoded:)) { kept.time = time }
+        for (layer, time) in defaults.dictionary(forKey: "map_times") as? [String: String] ?? [:] {
+            if let layer = MapLayer(rawValue: layer), let time = MapTime(encoded: time) { kept.own[layer] = time }
+        }
+        if let off = defaults.stringArray(forKey: "map_off") { kept.off = Set(off.compactMap(MapLayer.init(rawValue:))) }
+        kept.photos = defaults.object(forKey: "map_photos") as? Bool ?? true
+        map = kept
         token = Keychain.read("api-token")
         #if DEBUG
         // A stand-in API's token from the command line, beside `-api_url` and `-assets_origin`.
         if let given = defaults.string(forKey: "debug_token") { token = given }
         #endif
         rebuild()
+    }
+
+    private func keepMap() {
+        defaults.set(map.time.encoded, forKey: "map_time")
+        defaults.set(Dictionary(uniqueKeysWithValues: map.own.map { ($0.key.rawValue, $0.value.encoded) }), forKey: "map_times")
+        defaults.set(map.off.map(\.rawValue).sorted(), forKey: "map_off")
+        defaults.set(map.photos, forKey: "map_photos")
     }
 
     // MARK: The API
@@ -115,8 +133,20 @@ final class AppModel {
     /// The timeline's days, the latest first, each read from its latest.
     private(set) var days: [ChatDay] = []
     private(set) var atlas = Atlas()
+    /// The years with records and the months of each, the latest first.
+    private(set) var recordedMonths: [(year: Int, months: [Int])] = []
+    /// Bumped whenever what the pages read is worked out again.
+    private(set) var revision = 0
+    /// How what was lived was reached, by uid.
+    private var ways: [String: Way] = [:]
 
     private func rebuild() {
+        let lived = store.livedByDay.values.joined().filter { Conversation.isRecord($0, isOn) }
+        ways = Ways.between(Array(lived), places: store.places, trips: store.trips, nextDayOnly: true)
+        let months = Set(store.timeline.filter { Conversation.isRecord($0, isOn) }.map { $0.day.prefix(7) })
+        recordedMonths = Dictionary(grouping: months) { Int($0.prefix(4)) ?? 0 }.sorted { $0.key > $1.key }
+            .map { ($0.key, $0.value.compactMap { Int($0.suffix(2)) }.sorted(by: >)) }
+        revision += 1
         let banners = Dictionary(store.trips.filter { !$0.planned }.map { (bannerDay($0), $0) }, uniquingKeysWith: { first, _ in first })
         days = store.livedByDay.keys.sorted(by: >).compactMap { key in
             let runs = Conversation.latestFirst(conversation(key, store.livedByDay[key] ?? []))
@@ -135,7 +165,7 @@ final class AppModel {
     /// [entries], of what was lived on the day [key], as a conversation among the days beside it.
     private func conversation(_ key: String, _ entries: [Entry]) -> [ChatRun] {
         let around = (-2 ... 2).flatMap { store.livedByDay[Times.adding($0, to: key)] ?? [] }
-        return Conversation.runs(entries, among: around, isOn: isOn)
+        return Conversation.runs(entries, among: around, ways: ways, isOn: isOn)
     }
 
     /// The bills and charges the bubble of [entry] carries, wherever it is shown.
@@ -158,8 +188,9 @@ final class AppModel {
     /// A trip's days from its first, those that hold anything.
     func days(of trip: Trip) -> [ChatDay] {
         let all = Conversation.ofTrip(store.entries(of: trip))
+        let ways = Ways.between(all.filter { Conversation.isRecord($0, isOn) }, places: store.places, trips: [trip], nextDayOnly: false)
         return Dictionary(grouping: all, by: \.day).sorted { $0.key < $1.key }.compactMap { key, entries in
-            let runs = Conversation.runs(entries, among: all, isOn: isOn)
+            let runs = Conversation.runs(entries, among: all, ways: ways, isOn: isOn)
             return runs.isEmpty ? nil : ChatDay(key: key, runs: runs, banner: nil)
         }
     }

@@ -193,6 +193,8 @@ public struct Trip: Sendable, Hashable, Identifiable {
     /// Not yet taken: set by hand, never by its dates.
     public let planned: Bool
     public let note: String?
+    /// The legs it says were not driven: between which places, and by what.
+    public let legs: [(from: String, to: String, by: String)]
 
     public var id: String { uid }
 
@@ -214,6 +216,10 @@ public struct Trip: Sendable, Hashable, Identifiable {
         visibility = Audience(rawValue: json["visibility"].string ?? "") ?? .public
         planned = json["planned"].bool ?? false
         note = json["note"].string
+        legs = json.at("route.straightLegs").array?.compactMap { leg in
+            guard let from = leg["from"].string, let to = leg["to"].string, let by = leg["by"].string else { return nil }
+            return (from, to, by)
+        } ?? []
     }
 
     public static func == (a: Trip, b: Trip) -> Bool { a.json == b.json }

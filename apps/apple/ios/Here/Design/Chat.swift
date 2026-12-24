@@ -328,7 +328,7 @@ struct MediaMark: View {
     }
 }
 
-/// The bills, charges and rides between records, from the left.
+/// The bills, charges, rides and ways between records, from the left.
 struct LinesBubble: View {
     let lines: [ChatLine]
     let open: (() -> Void)?
@@ -361,11 +361,16 @@ struct LinesBubble: View {
 extension ChatLine {
     /// When a ride left, or a bill or charge was.
     var time: String? {
-        kind == .ride ? entry.part("transit")["departs"].string.map { String($0.dropFirst(11).prefix(5)) } : entry.wallTime
+        switch kind {
+        case .ride: entry.part("transit")["departs"].string.map { String($0.dropFirst(11).prefix(5)) }
+        // When a way set out isn't known.
+        case .way: nil
+        case .bill, .charge: entry.wallTime
+        }
     }
 }
 
-/// A bill, a charge or a ride on a line.
+/// A bill, a charge, a ride or a way on a line.
 struct LineRow: View {
     enum TimeColumn { case leading, trailing, none }
 
@@ -419,7 +424,7 @@ struct LineRow: View {
 
     private var icon: AppIcon {
         switch line.kind {
-        case .ride: line.entry.rideIcon
+        case .ride, .way: line.wayIcon
         case .charge: .batteryCharging
         case .bill: line.charge == nil ? .bill : .batteryCharging
         }
@@ -428,7 +433,8 @@ struct LineRow: View {
     private var title: String {
         switch line.kind {
         case .ride:
-            transit["number"].string ?? word("ride.\(line.entry.reachedBy ?? "other")")
+            transit["number"].string ?? word("ride.\(line.by)")
+        case .way: word("ride.\(line.by)")
         case .charge: String(localized: "record.charge")
         case .bill: bill?.category ?? String(localized: bill?.isIncome == true ? "record.income" : "record.expense")
         }
@@ -437,7 +443,7 @@ struct LineRow: View {
     private var detail: String? {
         switch line.kind {
         case .ride: transit["operator"].string
-        case .charge: nil
+        case .charge, .way: nil
         case .bill: line.charge.flatMap(Formats.energy) ?? bill?.note
         }
     }
@@ -446,6 +452,8 @@ struct LineRow: View {
         switch line.kind {
         case .ride:
             return Text(verbatim: transit["distanceKm"].double.map { Formats.distance($0 * 1000) } ?? "").foregroundStyle(Ink.tx)
+        case .way:
+            return Text(verbatim: line.way?.straight.map { String(localized: "way.straight \(Formats.distance($0))") } ?? "").foregroundStyle(Ink.tx)
         case .charge:
             return Text(verbatim: Formats.energy(line.entry) ?? "").foregroundStyle(Ink.tx)
         case .bill:

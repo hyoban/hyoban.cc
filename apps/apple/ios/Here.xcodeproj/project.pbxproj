@@ -60,7 +60,7 @@
 				A10000000000000000000021 /* Sources */,
 				A10000000000000000000020 /* Frameworks */,
 				A10000000000000000000022 /* Resources */,
-				A10000000000000000000023 /* Copy the shifted basemap's area */,
+				A10000000000000000000023 /* Copy the shifted basemap's area and the fog's cities */,
 			);
 			buildRules = (
 			);
@@ -121,21 +121,23 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		A10000000000000000000023 /* Copy the shifted basemap's area */ = {
+		A10000000000000000000023 /* Copy the shifted basemap's area and the fog's cities */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			inputPaths = (
 				"$(SRCROOT)/../../android/app/src/main/resources/gcj-area.json",
+				"$(SRCROOT)/../../web/src/data/boundaries/cities.json",
 			);
-			name = "Copy the shifted basemap's area";
+			name = "Copy the shifted basemap's area and the fog's cities";
 			outputPaths = (
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/gcj-area.json",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/cities.json",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "cp \"${SCRIPT_INPUT_FILE_0}\" \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+			shellScript = "cp \"${SCRIPT_INPUT_FILE_0}\" \"${SCRIPT_OUTPUT_FILE_0}\"\ncp \"${SCRIPT_INPUT_FILE_1}\" \"${SCRIPT_OUTPUT_FILE_1}\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
