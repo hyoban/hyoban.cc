@@ -63,6 +63,8 @@ struct HereMap: UIViewRepresentable {
     let frame: MapFrame?
     var insets = UIEdgeInsets(top: 72, left: 48, bottom: 160, right: 48)
     var chosen: String?
+    /// A pin tapped only leads elsewhere, and can be tapped again.
+    var onlyLeads = false
     let onChoose: (MapChoice?) -> Void
 
     @Environment(AppModel.self) private var app
@@ -167,6 +169,7 @@ struct HereMap: UIViewRepresentable {
                 guard let rect = Geo.rect(points, margin: 0.1, least: 200) else { return }
                 map.setVisibleMapRect(rect, edgePadding: parent.insets, animated: true)
             } else if let pin = (annotation as? PinAnnotation)?.pin, !quiet {
+                if parent.onlyLeads { map.deselectAnnotation(annotation, animated: false) }
                 parent.onChoose(.place(pin.id))
             }
         }

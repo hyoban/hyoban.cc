@@ -127,8 +127,17 @@ public struct Entry: Sendable, Hashable, Identifiable {
     /// Its time of day as written, `14:05`, or nil for a day alone.
     public var wallTime: String? { at.count >= 16 ? String(at.dropFirst(11).prefix(5)) : nil }
 
-    /// Sorting entries: by time, a day alone before its times, then by their order.
+    /// The while it lasted, `15:04–16:30`, or when it was.
+    public var timeSpan: String? {
+        guard let wallTime else { return nil }
+        guard let end, end.count >= 16 else { return wallTime }
+        return "\(wallTime)–\(end.dropFirst(11).prefix(5))"
+    }
+
+    /// Sorting entries: by day, a day alone before its times, then by time and their order.
     public static func chronological(_ a: Entry, _ b: Entry) -> Bool {
+        if a.day != b.day { return a.day < b.day }
+        if (a.at.count > 10) != (b.at.count > 10) { return a.at.count <= 10 }
         if a.date != b.date { return a.date < b.date }
         if (a.order ?? 0) != (b.order ?? 0) { return (a.order ?? 0) < (b.order ?? 0) }
         return a.uid < b.uid
@@ -234,6 +243,9 @@ public struct Trip: Sendable, Hashable, Identifiable {
     }
 
     public var year: Int { Int(startDay.prefix(4)) ?? 0 }
+
+    /// Whether any of it was in [year]: one over New Year is in both.
+    public func isIn(_ year: Int) -> Bool { year >= self.year && year <= (Int(endDay.prefix(4)) ?? 0) }
 }
 
 public extension Calendar {

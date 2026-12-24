@@ -12,6 +12,8 @@ private final class MadeUpAPI: URLProtocol {
     override func stopLoading() {}
 
     override func startLoading() {
+        // A host that never answers, to be called off.
+        if request.url!.host()! == "slow.test" { return }
         let url = request.url!
         let database = url.host()!.filter(\.isNumber)
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
@@ -37,4 +39,25 @@ private final class MadeUpAPI: URLProtocol {
     try await copy.sync(with: HereAPI(baseURL: URL(string: "https://db8.test")!, token: "t", session: session))
     #expect(copy.live("places").map(\.key) == ["p8"])
     #expect(copy.databaseID() == 8)
+}
+
+@MainActor
+@Test func aSyncCalledOffHasNotFailedAndLeavesTheNextOneWhole() async throws {
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.protocolClasses = [MadeUpAPI.self]
+    let session = URLSession(configuration: configuration)
+    let store = try HereStore(folder: FileManager.default.temporaryDirectory.appendingPathComponent("here-tests-\(UUID().uuidString)"))
+
+    let slow = Task { await store.sync(with: HereAPI(baseURL: URL(string: "https://slow.test")!, token: "t", session: session)) }
+    while store.phase != .syncing { await Task.yield() }
+    slow.cancel()
+    await slow.value
+    #expect(store.phase == .idle)
+
+    await store.sync(with: HereAPI(baseURL: URL(string: "https://db7.test")!, token: "t", session: session))
+    #expect(store.places.keys.sorted() == ["p7"])
+    // Nothing new: the records aren't read again.
+    let version = store.version
+    await store.sync(with: HereAPI(baseURL: URL(string: "https://db7.test")!, token: "t", session: session))
+    #expect(store.version == version)
 }

@@ -57,8 +57,16 @@ final class AppModel {
         return url.scheme == "https" || (url.scheme == "http" && local) ? url : nil
     }
 
+    /// The sync under way, one at a time.
+    private var syncing: Task<Void, Never>?
+
     /// Reads from the API at [address] with [token] from now on; another API drops the copy.
     func connect(address: String, token: String) async {
+        // What is still coming from the old API must not land in the new one's copy.
+        while let running = syncing {
+            running.cancel()
+            await running.value
+        }
         let address = address.trimmingCharacters(in: .whitespacesAndNewlines)
         if address != apiURL {
             try? store.copy.clear()
@@ -75,16 +83,22 @@ final class AppModel {
         await sync()
     }
 
-    /// Brings the copy up to date with the API.
+    /// Brings the copy up to date with the API. It goes on when the page that asked is left.
     func sync() async {
+        if let syncing { return await syncing.value }
         guard let api else { return }
-        if assetsOrigin.isEmpty, let assets = try? await api.site().assets {
-            assetsOrigin = assets
-            defaults.set(assets, forKey: "assets_origin")
+        let task = Task {
+            if assetsOrigin.isEmpty, let assets = try? await api.site().assets {
+                assetsOrigin = assets
+                defaults.set(assets, forKey: "assets_origin")
+            }
+            let before = store.version
+            await store.sync(with: api)
+            if store.version != before { rebuild() }
+            syncing = nil
         }
-        let before = store.version
-        await store.sync(with: api)
-        if store.version != before { rebuild() }
+        syncing = task
+        await task.value
     }
 
     // MARK: Modules
@@ -108,7 +122,7 @@ final class AppModel {
             let runs = Conversation.latestFirst(conversation(key, store.livedByDay[key] ?? []))
             return runs.isEmpty ? nil : ChatDay(key: key, runs: runs, banner: banners[key])
         }
-        atlas = Atlas.build(store)
+        atlas = Atlas.build(store, counts: { Conversation.isRecord($0, isOn) }, passes: { Conversation.isStop($0, isOn) })
     }
 
     /// A trip is announced above the last of its days that holds anything.
@@ -118,10 +132,22 @@ final class AppModel {
         } ?? trip.endDay
     }
 
-    /// [entries] of the day [key] as a conversation, its bills matched against the days beside it too.
-    func conversation(_ key: String, _ entries: [Entry]) -> [ChatRun] {
-        let near = [Times.adding(-1, to: key), key, Times.adding(1, to: key)].flatMap { store.byDay[$0] ?? [] }
-        return Conversation.runs(entries, near: near, isOn: isOn)
+    /// [entries], of what was lived on the day [key], as a conversation among the days beside it.
+    private func conversation(_ key: String, _ entries: [Entry]) -> [ChatRun] {
+        let around = (-2 ... 2).flatMap { store.livedByDay[Times.adding($0, to: key)] ?? [] }
+        return Conversation.runs(entries, among: around, isOn: isOn)
+    }
+
+    /// The bills and charges the bubble of [entry] carries, wherever it is shown.
+    func lines(of entry: Entry) -> [ChatLine] {
+        let lived = (store.livedByDay[entry.day] ?? []).contains { $0.uid == entry.uid }
+        let runs = if lived {
+            conversation(entry.day, [entry])
+        } else {
+            Conversation.runs([entry], among: store.trip(of: entry).map { Conversation.ofTrip(store.entries(of: $0)) }, isOn: isOn)
+        }
+        for case let .records(records) in runs { return records.first?.lines ?? [] }
+        return []
     }
 
     /// What happened on one day, from its morning.
@@ -131,8 +157,9 @@ final class AppModel {
 
     /// A trip's days from its first, those that hold anything.
     func days(of trip: Trip) -> [ChatDay] {
-        Dictionary(grouping: Conversation.ofTrip(store.entries(of: trip)), by: \.day).sorted { $0.key < $1.key }.compactMap { key, entries in
-            let runs = conversation(key, entries)
+        let all = Conversation.ofTrip(store.entries(of: trip))
+        return Dictionary(grouping: all, by: \.day).sorted { $0.key < $1.key }.compactMap { key, entries in
+            let runs = Conversation.runs(entries, among: all, isOn: isOn)
             return runs.isEmpty ? nil : ChatDay(key: key, runs: runs, banner: nil)
         }
     }

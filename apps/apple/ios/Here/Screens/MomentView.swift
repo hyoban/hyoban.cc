@@ -17,7 +17,8 @@ struct MomentView: View {
     }
 
     var body: some View {
-        if let entry = app.store.entries[uid] {
+        // A link can't open what a module that is off holds.
+        if let entry = app.store.entries[uid], Conversation.isRecord(entry, app.isOn) {
             page(entry)
         } else {
             Gone(title: "moment.gone")
@@ -29,12 +30,14 @@ struct MomentView: View {
             VStack(alignment: .leading, spacing: Space.xl) {
                 if !entry.media.isEmpty { photos(entry) }
                 VStack(alignment: .leading, spacing: Space.m) {
-                    Text(verbatim: Formats.line(Formats.day(entry.day), entry.wallTime, entry.planned ? String(localized: "record.planned") : nil))
+                    Text(verbatim: Formats.line(Formats.day(entry.day), entry.timeSpan, entry.planned ? String(localized: "record.planned") : nil))
                         .textStyle(TextStyles.body)
                         .foregroundStyle(Ink.tx2)
                         .accessibilityAddTraits(.isHeader)
                     if let text = entry.text, !text.isEmpty {
                         Text(verbatim: text).textStyle(TextStyles.bodyReading).foregroundStyle(Ink.tx).textSelection(.enabled)
+                    } else if let venue = entry.part("checkin")["venue"].string, app.isOn(.checkin) {
+                        Text(verbatim: venue).textStyle(TextStyles.bodyReading).foregroundStyle(Ink.tx)
                     }
                 }
                 .gutter()
@@ -115,7 +118,7 @@ struct MomentView: View {
             if let cost = entry.cost, app.isOn(cost.isMeal ? .food : .cost) {
                 PlainRow(icon: cost.isMeal ? .food : .receipt, title: cost.items.isEmpty ? String(localized: cost.isMeal ? "record.meal" : "record.cost") : Formats.items(cost), detail: Formats.cost(cost))
             }
-            ForEach(lines(entry)) { LineRow(line: $0, time: .none, onPage: true).frame(minHeight: Size.touch) }
+            ForEach(app.lines(of: entry)) { LineRow(line: $0, time: .none, onPage: true).frame(minHeight: Size.touch) }
             if let trip = app.store.trip(of: entry) {
                 Button { router.push(.trip(trip.uid)) } label: {
                     PlainRow(icon: .route, title: trip.title, detail: Formats.span(trip), leads: true)
@@ -131,14 +134,6 @@ struct MomentView: View {
             PlainRow(icon: entry.visibility == .private ? .eyeOff : .eye, title: word(entry.visibility == .private ? "visibility.private" : "visibility.public"))
         }
         .buttonStyle(PressWash(shape: Rectangle()))
-    }
-
-    /// The bills and charges its bubble carries.
-    private func lines(_ entry: Entry) -> [ChatLine] {
-        for case let .records(records) in app.conversation(entry.day, app.store.byDay[entry.day] ?? []) {
-            if let record = records.first(where: { $0.id == entry.uid }) { return record.lines }
-        }
-        return []
     }
 }
 

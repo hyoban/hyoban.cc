@@ -110,7 +110,8 @@ public final class HereStore {
         guard phase == .idle || { if case .failed = phase { true } else { false } }() else { return }
         phase = .syncing
         do {
-            try await copy.sync(with: api)
+            let database = copy.databaseID()
+            let came = try await copy.sync(with: api)
             if let answer = try? await api.routes() {
                 var routes: [String: JSON] = [:]
                 if let trips = answer["trips"].object {
@@ -118,9 +119,17 @@ public final class HereStore {
                 } else if let trips = answer["trips"].array {
                     for trip in trips { if let uid = trip["uid"].string ?? trip["trip"].string { routes[uid] = trip } }
                 }
-                self.routes = routes
+                if self.routes != routes {
+                    self.routes = routes
+                    version += 1
+                }
             }
             syncedAt = Date()
+            // Reading every record again takes a while: only when any came.
+            if came > 0 || copy.databaseID() != database { reload() }
+            phase = .idle
+        } catch where error is CancellationError || (error as? URLError)?.code == .cancelled {
+            // Called off, not failed. What had come is in the copy.
             reload()
             phase = .idle
         } catch {

@@ -98,7 +98,7 @@ Xcode's Signing settings, without committing it.
 - **Records** are read only. There is no default API: address and token are set in 我, the token
   kept in the Keychain on this device. The copy is left out of the device's backup, and a new
   address drops it. The API must be https, except on this Mac or a `.local` host.
-- **Not yet**: writing and publishing, search, the fog, rides outside trips on the map, trip
+- **Not yet**: writing and publishing, search, the fog, a day's driving and a trip's charging, rides outside trips on the map, trip
   playback, the way between stops, devices, subscriptions, occasions, the ledger and footprints,
   widgets, and layouts for iPad.
 - **Trying it** needs no real records. `stand-in-api.mjs` runs the Worker over the made-up

@@ -9,7 +9,8 @@ struct TripView: View {
     @Environment(Router.self) private var router
 
     var body: some View {
-        if let summary = app.atlas.trips.first(where: { $0.id == uid }) {
+        // A link names it as Android's and the site's do, by its slug.
+        if let summary = app.atlas.trips.first(where: { $0.id == uid || TripRoutes.key($0.trip) == uid }) {
             page(summary)
         } else {
             Gone(title: "trip.gone")
@@ -19,14 +20,15 @@ struct TripView: View {
     private func page(_ summary: TripSummary) -> some View {
         let trip = summary.trip
         let entries = Conversation.ofTrip(app.store.entries(of: trip))
-        let stops = Set(entries.compactMap(\.place))
+        let stops = Set(entries.filter { Conversation.isRecord($0, app.isOn) }.compactMap(\.place))
         return ScrollView {
             VStack(alignment: .leading, spacing: Space.xl) {
                 HereMap(
                     pins: app.atlas.places.filter { stops.contains($0.id) }.map { MapPin($0, color: app.atlas.color($0.firstYear), photo: nil) },
                     lines: [MapRoute(summary, color: app.atlas.color(trip.year))],
-                    frame: MapFrame(id: uid, points: summary.points),
+                    frame: MapFrame(id: summary.id, points: summary.points),
                     insets: UIEdgeInsets(top: 32, left: 32, bottom: 32, right: 32),
+                    onlyLeads: true,
                     onChoose: { if case let .place(id) = $0 { router.push(.place(id)) } }
                 )
                 .frame(height: 260)
@@ -56,7 +58,7 @@ struct TripView: View {
         .background(Ink.bg)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Button { router.showOnMap(.trip(uid)) } label: { AppIconView(.map, size: 22) }.accessibilityLabel(Text("action.onMap"))
+            Button { router.showOnMap(.trip(summary.id)) } label: { AppIconView(.map, size: 22) }.accessibilityLabel(Text("action.onMap"))
         }
     }
 

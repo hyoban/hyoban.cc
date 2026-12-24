@@ -122,26 +122,32 @@ public struct EntryBill: Sendable, Hashable {
 
 public enum Conversation {
     /// [entries], oldest first, as runs. [isOn] says which modules are on: what belongs to one that
-    /// is off isn't shown. [near] is where a bill's record may be, the days around included.
-    public static func runs(_ entries: [Entry], near: [Entry]? = nil, isOn: (Module) -> Bool = { _ in true }) -> [ChatRun] {
-        let records = (near ?? entries).filter { isRecord($0, isOn) }
-        let charges = isOn(.car) ? entries.filter { !$0.part("charge").isNull } : []
-        let bills = isOn(.ledger) ? entries.filter { EntryBill($0) != nil } : []
+    /// is off isn't shown. [among] is everything the page shows around them, them included: a
+    /// bill after midnight goes to the record of the evening before, on that record's day, and only
+    /// what no record shown there takes stands loose on its own.
+    public static func runs(_ entries: [Entry], among: [Entry]? = nil, isOn: (Module) -> Bool = { _ in true }) -> [ChatRun] {
+        let around = among ?? entries
+        let own = Set(entries.map(\.uid))
+        let records = around.filter { isRecord($0, isOn) }
+        let charges = isOn(.car) ? around.filter { !$0.part("charge").isNull } : []
+        let bills = isOn(.ledger) ? around.filter { EntryBill($0) != nil } : []
 
-        // A bill and a charge at one time are one line, unless several could be meant.
+        // What was paid at a charge's very time paid for it, unless several could be meant.
         var paid: [String: Entry] = [:]
-        for bill in bills {
+        var merged: Set<String> = []
+        for bill in bills where EntryBill(bill)?.isIncome == false {
             let same = charges.filter { $0.at.count > 10 && $0.date == bill.date }
-            if same.count == 1, !paid.values.contains(where: { $0.uid == same[0].uid }) { paid[bill.uid] = same[0] }
+            if same.count == 1, merged.insert(same[0].uid).inserted { paid[bill.uid] = same[0] }
         }
-        let merged = Set(paid.values.map(\.uid))
 
         var held: [String: [ChatLine]] = [:]
         var loose: [ChatLine] = []
         for line in charges.filter({ !merged.contains($0.uid) }).map({ ChatLine(.charge, $0) }) + bills.map({ ChatLine(.bill, $0, charge: paid[$0.uid]) }) {
-            // A charge belongs with a record begun at its very time; a bill with one it overlaps.
-            let owners = records.filter { line.kind == .bill ? $0.overlaps(line.entry) : $0.at.count > 10 && $0.date == line.entry.date }
-            if owners.count == 1 { held[owners[0].uid, default: []].append(line) } else { loose.append(line) }
+            if let owner = owner(of: line, among: records) {
+                if own.contains(owner.uid) { held[owner.uid, default: []].append(line) }
+            } else if own.contains(line.entry.uid) {
+                loose.append(line)
+            }
         }
 
         // Each event at its place in the day; a ride comes just before what it reached.
@@ -161,6 +167,22 @@ public enum Conversation {
             default: runs.append(event.run)
             }
         }
+    }
+
+    /// The one record a line goes with: a bill's is the one its time overlaps; a charge's, or a paid
+    /// charge's whose bill overlaps several, the one begun at its very time. Only the days beside
+    /// the line's are looked at, so that every day's page comes to the same answer.
+    private static func owner(of line: ChatLine, among records: [Entry]) -> Entry? {
+        let entry = line.entry
+        let days = Times.adding(-1, to: entry.day) ... Times.adding(1, to: entry.day)
+        let near = records.filter { days.contains($0.day) }
+        if line.kind == .bill {
+            let overlapping = near.filter { $0.overlaps(entry) }
+            if overlapping.count == 1 { return overlapping[0] }
+            if line.charge == nil { return nil }
+        }
+        let begun = near.filter { entry.at.count > 10 && $0.at.count > 10 && $0.date == entry.date }
+        return begun.count == 1 ? begun[0] : nil
     }
 
     /// The same runs read from the latest, for a timeline with the newest at its top.
@@ -183,6 +205,12 @@ public enum Conversation {
     /// [entries] as a trip has them: its bills are its public ones alone.
     public static func ofTrip(_ entries: [Entry]) -> [Entry] {
         entries.filter { EntryBill($0)?.isPublic ?? true }
+    }
+
+    /// Whether a trip's line runs through [entry]: a record, or a bare mark of having been there,
+    /// but not a bill or a charge, nor anything of a module that is off.
+    public static func isStop(_ entry: Entry, _ isOn: (Module) -> Bool = { _ in true }) -> Bool {
+        isRecord(entry, isOn) || entry.plugins.allSatisfy { $0 == "transit" }
     }
 
     /// What the bills among [entries] spent, less refunds, by currency.

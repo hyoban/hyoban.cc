@@ -36,14 +36,14 @@ struct MapScreen: View {
     private var pins: [MapPin] {
         app.atlas.places.compactMap { place in
             guard year == nil || place.years.contains(year!) else { return nil }
-            let entries = app.store.byPlace[place.id] ?? []
+            let entries = (app.store.byPlace[place.id] ?? []).filter { Conversation.isRecord($0, app.isOn) }
             let shown = year.map { year in entries.filter { $0.day.hasPrefix(String(year)) } } ?? entries
             let photo = showsPhotos ? shown.last { $0.media.contains { !$0.utility } }?.media.first { !$0.utility } : nil
             return MapPin(place, color: app.atlas.color(year ?? place.firstYear), photo: photo, faded: shown.allSatisfy(\.planned))
         }
     }
 
-    private var shownTrips: [TripSummary] { app.atlas.trips.filter { year == nil || $0.trip.year == year } }
+    private var shownTrips: [TripSummary] { app.atlas.trips.filter { year == nil || $0.trip.isIn(year!) } }
 
     private var lines: [MapRoute] {
         shownTrips.filter { showsRoutes || $0.id == chosenTrip }.map { trip in
@@ -97,15 +97,15 @@ struct MapScreen: View {
         Menu {
             Toggle("map.routes", isOn: $showsRoutes)
             Toggle("map.photos", isOn: $showsPhotos)
-            Picker("map.year", selection: $year) {
+            // Picking a year lets go of what was chosen; being sent here with a choice doesn't.
+            Picker("map.year", selection: Binding { year } set: { year = $0; choice = nil }) {
                 Text("map.allYears").tag(Int?.none)
-                ForEach(app.atlas.years.reversed(), id: \.self) { Text(verbatim: String($0)).tag(Int?.some($0)) }
+                ForEach(app.atlas.recordedYears.reversed(), id: \.self) { Text(verbatim: String($0)).tag(Int?.some($0)) }
             }
         } label: {
             AppIconView(.layers, size: 22)
         }
         .accessibilityLabel(Text("map.layers"))
-        .onChange(of: year) { choice = nil }
     }
 
     @ViewBuilder

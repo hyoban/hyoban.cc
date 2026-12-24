@@ -140,14 +140,24 @@ public struct Atlas {
         self.years = years
     }
 
+    /// Every year with a place been to or a trip under way, oldest first: what a year picker offers.
+    public var recordedYears: [Int] {
+        var years = Set(places.flatMap(\.years))
+        for trip in trips { years.formUnion(trip.trip.year ... max(trip.trip.year, Int(trip.trip.endDay.prefix(4)) ?? 0)) }
+        years.remove(0)
+        return years.sorted()
+    }
+
     public var distance: Double { trips.reduce(0) { $0 + $1.distance } }
 
     public func color(_ year: Int) -> Color { YearColors.color(for: year, among: years) }
 
     @MainActor
-    public static func build(_ store: HereStore) -> Atlas {
+    /// [counts] says which entries make a place one that was been to, [passes] which a trip's line
+    /// runs through where the API has no route for it; every entry unless said.
+    public static func build(_ store: HereStore, counts: (Entry) -> Bool = { _ in true }, passes: (Entry) -> Bool = { _ in true }) -> Atlas {
         var places: [String: PlaceSummary] = [:]
-        for entry in store.timeline {
+        for entry in store.timeline where counts(entry) {
             guard let id = entry.place, let place = store.places[id] else { continue }
             var summary = places[id] ?? PlaceSummary(place: place)
             summary.count += 1
@@ -159,7 +169,7 @@ public struct Atlas {
             }
             places[id] = summary
         }
-        let trips = store.trips.map { trip(of: $0, in: store) }
+        let trips = store.trips.map { trip(of: $0, in: store, passes: passes) }
         var years = Set(places.values.map(\.firstYear))
         years.formUnion(trips.map(\.trip.year))
         years.remove(0)
@@ -172,7 +182,7 @@ public struct Atlas {
 
     /// [trip]'s route and numbers.
     @MainActor
-    public static func trip(of trip: Trip, in store: HereStore) -> TripSummary {
+    public static func trip(of trip: Trip, in store: HereStore, passes: (Entry) -> Bool = { _ in true }) -> TripSummary {
         let entries = store.entries(of: trip)
         let published = TripRoutes.published(trip, in: store)
         let segments: [RouteSegment]
@@ -180,7 +190,7 @@ public struct Atlas {
             segments = published
         } else {
             var line: [CLLocationCoordinate2D] = []
-            for entry in entries {
+            for entry in entries where passes(entry) {
                 guard let point = coordinate(of: entry, in: store) else { continue }
                 if let last = line.last, last.latitude == point.latitude, last.longitude == point.longitude { continue }
                 line.append(point)

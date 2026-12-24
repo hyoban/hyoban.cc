@@ -2,7 +2,10 @@
 // database of the made-up records in packages/data-spec/test/fixtures/data, and a few more here,
 // with pictures drawn on the spot. Nothing is asked of the real API or image origin.
 //
-//   vpx apps/apple/scripts/stand-in-api.mjs [port]
+//   vpx apps/apple/scripts/stand-in-api.mjs [port] [clip.mp4]
+//
+// The clip is what its video and live photo play; without one they have none.
+import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { deflateSync, crc32 } from 'node:zlib'
 
@@ -10,6 +13,7 @@ import { handle } from '../../api/src/index.ts'
 import { entrySnapshot, setUp, token } from '../../api/test/setup.mjs'
 
 const port = Number(process.argv[2] ?? 8787)
+const clip = process.argv[3] && readFileSync(process.argv[3])
 const origin = `http://localhost:${port}`
 
 const stamps = { createdAt: '2026-10-01T12:00:00+08:00', updatedAt: '2026-10-01T12:00:00+08:00' }
@@ -29,6 +33,13 @@ const image = (entry, n) => ({
     height: 1200,
     variants: [],
   },
+})
+
+const video = (entry, n) => ({
+  key: `moments/${uid(entry).toLowerCase()}/${uid(entry * 10 + n).toLowerCase()}.mp4`,
+  contentType: 'video/mp4',
+  bytes: 1,
+  etag: '0'.repeat(32),
 })
 
 /** What the fixture has none of: several photos, a ride with its number, a private one, a bill at a record's time, long words, a plan. */
@@ -82,6 +93,44 @@ const more = [
     parts: {
       text: { v: 1, text: '只给自己看的。' },
       media: { v: 1, items: [image(3, 1), image(3, 2)] },
+    },
+  },
+  {
+    uid: uid(7),
+    at: '2026-10-23T23:20:00+08:00',
+    end: '2026-10-24T00:40:00+08:00',
+    place: 'wai-tan',
+    parts: {
+      text: { v: 1, text: '待到半夜，零点后付的钱算在这条里。' },
+      media: {
+        v: 1,
+        items: [
+          {
+            ...image(7, 1),
+            type: 'live-photo',
+            published: { ...image(7, 1).published, video: video(7, 1) },
+          },
+          {
+            ...image(7, 2),
+            type: 'video',
+            published: { ...video(7, 2), poster: image(7, 2).published },
+          },
+        ],
+      },
+    },
+  },
+  {
+    uid: uid(8),
+    at: '2026-10-24T00:10:00+08:00',
+    parts: {
+      bill: {
+        v: 1,
+        visibility: 'public',
+        kind: 'expense',
+        amount: 58,
+        currency: 'CNY',
+        category: '餐饮 › 夜宵',
+      },
     },
   },
   {
@@ -148,6 +197,25 @@ function picture(key) {
 }
 
 createServer(async (request, reply) => {
+  if (request.url.endsWith('.mp4')) {
+    if (!clip) {
+      reply.writeHead(404).end()
+      return
+    }
+    // A player asks for its bytes in ranges.
+    const [, from, to] = /bytes=(\d+)-(\d*)/.exec(request.headers.range ?? '') ?? []
+    const start = Number(from ?? 0)
+    const end = to ? Math.min(Number(to), clip.length - 1) : clip.length - 1
+    reply
+      .writeHead(from ? 206 : 200, {
+        'Content-Type': 'video/mp4',
+        'Accept-Ranges': 'bytes',
+        'Content-Length': end - start + 1,
+        ...(from ? { 'Content-Range': `bytes ${start}-${end}/${clip.length}` } : {}),
+      })
+      .end(clip.subarray(start, end + 1))
+    return
+  }
   if (/\/(moments|devices)\//.test(request.url)) {
     reply.writeHead(200, { 'Content-Type': 'image/png' }).end(picture(request.url))
     return

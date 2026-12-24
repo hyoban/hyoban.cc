@@ -18,11 +18,15 @@ struct ChatDayView: View {
     /// On a page of more than this day, its date and its lines lead to the day's own.
     var opensDay = true
 
+    @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
+
+    /// A day of plans alone has no page.
+    private var opens: Bool { opensDay && app.store.livedByDay[day.key] != nil }
 
     var body: some View {
         VStack(spacing: Space.s) {
-            if opensDay {
+            if opens {
                 Button { router.push(.day(day.key)) } label: { capsule }
                     .buttonStyle(.plain)
                     .accessibilityHint(Text("day.whole"))
@@ -40,7 +44,7 @@ struct ChatDayView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 case let .lines(lines):
-                    LinesBubble(lines: lines, open: opensDay ? { router.push(.day(day.key)) } : nil)
+                    LinesBubble(lines: lines, open: opens ? { router.push(.day(day.key)) } : nil)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -178,7 +182,7 @@ struct RecordBubble: View {
         } else if !entry.part("checkin").isNull, !entry.isMoment, app.isOn(.checkin) {
             HStack(spacing: 6) {
                 AppIconView(.pin, size: Size.iconSmall).foregroundStyle(Ink.tx2)
-                TrailingFoot(words: place?.name ?? entry.part("checkin")["venue"].string ?? "", foot: meta, ink: entry.planned ? Ink.tx2 : Ink.tx, fills: fills)
+                TrailingFoot(words: entry.part("checkin")["venue"].string ?? place?.name ?? "", foot: meta, ink: entry.planned ? Ink.tx2 : Ink.tx, fills: fills)
             }
         } else {
             Text(verbatim: meta).textStyle(TextStyles.caption).foregroundStyle(Ink.tx3)
@@ -193,7 +197,7 @@ struct RecordBubble: View {
         return Formats.line(
             showsPlace && !bare ? place?.name : nil,
             entry.visibility == .private ? String(localized: "visibility.private") : nil,
-            entry.wallTime
+            entry.timeSpan
         )
     }
 }
@@ -332,18 +336,22 @@ struct LinesBubble: View {
     var body: some View {
         let shape = BubbleShape(sent: false)
         BubbleWidth(share: 0.86, fills: lines.count > 1) {
-            Button { open?() } label: {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(lines) { LineRow(line: $0, time: timed ? .leading : .none) }
-                }
-                .padding(.horizontal, Space.m)
-                .padding(.vertical, Space.xs)
-                .padding(.leading, tail)
-                .overlay(shape.stroke(Ink.border))
+            if let open {
+                Button(action: open) { content(shape) }.buttonStyle(PressWash(shape: shape))
+            } else {
+                content(shape)
             }
-            .buttonStyle(PressWash(shape: shape))
-            .allowsHitTesting(open != nil)
         }
+    }
+
+    private func content(_ shape: BubbleShape) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(lines) { LineRow(line: $0, time: timed ? .leading : .none) }
+        }
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.xs)
+        .padding(.leading, tail)
+        .overlay(shape.stroke(Ink.border))
     }
 
     /// Without a time among them, no column is kept for one.

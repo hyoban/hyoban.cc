@@ -56,24 +56,31 @@ private struct PhotoPage: View {
 
     var body: some View {
         GeometryReader { geometry in
-            Zoomable {
+            Zoomable(onHold: holding) {
                 MediaImage(item: item, width: max(geometry.size.width, geometry.size.height), contentMode: .fit)
                     .environment(app)
                     .overlay { if let clip { VideoPlayer(player: clip).disabled(true) } }
             }
         }
-        .onLongPressGesture(minimumDuration: 0.3) {
-            guard item.kind == .livePhoto, let url = app.media?.motion(item) else { return }
-            clip = AVPlayer(url: url)
-            clip?.play()
-        } onPressingChanged: { pressing in
-            if !pressing { clip?.pause(); clip = nil }
-        }
+    }
+
+    private var holding: ((Bool) -> Void)? {
+        guard item.kind == .livePhoto else { return nil }
+        return { hold($0) }
+    }
+
+    /// The clip plays while the photo is held, and goes when it is let go.
+    private func hold(_ held: Bool) {
+        clip?.pause()
+        clip = held ? app.media?.motion(item).map { AVPlayer(url: $0) } : nil
+        clip?.play()
     }
 }
 
 /// The system's scroll view, for its own pinch, pan and bounce.
 private struct Zoomable<Content: View>: UIViewRepresentable {
+    /// Told when the photo is held and when it is let go.
+    let onHold: ((Bool) -> Void)?
     @ViewBuilder let content: Content
 
     func makeCoordinator() -> Coordinator { Coordinator(UIHostingController(rootView: content)) }
@@ -100,16 +107,34 @@ private struct Zoomable<Content: View>: UIViewRepresentable {
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.zoom))
         tap.numberOfTapsRequired = 2
         scroll.addGestureRecognizer(tap)
+        context.coordinator.onHold = onHold
+        if onHold != nil {
+            let press = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.hold))
+            press.minimumPressDuration = 0.3
+            scroll.addGestureRecognizer(press)
+        }
         return scroll
     }
 
-    func updateUIView(_ scroll: UIScrollView, context: Context) { context.coordinator.host.rootView = content }
+    func updateUIView(_ scroll: UIScrollView, context: Context) {
+        context.coordinator.host.rootView = content
+        context.coordinator.onHold = onHold
+    }
 
     final class Coordinator: NSObject, UIScrollViewDelegate {
         let host: UIHostingController<Content>
+        var onHold: ((Bool) -> Void)?
         init(_ host: UIHostingController<Content>) { self.host = host }
 
         func viewForZooming(in scrollView: UIScrollView) -> UIView? { host.view }
+
+        @objc func hold(_ press: UILongPressGestureRecognizer) {
+            switch press.state {
+            case .began: onHold?(true)
+            case .ended, .cancelled, .failed: onHold?(false)
+            default: break
+            }
+        }
 
         @objc func zoom(_ tap: UITapGestureRecognizer) {
             guard let scroll = tap.view as? UIScrollView else { return }
