@@ -91,10 +91,6 @@
     text-autospace: normal;
   }
 
-  :is(p, li, blockquote, dd) {
-    text-wrap: pretty;
-  }
-
   :is(h1, h2, h3, h4) {
     text-wrap: balance;
   }

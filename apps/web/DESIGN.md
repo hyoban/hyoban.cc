@@ -112,9 +112,10 @@ uses view transitions.
   `font-weight: 500`. Only the header's links and small captions step down.
 - **System fonts and weights.** No web fonts. Monospace only for the calendar's and map's
   numbers, dates and times.
-- **Careful rhythm.** `text-wrap: pretty` on paragraphs and `balance` on headings,
-  `text-autospace: normal` between Chinese and Latin, `tabular-nums` on dates, and links
-  that don't break mid-word.
+- **Careful rhythm.** `text-wrap: balance` on headings, `text-autospace: normal` between
+  Chinese and Latin, `tabular-nums` on dates, and links that don't break mid-word.
+  Paragraphs wrap normally, not `pretty`: to avoid a short last line, Safari narrows every
+  line, leaving a wide gap on the right of Chinese text.
 
 ## Color
 
