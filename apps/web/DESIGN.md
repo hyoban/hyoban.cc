@@ -140,6 +140,12 @@ uses view transitions.
   Mermaid can't draw (a phone's screen), goes in the same `figure.diagram` with the same colours.
 - **Clips in posts.** A short screen recording goes in `figure.video` as a `<video>` with its
   width and height, `controls muted loop playsinline` and no autoplay, captioned below.
+- **A Moment in a post.** A link to a Moment alone in its paragraph, `[海上日出](/m/<uid>/)`,
+  becomes a framed card ([moment-embeds.ts](src/moment-embeds.ts)): all its words, up to three
+  photos or videos' posters with `+N` for the rest, then its date, time and place. The whole card
+  leads to the Moment's page, so nothing runs in the post, and feeds and Instant View keep it. One
+  that isn't public, is planned or is gone shows only the link's words, with a build warning. In a
+  sentence the link stays a link, as it does in the post's `.md`. Check-ins can't be embedded.
 - **Long code folds.** A listing a reader can skip goes in `<details>` with a `summary` naming
   it and its length, framed like code; short snippets stay open.
 - **Plain Markdown for agents.** Every post is also served at `/<slug>.md` with inline SVGs

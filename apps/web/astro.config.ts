@@ -6,6 +6,7 @@ import { SITE_URL } from './src/consts'
 import { apiData } from './src/data/api-data.ts'
 import { tripRedirects } from './src/data/trip-redirects.ts'
 import { remarkCarModel } from './src/car-model.ts'
+import { remarkMomentEmbeds } from './src/moment-embeds.ts'
 import { remarkMermaid } from './src/mermaid-diagrams.ts'
 import { devRewrites } from './src/dev-rewrites.ts'
 import { rehypePostImages } from './src/post-images.mjs'
@@ -52,7 +53,13 @@ export default defineConfig({
   },
   markdown: {
     processor: unified({
-      remarkPlugins: [remarkTelegramWidgets, remarkTripCovers, remarkCarModel, remarkMermaid],
+      remarkPlugins: [
+        remarkTelegramWidgets,
+        remarkTripCovers,
+        remarkMomentEmbeds,
+        remarkCarModel,
+        remarkMermaid,
+      ],
       rehypePlugins: [rehypePostImages],
     }),
     shikiConfig: {

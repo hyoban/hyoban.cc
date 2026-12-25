@@ -610,6 +610,133 @@ html[data-calendar-mode-transition] .calendar-mode-switch a[data-mode='map'] {
     }
   }
 
+  /* A Moment's card, from a link that stands alone in its paragraph */
+  & .moment-embed {
+    position: relative;
+    border: 1px solid var(--color-border);
+    border-radius: 0.625rem;
+    padding: 1rem;
+    margin: 1.6em 0;
+    transition: background-color 140ms;
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--color-inline);
+      }
+    }
+
+    & blockquote {
+      border: 0;
+      padding: 0;
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+
+    & blockquote p {
+      margin: 0;
+    }
+
+    & blockquote p + p {
+      margin-top: 0.75em;
+    }
+
+    & img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 0.375rem;
+      margin: 0;
+    }
+
+    & figcaption {
+      color: var(--color-tx-2);
+      font-size: 0.875em;
+      font-variant-numeric: tabular-nums;
+
+      & a {
+        text-decoration: none;
+      }
+
+      /* The caption's link covers the whole card */
+      & a::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: 0.625rem;
+      }
+
+      & a:focus-visible {
+        outline: none;
+      }
+
+      & a:focus-visible::after {
+        outline: 2px solid var(--color-tx-2);
+        outline-offset: 2px;
+      }
+    }
+
+    & > * + * {
+      margin-top: 0.75rem;
+    }
+  }
+
+  & .moment-embed__media {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.25rem;
+  }
+
+  & .moment-embed__item {
+    position: relative;
+    border-radius: 0.375rem;
+    background: var(--color-inline);
+    aspect-ratio: 4 / 3;
+    min-width: 0;
+  }
+
+  /* One photo keeps its own shape, no taller than a screen has room for, its place kept
+     while it loads */
+  & .moment-embed__media--1 {
+    display: block;
+
+    & .moment-embed__item {
+      width: min(100%, 28.5rem * var(--ratio));
+      aspect-ratio: var(--ratio);
+    }
+  }
+
+  & .moment-embed__media--3 > :first-child {
+    grid-row: span 2;
+    aspect-ratio: auto;
+  }
+
+  & :is(.moment-embed__play, .moment-embed__more) {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgb(0 0 0 / 0.55);
+    color: white;
+  }
+
+  & .moment-embed__play {
+    inset: 0;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: auto;
+    border-radius: 9999px;
+  }
+
+  & .moment-embed__more {
+    right: 0.375rem;
+    bottom: 0.375rem;
+    padding: 0 0.5rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    line-height: 1.5rem;
+  }
+
   /* Tables */
   & table {
     display: block;
