@@ -403,6 +403,11 @@ html[data-calendar-mode-transition] .calendar-mode-switch a[data-mode='map'] {
     margin: 1em 0;
   }
 
+  /* Their top margin would collapse over a heading's smaller bottom one */
+  & :is(h1, h2, h3, h4, h5, h6) + :is(p, ul, ol) {
+    margin-top: 0;
+  }
+
   /* Keep nested lists compact */
   & :is(ul, ol) :is(ul, ol) {
     margin: 0.35em 0;
