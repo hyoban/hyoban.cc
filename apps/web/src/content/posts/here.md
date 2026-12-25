@@ -66,3 +66,5 @@ iCost 是我用了两年的记账软件，我十分喜欢。所以我软件中�
 目前它是可以[自部署](https://github.com/hyoban/hyoban.cc)的单 server 单人应用，它不会变成一个 cloud 多人应用，但未来我们或许可以把不同的实例按照人与人的关系链接起来。来做更多更有趣的设计。
 
 Fun fact，Here 的 app icon 设计来源于我同事的一只猫，它叫馒头。
+
+[见到真的馒头了](/m/01m934w4nwav5empvyxtssarn8/)

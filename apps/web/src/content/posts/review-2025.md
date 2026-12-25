@@ -39,13 +39,13 @@ description: 告别 Folo、加入 Dify，也买了车、开到了川西。没挣
 但现在想想还是觉得不后悔，我很享受在路上在车里的感觉。
 （甚至在车里也睡过了很多个夜晚）
 
-[![我在 X 上分享的极氪 007GT 提车照片](https://image.hyoban.cc/posts/review-2025/zeekr-007gt-delivery.jpg)](https://x.com/hyoban_cc/status/1957277366138679452)
+[拥有了自己的车车](/m/01k2xj55pr6sxt47kn8mf245er/)
 
 买车之后开车去了很多地方。
 最长的一段旅程就是开车从安徽去了[川西](/trip/2025-western-sichuan-road-trip/)，和同学一起自驾到了雪山边。
 车子保险杠第一次刮蹭之后难过得不行，底盘低导致的刮蹭也让我趴着地上看了好久。
 
-![](https://image.hyoban.cc/posts/review-2025/western-sichuan-snow-mountains.jpg)
+[在冷嘎措看到的雪山](/m/01k9a88v30wxxemhf5ed5eswjv/)
 
 找到新工作之后来到了苏州，想着到年前这段线下的时间能多和网友们见见面，交交朋友。
 明年也想多出去走走，再扩大一点活动范围，争取可以出次国。
