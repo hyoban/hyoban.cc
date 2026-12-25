@@ -146,6 +146,12 @@ uses view transitions.
   leads to the Moment's page, so nothing runs in the post, and feeds and Instant View keep it. One
   that isn't public, is planned or is gone shows only the link's words, with a build warning. In a
   sentence the link stays a link, as it does in the post's `.md`. Check-ins can't be embedded.
+- **Link previews.** Where there is a mouse, resting on a sentence's link to a Moment, a trip or a
+  post, or focusing it by keyboard, shows a small card by it ([LinkPreviews.astro](src/components/LinkPreviews.astro),
+  [link-preview-client.ts](src/link-preview-client.ts)): a Moment's first photo, three lines of words,
+  date and place, a trip's covers, title, days and totals, or a post's cover (when it has
+  smaller sizes in `post-images.json`), title, description, date and length. It is only a glimpse of what the link
+  opens, so touch screens go without. Links to a trip's playback and to the site's other pages have none.
 - **Long code folds.** A listing a reader can skip goes in `<details>` with a `summary` naming
   it and its length, framed like code; short snippets stay open.
 - **Plain Markdown for agents.** Every post is also served at `/<slug>.md` with inline SVGs

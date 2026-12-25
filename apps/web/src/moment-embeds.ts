@@ -1,7 +1,7 @@
 import { isMomentShown, type MomentRecord } from '@hyoban/data-spec'
 import { escapeHtml, getTextLang, isInTrip } from '@hyoban/trip-map'
-import { SITE_URL } from './consts.ts'
 import { getDataRoot, readMomentRecords, readPlaces, readTripRecords } from './data/store.ts'
+import { getMomentId } from './post-links.ts'
 import { formatRecordDate } from './moments/record-date.ts'
 import { getMediaStill, getStandaloneLink, renderStill, type MdNode } from './record-embed.ts'
 
@@ -12,7 +12,6 @@ import { getMediaStill, getStandaloneLink, renderStill, type MdNode } from './re
 // One without a page (private, planned, deleted or mistyped) leaves the link's words with a
 // warning, not a failed build: records change on the phone, which mustn't stop a deploy.
 
-const MOMENT_PATH = /^\/m\/([\w-]+)\/?$/
 const SHOWN_MEDIA = 3
 // Inside the card's padding, in the 40rem article column.
 const SINGLE_SIZES = '(min-width: 42rem) 38rem, calc(100vw - 4rem)'
@@ -53,13 +52,6 @@ function replaceMomentLinks(node: MdNode, getCard: (id: string) => string | unde
       ? { type: 'html', value: card }
       : { type: 'paragraph', children: link.children ?? [] }
   }
-}
-
-/** A Moment's id from its address, with the site's own in front as sharing copies it or without. */
-function getMomentId(url: string) {
-  const origin = new URL(SITE_URL).origin
-  const path = url.startsWith(`${origin}/`) ? url.slice(origin.length) : url
-  return MOMENT_PATH.exec(path)?.[1]?.toLowerCase()
 }
 
 /** Gives the card of a Moment with a page of its own, by its id. */

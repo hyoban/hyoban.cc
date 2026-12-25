@@ -1,7 +1,9 @@
 ---
+import LinkPreviews from '@/components/LinkPreviews.astro'
 import SitePage from '@/components/SitePage.astro'
 import Snow from '@/components/Snow.astro'
 import Layout from '@/layouts/Layout.astro'
+import { getPreviewKeys } from '@/post-links'
 import { getPageTitle } from '@/page-cards'
 import { getPostCardPath } from '@/post-cards'
 import { countPostWords, formatPostFullDate, formatPostWordCount, getMarkdownEntries, type PostEntry } from '@/utils'
@@ -43,6 +45,7 @@ const article = post
   : undefined
 const wordCount = post ? countPostWords(post.body ?? '') : 0
 const { Content } = await render(entry)
+const previewKeys = getPreviewKeys(entry.rendered?.html ?? '')
 ---
 
 <Layout
@@ -99,6 +102,7 @@ const { Content } = await render(entry)
           </SitePage>
         )
   }
+  {previewKeys.length > 0 && <LinkPreviews keys={previewKeys} />}
 </Layout>
 
 <style>

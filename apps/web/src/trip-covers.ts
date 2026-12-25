@@ -1,6 +1,7 @@
 import { escapeHtml } from '@hyoban/trip-map'
 import type { MomentRecord, TripRecord } from '@hyoban/data-spec'
 import { readMomentRecords, readTripIds, readTripRecords } from './data/store.ts'
+import { getTripId } from './post-links.ts'
 import {
   getMediaStill,
   getStandaloneLink,
@@ -15,8 +16,6 @@ import { getTripPath } from './trip-path.ts'
 // figure, not inside a link, so Telegram's automatic Instant View keeps them; the caption's link is
 // stretched over the whole figure in CSS, so the photos still lead to the trip.
 
-// A trip by its id, or its year and the rest of it; an id it once had leads to it too.
-const TRIP_PATH = /^\/trip\/(?:(\d{4})\/)?([\w-]+)\/?$/
 // Three columns in the 40rem article column, inside the body's 1rem side padding.
 const COVER_SIZES = '(min-width: 42rem) 13rem, calc((100vw - 2rem) / 3)'
 
@@ -52,8 +51,7 @@ function replaceTripLinks(
 ) {
   for (const [index, child] of (node.children ?? []).entries()) {
     const link = getStandaloneLink(child)
-    const match = link?.url ? TRIP_PATH.exec(link.url) : undefined
-    const tripId = match && (match[1] ? `${match[1]}-${match[2]}` : match[2])
+    const tripId = link?.url && getTripId(link.url)
 
     if (!link || !tripId) {
       replaceTripLinks(child, trips, media)

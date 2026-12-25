@@ -1,0 +1,217 @@
+---
+import { getTextLang } from '@hyoban/trip-map'
+import TripCoverCollage from '@/components/TripCoverCollage.astro'
+import postImages from '@/data/post-images.json'
+import { readTripIds } from '@/data/store'
+import { getMapMoments, getMomentDateLabel, getMomentPagePath, getMoments, getTrips, type Moment, type MomentTrip } from '@/moments'
+import { formatDayRange } from '@/moments/record-date'
+import { getTripCollage } from '@/moments/trip-images'
+import { assets } from '@/site-config'
+import { getTripPath } from '@/trip-path'
+import { countPostWords, formatPostFullDate, formatPostWordCount, getSortedPosts, type PostEntry } from '@/utils'
+
+// The previews of the Moments, trips and posts a post links to in its sentences, each in a template,
+// so its photos aren't fetched until a mouse or the keyboard rests on the link
+// (link-preview-client.ts). They sit beside the post, not in its markdown, so feeds and its
+// `.md` keep plain links.
+
+interface Props {
+  /** What the links name, as getPreviewKey has them. */
+  keys: string[]
+}
+
+const { keys } = Astro.props
+const mapMoments = await getMapMoments()
+const moments = new Map((await getMoments()).map(moment => [moment.id, moment]))
+const trips = new Map(getTrips(mapMoments).map(trip => [trip.id, trip]))
+// Old addresses name a trip by its key.
+const tripIds = readTripIds()
+const posts = new Map((await getSortedPosts()).map(post => [post.data.link, post]))
+
+type Preview = { key: string; moment?: Moment; post?: PostEntry; trip?: MomentTrip }
+
+// One without a public page has no preview, nor has a page that isn't a post, like the map.
+const previews = keys.flatMap((key): Preview[] => {
+  const [kind, id] = key.split('/') as [string, string]
+  if (kind === 'm') {
+    const moment = moments.get(id)
+    return moment ? [{ key, moment }] : []
+  }
+  if (kind === 'post') {
+    const post = posts.get(id)
+    return post ? [{ key, post }] : []
+  }
+  const trip = trips.get(id) ?? trips.get(tripIds.get(id) ?? '')
+  return trip ? [{ key, trip }] : []
+})
+
+/** A post's cover, when it has the smaller sizes posts' own images do: a card isn't worth the original. */
+function getPostCover(post: PostEntry) {
+  const prefix = `${assets.origin}/`
+  const { ogImage } = post.data
+  if (!ogImage?.startsWith(prefix)) return undefined
+  const images: Record<string, { height: number; variants: { key: string; width: number }[]; width: number }> = postImages
+  const image = images[decodeURIComponent(ogImage.slice(prefix.length))]
+  if (!image?.variants.length) return undefined
+  const sources = image.variants.map(({ key, width }) => ({ src: prefix + key, width }))
+  return { height: image.height, sources, width: image.width }
+}
+
+function getStill(media: Moment['media']) {
+  for (const item of media) {
+    const image = item.type === 'video' ? item.poster : item.src
+    if (image?.sources.length) return { image, isVideo: item.type === 'video' }
+  }
+  return undefined
+}
+---
+
+{
+  /* Hidden from screen readers: each is what its link itself leads to. */
+  previews.map(({ key, moment, post, trip }) => {
+    if (trip) {
+      return (
+        <template data-link-preview={key}>
+          <a class="link-preview" href={getTripPath(trip.id)} tabindex="-1" aria-hidden="true">
+            <TripCoverCollage images={getTripCollage(trip, mapMoments)} sizes="17rem" />
+            <span class="link-preview__title">{trip.title}</span>
+            <span class="link-preview__date">
+              <span>{formatDayRange(trip.start, trip.end)}</span>
+              <span>{trip.planned && '计划 '}{trip.dayCount} 天 {trip.placeCount} 个地点{trip.drivingKm > 0 && ` 自驾 ${trip.drivingKm.toLocaleString('zh-CN')} 公里`}</span>
+            </span>
+          </a>
+        </template>
+      )
+    }
+    if (post) {
+      const cover = getPostCover(post)
+      return (
+        <template data-link-preview={key}>
+          <a class="link-preview" href={`/${post.data.link}/`} tabindex="-1" aria-hidden="true">
+            {cover && (
+              <span class="link-preview__media">
+                <img src={cover.sources[0]!.src} srcset={cover.sources.map(source => `${source.src} ${source.width}w`).join(', ')} sizes="24rem" width={cover.width} height={cover.height} alt="" decoding="async" />
+              </span>
+            )}
+            <span class="link-preview__title">{post.data.title}</span>
+            <span class="link-preview__text">{post.data.description}</span>
+            <span class="link-preview__date">{formatPostFullDate(post.data.pubDate)} {formatPostWordCount(countPostWords(post.body ?? ''))}</span>
+          </a>
+        </template>
+      )
+    }
+    if (!moment) return null
+    const still = getStill(moment.media)
+    const text = moment.text.trim().replace(/\n+/g, '\n')
+    return (
+      <template data-link-preview={key}>
+        <a class="link-preview" href={getMomentPagePath(moment)} tabindex="-1" aria-hidden="true">
+          {still && (
+            <span class="link-preview__media">
+              <img src={still.image.sources[0]!.src} srcset={still.image.sources.map(source => `${source.src} ${source.width}w`).join(', ')} sizes="24rem" width={still.image.width} height={still.image.height} alt="" decoding="async" />
+              {still.isVideo && <span class="link-preview__play"><span class="i-lucide-play" /></span>}
+            </span>
+          )}
+          {text && <span class="link-preview__text" lang={getTextLang(text)}>{text}</span>}
+          <span class="link-preview__date">{getMomentDateLabel(moment)}</span>
+        </a>
+      </template>
+    )
+  })
+}
+
+{previews.length > 0 && <script>import '@/link-preview-client'</script>}
+
+<style>
+  .link-preview {
+    position: absolute;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: 17.5rem;
+    padding: 0.625rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.625rem;
+    background: var(--color-bg);
+    color: var(--color-tx);
+    font-size: 0.875rem;
+    line-height: 1.6;
+    text-decoration: none;
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        opacity 140ms var(--ease-out),
+        translate 140ms var(--ease-out);
+
+      @starting-style {
+        opacity: 0;
+        translate: 0 0.25rem;
+      }
+    }
+
+    &:hover {
+      color: var(--color-tx);
+    }
+
+    &[data-closing] {
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+
+  .link-preview__media {
+    position: relative;
+    aspect-ratio: 3 / 2;
+    overflow: hidden;
+    border-radius: 0.375rem;
+    background: var(--color-inline);
+
+    & img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  .link-preview__play {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: auto;
+    border-radius: 9999px;
+    background: rgb(0 0 0 / 0.55);
+    color: white;
+  }
+
+  /* A trip's collage of covers, close to the card's own corners. */
+  .link-preview :global(.trip-cover-collage) {
+    border-radius: 0.375rem;
+  }
+
+  .link-preview__title {
+    font-weight: 500;
+  }
+
+  .link-preview__text {
+    display: -webkit-box;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
+  .link-preview__date {
+    display: flex;
+    flex-direction: column;
+    color: var(--color-tx-2);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+</style>
