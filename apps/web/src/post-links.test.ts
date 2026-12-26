@@ -1,7 +1,13 @@
 import { expect, test } from 'vite-plus/test'
 
 import { formatDayRange } from './moments/record-date.ts'
-import { getMomentId, getPreviewKeys, getTripId, placePreview } from './post-links.ts'
+import {
+  getMomentId,
+  getPreviewKeys,
+  getPreviewSwitch,
+  getTripId,
+  placePreview,
+} from './post-links.ts'
 
 test("a Moment's address gives its id, with the site's own in front or without", () => {
   expect(getMomentId('/m/01JT5BEW80/')).toBe('01jt5bew80')
@@ -40,16 +46,57 @@ test('a preview goes below its link, above when only there it fits, within the s
   const card = { height: 300, width: 280 }
   const viewport = { height: 800, width: 1000 }
 
-  expect(placePreview({ bottom: 120, left: 200, top: 100 }, card, viewport)).toEqual({
+  expect(placePreview({ bottom: 120, left: 200, right: 260, top: 100 }, card, viewport)).toEqual({
+    anchorY: 126,
     left: 200,
+    originX: 30,
+    side: 'bottom',
     top: 126,
   })
-  expect(placePreview({ bottom: 720, left: 900, top: 700 }, card, viewport)).toEqual({
+  // Clamped to the right edge, transform-origin tracks the link's center inside the card.
+  expect(placePreview({ bottom: 720, left: 900, right: 960, top: 700 }, card, viewport)).toEqual({
+    anchorY: 694,
     left: 704,
+    originX: 226,
+    side: 'top',
     top: 394,
   })
   // In a window too short for either, below, where the page can scroll to it.
   expect(
-    placePreview({ bottom: 220, left: 0, top: 200 }, card, { height: 400, width: 1000 }),
-  ).toEqual({ left: 16, top: 226 })
+    placePreview({ bottom: 220, left: 0, right: 20, top: 200 }, card, { height: 400, width: 1000 }),
+  ).toEqual({
+    anchorY: 226,
+    left: 16,
+    originX: 16,
+    side: 'bottom',
+    top: 226,
+  })
+})
+
+test('switching previews morphs nearby same-side links with direction, and reopens on flips or jumps', () => {
+  const base = { bottom: 220, left: 100, right: 160, top: 200 }
+
+  expect(
+    getPreviewSwitch(base, { bottom: 220, left: 200, right: 260, top: 200 }, 'bottom', 'bottom'),
+  ).toEqual({ direction: 'right', morph: true })
+  expect(
+    getPreviewSwitch(base, { bottom: 220, left: 20, right: 80, top: 200 }, 'bottom', 'bottom'),
+  ).toEqual({ direction: 'left', morph: true })
+  expect(
+    getPreviewSwitch(base, { bottom: 280, left: 100, right: 160, top: 260 }, 'bottom', 'bottom'),
+  ).toEqual({ direction: 'down', morph: true })
+  expect(
+    getPreviewSwitch(base, { bottom: 160, left: 100, right: 160, top: 140 }, 'bottom', 'bottom'),
+  ).toEqual({ direction: 'up', morph: true })
+  // Tiny movement within tolerance still morphs without a directional slide.
+  expect(
+    getPreviewSwitch(base, { bottom: 222, left: 102, right: 162, top: 202 }, 'bottom', 'bottom'),
+  ).toEqual({ direction: undefined, morph: true })
+  // Flipping sides or jumping across distant paragraphs reopens in place.
+  expect(
+    getPreviewSwitch(base, { bottom: 220, left: 200, right: 260, top: 200 }, 'bottom', 'top'),
+  ).toEqual({ direction: undefined, morph: false })
+  expect(
+    getPreviewSwitch(base, { bottom: 820, left: 100, right: 160, top: 800 }, 'bottom', 'bottom'),
+  ).toEqual({ direction: undefined, morph: false })
 })

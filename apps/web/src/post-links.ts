@@ -43,23 +43,78 @@ export function getPreviewKeys(html: string) {
   return [...new Set(keys)]
 }
 
-type Box = { bottom: number; left: number; top: number }
+type Box = { bottom: number; left: number; right: number; top: number }
 type Size = { height: number; width: number }
+
+export type PreviewSide = 'bottom' | 'top'
+export type PreviewDirection = 'down' | 'left' | 'right' | 'up'
+
+export type PreviewPlacement = {
+  /** Y coordinate of the edge facing the link: top when below, bottom when above. */
+  anchorY: number
+  left: number
+  /** Horizontal transform-origin inside the card, pointed at the link's center. */
+  originX: number
+  side: PreviewSide
+  top: number
+}
+
+export type PreviewSwitch = {
+  direction: PreviewDirection | undefined
+  morph: boolean
+}
 
 const GAP = 6
 const EDGE = 16
+const ORIGIN_INSET = 16
+const MORPH_MAX_DISTANCE = 440
+const DIRECTION_TOLERANCE = 8
 
 /**
  * Where a link's preview goes in the window: below the link, or above it when only there does
- * it fit, and never past the sides.
+ * it fit, never past the sides, with its transform-origin aimed at the link.
  */
-export function placePreview(link: Box, card: Size, viewport: Size) {
+export function placePreview(link: Box, card: Size, viewport: Size): PreviewPlacement {
   const below = link.bottom + GAP
   const above = link.top - GAP - card.height
   const fitsBelow = below + card.height + EDGE <= viewport.height
+  const side: PreviewSide = fitsBelow || above < EDGE ? 'bottom' : 'top'
+  const left = Math.max(EDGE, Math.min(link.left, viewport.width - EDGE - card.width))
+  const centerX = (link.left + link.right) / 2
+  const inset = Math.min(ORIGIN_INSET, card.width / 2)
+  const originX = Math.round(Math.max(inset, Math.min(centerX - left, card.width - inset)))
 
   return {
-    left: Math.max(EDGE, Math.min(link.left, viewport.width - EDGE - card.width)),
-    top: fitsBelow || above < EDGE ? below : above,
+    anchorY: side === 'bottom' ? below : link.top - GAP,
+    left,
+    originX,
+    side,
+    top: side === 'bottom' ? below : above,
   }
+}
+
+/**
+ * Whether switching from one link to another should glide the shared preview card and which way
+ * the new content arrives from. Far jumps and side flips reopen in place rather than crossing the
+ * page or the sentence being read.
+ */
+export function getPreviewSwitch(
+  from: Box,
+  to: Box,
+  fromSide: PreviewSide,
+  toSide: PreviewSide,
+): PreviewSwitch {
+  const dx = (to.left + to.right) / 2 - (from.left + from.right) / 2
+  const dy = (to.top + to.bottom) / 2 - (from.top + from.bottom) / 2
+  if (fromSide !== toSide || Math.hypot(dx, dy) > MORPH_MAX_DISTANCE) {
+    return { direction: undefined, morph: false }
+  }
+
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    if (Math.abs(dx) <= DIRECTION_TOLERANCE) return { direction: undefined, morph: true }
+    return { direction: dx > 0 ? 'right' : 'left', morph: true }
+  }
+
+  if (Math.abs(dy) <= DIRECTION_TOLERANCE) return { direction: undefined, morph: true }
+  return { direction: dy > 0 ? 'down' : 'up', morph: true }
 }

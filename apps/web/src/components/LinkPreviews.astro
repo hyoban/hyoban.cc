@@ -12,8 +12,8 @@ import { countPostWords, formatPostFullDate, formatPostWordCount, getSortedPosts
 
 // The previews of the Moments, trips and posts a post links to in its sentences, each in a template,
 // so its photos aren't fetched until a mouse or the keyboard rests on the link
-// (link-preview-client.ts). They sit beside the post, not in its markdown, so feeds and its
-// `.md` keep plain links.
+// (link-preview-client.ts). One shared card shell moves and swaps contents between nearby links.
+// They sit beside the post, not in its markdown, so feeds and its `.md` keep plain links.
 
 interface Props {
   /** What the links name, as getPreviewKey has them. */
@@ -67,13 +67,23 @@ function getStill(media: Moment['media']) {
 ---
 
 {
+  previews.length > 0 && (
+    <div class="link-preview" data-link-preview-positioner aria-hidden="true" hidden>
+      <div class="link-preview__popup" data-link-preview-popup>
+        <div class="link-preview__viewport" data-link-preview-viewport />
+      </div>
+    </div>
+  )
+}
+
+{
   /* Hidden from screen readers: each is what its link itself leads to. */
   previews.map(({ key, moment, post, trip }) => {
     if (trip) {
       return (
         <template data-link-preview={key}>
-          <a class="link-preview" href={getTripPath(trip.id)} tabindex="-1" aria-hidden="true">
-            <TripCoverCollage images={getTripCollage(trip, mapMoments)} sizes="17rem" />
+          <a class="link-preview__content" href={getTripPath(trip.id)} tabindex="-1" aria-hidden="true">
+            <TripCoverCollage images={getTripCollage(trip, mapMoments)} sizes="17rem" priority />
             <span class="link-preview__title">{trip.title}</span>
             <span class="link-preview__date">
               <span>{formatDayRange(trip.start, trip.end)}</span>
@@ -87,7 +97,7 @@ function getStill(media: Moment['media']) {
       const cover = getPostCover(post)
       return (
         <template data-link-preview={key}>
-          <a class="link-preview" href={`/${post.data.link}/`} tabindex="-1" aria-hidden="true">
+          <a class="link-preview__content" href={`/${post.data.link}/`} tabindex="-1" aria-hidden="true">
             {cover && (
               <span class="link-preview__media">
                 <img src={cover.sources[0]!.src} srcset={cover.sources.map(source => `${source.src} ${source.width}w`).join(', ')} sizes="24rem" width={cover.width} height={cover.height} alt="" decoding="async" />
@@ -105,7 +115,7 @@ function getStill(media: Moment['media']) {
     const text = moment.text.trim().replace(/\n+/g, '\n')
     return (
       <template data-link-preview={key}>
-        <a class="link-preview" href={getMomentPagePath(moment)} tabindex="-1" aria-hidden="true">
+        <a class="link-preview__content" href={getMomentPagePath(moment)} tabindex="-1" aria-hidden="true">
           {still && (
             <span class="link-preview__media">
               <img src={still.image.sources[0]!.src} srcset={still.image.sources.map(source => `${source.src} ${source.width}w`).join(', ')} sizes="24rem" width={still.image.width} height={still.image.height} alt="" decoding="async" />
@@ -123,40 +133,212 @@ function getStill(media: Moment['media']) {
 {previews.length > 0 && <script>import '@/link-preview-client'</script>}
 
 <style>
+  /* Keep the active trigger link visually linked while the pointer rests on its preview card. */
+  :global(.prose a[data-preview-open]) {
+    color: var(--color-tx-2);
+    text-decoration-color: currentColor;
+  }
+
   .link-preview {
     position: absolute;
+    top: 0;
+    left: 0;
     z-index: 20;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
     width: 17.5rem;
-    padding: 0.625rem;
+    height: 0;
+    pointer-events: none;
+    transition: transform 200ms var(--ease-out);
+
+    &[hidden] {
+      display: none;
+    }
+
+    &[data-instant] {
+      transition: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  .link-preview__popup {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
     border: 1px solid var(--color-border);
     border-radius: 0.625rem;
     background: var(--color-bg);
     color: var(--color-tx);
+    box-shadow:
+      0 0.5rem 1.25rem -0.375rem rgb(0 0 0 / 0.08),
+      0 0.125rem 0.25rem -0.125rem rgb(0 0 0 / 0.04);
+    pointer-events: auto;
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    transition:
+      opacity 160ms var(--ease-out),
+      transform 160ms var(--ease-out);
+
+    /* Bridge the 6px gap between link and card without overlapping adjacent links on the line. */
+    &::before {
+      content: '';
+      position: absolute;
+      right: 0;
+      left: 0;
+      top: -6px;
+      height: 6px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      background: var(--color-inline);
+      box-shadow: 0 0.75rem 1.75rem -0.375rem rgb(0 0 0 / 0.45);
+    }
+
+    &[data-starting-style] {
+      opacity: 0;
+      transform: translate3d(0, -4px, 0) scale(0.96);
+      transition: none;
+    }
+
+    &[data-closing] {
+      opacity: 0;
+      transform: translate3d(0, -3px, 0) scale(0.97);
+      transition:
+        opacity 120ms var(--ease-out),
+        transform 120ms var(--ease-out);
+      pointer-events: none;
+    }
+
+    .link-preview[data-side='top'] & {
+      top: auto;
+      bottom: 0;
+
+      &::before {
+        top: auto;
+        bottom: -6px;
+      }
+
+      &[data-starting-style] {
+        transform: translate3d(0, 4px, 0) scale(0.96);
+      }
+
+      &[data-closing] {
+        transform: translate3d(0, 3px, 0) scale(0.97);
+      }
+    }
+
+    .link-preview[data-instant] & {
+      transition: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transform: none;
+      transition: opacity 100ms ease;
+
+      &[data-starting-style],
+      &[data-closing],
+      .link-preview[data-side='top'] &[data-starting-style],
+      .link-preview[data-side='top'] &[data-closing] {
+        transform: none;
+      }
+
+      &[data-closing] {
+        transition: opacity 100ms ease;
+      }
+    }
+  }
+
+  .link-preview__viewport {
+    position: relative;
+    overflow: clip;
+    border-radius: calc(0.625rem - 1px);
+    transition: height 200ms var(--ease-out);
+
+    .link-preview[data-instant] & {
+      transition: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  .link-preview__content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.625rem;
+    color: inherit;
     font-size: 0.875rem;
     line-height: 1.6;
     text-decoration: none;
-
-    @media (prefers-reduced-motion: no-preference) {
-      transition:
-        opacity 140ms var(--ease-out),
-        translate 140ms var(--ease-out);
-
-      @starting-style {
-        opacity: 0;
-        translate: 0 0.25rem;
-      }
-    }
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
 
     &:hover {
       color: var(--color-tx);
     }
 
-    &[data-closing] {
+    &[data-current] {
+      transition:
+        transform 200ms var(--ease-out),
+        opacity 160ms var(--ease-out);
+    }
+
+    &[data-current][data-starting-style] {
       opacity: 0;
+      transition: none;
+    }
+
+    &[data-previous] {
+      position: absolute;
+      inset: 0 0 auto 0;
       pointer-events: none;
+      transition:
+        transform 140ms var(--ease-out),
+        opacity 110ms var(--ease-out);
+    }
+
+    &[data-previous][data-ending-style] {
+      opacity: 0;
+    }
+
+    .link-preview__viewport[data-direction='right'] &[data-current][data-starting-style] {
+      transform: translate3d(14px, 0, 0);
+    }
+    .link-preview__viewport[data-direction='right'] &[data-previous][data-ending-style] {
+      transform: translate3d(-14px, 0, 0);
+    }
+
+    .link-preview__viewport[data-direction='left'] &[data-current][data-starting-style] {
+      transform: translate3d(-14px, 0, 0);
+    }
+    .link-preview__viewport[data-direction='left'] &[data-previous][data-ending-style] {
+      transform: translate3d(14px, 0, 0);
+    }
+
+    .link-preview__viewport[data-direction='down'] &[data-current][data-starting-style] {
+      transform: translate3d(0, 10px, 0);
+    }
+    .link-preview__viewport[data-direction='down'] &[data-previous][data-ending-style] {
+      transform: translate3d(0, -10px, 0);
+    }
+
+    .link-preview__viewport[data-direction='up'] &[data-current][data-starting-style] {
+      transform: translate3d(0, -10px, 0);
+    }
+    .link-preview__viewport[data-direction='up'] &[data-previous][data-ending-style] {
+      transform: translate3d(0, 10px, 0);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      &[data-current],
+      &[data-previous] {
+        transition: none;
+        transform: none;
+      }
     }
   }
 

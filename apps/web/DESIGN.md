@@ -150,8 +150,11 @@ uses view transitions.
   post, or focusing it by keyboard, shows a small card by it ([LinkPreviews.astro](src/components/LinkPreviews.astro),
   [link-preview-client.ts](src/link-preview-client.ts)): a Moment's first photo, three lines of words,
   date and place, a trip's covers, title, days and totals, or a post's cover (when it has
-  smaller sizes in `post-images.json`), title, description, date and length. It is only a glimpse of what the link
-  opens, so touch screens go without. Links to a trip's playback and to the site's other pages have none.
+  smaller sizes in `post-images.json`), title, description, date and length. One shared card glides
+  and crossfades directionally between nearby links with no repeat delay, reopens in place across
+  far jumps or side flips, and opens without motion on keyboard focus. It is only a glimpse of what
+  the link opens, so touch screens go without. Links to a trip's playback and to the site's other
+  pages have none.
 - **Long code folds.** A listing a reader can skip goes in `<details>` with a `summary` naming
   it and its length, framed like code; short snippets stay open.
 - **Plain Markdown for agents.** Every post is also served at `/<slug>.md` with inline SVGs
