@@ -25,8 +25,9 @@ sets the MIME type and `Cache-Control: public, max-age=31536000, immutable`.
 
 `vp run posts:previews` records what the Bilibili videos, users and posts linked in articles
 show in their previews, in `apps/web/src/data/link-previews.json`. Run it after adding such a
-link; a link not recorded is an ordinary link. It fetches only new links, or all with
-`--force`.
+link; a link not recorded is an ordinary link. It fetches only new links, all with
+`--force`, or some with `--force=<uid>`. A user's card has their pinned video, else their most
+played one, as of the last fetch.
 
 It uploads nothing: new images stay in `.artifacts/link-previews/`, marked `pending`, and only
 the dev server shows them. Once they are approved there, `vp run posts:previews --upload` puts

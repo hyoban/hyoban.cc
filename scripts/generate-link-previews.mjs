@@ -11,9 +11,10 @@ import { uploadR2Object } from './lib/r2-assets.mjs'
 
 // Records what the Bilibili videos, users and posts that articles link to show in their previews
 // (LinkPreviews.astro), so neither a build nor a reader asks Bilibili for anything. Fetches only
-// new links, or every one with --force. Images stay in .artifacts/link-previews, marked pending
+// new links, or every one with --force, or with --force=<text> those whose key has it. Images stay in .artifacts/link-previews, marked pending
 // and shown only by the dev server, until --upload puts them on R2.
-const force = process.argv.includes('--force')
+const force = process.argv.find((argument) => /^--force(=|$)/.test(argument))
+const forced = force?.split('=')[1] ?? ''
 const upload = process.argv.includes('--upload')
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -27,6 +28,8 @@ const USER_AGENT =
 // Twice the size the card shows them at.
 const COVER = { width: 560 }
 const AVATAR = { height: 96, width: 96 }
+// Bilibili's answer for a user who has pinned no video.
+const NOTHING_PINNED = 53016
 
 const fetchers = { opus: fetchOpus, space: fetchSpace, video: fetchVideo }
 
@@ -35,7 +38,7 @@ const manifest = {}
 let fetched = 0
 
 for (const key of await readLinkedKeys()) {
-  if (previous[key] && !force) {
+  if (previous[key] && !(force && key.includes(forced))) {
     manifest[key] = previous[key]
     continue
   }
@@ -43,10 +46,13 @@ for (const key of await readLinkedKeys()) {
   const [, kind, id] = key.split('/')
 
   try {
-    const { image, ...preview } = await fetchers[kind](id)
+    const { image, video, ...preview } = await fetchers[kind](id)
     manifest[key] = {
       ...preview,
       ...(image && { image: await saveImage(key, image, kind === 'space' ? AVATAR : COVER) }),
+      ...(video && {
+        video: { ...video, image: await saveImage(`${key}-video`, video.image, COVER) },
+      }),
     }
     fetched += 1
     console.log(`fetched: ${key}`)
@@ -63,8 +69,7 @@ for (const key of await readLinkedKeys()) {
 await writeManifest()
 
 if (upload) {
-  for (const { image } of Object.values(manifest)) {
-    if (!image?.pending) continue
+  for (const image of getPendingImages(manifest)) {
     const result = await uploadR2Object({
       bucket: assets.bucket,
       file: join(imagesRoot, image.key),
@@ -78,10 +83,20 @@ if (upload) {
   }
 }
 
-const pending = Object.values(manifest).filter(({ image }) => image?.pending).length
+const pending = getPendingImages(manifest).length
 console.log(
   `Link previews complete: ${fetched} fetched, ${Object.keys(manifest).length} total, ${pending} image(s) waiting for --upload.`,
 )
+
+function getImages(previews) {
+  return Object.values(previews).flatMap(({ image, video }) =>
+    [image, video?.image].filter(Boolean),
+  )
+}
+
+function getPendingImages(previews) {
+  return getImages(previews).filter((image) => image.pending)
+}
 
 async function readLinkedKeys() {
   const keys = new Set()
@@ -118,7 +133,26 @@ async function fetchSpace(id) {
     text: data.card.sign.trim(),
     videos: data.archive_count,
     image: data.card.face,
+    video: await fetchSpaceVideo(id),
   }
+}
+
+/** The video a user has pinned, else their most played one. */
+async function fetchSpaceVideo(id) {
+  const pinned = await fetchApi(`https://api.bilibili.com/x/space/top/arc?vmid=${id}`, [
+    NOTHING_PINNED,
+  ])
+  if (pinned) return { ...pickVideo(pinned), pinned: true }
+
+  const { archives } = await fetchApi(
+    `https://api.bilibili.com/x/series/recArchivesByKeywords?mid=${id}&keywords=&orderby=views&ps=100&pn=1`,
+  )
+  const [popular] = (archives ?? []).sort((first, second) => second.stat.view - first.stat.view)
+  return popular && { ...pickVideo(popular), pinned: false }
+}
+
+function pickVideo({ duration, pic, title }) {
+  return { title, duration, image: pic }
 }
 
 // The API for these refuses scripts, but the page carries the same data.
@@ -142,19 +176,29 @@ async function fetchOpus(id) {
   }
 }
 
-async function fetchApi(url) {
+/** An API's data, or nothing for a code that says there is none. */
+async function fetchApi(url, emptyCodes = []) {
   const { code, data, message } = await (await request(url)).json()
+  if (emptyCodes.includes(code)) return undefined
   if (code !== 0) throw new Error(`${code} ${message}`)
   return data
 }
 
 async function request(url) {
-  const response = await fetch(url, {
-    headers: { 'User-Agent': USER_AGENT },
-    signal: AbortSignal.timeout(20_000),
-  })
-  if (!response.ok) throw new Error(`${response.status} for ${url}`)
-  return response
+  // Bilibili turns some requests away when several come at once.
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      const response = await fetch(url, {
+        headers: { 'User-Agent': USER_AGENT },
+        signal: AbortSignal.timeout(10_000),
+      })
+      if (!response.ok) throw new Error(`${response.status} for ${url}`)
+      return response
+    } catch (error) {
+      if (attempt === 3) throw error
+      await new Promise((resolve) => setTimeout(resolve, 3000 * attempt))
+    }
+  }
 }
 
 /** Keeps a small copy, without the source's metadata, under a key that changes with its contents. */
@@ -171,8 +215,8 @@ async function saveImage(key, url, size) {
     height: info.height,
     width: info.width,
   }
-  const known = previous[key]?.image
-  if (known?.key === image.key && !known.pending) return image
+  const known = getImages(previous).find((item) => item.key === image.key)
+  if (known && !known.pending) return image
 
   const file = join(imagesRoot, image.key)
   await mkdir(dirname(file), { recursive: true })
