@@ -3,6 +3,7 @@ import { expect, test } from 'vite-plus/test'
 import { formatDayRange } from './moments/record-date.ts'
 import {
   getMomentId,
+  getPreviewKey,
   getPreviewKeys,
   getPreviewSwitch,
   getTripId,
@@ -34,6 +35,18 @@ test("a post's previews are of the links in its sentences, each once, not of its
   ].join('')
 
   expect(getPreviewKeys(html)).toEqual(['m/a1', 'm/b2', 'trip/2026-yunnan', 'post/here'])
+})
+
+test('a Bilibili video, user or post has a preview, whatever follows its id, and its other pages none', () => {
+  expect(getPreviewKey('https://www.bilibili.com/video/BV1xx411c7mD/?p=2')).toBe(
+    'bilibili/video/BV1xx411c7mD',
+  )
+  expect(getPreviewKey('https://m.bilibili.com/video/av170001')).toBe('bilibili/video/av170001')
+  expect(getPreviewKey('https://space.bilibili.com/12345?from=search')).toBe('bilibili/space/12345')
+  expect(getPreviewKey('https://www.bilibili.com/opus/67890#reply')).toBe('bilibili/opus/67890')
+  expect(getPreviewKey('https://space.bilibili.com/12345/video')).toBeUndefined()
+  expect(getPreviewKey('https://www.bilibili.com/bangumi/play/ss12345')).toBeUndefined()
+  expect(getPreviewKey('https://example.com/video/BV1xx411c7mD')).toBeUndefined()
 })
 
 test("a trip's days name the year once, unless it ends in another", () => {

@@ -5,6 +5,9 @@ const MOMENT_PATH = /^\/m\/([\w-]+)\/?$/
 const TRIP_PATH = /^\/trip\/(?:(\d{4})\/)?([\w-]+)\/?$/
 // A post by its link, or a heading in it. The site's other pages read the same.
 const POST_PATH = /^\/([\w-]+)\/?(?:#.*)?$/
+// A Bilibili video, user or post, whatever its address has after the id.
+const BILIBILI_URL =
+  /^https?:\/\/(?:(?:www\.|m\.)?bilibili\.com\/(?:(video)\/(av\d+|BV[0-9A-Za-z]{10})|(opus)\/(\d+))|(space)\.bilibili\.com\/(\d+))\/?(?:[?#].*)?$/
 const EMBEDS = /<figure class="(?:moment-embed|trip-covers)">[\s\S]*?<\/figure>/g
 const LINKS = /<a\s[^>]*?href="([^"]+)"/g
 
@@ -25,17 +28,25 @@ export function getTripId(url: string) {
   return match ? (match[1] ? `${match[1]}-${match[2]}` : match[2]) : undefined
 }
 
-/** What a link's preview is kept by: the Moment, trip or post it names. */
+/** A Bilibili video, user or post from its address, as link-previews.json keeps it. */
+function getBilibiliKey(url: string) {
+  const match = BILIBILI_URL.exec(url)
+  return match && `bilibili/${match.slice(1).filter(Boolean).join('/')}`
+}
+
+/** What a link's preview is kept by: the Moment, trip or post it names, or what on Bilibili. */
 export function getPreviewKey(url: string) {
   const moment = getMomentId(url)
   if (moment) return `m/${moment}`
   const trip = getTripId(url)
   if (trip) return `trip/${trip}`
+  const bilibili = getBilibiliKey(url)
+  if (bilibili) return bilibili
   const post = POST_PATH.exec(getSitePath(url))?.[1]
   return post && `post/${post}`
 }
 
-/** The Moments, trips and posts a rendered post links to in its sentences, not those of its cards. */
+/** The Moments, trips, posts and Bilibili pages a rendered post links to in its sentences, not those of its cards. */
 export function getPreviewKeys(html: string) {
   const keys = [...html.replaceAll(EMBEDS, '').matchAll(LINKS)].flatMap(
     ([, href]) => getPreviewKey(href!) ?? [],

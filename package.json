@@ -32,6 +32,7 @@
     "moments:review-hidden": "node scripts/review-hidden-moments.mjs",
     "moments:variants": "node scripts/generate-moment-variants.mjs",
     "posts:cards": "node scripts/generate-post-cards.mjs",
+    "posts:previews": "node scripts/generate-link-previews.mjs",
     "posts:variants": "node scripts/generate-post-variants.mjs",
     "trips:candidates": "node scripts/find-trip-candidates.mjs",
     "trips:weather": "node scripts/generate-trip-weather.mjs",

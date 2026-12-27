@@ -1,6 +1,8 @@
 ---
+import { fileURLToPath } from 'node:url'
 import { getTextLang } from '@hyoban/trip-map'
 import TripCoverCollage from '@/components/TripCoverCollage.astro'
+import linkPreviews from '@/data/link-previews.json'
 import postImages from '@/data/post-images.json'
 import { readTripIds } from '@/data/store'
 import { getMapMoments, getMomentDateLabel, getMomentPagePath, getMoments, getTrips, type Moment, type MomentTrip } from '@/moments'
@@ -10,7 +12,7 @@ import { assets } from '@/site-config'
 import { getTripPath } from '@/trip-path'
 import { countPostWords, formatPostFullDate, formatPostWordCount, getSortedPosts, type PostEntry } from '@/utils'
 
-// The previews of the Moments, trips and posts a post links to in its sentences, each in a template,
+// The previews of the Moments, trips, posts and Bilibili pages a post links to in its sentences, each in a template,
 // so its photos aren't fetched until a mouse or the keyboard rests on the link
 // (link-preview-client.ts). One shared card shell moves and swaps contents between nearby links.
 // They sit beside the post, not in its markdown, so feeds and its `.md` keep plain links.
@@ -28,11 +30,28 @@ const trips = new Map(getTrips(mapMoments).map(trip => [trip.id, trip]))
 const tripIds = readTripIds()
 const posts = new Map((await getSortedPosts()).map(post => [post.data.link, post]))
 
-type Preview = { key: string; moment?: Moment; post?: PostEntry; trip?: MomentTrip }
+type BilibiliPreview = {
+  author: string
+  date?: string
+  /** In seconds. */
+  duration?: number
+  /** Pending until it is on R2: only the dev server shows it, from the script's own copy. */
+  image?: { height: number; key: string; pending?: boolean; width: number }
+  text?: string
+  title?: string
+  videos?: number
+}
+const bilibiliPreviews: Record<string, BilibiliPreview> = linkPreviews
+
+type Preview = { bilibili?: BilibiliPreview; key: string; moment?: Moment; post?: PostEntry; trip?: MomentTrip }
 
 // One without a public page has no preview, nor has a page that isn't a post, like the map.
 const previews = keys.flatMap((key): Preview[] => {
   const [kind, id] = key.split('/') as [string, string]
+  if (kind === 'bilibili') {
+    const bilibili = bilibiliPreviews[key]
+    return bilibili ? [{ bilibili, key }] : []
+  }
   if (kind === 'm') {
     const moment = moments.get(id)
     return moment ? [{ key, moment }] : []
@@ -57,6 +76,22 @@ function getPostCover(post: PostEntry) {
   return { height: image.height, sources, width: image.width }
 }
 
+/** Never R2's address before the upload: its origin would keep the 404 for a month. */
+function getBilibiliImage({ image }: BilibiliPreview) {
+  if (!image) return undefined
+  if (!image.pending) return { ...image, src: `${assets.origin}/${image.key}` }
+  if (!import.meta.env.DEV) return undefined
+  const folder = fileURLToPath(new URL('../../../../.artifacts/link-previews/', import.meta.url))
+  return { ...image, src: `/@fs${folder}${image.key}` }
+}
+
+/** A video's length as Bilibili has it, 12:47 or 2:34:39. */
+function formatDuration(seconds: number) {
+  const [hours, minutes, rest] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return hours > 0 ? `${hours}:${pad(minutes)}:${pad(rest)}` : `${minutes}:${pad(rest)}`
+}
+
 function getStill(media: Moment['media']) {
   for (const item of media) {
     const image = item.type === 'video' ? item.poster : item.src
@@ -78,7 +113,46 @@ function getStill(media: Moment['media']) {
 
 {
   /* Hidden from screen readers: each is what its link itself leads to. */
-  previews.map(({ key, moment, post, trip }) => {
+  previews.map(({ bilibili, key, moment, post, trip }) => {
+    if (bilibili) {
+      const image = getBilibiliImage(bilibili)
+      const { author, date, duration, text, title, videos } = bilibili
+      // A user, whose picture is a face rather than a cover.
+      if (videos !== undefined) {
+        return (
+          <template data-link-preview={key}>
+            <a class="link-preview__content" tabindex="-1" aria-hidden="true">
+              <span class="link-preview__user">
+                {image && <img src={image.src} width={image.width} height={image.height} alt="" decoding="async" />}
+                <span>
+                  <span class="link-preview__title">{author}</span>
+                  <span class="link-preview__date">哔哩哔哩 {videos.toLocaleString('zh-CN')} 个视频</span>
+                </span>
+              </span>
+              {text && <span class="link-preview__text" lang={getTextLang(text)}>{text}</span>}
+            </a>
+          </template>
+        )
+      }
+      return (
+        <template data-link-preview={key}>
+          <a class="link-preview__content" tabindex="-1" aria-hidden="true">
+            {image && (
+              <span class:list={['link-preview__media', duration && 'link-preview__media--video']}>
+                <img src={image.src} width={image.width} height={image.height} alt="" decoding="async" />
+                {duration && <span class="link-preview__play"><span class="i-lucide-play" /></span>}
+              </span>
+            )}
+            {title && <span class="link-preview__title">{title}</span>}
+            {text && <span class="link-preview__text" lang={getTextLang(text)}>{text}</span>}
+            <span class="link-preview__date">
+              <span>哔哩哔哩 {author}</span>
+              <span>{date && formatPostFullDate(new Date(date))}{duration && ` 时长 ${formatDuration(duration)}`}</span>
+            </span>
+          </a>
+        </template>
+      )
+    }
     if (trip) {
       return (
         <template data-link-preview={key}>
@@ -354,6 +428,33 @@ function getStill(media: Moment['media']) {
       width: 100%;
       height: 100%;
       object-fit: cover;
+    }
+  }
+
+  /* A video's cover often has words up to its edges. */
+  .link-preview__media--video {
+    aspect-ratio: 16 / 9;
+  }
+
+  .link-preview__user {
+    display: flex;
+    gap: 0.625rem;
+    align-items: center;
+
+    & img {
+      flex: none;
+      width: 2.75rem;
+      height: 2.75rem;
+      border-radius: 9999px;
+      background: var(--color-inline);
+      object-fit: cover;
+    }
+
+    & > span {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
   }
 

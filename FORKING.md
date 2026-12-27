@@ -39,7 +39,8 @@ elsewhere.
 
 - **Posts and pages**: `apps/web/src/content/posts/` and `apps/web/src/content/pages/use.md`.
   Their images live in R2 under `posts/<slug>/`; `apps/web/src/data/post-images.json` lists
-  their sizes (`vp run posts:variants`).
+  their sizes (`vp run posts:variants`), and `link-previews.json` beside it the previews of
+  Bilibili links (`vp run posts:previews`).
 - **Site images** in R2 under `site/`: `avatar-64.png`, `avatar-80.webp` and
   `avatar-cropped.png`.
 - **The car**: git has no car records, and without them the site leaves out the car, its 3D

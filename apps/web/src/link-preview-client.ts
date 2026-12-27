@@ -1,7 +1,7 @@
 import { getPreviewKey, getPreviewSwitch, placePreview, type PreviewSide } from './post-links.ts'
 
-// Shows the preview of a sentence's link to a Moment, trip or post (LinkPreviews.astro) while
-// a mouse rests on it or the keyboard focuses it, where there is a mouse: a touch follows the
+// Shows the preview of a sentence's link to a Moment, trip, post or Bilibili page
+// (LinkPreviews.astro) while a mouse rests on it or the keyboard focuses it, where there is a mouse: a touch follows the
 // link as ever. One shared card shell glides between nearby links with zero open delay and a
 // direction-aware viewport swap, and stays interruptible mid-transition. It listens on the
 // document once, so it carries over across Astro page swaps.
