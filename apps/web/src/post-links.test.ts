@@ -37,6 +37,17 @@ test("a post's previews are of the links in its sentences, each once, not of its
   expect(getPreviewKeys(html)).toEqual(['m/a1', 'm/b2', 'trip/2026-yunnan', 'post/here'])
 })
 
+test("a trip's playback previews the trip, and the site's reviews, maps and use page themselves", () => {
+  expect(getPreviewKey('/trip/2026-yunnan/play/')).toBe('trip/2026-yunnan')
+  expect(getPreviewKey('/trip/2026/yunnan/play/a1/')).toBe('trip/2026-yunnan')
+  expect(getPreviewKey('/2025/')).toBe('page/2025')
+  expect(getPreviewKey('https://hyoban.cc/map/')).toBe('page/map')
+  expect(getPreviewKey('/map/2026/')).toBe('page/map/2026')
+  expect(getPreviewKey('/map/2026/06/')).toBe('page/map/2026/06')
+  expect(getPreviewKey('/use/#software')).toBe('page/use')
+  expect(getPreviewKey('/here.md')).toBeUndefined()
+})
+
 test('a Bilibili video, user or post has a preview, whatever follows its id, and its other pages none', () => {
   expect(getPreviewKey('https://www.bilibili.com/video/BV1xx411c7mD/?p=2')).toBe(
     'bilibili/video/BV1xx411c7mD',

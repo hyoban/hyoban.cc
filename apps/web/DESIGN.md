@@ -159,8 +159,9 @@ uses view transitions.
   counts that go stale, like views, followers or stars. One shared card glides
   and crossfades directionally between nearby links with no repeat delay, reopens in place across
   far jumps or side flips, and opens without motion on keyboard focus. It is only a glimpse of what
-  the link opens, so touch screens go without. Links to a trip's playback and to the site's other
-  pages have none.
+  the link opens, so touch screens go without. A trip's playback shows the trip's card; a year's review
+  its photos, title and counts; the map, whole or of a period, its share card's map and count; and the use
+  page its title and description. Links to the site's other pages have none.
 - **Long code folds.** A listing a reader can skip goes in `<details>` with a `summary` naming
   it and its length, framed like code; short snippets stay open.
 - **Plain Markdown for agents.** Every post is also served at `/<slug>.md` with inline SVGs

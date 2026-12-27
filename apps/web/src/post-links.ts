@@ -3,6 +3,10 @@ import { SITE_URL } from './consts.ts'
 const MOMENT_PATH = /^\/m\/([\w-]+)\/?$/
 // A trip by its id, or its year and the rest of it.
 const TRIP_PATH = /^\/trip\/(?:(\d{4})\/)?([\w-]+)\/?$/
+// A trip's playback, from its start or from a stop.
+const TRIP_PLAY_PATH = /^(\/trip\/.+)\/play(?:\/[\w-]+)?\/?$/
+// A year's review, the map, whole or narrowed to a year or a month, and the use page.
+const PAGE_PATH = /^\/(\d{4}|map(?:\/\d{4}(?:\/\d{2})?)?|use)\/?(?:#.*)?$/
 // A post by its link, or a heading in it. The site's other pages read the same.
 const POST_PATH = /^\/([\w-]+)\/?(?:#.*)?$/
 // A Bilibili video, user or post, whatever its address has after the id.
@@ -43,19 +47,22 @@ function getRecordedKey(url: string) {
   return undefined
 }
 
-/** What a link's preview is kept by: the Moment, trip or post it names, or the page on another site. */
+/** What a link's preview is kept by: the Moment, trip, post or page of the site it names, or the page on another site. */
 export function getPreviewKey(url: string) {
   const moment = getMomentId(url)
   if (moment) return `m/${moment}`
-  const trip = getTripId(url)
+  // A trip's playback shows the trip.
+  const trip = getTripId(getSitePath(url).replace(TRIP_PLAY_PATH, '$1/'))
   if (trip) return `trip/${trip}`
+  const page = PAGE_PATH.exec(getSitePath(url))?.[1]
+  if (page) return `page/${page}`
   const recorded = getRecordedKey(url)
   if (recorded) return recorded
   const post = POST_PATH.exec(getSitePath(url))?.[1]
   return post && `post/${post}`
 }
 
-/** The Moments, trips, posts and other sites' pages a rendered post links to in its sentences, not those of its cards. */
+/** The Moments, trips, posts, and the site's and other sites' pages a rendered post links to in its sentences, not those of its cards. */
 export function getPreviewKeys(html: string) {
   const keys = [...html.replaceAll(EMBEDS, '').matchAll(LINKS)].flatMap(
     ([, href]) => getPreviewKey(href!) ?? [],

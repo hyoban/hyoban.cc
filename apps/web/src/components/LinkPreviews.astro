@@ -1,15 +1,19 @@
 ---
 import { fileURLToPath } from 'node:url'
 import { getTextLang } from '@hyoban/trip-map'
+import { getYearCollage } from '@/card-data'
 import TripCoverCollage from '@/components/TripCoverCollage.astro'
 import linkPreviews from '@/data/link-previews.json'
 import postImages from '@/data/post-images.json'
 import { readTripIds } from '@/data/store'
+import { canDrawMapPlaceholders } from '@/map-placeholder'
 import { getMapMoments, getMomentDateLabel, getMomentPagePath, getMoments, getTrips, type Moment, type MomentTrip } from '@/moments'
 import { formatDayRange } from '@/moments/record-date'
 import { getTripCollage } from '@/moments/trip-images'
+import { getPageCards } from '@/page-cards'
 import { assets } from '@/site-config'
 import { getTripPath } from '@/trip-path'
+import { getEntry } from 'astro:content'
 import { countPostWords, formatPostFullDate, formatPostWordCount, getSortedPosts, type PostEntry } from '@/utils'
 
 // The previews of the Moments, trips, posts and other sites' pages a post links to in
@@ -61,14 +65,50 @@ const recordedPreviews: Record<string, RecordedPreview> = linkPreviews
 const SITE_NAMES: Record<string, string> = { bilibili: '哔哩哔哩', github: 'GitHub', youtube: 'YouTube' }
 const ISSUE_STATES: Record<string, string> = { closed: '已关闭', merged: '已合并', open: '未关闭' }
 
-type Preview = { recorded?: RecordedPreview; key: string; moment?: Moment; post?: PostEntry; trip?: MomentTrip }
+/** A page of the site that is neither a post, a trip nor a Moment. */
+type SitePage = {
+  image?: { height: number; isMap: boolean; src: string; width: number } | undefined
+  path: string
+  text: string
+  title: string
+}
 
-// One without a public page has no preview, nor has a page that isn't a post, like the map.
+/** A page's title and counts as its share card has them, with a picture the site already draws. */
+async function getSitePage(name: string): Promise<SitePage | undefined> {
+  const path = `/${name}/`
+  if (name === 'use') {
+    const entry = await getEntry('pages', 'use')
+    return entry && { path, text: entry.data.description, title: entry.data.title }
+  }
+  const card = (await getPageCards()).find((page) => page.path === path)?.card
+  if (!card) return undefined
+  const page = { path, text: card.detail ?? '', title: card.title.replaceAll('\n', ' ') }
+  if (card.map) {
+    const image = { height: 630, isMap: true, src: `/og/pages/${name}.jpg`, width: 1200 }
+    return { ...page, image: (await canDrawMapPlaceholders()) ? image : undefined }
+  }
+  const hasCollage = /^\d{4}$/.test(name) && getYearCollage(Number(name), await getMoments())
+  return { ...page, image: hasCollage ? { height: 400, isMap: false, src: `${path}collage.webp`, width: 1080 } : undefined }
+}
+
+const sitePages = new Map(
+  await Promise.all(
+    keys.filter(key => key.startsWith('page/')).map(async key => [key, await getSitePage(key.slice('page/'.length))] as const),
+  ),
+)
+
+type Preview = { recorded?: RecordedPreview; key: string; moment?: Moment; page?: SitePage; post?: PostEntry; trip?: MomentTrip }
+
+// One without a public page has no preview.
 const previews = keys.flatMap((key): Preview[] => {
   const [kind, id] = key.split('/') as [string, string]
   if (kind in SITE_NAMES) {
     const recorded = recordedPreviews[key]
     return recorded ? [{ recorded, key }] : []
+  }
+  if (kind === 'page') {
+    const page = sitePages.get(key)
+    return page ? [{ key, page }] : []
   }
   if (kind === 'm') {
     const moment = moments.get(id)
@@ -131,7 +171,7 @@ function getStill(media: Moment['media']) {
 
 {
   /* Hidden from screen readers: each is what its link itself leads to. */
-  previews.map(({ recorded, key, moment, post, trip }) => {
+  previews.map(({ recorded, key, moment, page, post, trip }) => {
     if (recorded) {
       const image = getRecordedImage(recorded.image)
       const { author, date, duration, issue, language, login, state, text, title, video, videos } = recorded
@@ -180,6 +220,22 @@ function getStill(media: Moment['media']) {
               <span>{issue ?? [SITE_NAMES[key.split('/')[0]!], author ?? language].filter(Boolean).join(' ')}</span>
               {day && <span>{[issue && author, day, state && ISSUE_STATES[state], duration && `时长 ${formatDuration(duration)}`].filter(Boolean).join(' ')}</span>}
             </span>
+          </a>
+        </template>
+      )
+    }
+    if (page) {
+      const { image, path, text, title } = page
+      return (
+        <template data-link-preview={key}>
+          <a class="link-preview__content" href={path} tabindex="-1" aria-hidden="true">
+            {image && (
+              <span class:list={['link-preview__media', image.isMap ? 'link-preview__media--map' : 'link-preview__media--year']}>
+                <img src={image.src} width={image.width} height={image.height} alt="" decoding="async" />
+              </span>
+            )}
+            <span class="link-preview__title">{title}</span>
+            {text && <span class={image ? 'link-preview__date' : 'link-preview__text'}>{text}</span>}
           </a>
         </template>
       )
@@ -465,6 +521,20 @@ function getStill(media: Moment['media']) {
   /* A video's cover often has words up to its edges. */
   .link-preview__media--video {
     aspect-ratio: 16 / 9;
+  }
+
+  /* The right of the map's share card, clear of the words on its left. */
+  .link-preview__media--map {
+    aspect-ratio: 4 / 3;
+
+    & img {
+      object-position: right;
+    }
+  }
+
+  /* A year's photos, in the two rows its review draws them in. */
+  .link-preview__media--year {
+    aspect-ratio: 1080 / 400;
   }
 
   .link-preview__user {
