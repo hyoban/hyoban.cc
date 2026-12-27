@@ -13,6 +13,7 @@
 ### 修复
 
 - 火车的连线不再在车站或枢纽附近开出去再折回来，也不再因为某条线没被识别而绕一大圈（比如经芜湖的线路）；之前画好的火车连线会重新获取一次。
+- 发布后马上分享照片或视频，不再重新下载刚上传的原图：手机会把它留在缓存里，一周没分享过才清掉。
 
 ---
 
@@ -25,6 +26,7 @@
 ### Fixed
 
 - Train lines no longer run out past a station or junction and come back, nor go far round where a line wasn't recognised (as through Wuhu); train lines drawn before are fetched again once.
+- Sharing a photo or video after publishing it no longer downloads the original just uploaded: the phone keeps it in its cache until it has gone a week without being shared.
 
 ## 1.3.0
 

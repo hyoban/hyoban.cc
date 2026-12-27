@@ -11,6 +11,7 @@ import cc.hyoban.moments.data.api.MomentsWriter
 import cc.hyoban.moments.data.api.UploadPart
 import cc.hyoban.moments.data.copy.CopyStore
 import cc.hyoban.moments.data.copy.CopyTables
+import cc.hyoban.moments.data.media.Outgoing
 import cc.hyoban.moments.data.spec.MediaType
 import cc.hyoban.moments.data.spec.MomentMedia
 import cc.hyoban.moments.data.spec.MomentRecord
@@ -60,6 +61,8 @@ class MomentsRepository(
     private val writer: MomentsWriter? = null,
     /** The ledger's public bills, which publish with the Moments. */
     private val outside: OutsideChanges? = null,
+    /** Where sharing keeps the published originals; what is published moves there rather than going. */
+    private val originals: File? = null,
 ) {
     private val lock = Mutex()
     /** One sync at a time, apart from [lock], which it holds only to read the copy and apply what came. */
@@ -726,6 +729,16 @@ class MomentsRepository(
             .forEach { it.delete() }
     }
 
+    /** Moves the app's copies of what [sent] published, as [answered] has it, to where sharing looks for them. */
+    private fun keepOriginals(sent: Collection<JsonObject>, answered: List<MomentRecord>) {
+        val originals = originals ?: return
+        Outgoing.dropOld(originals)
+        val published = answered.flatMap { it.media }.associateBy { it.uid }
+        sent.flatMap { Entries.toMoment(it)?.media.orEmpty() }
+            .filter { it.published == null && it.local?.copied == true }
+            .forEach { media -> published[media.uid]?.let { Outgoing.keepPublished(media, it, originals) } }
+    }
+
     /**
      * What the phone kept for a change, [before], now it is [after] (none when it is gone or
      * published): the photos the app copied in that it no longer has, and the places it made
@@ -870,10 +883,12 @@ class MomentsRepository(
                     // A place changed again while this was sent stays to be published.
                     changedPlaces = changedPlaces.filter { (id, place) -> edits[id] != place }
                     local?.writeChangedPlaces(changedPlaces)
-                    // What was sent leaves the phone, its copied photos with it; one changed again
+                    // What was sent leaves the phone, its copied photos with it (but for the cache's,
+                    // where sharing them finds them); one changed again
                     // while this was sent stays to be published.
                     val settled = changes.filter { (uid, entry) -> changedEntries[uid] == entry }
                     setChanges(changedEntries - settled.keys, removedEntries - deletions.toSet())
+                    keepOriginals(settled.values, applied.moments)
                     settled.values.forEach { letGo(it, null) }
                     adoptPlaces(applied.places)
                     publishPlaces()

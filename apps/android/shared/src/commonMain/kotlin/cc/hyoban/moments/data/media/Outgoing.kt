@@ -1,5 +1,6 @@
 package cc.hyoban.moments.data.media
 
+import cc.hyoban.moments.core.logWarning
 import cc.hyoban.moments.data.Http
 import cc.hyoban.moments.data.spec.MediaType
 import cc.hyoban.moments.data.spec.MomentMedia
@@ -8,11 +9,12 @@ import okhttp3.Request
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.net.URI
 
 /**
  * A photo or video as it leaves the device, whichever way it goes (the phone's share sheet, a
- * folder on the Mac): the device's own copy while it is there, else the published original,
- * downloaded once per original, as objects never change; and never where it was taken, which
+ * folder on the Mac): the device's own copy while it is there, else the published original, kept
+ * from its upload ([keepPublished]) or downloaded once, as objects never change; and never where it was taken, which
  * is blanked on everything written ([Location.stripped]), as publishing blanks it.
  */
 object Outgoing {
@@ -64,7 +66,7 @@ object Outgoing {
         }
         if (published == null) throw IOException("$name is neither published nor on the device")
         val type = published.contentType
-        val cached = File(originals, "${published.key}-${published.etag}".replace(Regex("[^A-Za-z0-9._-]"), "_"))
+        val cached = kept(originals, published)
         if (!cached.isFile || cached.length() != published.bytes) {
             originals.mkdirs()
             val partial = File.createTempFile("download-", null, originals)
@@ -98,6 +100,42 @@ object Outgoing {
         blank(file, part.video || type.startsWith("video/"), directory)
         return file to type
     }
+
+    /** Where [published] is kept in [originals]: by its key and ETag, as an object never changes. */
+    private fun kept(originals: File, published: PublishedMedia) =
+        File(originals, "${published.key}-${published.etag}".replace(Regex("[^A-Za-z0-9._-]"), "_"))
+
+    /**
+     * Moves the device's own copies of [local], just published as [published], into [originals], so
+     * [fetch] finds them there rather than downloading what the device sent a moment ago. They may
+     * still say where they were taken, as the device's do: [fetch] blanks what it writes. One that
+     * can't be moved is only downloaded when it is next asked for.
+     */
+    fun keepPublished(local: MomentMedia, published: MomentMedia, originals: File) {
+        val sent = parts(local, withClip = true)
+        val now = parts(published, withClip = true)
+        for (part in sent) {
+            val address = part.local ?: continue
+            val original = now.firstOrNull { it.video == part.video }?.published ?: continue
+            runCatching {
+                val file = File(URI(address))
+                if (!file.isFile || file.length() != original.bytes) return@runCatching
+                originals.mkdirs()
+                val to = kept(originals, original)
+                if (!file.renameTo(to)) throw IOException("Can't move it to the cache")
+                to.setLastModified(System.currentTimeMillis())
+            }.onFailure { logWarning("Moments", "not kept for sharing: ${original.key}", it) }
+        }
+    }
+
+    /** Deletes the [originals] not shared, nor published, for a week. */
+    fun dropOld(originals: File) {
+        val cutoff = System.currentTimeMillis() - KEPT_MS
+        originals.listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.delete() }
+    }
+
+    /** How long an original, or a handoff, is kept. */
+    const val KEPT_MS = 7 * 24 * 60 * 60 * 1000L
 
     /** The device's file at [address], copied to [directory] as `<name>.<its extension>` without where it was taken. */
     private fun own(address: String, video: Boolean, files: Files, directory: File, name: String): Pair<File, String> {

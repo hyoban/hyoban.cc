@@ -11,6 +11,8 @@ import cc.hyoban.moments.data.api.UploadPart
 import cc.hyoban.moments.data.copy.CopyRow
 import cc.hyoban.moments.data.copy.CopyStore
 import cc.hyoban.moments.data.copy.CopyTables
+import cc.hyoban.moments.data.media.MediaUrls
+import cc.hyoban.moments.data.media.Outgoing
 import cc.hyoban.moments.data.spec.Entries
 import cc.hyoban.moments.data.spec.LocalMedia
 import cc.hyoban.moments.data.spec.MediaType
@@ -768,6 +770,33 @@ class MomentsRepositoryTest {
         assertEquals(listOf("upload V image/jpeg", "upload V/video video/mp4"), writer.calls.filter { it.startsWith("upload") })
         assertEquals("motion", writer.uploads["V/video"])
         assertTrue(!still.exists() && !motion.exists(), "the copies go with the Moment")
+    }
+
+    @Test
+    fun `what was published is kept for sharing, not downloaded again`() = runTest {
+        val originals = File(localDirectory, "shared-originals")
+        val repository = MomentsRepository(copy(), api, Dispatchers.Unconfined, local = DataStore(localDirectory), writer = FakeWriter(), originals = originals)
+        repository.load()
+        val photo = File(localDirectory, "media/K.jpg").apply { parentFile.mkdirs(); writeText("photo") }
+        repository.addLocal(
+            moment("L", "2026-10-02", published = false).copy(
+                media = listOf(MomentMedia("K", MediaType.IMAGE, width = 4, height = 3, local = LocalMedia(photo.toURI().toString(), copied = true))),
+            ),
+        )
+
+        repository.publishPending()
+
+        assertTrue(!photo.exists(), "the Moment's own copy goes")
+        val files = object : Outgoing.Files {
+            override fun open(address: String) = null
+            override fun type(address: String) = null
+            override fun extension(type: String) = "jpg"
+        }
+        val part = Outgoing.parts(repository.moment("L")!!.media.single(), withClip = false).single()
+        // Nothing answers at this origin, so a download would fail.
+        val (file, type) = Outgoing.fetch(part, MediaUrls("http://127.0.0.1:1"), files, localDirectory, originals, "out")
+        assertEquals("photo", file.readText())
+        assertEquals("image/jpeg", type)
     }
 
     @Test

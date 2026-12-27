@@ -107,7 +107,8 @@ import org.jetbrains.compose.resources.ExperimentalResourceApi
  * has besides (the widgets, the work it leaves running) is its own container's, over this.
  *
  * [files] holds what the device keeps, [private] what must not leave it nor be backed up, and
- * [outside] what publishes beside the Moments.
+ * [outside] what publishes beside the Moments. [originals] is where sharing keeps published
+ * originals, for a device that does.
  */
 abstract class AppContainer(
     val settings: Settings,
@@ -115,6 +116,7 @@ abstract class AppContainer(
     private: File,
     driver: SQLiteDriver,
     outside: OutsideChanges,
+    originals: File? = null,
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -175,7 +177,7 @@ abstract class AppContainer(
         TravelCache.open(File(private, TRAVEL_CACHE_FILE))
     }
     protected val api = MomentsApi(baseUrl = { settings.apiUrl.value }, token = { settings.apiToken.value })
-    val repository = MomentsRepository(CopyStore(File(private, COPY_DATABASE), driver), api, local = localStore, writer = api, outside = outside)
+    val repository = MomentsRepository(CopyStore(File(private, COPY_DATABASE), driver), api, local = localStore, writer = api, outside = outside, originals = originals)
 
     /** Opens what the device's file picker chose: a file's path or `file:` URI here, the phone's content address there. */
     open fun openSource(source: String): InputStream =

@@ -41,6 +41,7 @@ import android.util.Log
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import cc.hyoban.moments.backup.Backup
 import cc.hyoban.moments.data.local.placeName
+import cc.hyoban.moments.data.media.Share
 import cc.hyoban.moments.footprints.BillPlaces
 import cc.hyoban.moments.footprints.ConnectionRulesStore
 import cc.hyoban.moments.footprints.FootprintDiagnostics
@@ -63,6 +64,7 @@ class PhoneContainer private constructor(
     private = context.noBackupFilesDir,
     driver = AndroidSQLiteDriver(),
     outside = outside,
+    originals = Share.originals(context),
 ) {
     constructor(context: Context) : this(context, PhoneOutside())
 

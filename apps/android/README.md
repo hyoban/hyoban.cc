@@ -30,7 +30,8 @@ lets each be taken back. 全部发布 runs in a foreground service (with a `JobS
 network drops): it uploads
 new originals with their location blanked (`data/media/Location`; the phone's own file is
 untouched), then sends everything else as one `POST /v2/changes`, which the API applies whole
-or not at all. A bill the API kept less of than was sent (an older API dropping an unknown
+or not at all. The originals just sent move to the cache's `shared-originals/`, where sharing
+finds them without a download, for a week after they were last shared. A bill the API kept less of than was sent (an older API dropping an unknown
 field) stays waiting. 清除全部更改 reverts everything to what the site has.
 
 ## Features

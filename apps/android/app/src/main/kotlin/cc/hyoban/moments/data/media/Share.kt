@@ -24,7 +24,7 @@ import java.util.UUID
 /**
  * Hands a photo or video to the share sheet: a photo, or a live photo's still, at its largest,
  * a video whole, without where it was taken ([Outgoing]). The phone's own copy is used while it
- * is there, else the published original is downloaded, into the cache's shared/, which the app's
+ * is there, else the published original, kept from when the phone published it or downloaded, is copied into the cache's shared/, which the app's
  * FileProvider serves. Each handoff has its own directory, so
  * sharing another item doesn't remove files a receiving app may still be reading.
  */
@@ -230,7 +230,7 @@ object Share {
         withContext(Dispatchers.IO) {
             val root = File(context.cacheDir, "shared").apply { mkdirs() }
             // Leave recent handoffs intact, including X drafts that haven't read their files yet.
-            val cutoff = System.currentTimeMillis() - 7 * 24 * 60 * 60 * 1000L
+            val cutoff = System.currentTimeMillis() - Outgoing.KEPT_MS
             root.listFiles()?.filter { it.lastModified() < cutoff }?.forEach { old ->
                 old.walkTopDown().filter { it.isFile }.forEach { file ->
                     val uri = FileProvider.getUriForFile(context, "${context.packageName}.share", file)
@@ -238,8 +238,8 @@ object Share {
                 }
                 old.deleteRecursively()
             }
-            val originals = File(context.cacheDir, ORIGINALS).apply { mkdirs() }
-            originals.listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.delete() }
+            val originals = originals(context).apply { mkdirs() }
+            Outgoing.dropOld(originals)
             val directory = File(root, UUID.randomUUID().toString()).apply { mkdirs() }
             try {
                 // Each item is read or downloaded on its own, a few at a time, rather than one after another.
@@ -278,6 +278,8 @@ object Share {
         override fun extension(type: String) = MimeTypeMap.getSingleton().getExtensionFromMimeType(type) ?: type.substringAfter('/')
     }
 
-    private const val ORIGINALS = "shared-originals"
+    /** Where the published originals are kept: those the phone just published, and those downloaded to share. */
+    fun originals(context: Context) = File(context.cacheDir, "shared-originals")
+
     private const val PARALLEL = 4
 }
