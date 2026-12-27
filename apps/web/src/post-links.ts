@@ -8,6 +8,11 @@ const POST_PATH = /^\/([\w-]+)\/?(?:#.*)?$/
 // A Bilibili video, user or post, whatever its address has after the id.
 const BILIBILI_URL =
   /^https?:\/\/(?:(?:www\.|m\.)?bilibili\.com\/(?:(video)\/(av\d+|BV[0-9A-Za-z]{10})|(opus)\/(\d+))|(space)\.bilibili\.com\/(\d+))\/?(?:[?#].*)?$/
+// A GitHub user, a repository or a folder in it, or an issue or pull request; not a file in it.
+const GITHUB_URL =
+  /^https?:\/\/github\.com\/([\w-]+)(?:\/([\w.-]+)(?:\/(?:issues|pull)\/(\d+)|\/tree\/[^?#]+)?)?\/?(?:[?#].*)?$/
+const YOUTUBE_URL =
+  /^https?:\/\/(?:youtu\.be\/|(?:www\.|m\.)?youtube\.com\/watch\?(?:[^#]*&(?:amp;)?)?v=)([\w-]{11})(?:[?&#].*)?$/
 const EMBEDS = /<figure class="(?:moment-embed|trip-covers)">[\s\S]*?<\/figure>/g
 const LINKS = /<a\s[^>]*?href="([^"]+)"/g
 
@@ -28,25 +33,29 @@ export function getTripId(url: string) {
   return match ? (match[1] ? `${match[1]}-${match[2]}` : match[2]) : undefined
 }
 
-/** A Bilibili video, user or post from its address, as link-previews.json keeps it. */
-function getBilibiliKey(url: string) {
-  const match = BILIBILI_URL.exec(url)
-  return match && `bilibili/${match.slice(1).filter(Boolean).join('/')}`
+/** A page on another site from its address, as link-previews.json keeps it. */
+function getRecordedKey(url: string) {
+  const sites = { bilibili: BILIBILI_URL, github: GITHUB_URL, youtube: YOUTUBE_URL }
+  for (const [site, pattern] of Object.entries(sites)) {
+    const match = pattern.exec(url)
+    if (match) return [site, ...match.slice(1).filter(Boolean)].join('/')
+  }
+  return undefined
 }
 
-/** What a link's preview is kept by: the Moment, trip or post it names, or what on Bilibili. */
+/** What a link's preview is kept by: the Moment, trip or post it names, or the page on another site. */
 export function getPreviewKey(url: string) {
   const moment = getMomentId(url)
   if (moment) return `m/${moment}`
   const trip = getTripId(url)
   if (trip) return `trip/${trip}`
-  const bilibili = getBilibiliKey(url)
-  if (bilibili) return bilibili
+  const recorded = getRecordedKey(url)
+  if (recorded) return recorded
   const post = POST_PATH.exec(getSitePath(url))?.[1]
   return post && `post/${post}`
 }
 
-/** The Moments, trips, posts and Bilibili pages a rendered post links to in its sentences, not those of its cards. */
+/** The Moments, trips, posts and other sites' pages a rendered post links to in its sentences, not those of its cards. */
 export function getPreviewKeys(html: string) {
   const keys = [...html.replaceAll(EMBEDS, '').matchAll(LINKS)].flatMap(
     ([, href]) => getPreviewKey(href!) ?? [],

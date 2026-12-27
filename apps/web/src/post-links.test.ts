@@ -49,6 +49,28 @@ test('a Bilibili video, user or post has a preview, whatever follows its id, and
   expect(getPreviewKey('https://example.com/video/BV1xx411c7mD')).toBeUndefined()
 })
 
+test('a GitHub user, repository, issue or pull request has a preview, and a file none', () => {
+  expect(getPreviewKey('https://github.com/someone?tab=repositories')).toBe('github/someone')
+  expect(getPreviewKey('https://github.com/someone/some.repo/')).toBe('github/someone/some.repo')
+  expect(getPreviewKey('https://github.com/someone/repo/tree/main/src#readme')).toBe(
+    'github/someone/repo',
+  )
+  expect(getPreviewKey('https://github.com/someone/repo/issues/12#issuecomment-3')).toBe(
+    'github/someone/repo/12',
+  )
+  expect(getPreviewKey('https://github.com/someone/repo/pull/34')).toBe('github/someone/repo/34')
+  expect(getPreviewKey('https://github.com/someone/repo/blob/main/a.ts#L1')).toBeUndefined()
+  expect(getPreviewKey('https://github.com')).toBeUndefined()
+})
+
+test('a YouTube video has a preview by either of its addresses', () => {
+  expect(getPreviewKey('https://youtu.be/abcdefghi-_?si=x')).toBe('youtube/abcdefghi-_')
+  expect(getPreviewKey('https://www.youtube.com/watch?list=a&amp;v=abcdefghi-_&t=1')).toBe(
+    'youtube/abcdefghi-_',
+  )
+  expect(getPreviewKey('https://www.youtube.com/@someone')).toBeUndefined()
+})
+
 test("a trip's days name the year once, unless it ends in another", () => {
   expect(formatDayRange('2026-04-04', '2026-04-05')).toBe('2026 年 4 月 4 日 – 4 月 5 日')
   expect(formatDayRange('2026-12-31', '2027-01-03')).toBe('2026 年 12 月 31 日 – 2027 年 1 月 3 日')

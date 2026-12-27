@@ -275,5 +275,477 @@
       "height": 315,
       "width": 560
     }
+  },
+  "github/afk-surf/comma": {
+    "title": "AFK-surf/Comma",
+    "text": "Best free & open source super agent. Always-on, proactive, sessionless. Browser, computer use, files, remote control. Compatible with ChatGPT/codex and claude code. Selfhost your open source alternative to Muse, Dots and Town. Built with Go/Elixir/Lean.",
+    "language": "Elixir"
+  },
+  "github/amtoaer/bili-sync": {
+    "title": "amtoaer/bili-sync",
+    "text": "由 Rust & Tokio 驱动的哔哩哔哩同步工具",
+    "language": "Rust"
+  },
+  "github/antfu/antfu.me": {
+    "title": "antfu/antfu.me",
+    "text": "My personal website",
+    "language": "Markdown"
+  },
+  "github/antfu/bumpp": {
+    "title": "made-in-common/bumpp",
+    "text": "Interactive CLI that bumps your version numbers and more",
+    "language": "TypeScript"
+  },
+  "github/antfu/changelogithub": {
+    "title": "made-in-common/changelogithub",
+    "text": "Generate changelog for GitHub",
+    "language": "TypeScript"
+  },
+  "github/antfu/eslint-config": {
+    "title": "antfu/eslint-config",
+    "text": "Anthony's ESLint config preset",
+    "language": "JavaScript"
+  },
+  "github/antfu/starter-ts": {
+    "title": "antfu/starter-ts",
+    "text": "Starter template for TypeScript library",
+    "language": "TypeScript"
+  },
+  "github/antfu/taze": {
+    "title": "made-in-common/taze",
+    "text": "🥦 A modern cli tool that keeps your deps fresh",
+    "language": "TypeScript"
+  },
+  "github/antfu/vitesse": {
+    "title": "antfu-collective/vitesse",
+    "text": "🏕 Opinionated Vite + Vue Starter Template",
+    "language": "TypeScript"
+  },
+  "github/arethetypeswrong/arethetypeswrong.github.io": {
+    "title": "arethetypeswrong/arethetypeswrong.github.io",
+    "text": "Tool for analyzing TypeScript types of npm packages",
+    "language": "TypeScript"
+  },
+  "github/ArnaudBarre/tsl": {
+    "title": "ArnaudBarre/tsl",
+    "text": "An extension of tsc for type-aware linting",
+    "language": "TypeScript"
+  },
+  "github/bluwy/publint": {
+    "title": "publint/publint",
+    "text": "Lint packaging errors",
+    "language": "JavaScript"
+  },
+  "github/boojack": {
+    "author": "boojack",
+    "login": "boojack",
+    "text": "",
+    "image": {
+      "key": "link-previews/github/boojack-39ee1fac.webp",
+      "height": 96,
+      "width": 96
+    }
+  },
+  "github/concord-net/FlClash": {
+    "title": "concord-net/FlClash",
+    "text": "A multi-platform proxy client based on ClashMeta,simple and easy to use, open-source and ad-free.",
+    "language": "Dart"
+  },
+  "github/Crossbell-Box/xLog/1095": {
+    "title": "feat: add github alerts support",
+    "author": "hyoban",
+    "date": "2023-12-01T11:12:28Z",
+    "issue": "Crossbell-Box/xLog#1095",
+    "state": "merged"
+  },
+  "github/cuikaipeng": {
+    "author": "Kieran Cui",
+    "login": "cuikaipeng",
+    "text": "An average programmer",
+    "image": {
+      "key": "link-previews/github/cuikaipeng-ecd0d998.webp",
+      "height": 96,
+      "width": 96
+    }
+  },
+  "github/DallasHoff/sqlocal": {
+    "title": "DallasHoff/sqlocal",
+    "text": "SQLocal makes it easy to run SQLite3 in the browser, backed by the origin private file system.",
+    "language": "TypeScript"
+  },
+  "github/DallasHoff/sqlocal/31": {
+    "title": "Saving the database outside the OPFS",
+    "author": "Metaxona",
+    "date": "2024-07-04T02:16:58Z",
+    "issue": "DallasHoff/sqlocal#31",
+    "state": "closed"
+  },
+  "github/DallasHoff/sqlocal/39": {
+    "title": "Allow using sqlite's OPFS_SAH backend",
+    "author": "chvp",
+    "date": "2024-08-16T10:32:21Z",
+    "issue": "DallasHoff/sqlocal#39",
+    "state": "open"
+  },
+  "github/DallasHoff/sqlocal/42": {
+    "title": "Differences from the official wrapper",
+    "author": "roccho-dev",
+    "date": "2024-08-24T09:28:01Z",
+    "issue": "DallasHoff/sqlocal#42",
+    "state": "closed"
+  },
+  "github/DallasHoff/sqlocal/76": {
+    "title": "feat : improve the opfs sah test pass rate",
+    "author": "hyoban",
+    "date": "2025-06-15T15:45:22Z",
+    "issue": "DallasHoff/sqlocal#76",
+    "state": "closed"
+  },
+  "github/drizzle-team/drizzle-orm/1602": {
+    "title": "[FEATURE]: Support query cancellation with `AbortSignal`",
+    "author": "dillonstreator",
+    "date": "2023-12-03T21:33:33Z",
+    "issue": "drizzle-team/drizzle-orm#1602",
+    "state": "open"
+  },
+  "github/drizzle-team/drizzle-orm/1728": {
+    "title": "[FEATURE]: onConflictDoUpdate() set many",
+    "author": "janvorwerk",
+    "date": "2023-12-29T16:54:48Z",
+    "issue": "drizzle-team/drizzle-orm#1728",
+    "state": "open"
+  },
+  "github/DrKLO/Telegram": {
+    "title": "TelegramMessenger/Telegram-Android",
+    "text": "Telegram for Android source",
+    "language": "Java"
+  },
+  "github/egoist/rollup-plugin-esbuild": {
+    "title": "egoist/rollup-plugin-esbuild",
+    "text": "Use ESBuild with Rollup to transform ESNext and TypeScript code.",
+    "language": "TypeScript"
+  },
+  "github/egoist/tailwindcss-icons": {
+    "title": "hyoban/tailwindcss-icons",
+    "text": "Use any icon (100,000+) from Iconify, for TailwindCSS",
+    "language": "TypeScript"
+  },
+  "github/egoist/tsup": {
+    "title": "egoist/tsup",
+    "text": "The simplest and fastest way to bundle your TypeScript libraries.",
+    "language": "TypeScript"
+  },
+  "github/egoist/tsup/701": {
+    "title": "ESM output with CJS content",
+    "author": "elrumordelaluz",
+    "date": "2022-08-27T16:03:02Z",
+    "issue": "egoist/tsup#701",
+    "state": "open"
+  },
+  "github/emilkowalski/sonner/134": {
+    "title": "feat: allow setting position when creating a toast",
+    "author": "hyoban",
+    "date": "2023-09-18T13:11:06Z",
+    "issue": "emilkowalski/sonner#134",
+    "state": "merged"
+  },
+  "github/eslint/config-inspector": {
+    "title": "eslint/config-inspector",
+    "text": "A visual tool for inspecting and understanding your ESLint flat configs.",
+    "language": "TypeScript"
+  },
+  "github/eslint/eslint": {
+    "title": "eslint/eslint",
+    "text": "Find and fix problems in your JavaScript code.",
+    "language": "JavaScript"
+  },
+  "github/facebook/react": {
+    "title": "react/react",
+    "text": "The library for web and native user interfaces.",
+    "language": "JavaScript"
+  },
+  "github/frehner/modern-guide-to-packaging-js-library": {
+    "title": "frehner/modern-guide-to-packaging-js-library",
+    "text": "A guide to help ensure your JavaScript library is the most compatible, fast, and efficient library you can make."
+  },
+  "github/huozhi/bunchee": {
+    "title": "huozhi/bunchee",
+    "text": "Zero config bundler for npm packages",
+    "language": "TypeScript"
+  },
+  "github/hyoban": {
+    "author": "Stephen Zhou",
+    "login": "hyoban",
+    "text": "Do what you like",
+    "image": {
+      "key": "link-previews/github/hyoban-6b444b09.webp",
+      "height": 96,
+      "width": 96
+    }
+  },
+  "github/hyoban/eslint-config-hyoban": {
+    "title": "hyoban/eslint-config-hyoban",
+    "text": "Hyoban's ESLint config preset",
+    "language": "TypeScript"
+  },
+  "github/hyoban/hyoban.cc": {
+    "title": "hyoban/hyoban.cc",
+    "text": "",
+    "language": "Kotlin"
+  },
+  "github/hyoban/jotai-dark": {
+    "title": "hyoban/jotai-dark",
+    "text": "A Jōtai utility package for toggling dark mode",
+    "language": "TypeScript"
+  },
+  "github/hyoban/release-it-pnpm": {
+    "title": "hyoban/release-it-pnpm",
+    "text": "Run release-it with pnpm",
+    "language": "JavaScript"
+  },
+  "github/hyoban/sakuin": {
+    "title": "hyoban/sakuin",
+    "text": "SDK for XLog",
+    "language": "TypeScript"
+  },
+  "github/hyoban/starter-ts": {
+    "title": "hyoban/starter-ts",
+    "text": "",
+    "language": "JavaScript"
+  },
+  "github/hyoban/tailwind-api-utils": {
+    "title": "hyoban/tailwind-api-utils",
+    "text": "",
+    "language": "TypeScript"
+  },
+  "github/hyoban/tailwindcss-classname-highlight": {
+    "title": "hyoban/tailwindcss-classname-highlight",
+    "text": "Highlight valid Tailwind CSS class names in your code.",
+    "language": "TypeScript"
+  },
+  "github/hyoban/vscode-xlog": {
+    "title": "hyoban/vscode-xlog",
+    "text": "VS Code plugin for xLog",
+    "language": "TypeScript"
+  },
+  "github/johnsoncodehk/tsslint": {
+    "title": "johnsoncodehk/tsslint",
+    "text": "🔋⚡️ The lightest TypeScript semantic linting solution in JS",
+    "language": "TypeScript"
+  },
+  "github/jotaijs/jotai-effect": {
+    "title": "jotaijs/jotai-effect",
+    "text": "A Jōtai utility package for reactive side-effects",
+    "language": "TypeScript"
+  },
+  "github/lsby": {
+    "author": "lsby",
+    "login": "lsby",
+    "text": "",
+    "image": {
+      "key": "link-previews/github/lsby-68c41d7d.webp",
+      "height": 96,
+      "width": 96
+    }
+  },
+  "github/microsoft/TypeScript": {
+    "title": "microsoft/TypeScript",
+    "text": "TypeScript is a superset of JavaScript that compiles to clean JavaScript output.",
+    "language": "Go"
+  },
+  "github/microsoft/vscode-eslint": {
+    "title": "microsoft/vscode-eslint",
+    "text": "VSCode extension to integrate eslint into VSCode",
+    "language": "TypeScript"
+  },
+  "github/microsoft/vscode-eslint/1841": {
+    "title": "feat: Allow eslint.rules.customizations to target all fixable rules",
+    "author": "sapegin",
+    "date": "2024-04-29T09:18:02Z",
+    "issue": "microsoft/vscode-eslint#1841",
+    "state": "merged"
+  },
+  "github/planet-matrix": {
+    "author": "Planet Matrix",
+    "login": "planet-matrix",
+    "text": "",
+    "image": {
+      "key": "link-previews/github/planet-matrix-06ec2212.webp",
+      "height": 96,
+      "width": 96
+    }
+  },
+  "github/pnpm/pnpm": {
+    "title": "pnpm/pnpm",
+    "text": "Fast, disk space efficient package manager",
+    "language": "Rust"
+  },
+  "github/prettier/prettier": {
+    "title": "prettier/prettier",
+    "text": "Prettier is an opinionated code formatter.",
+    "language": "JavaScript"
+  },
+  "github/prettier/prettier/6360": {
+    "title": "Disable New line at then end of file",
+    "author": "ziaurrehmanrehmani",
+    "date": "2019-08-07T01:53:19Z",
+    "issue": "prettier/prettier#6360",
+    "state": "closed"
+  },
+  "github/prettier/prettier/7475": {
+    "title": "Change `useTabs` to `true` by default",
+    "author": "ExE-Boss",
+    "date": "2020-01-30T05:52:40Z",
+    "issue": "prettier/prettier#7475",
+    "state": "open"
+  },
+  "github/primer/github-vscode-theme": {
+    "title": "primer/github-vscode-theme",
+    "text": "GitHub's VS Code themes",
+    "language": "JavaScript"
+  },
+  "github/prisma/react-native-prisma": {
+    "title": "prisma/react-native-prisma",
+    "text": "",
+    "language": "TypeScript"
+  },
+  "github/privatenumber/tsx": {
+    "title": "privatenumber/tsx",
+    "text": "⚡️ TypeScript Execute | The easiest way to run TypeScript in Node.js",
+    "language": "TypeScript"
+  },
+  "github/react/react-native/23185": {
+    "title": "Cookie based authentication issues aggregation",
+    "author": "Return-1",
+    "date": "2019-01-28T09:58:19Z",
+    "issue": "react/react-native#23185",
+    "state": "open"
+  },
+  "github/react/react-native/31806": {
+    "title": "Dark mode: useColorScheme() always returns light on Android",
+    "author": "chipmunkcode",
+    "date": "2021-07-03T23:17:37Z",
+    "issue": "react/react-native#31806",
+    "state": "closed"
+  },
+  "github/release-it/release-it": {
+    "title": "release-it/release-it",
+    "text": "🚀 Automate versioning and package publishing",
+    "language": "JavaScript"
+  },
+  "github/rhashimoto/wa-sqlite": {
+    "title": "rhashimoto/wa-sqlite",
+    "text": "WebAssembly SQLite with support for browser storage extensions",
+    "language": "JavaScript"
+  },
+  "github/rollup/plugins": {
+    "title": "rollup/plugins",
+    "text": "🍣  The one-stop shop for official Rollup plugins",
+    "language": "JavaScript"
+  },
+  "github/rollup/rollup": {
+    "title": "rollup/rollup",
+    "text": "Next-generation ES module bundler",
+    "language": "JavaScript"
+  },
+  "github/rsuite/rsuite/3336": {
+    "title": "feat(Calendar): add cellClassName prop",
+    "author": "hyoban",
+    "date": "2023-08-15T11:09:32Z",
+    "issue": "rsuite/rsuite#3336",
+    "state": "merged"
+  },
+  "github/sql-js/sql.js": {
+    "title": "sql-js/sql.js",
+    "text": "A javascript library to run SQLite on the web.",
+    "language": "JavaScript"
+  },
+  "github/sqlite/sqlite-wasm": {
+    "title": "sqlite/sqlite-wasm",
+    "text": "SQLite Wasm conveniently wrapped as an ES Module.",
+    "language": "JavaScript"
+  },
+  "github/sqlite/sqlite-wasm/109": {
+    "title": "how is this different from the @rhashimoto/wa-sqlite and sql.js?",
+    "author": "clicktodev",
+    "date": "2025-05-24T23:59:15Z",
+    "issue": "sqlite/sqlite-wasm#109",
+    "state": "closed"
+  },
+  "github/star-history/star-history/316": {
+    "title": "feat: dark mode option",
+    "author": "hyoban",
+    "date": "2023-04-26T08:55:16Z",
+    "issue": "star-history/star-history#316",
+    "state": "merged"
+  },
+  "github/stefanzweifel/git-auto-commit-action": {
+    "title": "stefanzweifel/git-auto-commit-action",
+    "text": "Automatically commit and push changed files back to GitHub with this GitHub Action for the 80% use case.",
+    "language": "Shell"
+  },
+  "github/SukkaW/rollup-plugin-swc": {
+    "title": "SukkaW/rollup-plugin-swc",
+    "text": "Use SWC with Rollup to transform / minify ESNext and TypeScript code.",
+    "language": "TypeScript"
+  },
+  "github/Swatinem/rollup-plugin-dts": {
+    "title": "Swatinem/rollup-plugin-dts",
+    "text": "A rollup plugin to generate .d.ts rollup files for your typescript project",
+    "language": "TypeScript"
+  },
+  "github/toplenboren/simple-git-hooks": {
+    "title": "toplenboren/simple-git-hooks",
+    "text": "A simple git hooks manager for small projects",
+    "language": "JavaScript"
+  },
+  "github/unjs/unbuild": {
+    "title": "unjs/unbuild",
+    "text": "📦 A unified JavaScript build system",
+    "language": "TypeScript"
+  },
+  "github/usememos/memos": {
+    "title": "usememos/memos",
+    "text": "Memos is an open-source, self-hosted note-taking app that brings your everyday thoughts together in a personal timeline. Your data stays yours, and you choose what to keep private or share.",
+    "language": "Go"
+  },
+  "github/usememos/memos/90": {
+    "title": "prod 不能注册登录啊？日志里面只有一堆空指针",
+    "author": "biluohc",
+    "date": "2022-06-27T01:24:52Z",
+    "issue": "usememos/memos#90",
+    "state": "closed"
+  },
+  "github/vitest-dev/vitest": {
+    "title": "vitest-dev/vitest",
+    "text": "Next generation testing framework powered by Vite.",
+    "language": "TypeScript"
+  },
+  "github/webpro/knip": {
+    "title": "webpro-nl/knip",
+    "text": "✂️  Find unused files, dependencies and exports in your JavaScript and TypeScript projects. Knip it before you ship it!",
+    "language": "TypeScript"
+  },
+  "youtube/CzWyPAzU8N4": {
+    "title": "NAS安装OpenWrt实现旁路由科学上网",
+    "author": "黄杨ME",
+    "date": "2022-11-26T10:45:00.000Z",
+    "duration": 535,
+    "image": {
+      "key": "link-previews/youtube/CzWyPAzU8N4-060093c7.webp",
+      "height": 315,
+      "width": 560
+    }
+  },
+  "youtube/H3yDHG22sRM": {
+    "title": "Nas 安装 iStoreOS 配置软路由教程，你的 Nas 可能就是最好的软路由",
+    "author": "酱紫表",
+    "date": "2024-11-13T09:31:26.000Z",
+    "duration": 206,
+    "image": {
+      "key": "link-previews/youtube/H3yDHG22sRM-a397dd2f.webp",
+      "height": 315,
+      "width": 560
+    }
   }
 }

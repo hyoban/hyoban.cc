@@ -1,18 +1,23 @@
+import { execFile as execFileCallback } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { setTimeout } from 'node:timers/promises'
+import { promisify } from 'node:util'
 
+import pLimit from 'p-limit'
 import sharp from 'sharp'
 
 import { getPreviewKey } from '../apps/web/src/post-links.ts'
 import { uploadR2Object } from './lib/r2-assets.mjs'
 
-// Records what the Bilibili videos, users and posts that articles link to show in their previews
-// (LinkPreviews.astro), so neither a build nor a reader asks Bilibili for anything. Fetches only
-// new links, or every one with --force, or with --force=<text> those whose key has it. Images stay in .artifacts/link-previews, marked pending
-// and shown only by the dev server, until --upload puts them on R2.
+// Records what the pages on Bilibili, GitHub and YouTube that articles link to show in their
+// previews (LinkPreviews.astro), so neither a build nor a reader asks those sites for anything.
+// Fetches only new links, or every one with --force, or with --force=<text> those whose key has
+// it. Images stay in .artifacts/link-previews, marked pending and shown only by the dev server,
+// until --upload puts them on R2. GitHub is read with the gh command, signed in.
 const force = process.argv.find((argument) => /^--force(=|$)/.test(argument))
 const forced = force?.split('=')[1] ?? ''
 const upload = process.argv.includes('--upload')
@@ -28,43 +33,32 @@ const USER_AGENT =
 // Twice the size the card shows them at.
 const COVER = { width: 560 }
 const AVATAR = { height: 96, width: 96 }
+// Links in listings aren't links on the page.
+const CODE_BLOCKS = /^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[^\S\n]*$/gm
 // Bilibili's answer for a user who has pinned no video.
 const NOTHING_PINNED = 53016
 
-const fetchers = { opus: fetchOpus, space: fetchSpace, video: fetchVideo }
+const execFile = promisify(execFileCallback)
+
+// How each site is read, by what follows it in a key, and how many links at once. Bilibili turns
+// quick requests away.
+const sites = {
+  bilibili: { fetch: fetchBilibili, limit: pLimit(1), pause: 500 },
+  github: { fetch: fetchGitHub, limit: pLimit(5), pause: 0 },
+  youtube: { fetch: fetchYouTube, limit: pLimit(1), pause: 0 },
+}
 
 const previous = existsSync(manifestPath) ? JSON.parse(await readFile(manifestPath, 'utf8')) : {}
-const manifest = {}
 let fetched = 0
 
-for (const key of await readLinkedKeys()) {
-  if (previous[key] && !(force && key.includes(forced))) {
-    manifest[key] = previous[key]
-    continue
-  }
-
-  const [, kind, id] = key.split('/')
-
-  try {
-    const { image, video, ...preview } = await fetchers[kind](id)
-    manifest[key] = {
-      ...preview,
-      ...(image && { image: await saveImage(key, image, kind === 'space' ? AVATAR : COVER) }),
-      ...(video && {
-        video: { ...video, image: await saveImage(`${key}-video`, video.image, COVER) },
-      }),
-    }
-    fetched += 1
-    console.log(`fetched: ${key}`)
-  } catch (error) {
-    // The others are still worth keeping, and so is what this one showed before.
-    if (previous[key]) manifest[key] = previous[key]
-    process.exitCode = 1
-    console.error(`failed: ${key}: ${error.message}`)
-  }
-
-  await new Promise((resolve) => setTimeout(resolve, 500))
-}
+const records = await Promise.all(
+  (await readLinkedKeys()).map((key) => {
+    if (previous[key] && !(force && key.includes(forced))) return [key, previous[key]]
+    const { limit } = sites[key.split('/')[0]]
+    return limit(async () => [key, await fetchPreview(key)])
+  }),
+)
+const manifest = Object.fromEntries(records.filter(([, preview]) => preview))
 
 await writeManifest()
 
@@ -88,6 +82,32 @@ console.log(
   `Link previews complete: ${fetched} fetched, ${Object.keys(manifest).length} total, ${pending} image(s) waiting for --upload.`,
 )
 
+async function fetchPreview(key) {
+  const [site, ...parts] = key.split('/')
+
+  try {
+    const { image, video, ...preview } = await sites[site].fetch(...parts)
+    const isPerson = site === 'github' || parts[0] === 'space'
+    const record = {
+      ...preview,
+      ...(image && { image: await saveImage(key, image, isPerson ? AVATAR : COVER) }),
+      ...(video && {
+        video: { ...video, image: await saveImage(`${key}-video`, video.image, COVER) },
+      }),
+    }
+    fetched += 1
+    console.log(`fetched: ${key}`)
+    return record
+  } catch (error) {
+    // The others are still worth keeping, and so is what this one showed before.
+    process.exitCode = 1
+    console.error(`failed: ${key}: ${error.message}`)
+    return previous[key]
+  } finally {
+    await setTimeout(sites[site].pause)
+  }
+}
+
 function getImages(previews) {
   return Object.values(previews).flatMap(({ image, video }) =>
     [image, video?.image].filter(Boolean),
@@ -103,15 +123,77 @@ async function readLinkedKeys() {
 
   for (const file of await readdir(contentRoot, { recursive: true })) {
     if (!file.endsWith('.md')) continue
-    const document = await readFile(join(contentRoot, file), 'utf8')
+    const document = (await readFile(join(contentRoot, file), 'utf8')).replaceAll(CODE_BLOCKS, '')
 
     for (const [url] of document.matchAll(/https?:\/\/[^\s)"'<>\]]+/g)) {
       const key = getPreviewKey(url)
-      if (key?.startsWith('bilibili/')) keys.add(key)
+      if (key && Object.hasOwn(sites, key.split('/')[0])) keys.add(key)
     }
   }
 
   return [...keys].sort((first, second) => first.localeCompare(second))
+}
+
+function fetchBilibili(kind, id) {
+  return { opus: fetchOpus, space: fetchSpace, video: fetchVideo }[kind](id)
+}
+
+/** A user or organization, a repository, or an issue or pull request in it. */
+async function fetchGitHub(owner, name, number) {
+  if (!name) {
+    const user = await fetchGitHubApi(`users/${owner}`)
+    return {
+      author: user.name || user.login,
+      login: user.login,
+      text: user.bio?.trim() ?? '',
+      image: user.avatar_url,
+    }
+  }
+
+  const repository = await fetchGitHubApi(`repos/${owner}/${name}`)
+  // gh sees the owner's private ones too, and this goes on a public page.
+  if (repository.private) throw new Error('the repository is private')
+  if (!number) {
+    return {
+      title: repository.full_name,
+      text: repository.description?.trim() ?? '',
+      language: repository.language ?? undefined,
+    }
+  }
+
+  const issue = await fetchGitHubApi(`repos/${owner}/${name}/issues/${number}`)
+  return {
+    title: issue.title,
+    author: issue.user?.login ?? 'ghost',
+    date: issue.created_at,
+    issue: `${repository.full_name}#${number}`,
+    state: issue.pull_request?.merged_at ? 'merged' : issue.state,
+  }
+}
+
+async function fetchGitHubApi(path) {
+  const { stdout } = await withRetries(() =>
+    execFile('gh', ['api', path], { maxBuffer: 10 * 1024 * 1024, timeout: 20_000 }),
+  )
+  return JSON.parse(stdout)
+}
+
+async function fetchYouTube(id) {
+  const address = `https://www.youtube.com/watch?v=${id}`
+  const video = await (
+    await request(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(address)}`)
+  ).json()
+  const html = await (await request(address)).text()
+  const date = /"publishDate":"([^"]+)"/.exec(html)?.[1]
+  const duration = /"lengthSeconds":"(\d+)"/.exec(html)?.[1]
+  if (!date || !duration) throw new Error('the page has no date or length')
+  return {
+    title: video.title,
+    author: video.author_name,
+    date: new Date(date).toISOString(),
+    duration: Number(duration),
+    image: `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`,
+  }
 }
 
 async function fetchVideo(id) {
@@ -184,19 +266,24 @@ async function fetchApi(url, emptyCodes = []) {
   return data
 }
 
-async function request(url) {
-  // Bilibili turns some requests away when several come at once.
+function request(url) {
+  return withRetries(async () => {
+    const response = await fetch(url, {
+      headers: { 'User-Agent': USER_AGENT },
+      signal: AbortSignal.timeout(10_000),
+    })
+    if (!response.ok) throw new Error(`${response.status} for ${url}`)
+    return response
+  })
+}
+
+async function withRetries(operation) {
   for (let attempt = 1; ; attempt += 1) {
     try {
-      const response = await fetch(url, {
-        headers: { 'User-Agent': USER_AGENT },
-        signal: AbortSignal.timeout(10_000),
-      })
-      if (!response.ok) throw new Error(`${response.status} for ${url}`)
-      return response
+      return await operation()
     } catch (error) {
       if (attempt === 3) throw error
-      await new Promise((resolve) => setTimeout(resolve, 3000 * attempt))
+      await setTimeout(3000 * attempt)
     }
   }
 }

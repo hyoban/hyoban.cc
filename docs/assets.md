@@ -9,7 +9,7 @@ place (see AGENTS.md).
 | ---------------------------------------------------------------- | ------------------------------------------- |
 | `moments/<moment uid>/<media uid>[-960w\|-video\|-poster].<ext>` | Moment media, all lowercase (`getMediaKey`) |
 | `posts/<post-slug>/<semantic-file>`                              | article media                               |
-| `link-previews/bilibili/<kind>/<id>-<hash>.webp`                 | covers and faces in Bilibili link previews  |
+| `link-previews/<site>/…/<id>-<hash>.webp`                        | covers and faces in link previews           |
 | `site/<file>`                                                    | global site assets                          |
 
 Upload an article or site asset without adding it to the repository:
@@ -23,10 +23,11 @@ sets the MIME type and `Cache-Control: public, max-age=31536000, immutable`.
 
 ## Link previews
 
-`vp run posts:previews` records what the Bilibili videos, users and posts linked in articles
+`vp run posts:previews` records what the pages on Bilibili, GitHub and YouTube linked in articles
 show in their previews, in `apps/web/src/data/link-previews.json`. Run it after adding such a
 link; a link not recorded is an ordinary link. It fetches only new links, all with
-`--force`, or some with `--force=<uid>`. A user's card has their pinned video, else their most
+`--force`, or some with `--force=<text>`, whose keys have the text. GitHub needs the `gh` command signed in;
+private repositories are refused. A Bilibili user's card has their pinned video, else their most
 played one, as of the last fetch.
 
 It uploads nothing: new images stay in `.artifacts/link-previews/`, marked `pending`, and only

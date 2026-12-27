@@ -1,4 +1,5 @@
 ---
+import LinkPreviews from '@/components/LinkPreviews.astro'
 import SitePage from '@/components/SitePage.astro'
 import Snow from '@/components/Snow.astro'
 import UseDevices from '@/components/UseDevices.astro'
@@ -6,6 +7,7 @@ import UseSubscriptions from '@/components/UseSubscriptions.astro'
 import Layout from '@/layouts/Layout.astro'
 import { getPageTitle } from '@/page-cards'
 import { getPostCardPath } from '@/post-cards'
+import { getPreviewKeys } from '@/post-links'
 import { getEntry } from 'astro:content'
 
 // The use page is markdown with the devices timeline and the subscriptions table in it: the
@@ -13,6 +15,7 @@ import { getEntry } from 'astro:content'
 
 const entry = (await getEntry('pages', 'use'))!
 const html = entry.rendered?.html ?? ''
+const previewKeys = getPreviewKeys(html)
 const [before, middle, after] = splitAt(html, ['devices', 'subscriptions'])
 
 function splitAt(text: string, markers: string[]) {
@@ -44,5 +47,6 @@ function splitAt(text: string, markers: string[]) {
       <UseSubscriptions />
       <Fragment set:html={after} />
     </article>
+    {previewKeys.length > 0 && <LinkPreviews keys={previewKeys} />}
   </SitePage>
 </Layout>

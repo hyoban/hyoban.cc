@@ -147,14 +147,16 @@ uses view transitions.
   that isn't public, is planned or is gone shows only the link's words, with a build warning. In a
   sentence the link stays a link, as it does in the post's `.md`. Check-ins can't be embedded.
 - **Link previews.** Where there is a mouse, resting on a sentence's link to a Moment, a trip, a
-  post or a Bilibili page, or focusing it by keyboard, shows a small card by it ([LinkPreviews.astro](src/components/LinkPreviews.astro),
+  post or a recorded page on Bilibili, GitHub or YouTube, or focusing it by keyboard, shows a small card by it ([LinkPreviews.astro](src/components/LinkPreviews.astro),
   [link-preview-client.ts](src/link-preview-client.ts)): a Moment's first photo, three lines of words,
   date and place, a trip's covers, title, days and totals, or a post's cover (when it has
   smaller sizes in `post-images.json`), title, description, date and length. A Bilibili video shows its cover, title,
   uploader, date and length, a user their face, name, a line of bio (else
   their video count) and pinned video (else their most played), cover over title, which opens the video itself, and a post its first picture
-  and words, all recorded beforehand ([assets.md](../../docs/assets.md#link-previews)); never
-  counts that go stale, like views or followers. One shared card glides
+  and words. A YouTube video looks the same. On GitHub a repository shows its name, description and
+  language, an issue or pull request its title, number, author, date and state, and a user their face,
+  name and bio; files have none. These are all recorded beforehand ([assets.md](../../docs/assets.md#link-previews)); never
+  counts that go stale, like views, followers or stars. One shared card glides
   and crossfades directionally between nearby links with no repeat delay, reopens in place across
   far jumps or side flips, and opens without motion on keyboard focus. It is only a glimpse of what
   the link opens, so touch screens go without. Links to a trip's playback and to the site's other

@@ -12,8 +12,8 @@ import { assets } from '@/site-config'
 import { getTripPath } from '@/trip-path'
 import { countPostWords, formatPostFullDate, formatPostWordCount, getSortedPosts, type PostEntry } from '@/utils'
 
-// The previews of the Moments, trips, posts and Bilibili pages a post links to in its sentences, each in a template,
-// so its photos aren't fetched until a mouse or the keyboard rests on the link
+// The previews of the Moments, trips, posts and other sites' pages a post links to in
+// its sentences, each in a template, so its photos aren't fetched until a mouse or the keyboard rests on the link
 // (link-preview-client.ts). One shared card shell moves and swaps contents between nearby links.
 // They sit beside the post, not in its markdown, so feeds and its `.md` keep plain links.
 
@@ -30,35 +30,45 @@ const trips = new Map(getTrips(mapMoments).map(trip => [trip.id, trip]))
 const tripIds = readTripIds()
 const posts = new Map((await getSortedPosts()).map(post => [post.data.link, post]))
 
-type BilibiliImage = {
+type RecordedImage = {
   height: number
   key: string
   /** Until it is on R2: only the dev server shows it, from the script's own copy. */
   pending?: boolean
   width: number
 }
-type BilibiliPreview = {
-  author: string
+// What generate-link-previews.mjs recorded of a page on another site.
+type RecordedPreview = {
+  author?: string
   date?: string
   /** In seconds. */
   duration?: number
-  image?: BilibiliImage
+  image?: RecordedImage
+  /** An issue's or pull request's repository and number. */
+  issue?: string
+  /** A repository's main one. */
+  language?: string
+  /** A GitHub user's. */
+  login?: string
+  state?: string
   text?: string
   title?: string
   /** The one a user has pinned, else their most played. */
-  video?: { id: string; image: BilibiliImage; title: string }
+  video?: { id: string; image: RecordedImage; title: string }
   videos?: number
 }
-const bilibiliPreviews: Record<string, BilibiliPreview> = linkPreviews
+const recordedPreviews: Record<string, RecordedPreview> = linkPreviews
+const SITE_NAMES: Record<string, string> = { bilibili: '哔哩哔哩', github: 'GitHub', youtube: 'YouTube' }
+const ISSUE_STATES: Record<string, string> = { closed: '已关闭', merged: '已合并', open: '未关闭' }
 
-type Preview = { bilibili?: BilibiliPreview; key: string; moment?: Moment; post?: PostEntry; trip?: MomentTrip }
+type Preview = { recorded?: RecordedPreview; key: string; moment?: Moment; post?: PostEntry; trip?: MomentTrip }
 
 // One without a public page has no preview, nor has a page that isn't a post, like the map.
 const previews = keys.flatMap((key): Preview[] => {
   const [kind, id] = key.split('/') as [string, string]
-  if (kind === 'bilibili') {
-    const bilibili = bilibiliPreviews[key]
-    return bilibili ? [{ bilibili, key }] : []
+  if (kind in SITE_NAMES) {
+    const recorded = recordedPreviews[key]
+    return recorded ? [{ recorded, key }] : []
   }
   if (kind === 'm') {
     const moment = moments.get(id)
@@ -85,7 +95,7 @@ function getPostCover(post: PostEntry) {
 }
 
 /** Never R2's address before the upload: its origin would keep the 404 for a month. */
-function getBilibiliImage(image?: BilibiliImage) {
+function getRecordedImage(image?: RecordedImage) {
   if (!image) return undefined
   if (!image.pending) return { ...image, src: `${assets.origin}/${image.key}` }
   if (!import.meta.env.DEV) return undefined
@@ -93,7 +103,7 @@ function getBilibiliImage(image?: BilibiliImage) {
   return { ...image, src: `/@fs${folder}${image.key}` }
 }
 
-/** A video's length as Bilibili has it, 12:47 or 2:34:39. */
+/** A video's length as its site has it, 12:47 or 2:34:39. */
 function formatDuration(seconds: number) {
   const [hours, minutes, rest] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
   const pad = (value: number) => String(value).padStart(2, '0')
@@ -121,13 +131,15 @@ function getStill(media: Moment['media']) {
 
 {
   /* Hidden from screen readers: each is what its link itself leads to. */
-  previews.map(({ bilibili, key, moment, post, trip }) => {
-    if (bilibili) {
-      const image = getBilibiliImage(bilibili.image)
-      const { author, date, duration, text, title, video, videos } = bilibili
+  previews.map(({ recorded, key, moment, post, trip }) => {
+    if (recorded) {
+      const image = getRecordedImage(recorded.image)
+      const { author, date, duration, issue, language, login, state, text, title, video, videos } = recorded
+      const bio = text || (login ? `@${login}` : `${videos?.toLocaleString('zh-CN')} 个视频`)
+      const day = date && formatPostFullDate(new Date(date))
       // A user, whose picture is a face rather than a cover.
-      if (videos !== undefined) {
-        const cover = getBilibiliImage(video?.image)
+      if (videos !== undefined || login) {
+        const cover = getRecordedImage(video?.image)
         return (
           <template data-link-preview={key}>
             <div class="link-preview__content" aria-hidden="true">
@@ -135,7 +147,7 @@ function getStill(media: Moment['media']) {
                 {image && <img src={image.src} width={image.width} height={image.height} alt="" decoding="async" />}
                 <span>
                   <span class="link-preview__title">{author}</span>
-                  <span class="link-preview__date link-preview__bio" lang={text ? getTextLang(text) : undefined}>{text || `${videos.toLocaleString('zh-CN')} 个视频`}</span>
+                  <span class="link-preview__date link-preview__bio" lang={text ? getTextLang(text) : undefined}>{bio}</span>
                 </span>
               </a>
               {video && (
@@ -162,11 +174,11 @@ function getStill(media: Moment['media']) {
                 {duration && <span class="link-preview__play"><span class="i-lucide-play" /></span>}
               </span>
             )}
-            {title && <span class="link-preview__title">{title}</span>}
+            {title && <span class="link-preview__title" lang={getTextLang(title)}>{title}</span>}
             {text && <span class="link-preview__text" lang={getTextLang(text)}>{text}</span>}
             <span class="link-preview__date">
-              <span>哔哩哔哩 {author}</span>
-              <span>{date && formatPostFullDate(new Date(date))}{duration && ` 时长 ${formatDuration(duration)}`}</span>
+              <span>{issue ?? [SITE_NAMES[key.split('/')[0]!], author ?? language].filter(Boolean).join(' ')}</span>
+              {day && <span>{[issue && author, day, state && ISSUE_STATES[state], duration && `时长 ${formatDuration(duration)}`].filter(Boolean).join(' ')}</span>}
             </span>
           </a>
         </template>
@@ -498,6 +510,7 @@ function getStill(media: Moment['media']) {
 
   .link-preview__title {
     font-weight: 500;
+    overflow-wrap: anywhere;
   }
 
   .link-preview__text {
