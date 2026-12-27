@@ -142,17 +142,17 @@ async function fetchSpaceVideo(id) {
   const pinned = await fetchApi(`https://api.bilibili.com/x/space/top/arc?vmid=${id}`, [
     NOTHING_PINNED,
   ])
-  if (pinned) return { ...pickVideo(pinned), pinned: true }
+  if (pinned) return pickVideo(pinned)
 
   const { archives } = await fetchApi(
     `https://api.bilibili.com/x/series/recArchivesByKeywords?mid=${id}&keywords=&orderby=views&ps=100&pn=1`,
   )
   const [popular] = (archives ?? []).sort((first, second) => second.stat.view - first.stat.view)
-  return popular && { ...pickVideo(popular), pinned: false }
+  return popular && pickVideo(popular)
 }
 
-function pickVideo({ duration, pic, title }) {
-  return { title, duration, image: pic }
+function pickVideo({ bvid, pic, title }) {
+  return { id: bvid, title, image: pic }
 }
 
 // The API for these refuses scripts, but the page carries the same data.

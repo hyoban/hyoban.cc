@@ -110,10 +110,12 @@ function show(link: HTMLAnchorElement, options: { instant?: boolean; y?: number 
   clearTimeout(timer)
   const shell = getShell()
   const content = getTemplate(link)?.content.firstElementChild?.cloneNode(true)
-  if (!shell || !(content instanceof HTMLAnchorElement) || !link.isConnected) return
+  if (!shell || !(content instanceof HTMLElement) || !link.isConnected) return
 
-  // To the very heading, when the link names one.
-  content.href = link.href
+  // To the very heading, when the link names one. A card with a link of its own besides marks
+  // which part is the link's.
+  const target = content.querySelector('[data-link-preview-target]') ?? content
+  if (target instanceof HTMLAnchorElement) target.href = link.href
 
   const instant = Boolean(options.instant)
   const lineRect = getLineRect(link, options.y)

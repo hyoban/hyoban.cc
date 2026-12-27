@@ -151,8 +151,8 @@ uses view transitions.
   [link-preview-client.ts](src/link-preview-client.ts)): a Moment's first photo, three lines of words,
   date and place, a trip's covers, title, days and totals, or a post's cover (when it has
   smaller sizes in `post-images.json`), title, description, date and length. A Bilibili video shows its cover, title,
-  uploader, date and length, a user their face, name, video count, bio and
-  pinned video (else their most played, said which), and a post its first picture
+  uploader, date and length, a user their face, name, a line of bio (else
+  their video count) and pinned video (else their most played), cover over title, which opens the video itself, and a post its first picture
   and words, all recorded beforehand ([assets.md](../../docs/assets.md#link-previews)); never
   counts that go stale, like views or followers. One shared card glides
   and crossfades directionally between nearby links with no repeat delay, reopens in place across
