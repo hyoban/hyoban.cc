@@ -1,0 +1,420 @@
+---
+import { getBills, getCarCharges, getCheckins, getLivedTrips, getMomentPagePath, getMomentPath, getMoments, isLived } from '@/moments'
+import { formatBillAmount } from '@/moments/bills'
+import { getTripCovers, type TripImage } from '@/moments/trip-images'
+import { getTripPath } from '@/trip-path'
+
+// Here, as 馒头, the cat on its icon, on the icon's own night blue: round him the latest public
+// records of each kind, which he takes in and swaps for another handful when he's pressed, his
+// eyes on the pointer (src/mantou.ts). Drawn as apps/android/desktop/icon/here.svg.
+const HANDFULS = 4
+const MAX_WORDS = 26
+
+/** The newest of `items`, one of each `key`, dealt out `each` to a handful. */
+function deal<T>(items: readonly T[], key: (item: T) => string, each = 1) {
+  const seen = new Map<string, T>()
+  for (const item of items.toReversed()) if (!seen.has(key(item))) seen.set(key(item), item)
+  const newest = [...seen.values()]
+  return Array.from({ length: HANDFULS }, (_, index) => newest.slice(index * each, (index + 1) * each))
+}
+
+const moments = await getMoments()
+const lived = getLivedTrips(moments).toSorted((first, second) => first.start.localeCompare(second.start))
+// The photos are the owner's own picks, the first cover of each trip.
+const covers = lived.flatMap((trip) => getTripCovers(trip).slice(0, 1).map((image) => ({ image, trip })))
+const photos = deal(covers, ({ trip }) => trip.id, 3)
+const words = deal(
+  moments.filter(({ text }) => text.trim() && !text.includes('\n') && [...text].length <= MAX_WORDS),
+  ({ id }) => id,
+)
+const getTitle = (category?: string) => category?.split(' › ').at(-1) ?? '支出'
+const bills = deal(
+  getBills().filter((bill) => bill.kind === 'expense' && bill.amount > (bill.refunded ?? 0)),
+  ({ category }) => getTitle(category),
+)
+const charges = deal(getCarCharges(), ({ startedAt }) => startedAt)
+const checkins = deal(getCheckins().filter(isLived), ({ venue }) => venue)
+const trips = deal(lived, ({ id }) => id)
+
+type Record = { detail?: string; href: string; icon?: string; image?: TripImage; slot: string; text?: string }
+
+const handfuls = photos.map((pictures, index): Record[] => [
+  ...pictures.map(({ image, trip }, at) => ({ href: getTripPath(trip.id), image, slot: `photo-${at + 1}` })),
+  ...words[index]!.map((moment) => ({ href: getMomentPagePath(moment), slot: 'words', text: moment.text })),
+  ...bills[index]!.map((bill) => ({
+    detail: formatBillAmount(Math.round((bill.amount - (bill.refunded ?? 0)) * 100) / 100, bill.currency),
+    href: getMomentPath(bill.dateKey),
+    icon: 'i-lucide-receipt',
+    slot: 'bill',
+    text: getTitle(bill.category),
+  })),
+  ...charges[index]!.map((charge) => ({
+    detail: `${(charge.energyWh / 1000).toFixed(1)} kWh`,
+    href: getMomentPath(charge.startedAt.slice(0, 10)),
+    icon: 'i-lucide-zap',
+    slot: 'charge',
+    text: '充电',
+  })),
+  ...checkins[index]!.map((checkin) => ({ href: getMomentPath(checkin.dateKey), icon: 'i-lucide-map-pin', slot: 'checkin', text: checkin.venue })),
+  ...trips[index]!.map((trip) => ({
+    detail: trip.drivingKm >= 100 ? `${trip.drivingKm.toLocaleString('zh-CN')} 公里` : `${trip.dayCount} 天`,
+    href: getTripPath(trip.id),
+    icon: 'i-lucide-route',
+    slot: 'trip',
+    text: trip.title,
+  })),
+]).filter((records) => records.length > 0)
+---
+
+<div class="mantou" data-mantou>
+  {
+    handfuls.map((records, index) => (
+      <ul class="mantou__records" hidden={index > 0} data-mantou-records>
+        {records.map((record, order) => (
+          <li class={`mantou__record is-${record.slot}`} style={`--order: ${order}`}>
+            <a href={record.href}>
+              {record.image ? (
+                <img src={record.image.src} srcset={record.image.srcset} sizes="11rem" alt={record.image.alt} loading="lazy" />
+              ) : (
+                <Fragment>
+                  {record.icon && <span class="mantou__icon"><span class={record.icon} aria-hidden="true" /></span>}
+                  <span class="mantou__text">{record.text}</span>
+                  {record.detail && <span class="mantou__detail">{record.detail}</span>}
+                </Fragment>
+              )}
+            </a>
+          </li>
+        ))}
+      </ul>
+    ))
+  }
+  <button type="button" class="mantou__cat" aria-label="馒头，换一批记录" data-mantou-cat>
+    <svg viewBox="2 48 64 56" aria-hidden="true">
+      <clipPath id="mantou-head">
+        <path d="M4,80C4,64 17,56 34,56C51,56 64,64 64,80C64,94 51,102 34,102C17,102 4,94 4,80zM7.5,69C7,61 8.5,55 11.5,53C13.5,51.8 17,52.5 25,58.5zM43,58.5C51,52.5 54.5,51.8 56.5,53C59.5,55 61,61 60.5,69z" />
+      </clipPath>
+      <g clip-path="url(#mantou-head)">
+        <path fill="#fff" d="M0,40H70V110H0z" />
+        <path fill="#5a5f66" d="M0,40H29.5C29.5,52 28.5,60 26,66.5C21,68.8 13,69.2 6,68.3L0,67z" />
+        <path fill="#5a5f66" d="M35,40H70V84C63,86.5 56,88 50,87.5C43,87 37.5,83 37,76C36.6,66 36.5,52 35,40z" />
+        <path fill="#fff" d="M43,58.5C51,52.5 54.5,51.8 56.5,53C59.5,55 61,61 60.5,69z" />
+      </g>
+      {[[21.7, 77.7], [46.7, 76.7]].map(([x, y]) => (
+        <g class="mantou__eye" style={`transform-origin: ${x}px ${y}px`}>
+          <circle cx={x} cy={y} r="7.6" fill="#231f1c" />
+          <circle class="mantou__glint" cx={x! + 2.8} cy={y! - 3.1} r="2.7" fill="#fff" />
+        </g>
+      ))}
+      <path fill="#f2a0aa" d="M31.8,85.4Q34,84.6 36.2,85.4Q36.7,85.7 36.3,86.2L34.6,87.9Q34,88.4 33.4,87.9L31.7,86.2Q31.3,85.7 31.8,85.4z" />
+    </svg>
+  </button>
+</div>
+
+<script>
+  import '@/mantou'
+</script>
+
+<style>
+  .mantou {
+    /* The icon's colors, the same in the dark. */
+    color-scheme: light;
+    --night: #2b3a5c;
+    --mouth-x: 50;
+    --mouth-y: 82;
+    position: relative;
+    height: 27rem;
+    overflow: hidden;
+    color: #21201c;
+    background: var(--night);
+    container-type: size;
+  }
+
+  .mantou__records {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* Each is placed by its middle, in hundredths of the stage, so that he can take it in. */
+  .mantou__record {
+    position: absolute;
+    top: calc(var(--y) * 1cqh);
+    left: calc(var(--x) * 1cqw);
+    translate: -50% -50%;
+    rotate: var(--lean, 0deg);
+    transition:
+      transform 520ms var(--ease-out) calc(var(--order) * 35ms),
+      opacity 200ms ease calc(var(--order) * 35ms);
+
+    .mantou__records.is-taken & {
+      opacity: 0;
+      transform: translate(
+          calc((var(--mouth-x) - var(--x)) * 1cqw),
+          calc((var(--mouth-y) - var(--y)) * 1cqh)
+        )
+        scale(0.12);
+      transition:
+        transform 340ms cubic-bezier(0.5, 0, 0.8, 0.4) calc(var(--order) * 25ms),
+        opacity 120ms ease calc(var(--order) * 25ms + 220ms);
+    }
+
+    & a {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      padding: 0.5rem 0.875rem 0.5rem 0.5rem;
+      border-radius: 1rem;
+      color: inherit;
+      font-size: 0.875rem;
+      white-space: nowrap;
+      background: #fff;
+      box-shadow: 0 6px 20px rgb(10 16 32 / 28%);
+      text-decoration: none;
+      transition: scale 180ms var(--ease-out);
+
+      @media (hover: hover) {
+        &:hover {
+          scale: 1.05;
+        }
+      }
+
+      &:focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 3px;
+      }
+    }
+
+    & img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 0.75rem;
+      object-fit: cover;
+    }
+  }
+
+  .is-photo-1,
+  .is-photo-2,
+  .is-photo-3 {
+    aspect-ratio: 4 / 3;
+
+    & a {
+      height: 100%;
+      padding: 0.25rem;
+    }
+  }
+
+  .is-photo-1 {
+    --x: 15;
+    --y: 29;
+    --lean: -5deg;
+    width: 12rem;
+  }
+
+  .is-photo-2 {
+    --x: 86;
+    --y: 56;
+    --lean: 5deg;
+    width: 10.5rem;
+  }
+
+  .is-photo-3 {
+    --x: 23;
+    --y: 67;
+    --lean: 4deg;
+    width: 7rem;
+    aspect-ratio: 1;
+  }
+
+  .is-words {
+    --x: 79;
+    --y: 17;
+    --lean: 2deg;
+    max-width: 15rem;
+
+    /* A Moment's bubble, as the app has the owner's own on the right. */
+    & a {
+      padding: 0.625rem 1rem;
+      border-bottom-right-radius: 0.25rem;
+      white-space: normal;
+    }
+  }
+
+  .is-bill {
+    --x: 40;
+    --y: 13;
+    --lean: -2deg;
+    --kind: #e5702a;
+  }
+
+  .is-charge {
+    --x: 57;
+    --y: 31;
+    --lean: 3deg;
+    --kind: #1f9d57;
+  }
+
+  .is-checkin {
+    --x: 81;
+    --y: 89;
+    --lean: -3deg;
+    --kind: #d8405a;
+  }
+
+  .is-trip {
+    --x: 15;
+    --y: 91;
+    --lean: -2deg;
+    --kind: #7c5cdb;
+  }
+
+  .mantou__icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    color: #fff;
+    font-size: 1rem;
+    background: var(--kind);
+  }
+
+  .mantou__text {
+    overflow: hidden;
+    max-width: 14rem;
+    text-overflow: ellipsis;
+  }
+
+  .mantou__detail {
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mantou__cat {
+    position: absolute;
+    bottom: -2.5rem;
+    left: 50%;
+    width: 21rem;
+    margin-left: -10.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: 45%;
+    background: none;
+    rotate: -6deg;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+
+    & svg {
+      display: block;
+      width: 100%;
+      overflow: visible;
+      transform-origin: 50% 100%;
+      transition: transform 260ms var(--ease-out);
+    }
+
+    /* He squashes as he's pressed, and again as he swallows. */
+    &:active svg,
+    .mantou.is-taking & svg {
+      transform: scale(1.04, 0.95);
+    }
+
+    @media (hover: hover) {
+      &:hover:not(:active) svg {
+        transform: translateY(-0.5rem);
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid #fff;
+    }
+  }
+
+  .mantou__eye {
+    animation: mantou-blink 5.6s infinite;
+
+    & circle {
+      transform: translate(calc(var(--look-x, 0) * 1.4px), calc(var(--look-y, 0) * 1.2px));
+      transition: transform 160ms var(--ease-out);
+    }
+
+    & .mantou__glint {
+      transform: translate(calc(var(--look-x, 0) * 2.6px), calc(var(--look-y, 0) * 2.2px));
+    }
+
+    .mantou.is-taking & {
+      animation: none;
+      transform: scaleY(0.12);
+      transition: transform 120ms ease;
+    }
+  }
+
+  @keyframes mantou-blink {
+    0%,
+    95%,
+    100% {
+      transform: none;
+    }
+
+    97.5% {
+      transform: scaleY(0.08);
+    }
+  }
+
+  /* Too narrow for records beside him: they go above. */
+  @media (width < 60rem) {
+    .mantou {
+      height: 30rem;
+      --mouth-y: 86;
+    }
+
+    .mantou__cat {
+      bottom: -2.5rem;
+      width: 14rem;
+      margin-left: -7rem;
+    }
+
+    .is-photo-1 {
+      --x: 26;
+      --y: 17;
+      width: 9rem;
+    }
+
+    .is-words {
+      --x: 73;
+      --y: 12;
+      width: 10.5rem;
+    }
+
+    .is-bill {
+      --x: 68;
+      --y: 27.5;
+    }
+
+    .is-photo-2 {
+      --x: 78;
+      --y: 49;
+      width: 8.5rem;
+    }
+
+    .is-charge {
+      --x: 30;
+      --y: 37.5;
+    }
+
+    .is-photo-3 {
+      --x: 21;
+      --y: 53.5;
+      width: 6rem;
+    }
+
+    .is-trip {
+      --x: 52;
+      --y: 66.5;
+    }
+
+    .is-checkin {
+      display: none;
+    }
+  }
+</style>

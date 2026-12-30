@@ -6,7 +6,7 @@ description: 我做的和参与的开源项目。
 
 ## 近期作品
 
-- [hyoban.cc](https://github.com/hyoban/hyoban.cc)：这个网站，和我的人生记录 app [Here](/here/)
+- [Here](https://github.com/hyoban/hyoban.cc)：我的人生记录 app，和展示这些记录的这个网站，[介绍文章](/here/)
 - [a7c2-in-browser](https://github.com/hyoban/a7c2-in-browser)：在浏览器里把玩 3D 的索尼 α7C II，并运行它的固件，[在线体验](https://a7c2.hyoban.cc)
 - [peek](https://github.com/hyoban/peek)：macOS 原生的 git diff 查看器，可以让 Codex 写提交信息和审查代码
 - [better-github-feed](https://github.com/hyoban/better-github-feed)：把你在 GitHub 上关注的人的动态，整理成一个快速、本地优先的信息流，[在线使用](https://better-github-feed.langgenius.app)

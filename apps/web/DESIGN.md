@@ -19,10 +19,12 @@ decoration." The year review, calendar and map are the deliberate exceptions.
 - **Projects that show themselves.** `/projects` ([projects.astro](src/pages/projects.astro)) is the
   lists in [projects.md](src/content/pages/projects.md), picked by hand with a line in Chinese each.
   The owner's current ones and those taken part in are tiles, up to `56rem` wide, each with a small demo of what it does
-  ([components/projects](src/components/projects)): a diff, a camera to turn, a wall of icons. A demo
+  ([components/projects](src/components/projects)): a cat, a diff, a camera to turn, a wall of icons. A demo
   is drawn with text, CSS or line art, never a screenshot, is true to its project, and has color only where
   what it shows does. The camera is the project's own 3D model ([camera-model-client.ts](src/camera-model-client.ts)),
-  loaded as it comes near and faded in; a drawing stands in only where it can't be shown. Archived ones stay a plain list. GitHub's own
+  loaded as it comes near and faded in; a drawing stands in only where it can't be shown. Here leads
+  ([MantouDemo.astro](src/components/projects/MantouDemo.astro)) and alone has photos and a ground of its own:
+  馒头 on his icon's night blue, among the latest public records, which he swaps when pressed. Archived ones stay a plain list. GitHub's own
   description and language are in the links' previews; no stars or other counts that go stale.
 - **Search as a command palette** ([SearchDialog.astro](src/components/SearchDialog.astro)).
   ⌘K, `/` or 搜索 opens a panel near the top over a dimmed page. It searches Moments'

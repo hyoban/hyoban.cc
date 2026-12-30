@@ -33,6 +33,11 @@ const { link, text } = Astro.props
     border: 1px solid var(--color-border);
     border-radius: 0.625rem;
     background: var(--color-inline);
+
+    /* Here leads the page, and takes the room it needs. */
+    &:has(:global(.mantou)) {
+      height: auto;
+    }
   }
 
   .project-tile h3 {

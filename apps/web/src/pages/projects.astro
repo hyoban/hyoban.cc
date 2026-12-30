@@ -3,13 +3,13 @@ import LinkPreviews from '@/components/LinkPreviews.astro'
 import AlertsDemo from '@/components/projects/AlertsDemo.astro'
 import CameraDemo from '@/components/projects/CameraDemo.astro'
 import ClassHighlightDemo from '@/components/projects/ClassHighlightDemo.astro'
-import DaysDemo from '@/components/projects/DaysDemo.astro'
 import DependentsDemo from '@/components/projects/DependentsDemo.astro'
 import DiffDemo from '@/components/projects/DiffDemo.astro'
 import FeedDemo from '@/components/projects/FeedDemo.astro'
 import FrameworkDemo from '@/components/projects/FrameworkDemo.astro'
 import IconsDemo from '@/components/projects/IconsDemo.astro'
 import LintDemo from '@/components/projects/LintDemo.astro'
+import MantouDemo from '@/components/projects/MantouDemo.astro'
 import ProjectTile from '@/components/projects/ProjectTile.astro'
 import ReaderDemo from '@/components/projects/ReaderDemo.astro'
 import ReleaseDemo from '@/components/projects/ReleaseDemo.astro'
@@ -29,7 +29,7 @@ import { getEntry } from 'astro:content'
 // in what order. A list whose projects have a demo here becomes tiles; the others stay as written.
 
 const DEMOS: Record<string, typeof DiffDemo> = {
-  'hyoban.cc': DaysDemo,
+  Here: MantouDemo,
   'a7c2-in-browser': CameraDemo,
   peek: DiffDemo,
   'better-github-feed': FeedDemo,
