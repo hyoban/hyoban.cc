@@ -1,0 +1,85 @@
+---
+const alerts = [
+  { name: 'Note', color: 'blue', text: '浏览时也值得留意的信息。' },
+  { name: 'Tip', color: 'green', text: '让事情更顺手的建议。' },
+  { name: 'Important', color: 'purple', text: '达成目标必须知道的事。' },
+  { name: 'Warning', color: 'yellow', text: '需要马上注意，以免出错。' },
+  { name: 'Caution', color: 'red', text: '某些操作可能带来的后果。' },
+]
+---
+
+<div class="alerts">
+  <div class="alerts__stack">
+    {alerts.map(({ color, name, text }) => (
+      <div data-alert={name} style={`--alert: var(--demo-${color})`}>
+        <div class="demo-code alerts__source">&gt; [!{name.toUpperCase()}]</div>
+        <div class="alerts__box"><div class="alerts__name">{name}</div><div>{text}</div></div>
+      </div>
+    ))}
+  </div>
+  <fieldset class="demo-choices">
+    <legend class="sr-only">选择示例提示块的种类</legend>
+    {alerts.map(({ color, name }, index) => (
+      <label style={`--alert: var(--demo-${color})`}>
+        <input type="radio" name="alerts-demo" value={name} checked={index === 0} aria-label={name} /><span class="alerts__dot" />
+      </label>
+    ))}
+  </fieldset>
+</div>
+
+<style>
+  .alerts {
+    display: grid;
+    gap: 1rem;
+    width: min(100% - 2.5rem, 19rem);
+    margin-inline: auto;
+  }
+
+  .alerts__stack {
+    display: grid;
+
+    & > div {
+      grid-area: 1 / 1;
+      visibility: hidden;
+      opacity: 0;
+      transition: opacity 200ms ease;
+    }
+  }
+
+  .alerts__source {
+    margin-bottom: 0.5rem;
+    color: var(--color-tx-3);
+  }
+
+  .alerts__box {
+    padding: 0.125rem 0 0.125rem 0.875rem;
+    border-left: 0.1875rem solid var(--alert);
+  }
+
+  .alerts__name {
+    color: var(--alert);
+    font-weight: 500;
+  }
+
+  .alerts__dot {
+    display: block;
+    width: 0.625rem;
+    height: 0.625rem;
+    margin: 0.4375rem 0;
+    border-radius: 9999px;
+    background: var(--alert);
+  }
+
+  .demo-choices {
+    margin-left: -0.625rem;
+  }
+
+  .alerts:has([value='Note']:checked) [data-alert='Note'],
+  .alerts:has([value='Tip']:checked) [data-alert='Tip'],
+  .alerts:has([value='Important']:checked) [data-alert='Important'],
+  .alerts:has([value='Warning']:checked) [data-alert='Warning'],
+  .alerts:has([value='Caution']:checked) [data-alert='Caution'] {
+    visibility: visible;
+    opacity: 1;
+  }
+</style>

@@ -10,6 +10,7 @@
     "check": "astro check"
   },
   "dependencies": {
+    "@hyoban/a7c2-model": "0.1.0",
     "@hyoban/data-spec": "workspace:*",
     "@hyoban/drawer": "workspace:*",
     "@hyoban/trip-map": "workspace:*",

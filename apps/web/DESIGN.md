@@ -7,15 +7,23 @@ decoration." The year review, calendar and map are the deliberate exceptions.
 
 ## Layout
 
-- **One column.** Home, posts, `/media` and `/use` sit in a centered `40rem` column with a
+- **One column.** Home, posts, `/media`, `/projects` and `/use` sit in a centered `40rem` column with a
   `1.75rem` line height ([SitePage.astro](src/components/SitePage.astro)).
 - **A quiet header** ([SiteHeader.astro](src/components/SiteHeader.astro)): avatar, name and
-  tagline linking home, beside small text links (日历, 旅程, 影音, 回顾, Use, 搜索). The
+  tagline linking home, beside small text links (日历, 旅程, 影音, 回顾, 项目, Use, 搜索). The
   current one sits on a soft pill. The footer is a row of social icons.
 - **Stripped-back posts.** Only the title, date and prose. At 64rem and wider, "返回" moves
   into the left margin, `4rem` from the text ([[...slug].astro](src/pages/[...slug].astro)).
 - **Posts grouped by year.** On the home page each year label sits in a pinned `3.5rem`
   column and links to that year's review when there is one. Each row is title plus date.
+- **Projects that show themselves.** `/projects` ([projects.astro](src/pages/projects.astro)) is the
+  lists in [projects.md](src/content/pages/projects.md), picked by hand with a line in Chinese each.
+  The owner's current ones and those taken part in are tiles, up to `56rem` wide, each with a small demo of what it does
+  ([components/projects](src/components/projects)): a diff, a camera to turn, a wall of icons. A demo
+  is drawn with text, CSS or line art, never a screenshot, is true to its project, and has color only where
+  what it shows does. The camera is the project's own 3D model ([camera-model-client.ts](src/camera-model-client.ts)),
+  loaded as it comes near and faded in; a drawing stands in only where it can't be shown. Archived ones stay a plain list. GitHub's own
+  description and language are in the links' previews; no stars or other counts that go stale.
 - **Search as a command palette** ([SearchDialog.astro](src/components/SearchDialog.astro)).
   ⌘K, `/` or 搜索 opens a panel near the top over a dimmed page. It searches Moments'
   words, places and photo alt text, and posts, in the browser from `/search.json`. With no
@@ -176,7 +184,7 @@ uses view transitions.
   reduced motion.
 - **Snow in winter.** From December to February, by the reader's clock, faint gray six-armed
   flakes, a few large and blurred, turn slowly as they fall at the top of the one-column pages
-  ([Snow.astro](src/components/Snow.astro)): home, posts, `/media` and `/use`, not the year
+  ([Snow.astro](src/components/Snow.astro)): home, posts, `/media`, `/projects` and `/use`, not the year
   review, calendar or map. They fade out below the header, so nothing moves behind the text
   being read, and scroll away with it. Reduced motion turns them off.
 - **Chinese-first.** Copy, ARIA labels and date formats are written for Chinese readers.

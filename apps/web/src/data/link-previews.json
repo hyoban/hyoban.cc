@@ -346,6 +346,11 @@
       "width": 96
     }
   },
+  "github/cloudflare/vinext": {
+    "title": "cloudflare/vinext",
+    "text": "Vite plugin that reimplements the Next.js API surface — deploy anywhere",
+    "language": "TypeScript"
+  },
   "github/concord-net/FlClash": {
     "title": "concord-net/FlClash",
     "text": "A multi-platform proxy client based on ClashMeta,simple and easy to use, open-source and ad-free.",
@@ -400,6 +405,11 @@
     "date": "2025-06-15T15:45:22Z",
     "issue": "DallasHoff/sqlocal#76",
     "state": "closed"
+  },
+  "github/DIYgod/RSSHub": {
+    "title": "DIYgod/RSSHub",
+    "text": "🧡 Everything is RSSible",
+    "language": "TypeScript"
   },
   "github/drizzle-team/drizzle-orm/1602": {
     "title": "[FEATURE]: Support query cancellation with `AbortSignal`",
@@ -483,25 +493,95 @@
       "width": 96
     }
   },
+  "github/hyoban/a7c2-in-browser": {
+    "title": "hyoban/a7c2-in-browser",
+    "text": "Explore the Sony α7C II in 3D and run its firmware in the browser. Unofficial project.",
+    "language": "TypeScript"
+  },
+  "github/hyoban/better-github-feed": {
+    "title": "hyoban/better-github-feed",
+    "text": "A fast, local-first feed for the developers you follow on GitHub.",
+    "language": "TypeScript"
+  },
+  "github/hyoban/burogu": {
+    "title": "hyoban/burogu",
+    "text": "A minimal blog template based on Next.js 13",
+    "language": "TypeScript"
+  },
   "github/hyoban/eslint-config-hyoban": {
     "title": "hyoban/eslint-config-hyoban",
     "text": "Hyoban's ESLint config preset",
     "language": "TypeScript"
+  },
+  "github/hyoban/follow-app": {
+    "title": "hyoban/follow-app",
+    "text": "[unofficial] [wip] Mobile app for https://github.com/RSSNext/follow",
+    "language": "TypeScript"
+  },
+  "github/hyoban/folo-mcp": {
+    "title": "hyoban/folo-mcp",
+    "text": "MCP server for Folo",
+    "language": "TypeScript"
+  },
+  "github/hyoban/github-review-skip-tests": {
+    "title": "hyoban/github-review-skip-tests",
+    "text": "Userscript: auto-mark test & generated files as Viewed on GitHub PRs and collapse them on commit pages",
+    "language": "JavaScript"
   },
   "github/hyoban/hyoban.cc": {
     "title": "hyoban/hyoban.cc",
     "text": "",
     "language": "Kotlin"
   },
+  "github/hyoban/inbox-note-ext": {
+    "title": "hyoban/inbox-note-ext",
+    "text": "",
+    "language": "TypeScript"
+  },
+  "github/hyoban/izon": {
+    "title": "hyoban/izon",
+    "text": "Find a GitHub repository's dependents.",
+    "language": "TypeScript"
+  },
   "github/hyoban/jotai-dark": {
     "title": "hyoban/jotai-dark",
     "text": "A Jōtai utility package for toggling dark mode",
     "language": "TypeScript"
   },
+  "github/hyoban/kirika": {
+    "title": "hyoban/kirika",
+    "text": "A simple tool to convert your notes between different platforms",
+    "language": "TypeScript"
+  },
+  "github/hyoban/kodoku": {
+    "title": "hyoban/kodoku",
+    "text": "A website that helps you track RSS subscription updates",
+    "language": "TypeScript"
+  },
+  "github/hyoban/obsidian-memos-plugin": {
+    "title": "hyoban/obsidian-memos-plugin",
+    "text": "",
+    "language": "TypeScript"
+  },
+  "github/hyoban/peek": {
+    "title": "hyoban/peek",
+    "text": "A native git diff viewer for macOS, with Codex-written commits and code reviews, built in Go with MyGo",
+    "language": "Go"
+  },
   "github/hyoban/release-it-pnpm": {
     "title": "hyoban/release-it-pnpm",
     "text": "Run release-it with pnpm",
     "language": "JavaScript"
+  },
+  "github/hyoban/remark-github-alerts": {
+    "title": "hyoban/remark-github-alerts",
+    "text": "Support GitHub-style alerts for remark",
+    "language": "HTML"
+  },
+  "github/hyoban/rss-to-bot": {
+    "title": "hyoban/rss-to-bot",
+    "text": "send your rss feed to telegram bot",
+    "language": "TypeScript"
   },
   "github/hyoban/sakuin": {
     "title": "hyoban/sakuin",
@@ -523,6 +603,11 @@
     "text": "Highlight valid Tailwind CSS class names in your code.",
     "language": "TypeScript"
   },
+  "github/hyoban/tailwindcss-icons": {
+    "title": "hyoban/tailwindcss-icons",
+    "text": "Use any icon (100,000+) from Iconify, for TailwindCSS",
+    "language": "TypeScript"
+  },
   "github/hyoban/vscode-xlog": {
     "title": "hyoban/vscode-xlog",
     "text": "VS Code plugin for xLog",
@@ -537,6 +622,11 @@
     "title": "jotaijs/jotai-effect",
     "text": "A Jōtai utility package for reactive side-effects",
     "language": "TypeScript"
+  },
+  "github/langgenius/dify": {
+    "title": "langgenius/dify",
+    "text": "Build Agentic workflows, RAG pipelines, with rich AI model and tool support on one collaborative workspace. Deploy on cloud, VPC, or self-hosted, so teams move from prototype to production without rebuilding the stack.",
+    "language": "Python"
   },
   "github/lsby": {
     "author": "lsby",
@@ -647,6 +737,11 @@
     "title": "rollup/rollup",
     "text": "Next-generation ES module bundler",
     "language": "JavaScript"
+  },
+  "github/RSSNext/Folo": {
+    "title": "RSSNext/Folo",
+    "text": "🧡 Folo is the AI RSS Reader",
+    "language": "TypeScript"
   },
   "github/rsuite/rsuite/3336": {
     "title": "feat(Calendar): add cellClassName prop",

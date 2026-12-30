@@ -1,0 +1,36 @@
+---
+// As the library's own tests have it.
+const calls = [
+  { name: 'bg-red-500', valid: true },
+  { name: 'bg-red-10000', valid: false },
+]
+---
+
+<div class="api demo-code" role="img" aria-label="isValidClassName 判断 bg-red-500 有效，bg-red-10000 无效">
+  {calls.map(({ name, valid }) => (
+    <div>
+      <div><span class="api__muted">utils.</span>isValidClassName('{name}')</div>
+      <div data-valid={String(valid)}><span class="api__muted">→ </span>{String(valid)}</div>
+    </div>
+  ))}
+</div>
+
+<style>
+  .api {
+    display: grid;
+    gap: 0.75rem;
+    justify-content: center;
+  }
+
+  .api__muted {
+    color: var(--color-tx-3);
+  }
+
+  [data-valid='true'] {
+    color: var(--demo-green);
+  }
+
+  [data-valid='false'] {
+    color: var(--demo-red);
+  }
+</style>

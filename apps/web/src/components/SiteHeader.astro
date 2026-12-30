@@ -11,6 +11,7 @@ const nav = [
   { href: '/media/', label: '影音' },
   // Every year's review, and each year's own under it.
   ...(reviewed ? [{ href: '/life/', label: '回顾', match: /^\/(?:\d{4}|life)\/$/ }] : []),
+  { href: '/projects/', label: '项目' },
   { href: '/use/', label: 'Use' },
   // The search overlay (SearchDialog.astro) over this page, or over home in a new tab.
   { href: '/?q=', label: '搜索' },
@@ -100,6 +101,12 @@ const isCurrent = (item: { href: string; match?: RegExp }) =>
     font-size: 0.875rem;
     line-height: 1.25rem;
     color: var(--color-tx-2);
+    white-space: nowrap;
+
+    /* All of them in one line on the narrowest phones. */
+    @media (width < 22.5rem) {
+      gap: 0.875rem;
+    }
 
     & a {
       position: relative;

@@ -1,0 +1,79 @@
+---
+// Pages without a feed, and RSSHub's own example routes for them.
+const routes = [
+  { icon: 'i-simple-icons-github', name: 'GitHub', page: 'github.com/DIYgod/RSSHub/issues', route: '/github/issue/DIYgod/RSSHub' },
+  { icon: 'i-simple-icons-bilibili', name: '哔哩哔哩', page: 'space.bilibili.com/2267573/video', route: '/bilibili/user/video/2267573' },
+  { icon: 'i-simple-icons-telegram', name: 'Telegram', page: 't.me/s/awesomeRSSHub', route: '/telegram/channel/awesomeRSSHub' },
+]
+---
+
+<div class="routes">
+  <fieldset class="demo-choices">
+    <legend class="sr-only">选择示例网站</legend>
+    {routes.map(({ icon, name }, index) => (
+      <label><input type="radio" name="routes-demo" value={index} checked={index === 0} aria-label={name} /><span class={icon} /></label>
+    ))}
+  </fieldset>
+  <div class="routes__stack">
+    {routes.map(({ page, route }) => (
+      <div class="demo-code">
+        <div class="routes__page">{page}</div>
+        <div class="routes__arrow" aria-hidden="true">↓</div>
+        <div class="routes__feed"><span class="i-simple-icons-rss" />{route}</div>
+      </div>
+    ))}
+  </div>
+</div>
+
+<style>
+  .routes {
+    display: grid;
+    justify-items: center;
+    gap: 1rem;
+  }
+
+  .demo-choices label {
+    display: grid;
+    place-items: center;
+    height: 2rem;
+    font-size: 1rem;
+  }
+
+  .routes__stack {
+    display: grid;
+    text-align: center;
+
+    & > div {
+      grid-area: 1 / 1;
+      visibility: hidden;
+      opacity: 0;
+      transition: opacity 200ms ease;
+    }
+  }
+
+  .routes__page,
+  .routes__arrow {
+    color: var(--color-tx-3);
+  }
+
+  .routes__feed {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.125rem 0.625rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.375rem;
+    background: var(--color-bg);
+
+    & span {
+      color: var(--demo-orange);
+    }
+  }
+
+  .routes:has(label:nth-of-type(1) :checked) .routes__stack > :nth-child(1),
+  .routes:has(label:nth-of-type(2) :checked) .routes__stack > :nth-child(2),
+  .routes:has(label:nth-of-type(3) :checked) .routes__stack > :nth-child(3) {
+    visibility: visible;
+    opacity: 1;
+  }
+</style>

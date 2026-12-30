@@ -1,0 +1,65 @@
+---
+const bumps = [
+  { name: 'patch', version: '1.4.3' },
+  { name: 'minor', version: '1.5.0' },
+  { name: 'major', version: '2.0.0' },
+]
+---
+
+<div class="release">
+  <div class="demo-code release__command">pnpm release-it</div>
+  <div class="release__version">
+    <span class="release__from">1.4.2</span>
+    <span class="release__from" aria-hidden="true">→</span>
+    <span class="release__to">{bumps.map(({ name, version }) => <span data-bump={name}>{version}</span>)}</span>
+  </div>
+  <fieldset class="demo-choices">
+    <legend class="sr-only">选择示例的版本号</legend>
+    {bumps.map(({ name }, index) => (
+      <label><input type="radio" name="release-demo" value={name} checked={index === 0} />{name}</label>
+    ))}
+  </fieldset>
+</div>
+
+<style>
+  .release {
+    display: grid;
+    justify-items: center;
+    gap: 0.75rem;
+  }
+
+  .release__command,
+  .release__from {
+    color: var(--color-tx-3);
+  }
+
+  .release__version {
+    display: flex;
+    gap: 0.625rem;
+    font-family: var(--font-mono);
+    font-size: 1.375rem;
+    line-height: 2rem;
+  }
+
+  .release__to {
+    display: grid;
+
+    & > span {
+      grid-area: 1 / 1;
+      visibility: hidden;
+      opacity: 0;
+      translate: 0 0.5rem;
+      transition:
+        opacity 200ms ease,
+        translate 260ms var(--ease-out);
+    }
+  }
+
+  .release:has([value='patch']:checked) [data-bump='patch'],
+  .release:has([value='minor']:checked) [data-bump='minor'],
+  .release:has([value='major']:checked) [data-bump='major'] {
+    visibility: visible;
+    opacity: 1;
+    translate: 0 0;
+  }
+</style>

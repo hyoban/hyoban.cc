@@ -1,0 +1,133 @@
+---
+import LinkPreviews from '@/components/LinkPreviews.astro'
+import AlertsDemo from '@/components/projects/AlertsDemo.astro'
+import CameraDemo from '@/components/projects/CameraDemo.astro'
+import ClassHighlightDemo from '@/components/projects/ClassHighlightDemo.astro'
+import DaysDemo from '@/components/projects/DaysDemo.astro'
+import DependentsDemo from '@/components/projects/DependentsDemo.astro'
+import DiffDemo from '@/components/projects/DiffDemo.astro'
+import FeedDemo from '@/components/projects/FeedDemo.astro'
+import FrameworkDemo from '@/components/projects/FrameworkDemo.astro'
+import IconsDemo from '@/components/projects/IconsDemo.astro'
+import LintDemo from '@/components/projects/LintDemo.astro'
+import ProjectTile from '@/components/projects/ProjectTile.astro'
+import ReaderDemo from '@/components/projects/ReaderDemo.astro'
+import ReleaseDemo from '@/components/projects/ReleaseDemo.astro'
+import ReviewDemo from '@/components/projects/ReviewDemo.astro'
+import RoutesDemo from '@/components/projects/RoutesDemo.astro'
+import TailwindApiDemo from '@/components/projects/TailwindApiDemo.astro'
+import WorkflowDemo from '@/components/projects/WorkflowDemo.astro'
+import SitePage from '@/components/SitePage.astro'
+import Snow from '@/components/Snow.astro'
+import Layout from '@/layouts/Layout.astro'
+import { getPageTitle } from '@/page-cards'
+import { getPostCardPath } from '@/post-cards'
+import { getPreviewKeys } from '@/post-links'
+import { getEntry } from 'astro:content'
+
+// The projects page is the lists in projects.md, which stay its only source of what is shown and
+// in what order. A list whose projects have a demo here becomes tiles; the others stay as written.
+
+const DEMOS: Record<string, typeof DiffDemo> = {
+  'hyoban.cc': DaysDemo,
+  'a7c2-in-browser': CameraDemo,
+  peek: DiffDemo,
+  'better-github-feed': FeedDemo,
+  'github-review-skip-tests': ReviewDemo,
+  Dify: WorkflowDemo,
+  Folo: ReaderDemo,
+  RSSHub: RoutesDemo,
+  vinext: FrameworkDemo,
+  'tailwindcss-icons': IconsDemo,
+  'tailwindcss-classname-highlight': ClassHighlightDemo,
+  'tailwind-api-utils': TailwindApiDemo,
+  'eslint-config-hyoban': LintDemo,
+  'release-it-pnpm': ReleaseDemo,
+  'remark-github-alerts': AlertsDemo,
+  izon: DependentsDemo,
+}
+
+const entry = (await getEntry('pages', 'projects'))!
+const html = entry.rendered?.html ?? ''
+const previewKeys = getPreviewKeys(html)
+
+// Each heading with what is under it.
+const sections = html.split(/(?=<h2)/).map((section) => {
+  const [heading = ''] = /^<h2[\s\S]*?<\/h2>/.exec(section) ?? []
+  const projects = [...section.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(([, item = '']) => {
+    // `[name](address)：what it is`
+    const [, link = '', name = '', text = ''] = /^(<a[^>]*>([^<]*)<\/a>)：([\s\S]*)$/.exec(item.trim()) ?? []
+    return { Demo: DEMOS[name], link, name, text }
+  })
+  const missing = projects.filter((project) => !project.Demo)
+  const hasTiles = missing.length < projects.length
+  if (hasTiles && missing.length > 0) {
+    throw new Error(`These projects need a demo in src/pages/projects.astro, or a list without any: ${missing.map(({ name }) => name).join(', ')}`)
+  }
+  return { heading, hasTiles, html: section, projects }
+})
+---
+
+<Layout
+  title={getPageTitle({ heading: entry.data.title })}
+  shareTitle={entry.data.title}
+  description={entry.data.description}
+  image={getPostCardPath(entry)}
+  markdownHref={`/${entry.data.link}.md`}
+>
+  <Snow />
+  <SitePage title={entry.data.title} description={entry.data.description}>
+    {
+      sections.map((section) =>
+        section.hasTiles ? (
+          <section class="projects projects--wide">
+            <div class="prose" set:html={section.heading} />
+            <ul class="projects__grid">
+              {section.projects.map(({ Demo, link, text }) => (
+                <ProjectTile link={link} text={text}>{Demo && <Demo />}</ProjectTile>
+              ))}
+            </ul>
+          </section>
+        ) : (
+          <section class="projects prose" set:html={section.html} />
+        ),
+      )
+    }
+    {previewKeys.length > 0 && <LinkPreviews keys={previewKeys} />}
+  </SitePage>
+</Layout>
+
+<style>
+  .projects + .projects {
+    margin-top: 4rem;
+  }
+
+  .projects__grid {
+    display: grid;
+    gap: 2rem 1.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    @media (width >= 40rem) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+
+      /* An odd one out opens its list across both columns. */
+      & > :global(:first-child:nth-last-child(odd)) {
+        grid-column: 1 / -1;
+      }
+    }
+
+  }
+
+  .projects--wide {
+    & :global(h2) {
+      margin-bottom: 1rem;
+    }
+
+    /* Wider than the column of text, once there's room. */
+    @media (width >= 60rem) {
+      margin-inline: -8rem;
+    }
+  }
+</style>

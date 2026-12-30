@@ -1,0 +1,65 @@
+---
+const files = [
+  { name: 'src/player.ts', viewed: false },
+  { name: 'src/player.test.ts', viewed: true },
+  { name: 'src/route.ts', viewed: false },
+  { name: 'pnpm-lock.yaml', viewed: true },
+]
+---
+
+<div class="review" role="img" aria-label="四个改动的文件，测试和生成的文件已自动标记为 Viewed">
+  {files.map(({ name, viewed }) => (
+    <div class="review__file" data-viewed={viewed ? '' : undefined}>
+      <span class="demo-code">{name}</span>
+      <span class="review__box">{viewed && <span class="i-lucide-check" />}</span>
+      <span class="review__label">Viewed</span>
+    </div>
+  ))}
+</div>
+
+<style>
+  .review {
+    display: grid;
+    gap: 0.375rem;
+    padding: 0 1.25rem;
+  }
+
+  .review__file {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.375rem;
+    background: var(--color-bg);
+
+    & :first-child {
+      margin-right: auto;
+    }
+
+    &[data-viewed] {
+      background: none;
+      color: var(--color-tx-3);
+    }
+  }
+
+  .review__box {
+    display: grid;
+    place-items: center;
+    width: 0.875rem;
+    height: 0.875rem;
+    border: 1px solid var(--color-tx-3);
+    border-radius: 0.1875rem;
+    font-size: 0.6875rem;
+
+    [data-viewed] > & {
+      border-color: var(--demo-blue);
+      color: var(--color-bg);
+      background: var(--demo-blue);
+    }
+  }
+
+  .review__label {
+    font-size: 0.75rem;
+  }
+</style>

@@ -1,0 +1,54 @@
+---
+const classes = [
+  { name: 'flex', css: 'display: flex' },
+  { name: 'gap-4', css: 'gap: 1rem' },
+  { name: 'flexx' },
+  { name: 'underline', css: 'text-decoration-line: underline' },
+  { name: 'text-larg' },
+]
+---
+
+<div class="highlight demo-code" role="img" aria-label="一行代码，五个类名里有效的三个带下划线">
+  <div>&lt;nav class="{classes.map(({ css, name }, index) => <Fragment>{index > 0 && ' '}<span data-css={css}>{name}</span></Fragment>)}"&gt;</div>
+</div>
+
+<style>
+  .highlight {
+    padding-inline: 1rem;
+    text-align: center;
+    white-space: normal;
+  }
+
+  [data-css] {
+    position: relative;
+    text-decoration: underline;
+    text-decoration-color: var(--demo-blue);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.3em;
+    white-space: nowrap;
+
+    /* What the class does, as the editor shows on hover. */
+    &::after {
+      content: attr(data-css) ';';
+      position: absolute;
+      bottom: calc(100% + 0.375rem);
+      left: 50%;
+      z-index: 1;
+      padding: 0 0.5rem;
+      border: 1px solid var(--color-border);
+      border-radius: 0.375rem;
+      background: var(--color-bg);
+      opacity: 0;
+      translate: -50% 0.125rem;
+      pointer-events: none;
+      transition:
+        opacity 140ms ease,
+        translate 140ms var(--ease-out);
+    }
+
+    &:hover::after {
+      opacity: 1;
+      translate: -50% 0;
+    }
+  }
+</style>

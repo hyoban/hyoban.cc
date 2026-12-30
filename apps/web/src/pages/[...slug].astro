@@ -11,8 +11,8 @@ import { render } from 'astro:content'
 import { site } from '@/site-config'
 
 export async function getStaticPaths() {
-  // The use page has its own route, which renders its devices around the markdown.
-  const entries = (await getMarkdownEntries()).filter((entry) => entry.data.link !== 'use')
+  // The use and projects pages have their own routes, which render more around the markdown.
+  const entries = (await getMarkdownEntries()).filter((entry) => !['projects', 'use'].includes(entry.data.link))
   // A post links on to the ones published just before and after it, newest first.
   const posts = entries.filter((entry) => entry.collection === 'posts')
   const getNeighbor = (index: number) => {

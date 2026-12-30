@@ -1,0 +1,68 @@
+---
+const lines = [
+  { number: 12, mark: ' ', text: 'func main() {' },
+  { number: 13, mark: '-', text: '\topen(browser, "/diff")' },
+  { number: 13, mark: '+', text: '\twindow := app.NewWindow()' },
+  { number: 14, mark: '+', text: '\twindow.Show(diff)' },
+  { number: 15, mark: ' ', text: '}' },
+]
+---
+
+<div class="diff" role="img" aria-label="一段代码改动，删去一行，新增两行">
+  <div class="diff__file"><span>main.go</span><span class="diff__added">+2</span><span class="diff__removed">−1</span></div>
+  {lines.map(({ mark, number, text }) => (
+    <div class="diff__line demo-code" data-mark={mark}><span>{number}</span><span>{mark}</span><span>{text}</span></div>
+  ))}
+</div>
+
+<style>
+  .diff {
+    align-self: end;
+    margin-left: 1.5rem;
+    border: 1px solid var(--color-border);
+    border-width: 1px 0 0 1px;
+    border-top-left-radius: 0.5rem;
+    background: var(--color-bg);
+    overflow: hidden;
+    padding-bottom: 0.75rem;
+  }
+
+  .diff__file {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.25rem 0.75rem;
+    border-bottom: 1px solid var(--color-border);
+
+    & :first-child {
+      margin-right: auto;
+    }
+  }
+
+  .diff__added {
+    color: var(--demo-green);
+  }
+
+  .diff__removed {
+    color: var(--demo-red);
+  }
+
+  .diff__line {
+    display: grid;
+    grid-template-columns: 2.5rem 1.25rem 1fr;
+    tab-size: 2;
+
+    & :first-child {
+      padding-right: 0.75rem;
+      color: var(--color-tx-3);
+      text-align: right;
+    }
+
+    &[data-mark='+'] {
+      background: color-mix(in srgb, var(--demo-green) 14%, transparent);
+    }
+
+    &[data-mark='-'] {
+      background: color-mix(in srgb, var(--demo-red) 14%, transparent);
+    }
+  }
+</style>

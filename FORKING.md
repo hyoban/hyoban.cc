@@ -37,7 +37,8 @@ elsewhere.
 
 ## 3. Replace the content
 
-- **Posts and pages**: `apps/web/src/content/posts/` and `apps/web/src/content/pages/use.md`.
+- **Posts and pages**: `apps/web/src/content/posts/`, and `use.md` and `projects.md` in
+  `apps/web/src/content/pages/`.
   Their images live in R2 under `posts/<slug>/`; `apps/web/src/data/post-images.json` lists
   their sizes (`vp run posts:variants`), and `link-previews.json` beside it the previews of
   links to other sites (`vp run posts:previews`).

@@ -1,0 +1,52 @@
+---
+// Out of order, then where fixing puts each.
+const imports = [
+  { text: "import { z } from 'zod'", to: 2 },
+  { text: "import path from 'node:path'", to: 0 },
+  { text: "import { glob } from 'astro/loaders'", to: 1 },
+]
+---
+
+<div class="lint">
+  <div class="lint__code demo-code">
+    {imports.map(({ text, to }, index) => <div style={`--from: ${index}; --to: ${to}`}><span>{text}</span></div>)}
+  </div>
+  <div class="demo-choices"><label><input type="checkbox" aria-label="修复示例代码" /><span class="demo-code">eslint --fix</span></label></div>
+</div>
+
+<style>
+  .lint {
+    display: grid;
+    justify-items: center;
+    gap: 1rem;
+  }
+
+  .lint__code {
+    display: grid;
+    /* The lines keep their places in the document and move over each other. */
+    & > div {
+      translate: 0 0;
+      transition: translate 320ms var(--ease-out);
+    }
+
+    & span {
+      text-decoration: underline wavy var(--demo-red) 1px;
+      text-underline-offset: 0.3em;
+      transition: text-decoration-color 200ms ease;
+    }
+  }
+
+  .demo-choices label {
+    border: 1px solid var(--color-border);
+  }
+
+  .lint:has(:checked) .lint__code {
+    & > div {
+      translate: 0 calc((var(--to) - var(--from)) * 100%);
+    }
+
+    & span {
+      text-decoration-color: transparent;
+    }
+  }
+</style>

@@ -1,0 +1,54 @@
+---
+// A Next.js app's page stays as it is; only the scripts change, to those in vinext's README.
+const scripts = [
+  { name: 'dev', next: 'next dev', vinext: 'vite dev' },
+  { name: 'build', next: 'next build', vinext: 'vite build' },
+  { name: 'start', next: 'next start', vinext: 'vinext start' },
+]
+---
+
+<div class="framework">
+  <div class="demo-code">
+    <div class="framework__page">import Link from 'next/link'</div>
+    {scripts.map(({ name, next, vinext }) => (
+      <div class="framework__script"><span>"{name}":</span><span class="framework__next">"{next}"</span><span class="framework__vinext">"{vinext}"</span></div>
+    ))}
+  </div>
+  <fieldset class="demo-choices">
+    <legend class="sr-only">选择运行示例应用的工具</legend>
+    <label><input type="radio" name="framework-demo" value="next" />Next.js</label>
+    <label><input type="radio" name="framework-demo" value="vinext" checked />vinext</label>
+  </fieldset>
+</div>
+
+<style>
+  .framework {
+    display: grid;
+    justify-content: center;
+    justify-items: center;
+    gap: 0.875rem;
+  }
+
+  .framework__page {
+    margin-bottom: 0.5rem;
+    color: var(--color-tx-3);
+  }
+
+  .framework__script {
+    display: grid;
+    grid-template-columns: 4.5rem 1fr;
+
+    & > :not(:first-child) {
+      grid-area: 1 / 2;
+      visibility: hidden;
+      opacity: 0;
+      transition: opacity 200ms ease;
+    }
+  }
+
+  .framework:has([value='next']:checked) .framework__next,
+  .framework:has([value='vinext']:checked) .framework__vinext {
+    visibility: visible;
+    opacity: 1;
+  }
+</style>

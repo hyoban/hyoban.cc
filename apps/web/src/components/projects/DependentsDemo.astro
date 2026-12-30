@@ -1,0 +1,46 @@
+---
+// A repository, and those that depend on it around it.
+const dependents = [
+  [44, 34], [112, 20], [222, 26], [284, 52], [28, 88], [292, 116], [62, 132], [134, 142], [226, 136],
+] as const
+---
+
+<svg class="dependents" viewBox="0 0 320 160" fill="none" stroke="currentColor" role="img" aria-label="许多项目连向它们共同依赖的仓库">
+  {dependents.map(([x, y]) => <path d={`M${x} ${y}L160 80`} />)}
+  {dependents.map(([x, y], index) => <circle cx={x} cy={y} r={5 + (index % 3) * 2} />)}
+  <circle class="dependents__center" cx="160" cy="80" r="15" />
+</svg>
+
+<style>
+  .dependents {
+    justify-self: center;
+    width: min(100% - 2rem, 20rem);
+    stroke-width: 1.5;
+
+    & path {
+      stroke: var(--color-tx-3);
+      stroke-dasharray: 3 5;
+      stroke-linecap: round;
+      animation: dependents-flow 1.6s linear infinite;
+      animation-play-state: paused;
+    }
+
+    & circle {
+      fill: var(--color-inline);
+    }
+
+    & .dependents__center {
+      fill: currentColor;
+    }
+
+    &:hover path {
+      animation-play-state: running;
+    }
+  }
+
+  @keyframes dependents-flow {
+    to {
+      stroke-dashoffset: -16;
+    }
+  }
+</style>

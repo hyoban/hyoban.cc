@@ -1,0 +1,128 @@
+---
+interface Props {
+  /** The project's name, as a link. */
+  link: string
+  /** What it is, as HTML. */
+  text: string
+}
+
+const { link, text } = Astro.props
+---
+
+<li class="project-tile">
+  <div class="project-tile__stage"><slot /></div>
+  <div class="prose">
+    <h3 set:html={link} />
+    <p class="project-tile__text" set:html={text} />
+  </div>
+</li>
+
+<style>
+  .project-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  .project-tile__stage {
+    display: grid;
+    align-items: center;
+    height: 12.5rem;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 0.625rem;
+    background: var(--color-inline);
+  }
+
+  .project-tile h3 {
+    margin: 0;
+    line-height: 1.75rem;
+  }
+
+  .project-tile .project-tile__text {
+    margin: 0;
+    color: var(--color-tx-2);
+
+    /* 在线体验 stays in one piece. */
+    & :global(a) {
+      white-space: nowrap;
+    }
+  }
+</style>
+
+<style is:global>
+  /* What the demos share: their code, and a row of choices. Only a demo has colors, those of
+     what it shows: a diff's, a feed's, or GitHub's alerts'. */
+  .project-tile__stage {
+    --demo-green: light-dark(#1a7f37, #3fb950);
+    --demo-red: light-dark(#cf222e, #f85149);
+    --demo-blue: light-dark(#0969da, #4493f8);
+    --demo-orange: light-dark(#bc4c00, #f0883e);
+    --demo-purple: light-dark(#8250df, #ab7df8);
+    --demo-yellow: light-dark(#9a6700, #d29922);
+    color-scheme: light dark;
+    font-size: 0.8125rem;
+    line-height: 1.5rem;
+  }
+
+  .project-tile__stage > * {
+    min-width: 0;
+  }
+
+  .demo-code {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    white-space: pre;
+  }
+
+  .demo-choices {
+    display: flex;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+    & label {
+      position: relative;
+      padding: 0 0.625rem;
+      border-radius: 9999px;
+      color: var(--color-tx-2);
+      cursor: pointer;
+      transition:
+        color 140ms ease,
+        background-color 140ms ease;
+
+      &:has(:checked) {
+        color: var(--color-tx);
+        background: color-mix(in srgb, var(--color-tx) 9%, transparent);
+      }
+
+      &:has(:focus-visible) {
+        outline: 2px solid var(--color-tx);
+        outline-offset: 1px;
+      }
+
+      @media (hover: hover) {
+        &:hover {
+          color: var(--color-tx);
+        }
+      }
+    }
+
+    & input {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      opacity: 0;
+      cursor: inherit;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .project-tile__stage * {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+</style>

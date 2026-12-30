@@ -1,0 +1,59 @@
+---
+// Icons the site already has (src/styles/icons.css), named by their class as the pointer passes.
+const icons = [
+  'i-lucide-camera', 'i-lucide-map', 'i-lucide-plane', 'i-lucide-utensils', 'i-simple-icons-github', 'i-lucide-calendar-days',
+  'i-lucide-train-front', 'i-lucide-zap', 'i-lucide-cake-slice', 'i-simple-icons-telegram', 'i-lucide-route', 'i-lucide-house',
+  'i-lucide-ship', 'i-lucide-search', 'i-lucide-cloud-fog', 'i-simple-icons-rss', 'i-lucide-bus', 'i-lucide-layers',
+  'i-lucide-party-popper', 'i-lucide-lock', 'i-simple-icons-bilibili', 'i-lucide-map-pin', 'i-lucide-car-front', 'i-lucide-receipt',
+  'i-lucide-mail', 'i-lucide-volume-2', 'i-simple-icons-bluesky', 'i-lucide-play', 'i-lucide-tram-front', 'i-lucide-share',
+]
+---
+
+<div class="icons" aria-hidden="true" data-icons-demo>
+  <div class="icons__wall">
+    {icons.map((icon) => <span class="icons__cell" data-icon={icon}><span class={icon} /></span>)}
+  </div>
+  <div class="demo-code">&lt;span class="<span data-icons-name>{icons[0]}</span>"&gt;</div>
+</div>
+
+<script>
+  // Listened to on the document and looked up each time, as pages are swapped without a reload.
+  document.addEventListener('pointerover', (event) => {
+    const icon = (event.target as Element).closest<HTMLElement>('[data-icons-demo] [data-icon]')?.dataset.icon
+    const name = document.querySelector('[data-icons-name]')
+    if (icon && name) name.textContent = icon
+  })
+</script>
+
+<style>
+  .icons {
+    display: grid;
+    justify-items: center;
+    gap: 0.5rem;
+    padding: 0 1rem;
+  }
+
+  .icons__wall {
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 2.75rem));
+    justify-content: center;
+    width: 100%;
+  }
+
+  .icons__cell {
+    display: grid;
+    place-items: center;
+    height: 2.75rem;
+    border-radius: 0.5rem;
+    font-size: 1.25rem;
+    color: var(--color-tx-2);
+    transition:
+      color 140ms ease,
+      background-color 140ms ease;
+
+    &:hover {
+      color: var(--color-tx);
+      background: color-mix(in srgb, var(--color-tx) 9%, transparent);
+    }
+  }
+</style>
